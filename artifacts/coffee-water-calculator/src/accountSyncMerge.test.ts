@@ -233,18 +233,33 @@ describe("account sync merge", () => {
   });
 
   it("uses saved account DIY values over a device's different local values", () => {
+    const workspaceState = (selectedGoal: "diy" | "lotus" | "apax") => ({
+      selectedGoal,
+      diyMode: "stock-builder" as const,
+      diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
+      diyStockBuilder: null,
+      lotusDrops: null,
+      apaxLab: { recipeId: "apax-lab-tonik", batchMassG: "100" },
+    });
     const baseline = serverData();
     const local = localData({
-      diyConcentrateInputs: { desiredPpmInput: "500" },
+      diyConcentrateInputs: {
+        concentrateWorkspaceMigrationVersion: 1,
+        concentrateWorkspaceState: workspaceState("diy"),
+      },
     });
     const remote = serverData({
       revision: 2,
-      diyConcentrateInputs: { desiredPpmInput: "750" },
+      diyConcentrateInputs: {
+        concentrateWorkspaceMigrationVersion: 1,
+        concentrateWorkspaceState: workspaceState("apax"),
+      },
     });
 
     expect(
-      mergeAccountSyncWithRemote(baseline, local, remote).diyConcentrateInputs,
-    ).toEqual({ desiredPpmInput: "750" });
+      mergeAccountSyncWithRemote(baseline, local, remote)
+        .diyConcentrateInputs?.concentrateWorkspaceState?.selectedGoal,
+    ).toBe("apax");
   });
 
   it("seeds DIY inputs when the account has no saved values", () => {
