@@ -8,8 +8,8 @@ test('recipe picker selects by pointer and keyboard, then dismisses correctly', 
   const dialog = page.getByRole('dialog', { name: 'Mineral recipes' });
   await picker.click();
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('option', { name: 'Jelly', exact: true }).click();
-  await expect(picker).toContainText('Jelly');
+  await dialog.getByRole('option', { name: 'Terebat Water', exact: true }).click();
+  await expect(picker).toContainText('Terebat Water');
   await expect(dialog).toBeHidden();
   await expect(picker).toBeFocused();
 
@@ -32,42 +32,19 @@ test('recipe picker selects by pointer and keyboard, then dismisses correctly', 
   await expect(dialog).toBeHidden();
 });
 
-test('first-visit concentrate tour leaves its highlighted mineral picker clickable', async ({ page }) => {
+test('first-visit concentrate tour highlights the goal cards', async ({ page }) => {
   await page.goto('/');
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => localStorage.removeItem('watermancer.concentrates-tour.v1'));
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
 
   const tour = page.getByRole('dialog', { name: 'Concentrates tour' });
   await expect(tour).toBeVisible();
   await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
-    .toHaveAttribute('data-target-testid', 'mass-stock-composition');
-
-  const mineral = page.getByRole('combobox', { name: 'DIY concentrate salt' });
-  const initialSalt = await mineral.inputValue();
-  await mineral.click();
-  await mineral.press('ArrowDown');
-  await mineral.press('Enter');
-  await expect(mineral).not.toHaveValue(initialSalt);
-  await expect(mineral).toBeFocused();
-  const selectedSalt = await mineral.inputValue();
-  await expect(tour).toBeVisible();
-  await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
-    .toHaveAttribute('data-target-testid', 'mass-stock-composition');
-
-  const stockMass = page.getByRole('textbox', {
-    name: 'DIY single-salt concentrate target stock weight in grams',
-  });
-  await expect(stockMass).toHaveValue('100');
-  await stockMass.fill('125');
-
-  await tour.getByRole('button', { name: 'Skip', exact: true }).click();
-  await expect(tour).toBeHidden();
-  await mineral.selectOption(initialSalt);
-  await expect(mineral).toHaveValue(initialSalt);
-  await expect(stockMass).toHaveValue('100');
-  await mineral.selectOption(selectedSalt);
-  await expect(stockMass).toHaveValue('125');
+    .toHaveAttribute('data-target-testid', 'concentrate-goal-cards');
+  await expect(page.getByTestId('concentrate-goal-diy')).toBeVisible();
+  await expect(page.getByTestId('concentrate-goal-lotus')).toBeVisible();
+  await expect(page.getByTestId('concentrate-goal-apax')).toBeVisible();
 });
 
 test('Watermancer picker and strength panel support selection and dismissal', async ({ page }) => {
@@ -78,8 +55,8 @@ test('Watermancer picker and strength panel support selection and dismissal', as
   const recipeDialog = page.getByRole('dialog', { name: 'Mineral recipes' });
   await picker.click();
   await expect(recipeDialog).toBeVisible();
-  await recipeDialog.getByRole('option', { name: 'Conflate', exact: true }).click();
-  await expect(picker).toContainText('Conflate');
+  await recipeDialog.getByRole('option', { name: 'Terebat Water', exact: true }).click();
+  await expect(picker).toContainText('Terebat Water');
   await expect(recipeDialog).toBeHidden();
 
   const strengthToggle = page.getByTestId('watermancer-strength-toggle');
@@ -113,8 +90,8 @@ test.describe('mobile touch picker interactions', () => {
     const dialog = page.getByRole('dialog', { name: 'Mineral recipes' });
     await picker.tap();
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('option', { name: 'Club Soda', exact: true }).tap();
-    await expect(picker).toContainText('Club Soda');
+    await dialog.getByRole('option', { name: 'Terebat Water', exact: true }).tap();
+    await expect(picker).toContainText('Terebat Water');
     await expect(dialog).toBeHidden();
 
     await picker.tap();
@@ -123,24 +100,19 @@ test.describe('mobile touch picker interactions', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('first-visit tour stays anchored after a mobile salt selection', async ({ page }) => {
+  test('first-visit tour highlights the goal cards on a mobile screen', async ({ page }) => {
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await page.evaluate(() => localStorage.removeItem('watermancer.concentrates-tour.v1'));
     await page.reload();
     await page.getByTestId('tab-concentrates').tap();
 
     const tour = page.getByRole('dialog', { name: 'Concentrates tour' });
-    const mineral = page.getByRole('combobox', { name: 'DIY concentrate salt' });
-    const initialSalt = await mineral.inputValue();
-    const selectedSalt = await mineral.locator('option').nth(1).getAttribute('value');
-    expect(selectedSalt).not.toBeNull();
-
-    await mineral.tap();
-    await mineral.selectOption(selectedSalt!);
-    await expect(mineral).not.toHaveValue(initialSalt);
     await expect(tour).toBeVisible();
-
-    await tour.getByRole('button', { name: 'Skip', exact: true }).tap();
-    await expect(tour).toBeHidden();
+    await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
+      .toHaveAttribute('data-target-testid', 'concentrate-goal-cards');
+    await expect(page.getByTestId('concentrate-goal-diy')).toBeVisible();
+    await expect(page.getByTestId('concentrate-goal-lotus')).toBeVisible();
+    await expect(page.getByTestId('concentrate-goal-apax')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });

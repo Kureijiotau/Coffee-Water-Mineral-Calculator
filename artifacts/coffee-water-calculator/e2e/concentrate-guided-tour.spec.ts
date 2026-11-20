@@ -60,35 +60,30 @@ async function expectSpotlightPlacement(page: Page) {
 test('opens automatically on the first visit and supports Back, Next, and Skip', async ({ page }) => {
   await openFreshConcentratesTour(page);
 
-  await expect(page.getByTestId('concentrate-guided-tour-visual'))
-    .toHaveAttribute('data-illustration-key', 'stock-builder-mineral');
-  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('1 of 5');
-  await expect(page.getByTestId('mass-stock-composition')).toBeVisible();
+  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('1 of 3');
+  await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
+    .toHaveAttribute('data-target-testid', 'concentrate-goal-cards');
+  await expect(tourDialog(page)).toContainText('Pick a goal card');
   await expectSpotlightPlacement(page);
 
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('2 of 5');
+  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('2 of 3');
   await expect(page.getByTestId('concentrate-guided-tour-visual'))
-    .toHaveAttribute('data-illustration-key', 'stock-builder-calibration');
+    .toHaveAttribute('data-illustration-key', 'stock-builder-setup');
   await expect(tourDialog(page)).toBeFocused();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('1 of 5');
+  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('1 of 3');
 
   const stockBuilder = [
-    ['mass-stock-composition', 'stock-builder-mineral'],
-    ['mass-shared-calibration-fields', 'stock-builder-calibration'],
     ['mass-stock-setup', 'stock-builder-setup'],
     ['mass-stock-dose', 'stock-builder-dose'],
-    ['mass-stock-preparation-card', 'stock-builder-preparation'],
   ];
   for (let step = 0; step < stockBuilder.length; step += 1) {
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
       .toHaveAttribute('data-target-testid', stockBuilder[step][0]);
     await expect(page.getByTestId('concentrate-guided-tour-visual'))
       .toHaveAttribute('data-illustration-key', stockBuilder[step][1]);
-    if (step < stockBuilder.length - 1) {
-      await page.getByRole('button', { name: 'Next', exact: true }).click();
-    }
   }
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(tourDialog(page)).toBeHidden();
@@ -103,28 +98,22 @@ test('announces Concentrates tour steps without exposing diagrams and traps keyb
   const description = page.locator('#concentrate-guided-tour-description');
   const visual = page.getByTestId('concentrate-guided-tour-visual');
 
-  await expect(title).toHaveText('Choose a mineral');
+  await expect(title).toHaveText('Pick a goal card');
   await expect(title).toHaveAttribute('aria-live', 'polite');
-  await expect(description).toHaveText(
-    'Select one salt and its hydration form. The form changes the amount to weigh.',
-  );
+  await expect(description).toContainText('DIY');
+  await expect(description).toContainText('Lotus drops');
   await expect(description).toHaveAttribute('aria-live', 'polite');
   await expect(description).toHaveAttribute('aria-atomic', 'true');
-  await expect(visual).toHaveAttribute('aria-hidden', 'true');
+  await expect(visual).toHaveCount(0);
   const accessibleDialog = await dialog.ariaSnapshot();
-  expect(accessibleDialog.match(/Select one salt/g)).toHaveLength(1);
-  expect(accessibleDialog).not.toContain('Hydration');
+  expect(accessibleDialog).toContain('Pick a goal card');
 
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(title).toHaveText('Calibrate the dropper');
-  await expect(description).toHaveText(
-    'Measure plain-water drops for each tip style. The selected style is used for the dose estimate.',
-  );
+  await expect(title).toHaveText('Set up your concentrate');
+  await expect(description).toContainText('finished stock weight');
+  await expect(visual).toHaveAttribute('aria-hidden', 'true');
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(title).toHaveText('Choose a mineral');
-  await expect(description).toHaveText(
-    'Select one salt and its hydration form. The form changes the amount to weigh.',
-  );
+  await expect(title).toHaveText('Pick a goal card');
 
   await expect(dialog).toBeFocused();
   await page.keyboard.press('Tab');
@@ -155,10 +144,10 @@ test('remembers Skip, offers replay, and Escape restores focus to the Tour butto
 test('remembers Finish after completing the tour', async ({ page }) => {
   await openFreshConcentratesTour(page);
 
-  for (let step = 1; step < 5; step += 1) {
+  for (let step = 1; step < 3; step += 1) {
     await page.getByRole('button', { name: 'Next', exact: true }).click();
   }
-  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('5 of 5');
+  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('3 of 3');
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await page.getByRole('tab', { name: 'Calculator', exact: true }).click();
   await page.getByTestId('tab-concentrates').click();
@@ -196,17 +185,19 @@ test('uses only Lotus Drops targets and keeps each step visible on a small scree
   await page.getByTestId('concentrate-tour-trigger').click();
 
   const expectedTargets = [
-    ['lotus-dropper-field', 'lotus-dropper'],
-    ['mass-shared-calibration-fields', 'lotus-calibration'],
-    ['lotus-brew-volume-section', 'lotus-volume'],
-    ['lotus-per-drop-summary', 'lotus-per-drop'],
+    ['concentrate-goal-cards', ''],
     ['lotus-bottle-volume', 'lotus-stock-preparation'],
+    ['lotus-brew-volume-section', 'lotus-volume'],
   ];
   for (let index = 0; index < expectedTargets.length; index += 1) {
     const spotlight = page.getByTestId('concentrate-guided-tour-spotlight');
     await expect(spotlight).toHaveAttribute('data-target-testid', expectedTargets[index][0]);
-    await expect(page.getByTestId('concentrate-guided-tour-visual'))
-      .toHaveAttribute('data-illustration-key', expectedTargets[index][1]);
+    if (expectedTargets[index][1]) {
+      await expect(page.getByTestId('concentrate-guided-tour-visual'))
+        .toHaveAttribute('data-illustration-key', expectedTargets[index][1]);
+    } else {
+      await expect(page.getByTestId('concentrate-guided-tour-visual')).toHaveCount(0);
+    }
     await expectSpotlightPlacement(page);
     if (index < expectedTargets.length - 1) {
       await page.getByRole('button', { name: 'Next', exact: true }).click();
@@ -214,6 +205,26 @@ test('uses only Lotus Drops targets and keeps each step visible on a small scree
   }
   await expect(page.getByTestId('mass-stock-composition')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('guides Apax from goal selection through bottle setup and mixing', async ({ page }) => {
+  await openFreshConcentratesTour(page);
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await page.getByTestId('concentrate-goal-apax').click();
+  await page.getByTestId('concentrate-tour-trigger').click();
+
+  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('1 of 3');
+  await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
+    .toHaveAttribute('data-target-testid', 'concentrate-goal-cards');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
+    .toHaveAttribute('data-target-testid', 'apax-concentrate-setup');
+  await expect(tourDialog(page)).toContainText('dropper');
+  await expect(tourDialog(page)).toContainText('bottle size');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
+    .toHaveAttribute('data-target-testid', 'apax-mix-water-volume');
+  await expect(tourDialog(page)).toContainText('brewing water');
 });
 
 test('uses the recipe branch and leaves recipe and calibration values unchanged', async ({ page }) => {
@@ -238,21 +249,19 @@ test('uses the recipe branch and leaves recipe and calibration values unchanged'
   }));
   const before = await readValues();
   const expectedTargets = [
+    ['concentrate-goal-cards', ''],
     ['concentrate-recipe-overview', 'recipe-concentrate-overview'],
-    ['mass-recipe-stock-arrangement', 'recipe-stock-arrangement'],
-    ['diy-recipe-dilution-control', 'recipe-stock-weight'],
     ['diy-recipe-drinking-water', 'recipe-dose-result'],
-    ['mass-recipe-preparation-card', 'recipe-preparation'],
   ];
   for (let index = 0; index < expectedTargets.length; index += 1) {
     await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
       .toHaveAttribute('data-target-testid', expectedTargets[index][0]);
-    await expect(page.getByTestId('concentrate-guided-tour-visual'))
-      .toHaveAttribute('data-illustration-key', expectedTargets[index][1]);
-    if (expectedTargets[index][0] === 'mass-recipe-stock-arrangement') {
-      await expect(tourDialog(page)).toContainText('Separate salts');
-      await expect(tourDialog(page)).toContainText('GH + KH');
-      await expect(tourDialog(page)).toContainText('All-in-one');
+    if (!expectedTargets[index][1]) {
+      await expect(page.getByTestId('concentrate-guided-tour-visual')).toHaveCount(0);
+      await expect(tourDialog(page)).toContainText('Pick a goal card');
+    } else {
+      await expect(page.getByTestId('concentrate-guided-tour-visual'))
+        .toHaveAttribute('data-illustration-key', expectedTargets[index][1]);
     }
     if (index < expectedTargets.length - 1) {
       await page.getByRole('button', { name: 'Next', exact: true }).click();
@@ -270,7 +279,9 @@ test('offers a Calculator route when Recipe Concentrate has no recipe loaded', a
   await expect(page.getByRole('heading', { name: 'DIY recipe' })).toBeVisible();
   await page.getByTestId('concentrate-tour-trigger').click();
 
-  await expect(tourDialog(page)).toContainText('Start with a recipe');
+  await expect(tourDialog(page)).toContainText('Pick a goal card');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(tourDialog(page)).toContainText('Set up your concentrate');
   await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
     .toHaveAttribute('data-target-testid', 'concentrate-empty-state');
   await expect(page.getByTestId('concentrate-guided-tour-visual'))
@@ -283,7 +294,7 @@ test('offers a Calculator route when Recipe Concentrate has no recipe loaded', a
 test('closes safely when the next step target is no longer available', async ({ page }) => {
   await openFreshConcentratesTour(page);
 
-  await page.evaluate(() => document.querySelector('[data-testid="mass-shared-calibration-fields"]')?.remove());
+  await page.evaluate(() => document.querySelector('[data-testid="mass-stock-setup"]')?.remove());
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(tourDialog(page)).toBeHidden();
 });

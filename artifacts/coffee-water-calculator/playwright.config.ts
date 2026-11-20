@@ -91,6 +91,18 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'line',
   use: {
     baseURL,
+    storageState: {
+      cookies: [],
+      origins: [{
+        origin: baseURL,
+        localStorage: [
+          { name: 'watermancer.concentrates-tour.v1', value: 'seen' },
+          { name: 'watermancer.brewer-tour.v1', value: 'seen' },
+          { name: 'watermancer.alchemist-tour.v1', value: 'seen' },
+          { name: 'watermancer.watermancer-tour.v1', value: 'seen' },
+        ],
+      }],
+    },
     acceptDownloads: true,
     headless: true,
     trace: 'retain-on-failure',

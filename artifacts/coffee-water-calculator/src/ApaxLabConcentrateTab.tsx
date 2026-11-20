@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, BottleWine, FlaskConical, Pipette, Scale } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, BottleWine, CircleHelp, FlaskConical, Pipette, Scale } from 'lucide-react';
 import {
   ACCOUNT_SYNC_REMOTE_CHANGE_EVENT,
   loadDiyConcentrateInputs,
@@ -23,8 +23,13 @@ import {
   type LotusStyleCalibrationInputs,
 } from './lotusConcentrate';
 import type { FixedBottleVolumeMl } from './concentrateWorkspaceState';
+import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour';
+import { GuidedTourIllustration } from './GuidedTourIllustration';
+import { getConcentrateTourSteps, rememberConcentrateTour } from './concentrateGuidedTour';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-300';
+const tourButtonClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-200/20 bg-cyan-300/[0.06] px-3 py-1.5 text-[11px] font-semibold text-cyan-100 transition hover:border-cyan-200/40 hover:bg-cyan-300/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200';
+const APAX_TOUR_STEPS = getConcentrateTourSteps('apax', true);
 const displayNumber = (value: number) => new Intl.NumberFormat('en', {
   maximumFractionDigits: value < 10 ? 3 : 1,
   minimumFractionDigits: value < 10 ? 3 : 1,
@@ -58,6 +63,8 @@ export default function ApaxLabConcentrateTab({
   const [sharedCalibrations, setSharedCalibrations] = useState<LotusStyleCalibrationInputs>(
     () => loadDiyConcentrateInputs().lotusCalibrationInputs ?? {},
   );
+  const [tourOpen, setTourOpen] = useState(false);
+  const tourTriggerRef = useRef<HTMLButtonElement>(null);
   const recipeId = controlledRecipeId ?? localRecipeId;
   const bottleVolumeMl = controlledBottleVolumeMl ?? localBottleVolumeMl;
   const dropperStyle = controlledDropperStyle ?? localDropperStyle;
@@ -111,6 +118,14 @@ export default function ApaxLabConcentrateTab({
     setSharedCalibrations(nextInputs.lotusCalibrationInputs ?? {});
     saveDiyConcentrateInputs(nextInputs);
   };
+  const closeTour = (reason: ConcentrateTourCloseReason) => {
+    if (reason === 'skip') rememberConcentrateTour();
+    setTourOpen(false);
+  };
+  const finishTour = () => {
+    rememberConcentrateTour();
+    setTourOpen(false);
+  };
   const recipe = APAX_LAB_RECIPES.find(item => item.id === recipeId) ?? APAX_LAB_RECIPES[0];
   const ingredients = useMemo(
     () => getApaxBatchIngredients(recipe, bottleVolumeMl),
@@ -150,10 +165,24 @@ export default function ApaxLabConcentrateTab({
   });
 
   return <div className="space-y-4" data-testid="apax-concentrate-workspace">
-    <p className="text-sm text-slate-300">
-      Inspired by popular commercial concentrates; these recipes are reconstructions, not official formulas.
-    </p>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-sm text-slate-300">
+        Inspired by popular commercial concentrates; these recipes are reconstructions, not official formulas.
+      </p>
+      <button
+        ref={tourTriggerRef}
+        type="button"
+        data-testid="concentrate-tour-trigger"
+        aria-label="Open Concentrates tour"
+        onClick={() => setTourOpen(true)}
+        className={tourButtonClass}
+      >
+        <CircleHelp className="h-4 w-4" aria-hidden="true" />
+        <span>Concentrates tour</span>
+      </button>
+    </div>
 
+    <div className="space-y-4" data-testid="apax-concentrate-setup">
     <section className="rounded-2xl border border-cyan-300/20 bg-slate-900/65 p-4 shadow-xl sm:p-5">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_250px] sm:items-end">
         <label className="block min-w-0 rounded-xl border border-cyan-300/20 bg-slate-950/35 px-3 py-2.5 text-xs text-slate-300">
@@ -291,6 +320,7 @@ export default function ApaxLabConcentrateTab({
         </div>
       </details>
     </section>
+    </div>
 
     <section
       className="rounded-2xl border border-fuchsia-300/20 bg-gradient-to-br from-fuchsia-400/[0.08] via-slate-800/75 to-cyan-400/[0.05] p-4 shadow-xl sm:p-5"
@@ -342,17 +372,17 @@ export default function ApaxLabConcentrateTab({
         <div data-testid="apax-strength-gh" className="rounded-xl border border-orange-300/20 bg-slate-950/30 p-3">
           <span className="block text-xs text-orange-200">GH · concentrate</span>
           <strong className="mt-1 block text-lg tabular-nums text-orange-100">{Math.round(strength.ghPpmAsCaco3).toLocaleString()}</strong>
-          <span className="text-[10px] text-slate-400">ppm as CaCO₃</span>
+          <span className="text-[10px] text-slate-400">mg/L as CaCO₃</span>
         </div>
         <div data-testid="apax-strength-kh" className="rounded-xl border border-teal-300/20 bg-slate-950/30 p-3">
           <span className="block text-xs text-teal-200">KH · concentrate</span>
           <strong className="mt-1 block text-lg tabular-nums text-teal-100">{Math.round(strength.khPpmAsCaco3).toLocaleString()}</strong>
-          <span className="text-[10px] text-slate-400">ppm as CaCO₃</span>
+          <span className="text-[10px] text-slate-400">mg/L as CaCO₃</span>
         </div>
         <div data-testid="apax-strength-tds" className="rounded-xl border border-cyan-300/20 bg-slate-950/30 p-3">
           <span className="block text-xs text-cyan-200">TDS · concentrate</span>
           <strong className="mt-1 block text-lg tabular-nums text-cyan-100">{Math.round(strength.tdsPpm).toLocaleString()}</strong>
-          <span className="text-[10px] text-slate-400">ppm in concentrate</span>
+          <span className="text-[10px] text-slate-400">mg/L in concentrate</span>
         </div>
       </div>
     </section>
@@ -361,7 +391,7 @@ export default function ApaxLabConcentrateTab({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-cyan-100">Per-drop strength</h3>
         <strong className="text-sm tabular-nums text-cyan-100">
-          {displayNumber(perDropPpmInBrewWater)} ppm TDS contribution · {brewVolumeMl} mL water
+          {displayNumber(perDropPpmInBrewWater)} mg/L added per drop · {brewVolumeMl} mL brewing water
         </strong>
       </div>
       <details className="mt-3 rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2" data-testid="apax-per-drop-ion-breakdown">
@@ -433,21 +463,29 @@ export default function ApaxLabConcentrateTab({
       </div>
       <div className="grid gap-2 sm:grid-cols-3" data-testid="apax-mixed-strength">
         <div className="rounded-lg border border-orange-300/20 bg-slate-950/30 p-2.5 text-xs text-orange-100">
-          GH · finished mix <strong className="block text-sm">{displayNumber(mixResult.ghPpmAsCaco3)} ppm as CaCO₃</strong>
+          GH · finished mix <strong className="block text-sm">{displayNumber(mixResult.ghPpmAsCaco3)} mg/L as CaCO₃</strong>
         </div>
         <div className="rounded-lg border border-teal-300/20 bg-slate-950/30 p-2.5 text-xs text-teal-100">
-          KH · finished mix <strong className="block text-sm">{displayNumber(mixResult.khPpmAsCaco3)} ppm as CaCO₃</strong>
+          KH · finished mix <strong className="block text-sm">{displayNumber(mixResult.khPpmAsCaco3)} mg/L as CaCO₃</strong>
         </div>
         <div className="rounded-lg border border-cyan-300/20 bg-slate-950/30 p-2.5 text-xs text-cyan-100">
-          TDS · finished mix <strong className="block text-sm">{displayNumber(mixResult.tdsPpm)} ppm</strong>
+          TDS · finished mix <strong className="block text-sm">{displayNumber(mixResult.tdsPpm)} mg/L</strong>
         </div>
       </div>
       <details className="rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2">
         <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Finished-mix ion breakdown</summary>
         <div className="mt-2">
-          <ConcentrateIonRows values={mixResult.ions} unit="ppm" testId="apax-mixed-ion-breakdown" />
+          <ConcentrateIonRows values={mixResult.ions} unit="mg/L" testId="apax-mixed-ion-breakdown" />
         </div>
       </details>
     </section>
+    {tourOpen && <ConcentrateGuidedTour
+      steps={APAX_TOUR_STEPS}
+      onClose={closeTour}
+      onFinish={finishTour}
+      renderStepVisual={step => step.illustrationKey
+        ? <GuidedTourIllustration illustrationKey={step.illustrationKey} />
+        : null}
+    />}
   </div>;
 }

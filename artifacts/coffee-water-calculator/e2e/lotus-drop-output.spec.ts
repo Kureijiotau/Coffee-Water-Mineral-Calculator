@@ -126,7 +126,7 @@ test('selects one dropper and gates mass preparation on its tip calibration', as
   await expect(page.getByTestId('lotus-selected-stock-preparation')).toBeVisible();
 });
 
-test('shows calibrated ppm per drop separately from the fixed Lotus reference', async ({ page }) => {
+test('shows calibrated mg/L per drop separately from the fixed Lotus reference', async ({ page }) => {
   await openLotusDropsWithoutSavedCalibration(page);
   const selector = page.getByRole('combobox', { name: 'Dropper to prepare' });
 
@@ -158,8 +158,8 @@ test('shows calibrated ppm per drop separately from the fixed Lotus reference', 
 
   const fixedReference = page.getByTestId('lotus-fixed-reference');
   const calibratedDrop = page.getByTestId('lotus-calibrated-ppm-per-drop');
-  await expect(fixedReference).toContainText('2.430 ppm');
-  await expect(calibratedDrop).toContainText('3.146 ppm');
+  await expect(fixedReference).toContainText('2.430 mg/L');
+  await expect(calibratedDrop).toContainText('3.146 mg/L');
   await expect(calibratedDrop).toContainText('450 mL');
   const saltMassBefore = await page.getByTestId('lotus-stock-salt-mass').textContent();
   const waterMassBefore = await page.getByTestId('lotus-stock-water-mass').textContent();
@@ -178,8 +178,8 @@ test('shows calibrated ppm per drop separately from the fixed Lotus reference', 
     element.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await expect(volumeValue).toHaveText('0.9 L');
-  await expect(fixedReference).toContainText('1.215 ppm');
-  await expect(calibratedDrop).toContainText('1.573 ppm');
+  await expect(fixedReference).toContainText('1.215 mg/L');
+  await expect(calibratedDrop).toContainText('1.573 mg/L');
   await expect(page.getByTestId('lotus-stock-salt-mass')).toHaveText(saltMassBefore ?? '');
   await expect(page.getByTestId('lotus-stock-water-mass')).toHaveText(waterMassBefore ?? '');
   await page.getByRole('group', { name: 'Lotus brew volume units' })
@@ -188,12 +188,12 @@ test('shows calibrated ppm per drop separately from the fixed Lotus reference', 
   await expect(volumeValue).toHaveText('0.238 Gal');
   await page.getByRole('button', { name: 'Reset brew volume' }).click();
   await expect(volumeValue).toHaveText('450 mL');
-  await expect(fixedReference).toContainText('2.430 ppm');
-  await expect(calibratedDrop).toContainText('3.146 ppm');
+  await expect(fixedReference).toContainText('2.430 mg/L');
+  await expect(calibratedDrop).toContainText('3.146 mg/L');
 
   await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('120');
-  await expect(calibratedDrop).toContainText('2.622 ppm');
-  await expect(fixedReference).toContainText('2.430 ppm');
+  await expect(calibratedDrop).toContainText('2.622 mg/L');
+  await expect(fixedReference).toContainText('2.430 mg/L');
   await expect(page.getByTestId('lotus-stock-salt-mass')).toHaveText(saltMassBefore ?? '');
   await expect(page.getByTestId('lotus-stock-water-mass')).toHaveText(waterMassBefore ?? '');
 });

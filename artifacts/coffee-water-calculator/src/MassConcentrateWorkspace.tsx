@@ -1115,6 +1115,8 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
   const physicalDeliveredMg = result.valid && dropMass ? roundedDrops * dropMass * result.totalSaltMgPerStockG : NaN;
   const recipeDeliveredIons = result.valid && result.ionPpmPerDrop && Number.isFinite(roundedDrops)
     ? Object.entries(result.ionPpmPerDrop).map(([ion, ppm]) => `${ion}: ${n(ppm * roundedDrops)} mg/L`).join(' · ') : '';
+  const isChlorideSaltWithoutDoseEditor = diySingleSalt
+    && (Object.hasOwn(saltTargets, 'nacl') || Object.hasOwn(saltTargets, 'kcl'));
   const updateDropTarget = (value: string, basis: 'salt-mg' | 'caco3' = dropBasis) => {
     setDropTargetInput(value);
     const targetValue = value.trim() ? Number(value) : Number.NaN;
@@ -1224,45 +1226,45 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
       </div>
     </section>
 
-    <section className="rounded-2xl border border-cyan-300/25 bg-slate-800/70 p-4 shadow-xl sm:p-5" data-testid="mass-stock-dose">
+    {!isChlorideSaltWithoutDoseEditor && <section className="rounded-2xl border border-cyan-300/25 bg-slate-800/70 p-4 shadow-xl sm:p-5" data-testid="mass-stock-dose">
       <div className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.18em] text-cyan-200/70">
         <Droplet className="h-4 w-4 text-cyan-300/80" aria-hidden="true" />
-        <span>Desired dose</span>
+        <span>Dose target</span>
         <HelpTip
           testId={`mass-dose-help-${state.id}`}
           label="Dose target explanation"
-          text="Choose whether the per-drop target is expressed as CaCO₃-equivalent ppm or physical salt mg/L. The planned strength uses your stock weight and water calibration; verify drops with the finished stock before relying on them."
+          text="Choose whether the per-drop target is expressed as mg/L as CaCO₃ or mg/L of salt. The planned strength uses your stock weight and water calibration; verify drops with the finished stock before relying on them."
         />
       </div>
       {percentMode ? <label className="mt-3 block rounded-xl border border-cyan-200/20 bg-slate-950/25 px-3 py-2.5">
-        <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Desired physical salt dose (mg)</span>
+        <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Salt dose (mg)</span>
         <input aria-label={`${name} desired salt dose in milligrams`} className="mt-1 w-full bg-transparent text-xl font-semibold tabular-nums text-white outline-none"
           inputMode="decimal" value={targetMgInput} onChange={e => { setTargetMgInput(e.target.value); onUpdate({ desiredSaltMassMg: e.target.value.trim() ? Number(e.target.value) : NaN }); }} />
       </label> : <>
         <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-cyan-200/15 bg-slate-950/30 p-1" role="group" aria-label="Drop target basis">
           <button type="button" onClick={() => { setDropBasis('caco3'); updateDropTarget(dropTargetInput, 'caco3'); }} aria-pressed={dropBasis === 'caco3'} disabled={equivalentFactor <= 0}
-            className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'caco3' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'} disabled:cursor-not-allowed disabled:opacity-40`}>ppm as CaCO₃</button>
+            className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'caco3' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'} disabled:cursor-not-allowed disabled:opacity-40`}>mg/L as CaCO₃</button>
           <button type="button" onClick={() => { setDropBasis('salt-mg'); updateDropTarget(dropTargetInput, 'salt-mg'); }} aria-pressed={dropBasis === 'salt-mg'}
-            className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'salt-mg' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'}`}>mg/L salt per drop</button>
+            className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'salt-mg' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'}`}>mg/L of salt per drop</button>
         </div>
         <label className="mt-3 block rounded-xl border border-cyan-200/20 bg-slate-950/25 px-3 py-2.5">
           <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-            {dropBasis === 'caco3' ? 'Desired ppm as CaCO₃ per drop' : 'Desired physical salt (mg/L per drop)'}
+            {dropBasis === 'caco3' ? 'Target mg/L as CaCO₃ per drop' : 'Target mg/L of salt per drop'}
           </span>
           <span className="mt-1 flex items-center gap-2">
             <input aria-label={dropBasis === 'caco3'
-              ? diySingleSalt ? 'DIY CaCO3 ppm per drop' : `${name} CaCO3 ppm per drop`
-              : diySingleSalt ? 'DIY physical salt mg per L per drop' : `${name} physical salt mg per L per drop`}
+              ? diySingleSalt ? 'DIY mg/L as CaCO3 per drop' : `${name} mg/L as CaCO3 per drop`
+              : diySingleSalt ? 'DIY mg/L of salt per drop' : `${name} mg/L of salt per drop`}
               className="w-full bg-transparent text-xl font-semibold tabular-nums text-white outline-none" inputMode="decimal"
               value={dropTargetInput} onChange={e => updateDropTarget(e.target.value)} />
-            <span className="text-sm text-slate-400">{dropBasis === 'caco3' ? 'ppm' : 'mg/L'}</span>
+            <span className="shrink-0 text-[10px] text-slate-400">{dropBasis === 'caco3' ? 'mg/L as CaCO₃' : 'mg/L of salt'}</span>
           </span>
         </label>
         <p className="mt-2 text-xs text-cyan-100/65">Stock strength and preparation update automatically.</p>
         {dropTargetError && <p role="alert" className="mt-2 text-xs text-amber-200">{dropTargetError}</p>}
       </>}
       {(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop) && <p className="mt-2 text-xs text-amber-100">
-        Pinned target: {n(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop!)} {state.caCo3PpmPerDrop ? 'ppm CaCO₃-equivalent' : 'mg/L physical salt'} per drop.
+        Pinned target: {n(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop!)} {state.caCo3PpmPerDrop ? 'mg/L as CaCO₃' : 'mg/L of salt'} per drop.
       </p>}
       {(!Number.isFinite(doseMassG) || doseMassG <= 0) && <p role="alert" className="mt-3 text-xs text-red-200">Enter a positive, finite salt dose and brewing-water amount.</p>}
       {!blocked && Number.isFinite(doseMassG) && doseMassG > 0 && <div className="mt-3 rounded-xl border border-emerald-300/20 bg-emerald-400/[0.07] p-3 text-sm text-emerald-50">
@@ -1272,21 +1274,21 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
         {diyPpmCaCo3PerDrop !== null && <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-emerald-200/15 bg-slate-950/25 px-3 py-2" data-testid="mass-diy-per-drop-equivalent">
           <div>
             <p className="text-[10px] font-semibold text-emerald-100">CaCO₃-equivalent per drop</p>
-            <p className="mt-0.5 text-sm font-semibold tabular-nums text-emerald-200">+{n(diyPpmCaCo3PerDrop)} ppm <span className="text-[10px] font-normal text-slate-400">in {n(finalLiters)} L</span></p>
+            <p className="mt-0.5 text-sm font-semibold tabular-nums text-emerald-200">+{n(diyPpmCaCo3PerDrop)} mg/L as CaCO₃ <span className="text-[10px] font-normal text-slate-400">in {n(finalLiters)} L</span></p>
           </div>
           <span className="shrink-0 text-[10px] font-medium text-slate-400">{measured.basis === 'stock' ? 'Measured stock' : 'Estimated'}</span>
         </div>}
         <details className="mt-2 rounded-lg border border-emerald-200/15 bg-slate-950/20 px-3 py-2" data-testid={`mass-stock-dose-details-${state.id}`}>
           <summary className="cursor-pointer text-xs text-emerald-100/80">Dose details</summary>
-          {Number.isFinite(exactDrops) && <p className="mt-2 text-xs">Exact: {n(exactDrops)} drops · Rounded: {roundedDrops} drops → {n(physicalDeliveredMg)} mg physical salt ({n(physicalDeliveredMg / finalWaterMassKg)} mg/L).</p>}
+          {Number.isFinite(exactDrops) && <p className="mt-2 text-xs">Exact: {n(exactDrops)} drops · Rounded: {roundedDrops} drops → {n(physicalDeliveredMg)} mg of salt ({n(physicalDeliveredMg / finalWaterMassKg)} mg/L of salt).</p>}
           {recipeDeliveredIons && <p className="mt-1 text-xs text-slate-300">Rounded-drop ions: {recipeDeliveredIons}</p>}
           {diyPpmCaCo3PerDrop !== null && <p className="mt-1 text-xs text-slate-300">The CaCO₃-equivalent per-drop value is a planning reference, not an additional ion or independent GH/KH target.</p>}
           {(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop) && <p className="mt-1 text-xs text-amber-100">
-            Pinned planning target: {n(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop!)} {state.caCo3PpmPerDrop ? 'ppm CaCO₃-equivalent' : 'mg/L physical salt'} per drop. Stock weight, final-water amount, and water-tip estimate update the planned strength. Verify the newly prepared stock before relying on drops.
+            Pinned planning target: {n(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop!)} {state.caCo3PpmPerDrop ? 'mg/L as CaCO₃' : 'mg/L of salt'} per drop. Stock weight, final-water amount, and water-tip estimate update the planned strength. Verify the newly prepared stock before relying on drops.
           </p>}
         </details>
       </div>}
-    </section>
+    </section>}
 
     </div>
     <div className="space-y-4 lg:sticky lg:top-4" data-testid="mass-diy-preparation">
@@ -1407,7 +1409,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
               })}</div>
             </div>
             {(state.batchScale ?? 1) !== 1 && <p className="text-xs text-slate-400">Prepared batch scaled ×{n(state.batchScale ?? 1)} at unchanged mass fraction. This bottle contains ×{n(strength)} one-liter recipe equivalents; the reference strength control stays ×{n(state.strength)}.</p>}
-            {(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop) && <p className="text-xs text-amber-100">Pinned target: {n(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop!)} {state.caCo3PpmPerDrop ? 'ppm CaCO₃-equivalent' : 'mg/L physical salt'} per drop.</p>}
+            {(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop) && <p className="text-xs text-amber-100">Pinned target: {n(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop!)} {state.caCo3PpmPerDrop ? 'mg/L as CaCO₃' : 'mg/L of salt'} per drop.</p>}
             <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-950/50 p-3 text-sm">
               <span>Water <strong className="block text-cyan-200">{n(result.waterMassG)} g</strong></span>
               <span>Total contents <strong className="block text-fuchsia-100">{n(result.totalStockMassG)} g</strong></span>
@@ -1415,43 +1417,43 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
           </>}
         </section>
 
-        <section className="rounded-2xl border border-cyan-300/25 bg-slate-800/70 p-4 shadow-xl sm:p-5">
+        {!isChlorideSaltWithoutDoseEditor && <section className="rounded-2xl border border-cyan-300/25 bg-slate-800/70 p-4 shadow-xl sm:p-5">
           <div className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.18em] text-cyan-200/70">
             <Droplet className="h-4 w-4 text-cyan-300/80" aria-hidden="true" />
-            <span>Desired dose</span>
+            <span>Dose target</span>
             <HelpTip testId={`mass-dose-help-${state.id}`} label="Dose target explanation"
-              text="Choose whether the per-drop target is expressed as CaCO₃-equivalent ppm or physical salt mg/L. The planned strength uses your stock weight and water calibration; verify drops with the finished stock before relying on them." />
+              text="Choose whether the per-drop target is expressed as mg/L as CaCO₃ or mg/L of salt. The planned strength uses your stock weight and water calibration; verify drops with the finished stock before relying on them." />
           </div>
           {percentMode && <label className="mt-3 block rounded-xl border border-cyan-200/20 bg-slate-950/25 px-3 py-2.5">
-            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Desired physical salt dose (mg)</span>
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Salt dose (mg)</span>
             <input aria-label={`${name} desired salt dose in milligrams`} className="mt-1 w-full bg-transparent text-xl font-semibold tabular-nums text-white outline-none" value={targetMgInput}
               onChange={e => { setTargetMgInput(e.target.value); onUpdate({ desiredSaltMassMg: e.target.value.trim() ? Number(e.target.value) : NaN }); }} />
           </label>}
           {!percentMode && <>
             <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-cyan-200/15 bg-slate-950/30 p-1" role="group" aria-label="Drop target basis">
               <button type="button" onClick={() => { setDropBasis('caco3'); updateDropTarget(dropTargetInput, 'caco3'); }} aria-pressed={dropBasis === 'caco3'} disabled={equivalentFactor <= 0}
-                className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'caco3' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'} disabled:cursor-not-allowed disabled:opacity-40`}>ppm as CaCO₃</button>
+                className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'caco3' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'} disabled:cursor-not-allowed disabled:opacity-40`}>mg/L as CaCO₃</button>
               <button type="button" onClick={() => { setDropBasis('salt-mg'); updateDropTarget(dropTargetInput, 'salt-mg'); }} aria-pressed={dropBasis === 'salt-mg'}
-                className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'salt-mg' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'}`}>mg/L salt per drop</button>
+                className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'salt-mg' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'}`}>mg/L of salt per drop</button>
             </div>
             <label className="mt-3 block rounded-xl border border-cyan-200/20 bg-slate-950/25 px-3 py-2.5">
               <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                {dropBasis === 'caco3' ? 'Desired ppm as CaCO₃ per drop' : 'Desired physical salt (mg/L per drop)'}
+                {dropBasis === 'caco3' ? 'Target mg/L as CaCO₃ per drop' : 'Target mg/L of salt per drop'}
               </span>
               <span className="mt-1 flex items-center gap-2">
                 <input aria-label={dropBasis === 'caco3'
-                  ? `${name} CaCO3 ppm per drop`
-                  : `${name} physical salt mg per L per drop`}
+                  ? `${name} mg/L as CaCO3 per drop`
+                  : `${name} mg/L of salt per drop`}
                   className="w-full bg-transparent text-xl font-semibold tabular-nums text-white outline-none" inputMode="decimal"
                   value={dropTargetInput} onChange={e => updateDropTarget(e.target.value)} />
-                <span className="text-sm text-slate-400">{dropBasis === 'caco3' ? 'ppm' : 'mg/L'}</span>
+                <span className="shrink-0 text-[10px] text-slate-400">{dropBasis === 'caco3' ? 'mg/L as CaCO₃' : 'mg/L of salt'}</span>
               </span>
             </label>
             <p className="mt-2 text-xs text-cyan-100/65">Stock strength and preparation update automatically.</p>
             {dropTargetError && <p role="alert" className="mt-2 text-xs text-amber-200">{dropTargetError}</p>}
           </>}
           {(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop) && <p className="mt-2 text-xs text-amber-100">
-            Pinned target: {n(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop!)} {state.caCo3PpmPerDrop ? 'ppm CaCO₃-equivalent' : 'mg/L physical salt'} per drop.
+            Pinned target: {n(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop!)} {state.caCo3PpmPerDrop ? 'mg/L as CaCO₃' : 'mg/L of salt'} per drop.
           </p>}
           {(!Number.isFinite(doseMassG) || doseMassG <= 0) && <p role="alert" className="mt-3 text-xs text-red-200">Enter a positive, finite salt dose and brewing-water amount.</p>}
           {(editableRecipeDose || (!blocked && Number.isFinite(doseMassG) && doseMassG > 0)) && <div
@@ -1511,15 +1513,15 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
               <p className="mt-2 text-xs">{measured.basis === 'stock' ? 'Measured finished-stock calibration' : 'Water-based planning estimate — not measured finished stock'}.</p>
               <details className="mt-2 rounded-lg border border-emerald-200/15 bg-slate-950/20 px-3 py-2" data-testid={`mass-stock-dose-details-${state.id}`}>
                 <summary className="cursor-pointer text-xs text-emerald-100/80">Dose details</summary>
-                {Number.isFinite(exactDrops) && <p className="mt-2 text-xs">Exact: {n(exactDrops)} drops · Rounded: {roundedDrops} drops → {n(physicalDeliveredMg)} mg physical salt ({n(physicalDeliveredMg / finalWaterMassKg)} mg/L).</p>}
+                {Number.isFinite(exactDrops) && <p className="mt-2 text-xs">Exact: {n(exactDrops)} drops · Rounded: {roundedDrops} drops → {n(physicalDeliveredMg)} mg of salt ({n(physicalDeliveredMg / finalWaterMassKg)} mg/L of salt).</p>}
                 {recipeDeliveredIons && <p className="mt-1 text-xs text-slate-400">Rounded-drop ions: {recipeDeliveredIons}</p>}
-                {diySingleSalt && equivalentFactor > 0 && result.totalSaltMgPerDrop !== null && <p className="mt-1 text-xs text-slate-400">DIY spreadsheet basis: {n(result.totalSaltMgPerDrop * equivalentFactor / finalWaterMassKg)} ppm CaCO₃-equivalent per drop. This equivalent is not an additional ion or an independent GH/KH target.</p>}
-                {(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop) && <p className="mt-1 text-xs text-amber-100">Pinned planning target: {n(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop!)} {state.caCo3PpmPerDrop ? 'ppm CaCO₃-equivalent' : 'mg/L physical salt'} per drop. Stock weight, final-water amount, and water-tip estimate update the planned strength. Verify the newly prepared stock before relying on drops.</p>}
+                {diySingleSalt && equivalentFactor > 0 && result.totalSaltMgPerDrop !== null && <p className="mt-1 text-xs text-slate-400">DIY spreadsheet basis: {n(result.totalSaltMgPerDrop * equivalentFactor / finalWaterMassKg)} mg/L as CaCO₃ per drop. This equivalent is not an additional ion or an independent GH/KH target.</p>}
+                {(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop) && <p className="mt-1 text-xs text-amber-100">Pinned planning target: {n(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop!)} {state.caCo3PpmPerDrop ? 'mg/L as CaCO₃' : 'mg/L of salt'} per drop. Stock weight, final-water amount, and water-tip estimate update the planned strength. Verify the newly prepared stock before relying on drops.</p>}
               </details>
               {state.calibration && measured.basis === 'unavailable' && <p className="mt-2 text-xs text-amber-200">The stock composition or tip changed. Recalibrate this finished stock before using measured drops.</p>}
             </>}
           </div>}
-        </section>
+        </section>}
       </div>
 
       <div className="space-y-4" data-testid={`mass-recipe-preparation-${state.id}`}>

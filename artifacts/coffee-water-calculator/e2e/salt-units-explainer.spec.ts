@@ -116,7 +116,7 @@ test('changes the worked example when switching recipes and keeps the dialog sco
   const recipeDialog = page.getByRole('dialog', { name: 'Mineral recipes' });
 
   await picker.click();
-  await recipeDialog.getByRole('option', { name: 'Club Soda', exact: true }).click();
+  await recipeDialog.getByRole('option', { name: /Kimoi Water/ }).click();
   const trigger = page.getByTestId('salt-units-explainer-trigger');
   await trigger.scrollIntoViewIfNeeded();
   await trigger.click();
@@ -126,9 +126,9 @@ test('changes the worked example when switching recipes and keeps the dialog sco
   await page.keyboard.press('Escape');
   await expect(guide).toHaveCount(0);
   await picker.click();
-  await recipeDialog.getByRole('option', { name: 'Jelly', exact: true }).click();
+  await recipeDialog.getByRole('option', { name: 'Terebat Water', exact: true }).click();
   await trigger.click();
-  await expect(guide.getByTestId('salt-units-recipe-eyebrow')).toContainText('Jelly');
+  await expect(guide.getByTestId('salt-units-recipe-eyebrow')).toContainText('Terebat Water');
   await expect(example).toBeVisible();
 
   await page.keyboard.press('Escape');
@@ -138,7 +138,7 @@ test('changes the worked example when switching recipes and keeps the dialog sco
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.click();
   await expect(guide.getByTestId('salt-units-explainer-progress')).toHaveText('1 of 3');
-  await expect(guide.getByTestId('salt-units-recipe-eyebrow')).toContainText('Jelly');
+  await expect(guide.getByTestId('salt-units-recipe-eyebrow')).toContainText('Terebat Water');
 });
 
 test('closes the modal when the dimmed backdrop is clicked', async ({ page }) => {
@@ -284,14 +284,14 @@ test('uses the selected recipe name and its live salts as the worked example', a
   const picker = page.getByRole('button', { name: 'Select mineral recipe' });
   await picker.click();
   await page.getByRole('dialog', { name: 'Mineral recipes' })
-    .getByRole('option', { name: 'Club Soda', exact: true }).click();
+    .getByRole('option', { name: /Kimoi Water/ }).click();
 
   const trigger = page.getByTestId('salt-units-explainer-trigger');
   await trigger.scrollIntoViewIfNeeded();
   await trigger.click();
   const guide = page.getByTestId('salt-units-explainer-dialog');
 
-  await expect(guide.getByTestId('salt-units-recipe-eyebrow')).toHaveText('YOUR RECIPE · Club Soda · 1 L');
+  await expect(guide.getByTestId('salt-units-recipe-eyebrow')).toHaveText('YOUR RECIPE · Kimoi Water · 1 L');
   await expect(guide.getByTestId('salt-units-row-mgcl2')).toContainText('Magnesium Chloride');
   await expect(guide.getByTestId('salt-units-row-cacl2')).toBeVisible();
   await expect(guide.getByTestId('salt-units-row-mgcl2')).toContainText('Hexahydrate');

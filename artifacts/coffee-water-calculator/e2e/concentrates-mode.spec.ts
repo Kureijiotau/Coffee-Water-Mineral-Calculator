@@ -160,6 +160,61 @@ test('stacks the three goal cards without horizontal overflow on a phone', async
   )).toBe(true);
 });
 
+test('uses consistent visible concentration units across all three goal cards', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+
+  const visibleCopy = async () => (await page.locator('body').innerText()).toLowerCase();
+  await expect.poll(visibleCopy).not.toMatch(/\bppm\b/);
+
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+  await expect.poll(visibleCopy).not.toMatch(/\bppm\b/);
+
+  await page.getByTestId('concentrate-goal-lotus').click();
+  await expect(page.getByTestId('lotus-concentrate-strength')).toContainText('mg/L as CaCO₃');
+  await expect.poll(visibleCopy).not.toMatch(/\bppm\b/);
+
+  await page.getByTestId('concentrate-goal-apax').click();
+  await expect(page.getByTestId('apax-strength')).toContainText('mg/L as CaCO₃');
+  await expect.poll(visibleCopy).not.toMatch(/\bppm\b/);
+});
+
+test('hides the desired-dose editor for sodium chloride and potassium chloride', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+
+  const saltPicker = page.getByRole('combobox', { name: 'DIY concentrate salt' });
+  const doseEditor = page.getByTestId('mass-stock-dose');
+  await saltPicker.selectOption('nacl');
+  await expect(doseEditor).toHaveCount(0);
+
+  await saltPicker.selectOption('kcl');
+  await expect(doseEditor).toHaveCount(0);
+
+  await saltPicker.selectOption('mgso4');
+  await expect(doseEditor).toBeVisible();
+});
+
+test('selects each goal card with Enter and Space', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+
+  const lotus = page.getByTestId('concentrate-goal-lotus');
+  await lotus.focus();
+  await page.keyboard.press('Enter');
+  await expect(lotus).toHaveAttribute('aria-pressed', 'true');
+
+  const apax = page.getByTestId('concentrate-goal-apax');
+  await apax.focus();
+  await page.keyboard.press('Space');
+  await expect(apax).toHaveAttribute('aria-pressed', 'true');
+
+  const diy = page.getByTestId('concentrate-goal-diy');
+  await diy.focus();
+  await page.keyboard.press('Enter');
+  await expect(diy).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('opens Recipe Concentrate with the active Alchemist salt target', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('mode-alchemist').click();

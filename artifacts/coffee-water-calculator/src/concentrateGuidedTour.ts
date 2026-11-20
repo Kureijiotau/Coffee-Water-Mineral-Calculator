@@ -1,4 +1,4 @@
-export type ConcentrateTourBranch = 'recipe' | 'stock-builder' | 'lotus';
+export type ConcentrateTourBranch = 'recipe' | 'stock-builder' | 'lotus' | 'apax';
 
 import type { GuidedTourStep } from './guidedTour';
 
@@ -24,106 +24,81 @@ export function rememberConcentrateTour(): void {
   }
 }
 
+const PICK_GOAL_STEP: ConcentrateTourStep = {
+  targetTestId: 'concentrate-goal-cards',
+  title: 'Pick a goal card',
+  description: 'Choose DIY for your own stock or a saved recipe, Lotus drops for fixed-strength dropper stocks, or Apax Lab for inspired recipes.',
+};
+
 const RECIPE_STEPS: ConcentrateTourStep[] = [
   {
+    ...PICK_GOAL_STEP,
+  },
+  {
     targetTestId: 'concentrate-recipe-overview',
-    title: 'Your recipe',
-    description: 'This recipe came from Calculator. Choose a bottle arrangement, set concentrate strength, and review the drinking-water values here.',
+    title: 'Set up your concentrate',
+    description: 'Choose a saved recipe and bottle layout. Then adjust the shared strength; the salt weights update together.',
     illustrationKey: 'recipe-concentrate-overview',
   },
   {
-    targetTestId: 'mass-recipe-stock-arrangement',
-    title: 'Choose a stock arrangement',
-    description: [
-      'Separate salts — one stock per active salt; more control, more bottles.',
-      'GH + KH — compatible salts are grouped into hardness, alkalinity, and citrate stocks. Only groups used by this recipe appear.',
-      'All-in-one — all active salts share one stock, keeping recipe proportions together for simpler dosing; safe strength may be lower.',
-    ].join('\n'),
-    illustrationKey: 'recipe-stock-arrangement',
-  },
-  {
-    targetTestId: 'diy-recipe-dilution-control',
-    title: 'Set concentrate strength',
-    description: 'Choose 1 part concentrate to N parts water. The app keeps the bottle mix inside its modeled precipitation limits.',
-    illustrationKey: 'recipe-stock-weight',
-  },
-  {
     targetTestId: 'diy-recipe-drinking-water',
-    title: 'Review your drinking water',
-    description: 'See the recipe’s final GH, KH and TDS for drinking water. Changing the bottle strength keeps these recipe values the same.',
+    title: 'Mix to brewing water',
+    description: 'Review the drinking-water GH, KH, and TDS values. Changing concentrate strength keeps these recipe targets the same.',
     illustrationKey: 'recipe-dose-result',
-  },
-  {
-    targetTestId: 'mass-recipe-preparation-card',
-    title: 'Check bottle contents',
-    description: 'Each bottle lists its salts and weights. Open Advanced recipe details for per-salt targets and solubility information.',
-    illustrationKey: 'recipe-preparation',
   },
 ];
 
 const STOCK_BUILDER_STEPS: ConcentrateTourStep[] = [
   {
-    targetTestId: 'mass-stock-composition',
-    title: 'Choose a mineral',
-    description: 'Select one salt and its hydration form. The form changes the amount to weigh.',
-    illustrationKey: 'stock-builder-mineral',
-  },
-  {
-    targetTestId: 'mass-shared-calibration-fields',
-    title: 'Calibrate the dropper',
-    description: 'Measure plain-water drops for each tip style. The selected style is used for the dose estimate.',
-    illustrationKey: 'stock-builder-calibration',
+    ...PICK_GOAL_STEP,
   },
   {
     targetTestId: 'mass-stock-setup',
-    title: 'Set stock and brew size',
-    description: 'Choose the finished concentrate weight and the amount of brewing water this stock should treat.',
+    title: 'Set up your concentrate',
+    description: 'Choose the finished stock weight and brewing-water volume. Calibrate the dropper above and select the tip you use.',
     illustrationKey: 'stock-builder-setup',
   },
   {
     targetTestId: 'mass-stock-dose',
-    title: 'Choose the dose target',
-    description: 'Set a per-drop target in CaCO₃-equivalent ppm or physical salt mg/L. Stock strength and preparation update automatically as you change it.',
+    title: 'Mix to brewing water',
+    description: 'Set the salt amount per drop and review the dose for your brewing water. The preparation card lists salt and water weights.',
     illustrationKey: 'stock-builder-dose',
-  },
-  {
-    targetTestId: 'mass-stock-preparation-card',
-    title: 'Follow the preparation',
-    description: 'Tare the bottle, add the salt, then add water to the finished target weight. Leave headspace so you can shake it.',
-    illustrationKey: 'stock-builder-preparation',
   },
 ];
 
 const LOTUS_STEPS: ConcentrateTourStep[] = [
   {
-    targetTestId: 'lotus-dropper-field',
-    title: 'Choose a dropper',
-    description: 'Pick the mineral stock you want to prepare. Its salt and hydration form are shown beside the selector.',
-    illustrationKey: 'lotus-dropper',
-  },
-  {
-    targetTestId: 'mass-shared-calibration-fields',
-    title: 'Calibrate this tip',
-    description: 'Measure plain-water drops for this selected tip. Calibrate the other style separately if you use it.',
-    illustrationKey: 'lotus-calibration',
-  },
-  {
-    targetTestId: 'lotus-brew-volume-section',
-    title: 'Set brewing-water volume',
-    description: 'Choose the amount of brewing water. The ppm contribution per drop updates with this volume.',
-    illustrationKey: 'lotus-volume',
-  },
-  {
-    targetTestId: 'lotus-per-drop-summary',
-    title: 'Read the per-drop amount',
-    description: 'Compare the Lotus reference with your calibrated estimate to see how much of this ion each drop adds.',
-    illustrationKey: 'lotus-per-drop',
+    ...PICK_GOAL_STEP,
   },
   {
     targetTestId: 'lotus-bottle-volume',
-    title: 'Choose a bottle size',
-    description: 'Choose a 60 or 100 mL bottle. Watermancer keeps the stock strength fixed and calculates the salt and water to weigh.',
+    title: 'Set up your concentrate',
+    description: 'Choose the Lotus dropper and tip, calibrate that tip, and select a bottle size of 60 or 100 mL.',
     illustrationKey: 'lotus-stock-preparation',
+  },
+  {
+    targetTestId: 'lotus-brew-volume-section',
+    title: 'Mix to brewing water',
+    description: 'Set brewing-water volume and drops from each stock. Review the finished mix values and ion breakdown.',
+    illustrationKey: 'lotus-volume',
+  },
+];
+
+const APAX_STEPS: ConcentrateTourStep[] = [
+  {
+    ...PICK_GOAL_STEP,
+  },
+  {
+    targetTestId: 'apax-concentrate-setup',
+    title: 'Set up your concentrate',
+    description: 'Choose a product, dropper tip, and bottle size (60 or 100 mL). This changes preparation amounts, not concentrate strength.',
+    illustrationKey: 'lotus-stock-preparation',
+  },
+  {
+    targetTestId: 'apax-mix-water-volume',
+    title: 'Mix to brewing water',
+    description: 'Set brewing-water volume and drops from each Apax bottle. Review the finished mix values and ion breakdown.',
+    illustrationKey: 'lotus-volume',
   },
 ];
 
@@ -132,16 +107,20 @@ export function getConcentrateTourSteps(
   hasRecipeHandoff: boolean,
 ): ConcentrateTourStep[] {
   if (branch === 'recipe' && !hasRecipeHandoff) {
-    return [{
-      targetTestId: 'concentrate-empty-state',
-      title: 'Start with a recipe',
-      description: 'Choose a recipe in Calculator, then open its concentrate plan to see the stock weights and dose.',
-      action: 'calculator',
-      illustrationKey: 'recipe-concentrate-empty',
-    }];
+    return [
+      { ...PICK_GOAL_STEP },
+      {
+        targetTestId: 'concentrate-empty-state',
+        title: 'Set up your concentrate',
+        description: 'Choose a saved recipe or open Calculator to create one. The recipe picker and bottle layout are here.',
+        action: 'calculator',
+        illustrationKey: 'recipe-concentrate-empty',
+      },
+    ];
   }
 
   if (branch === 'recipe') return RECIPE_STEPS;
   if (branch === 'stock-builder') return STOCK_BUILDER_STEPS;
+  if (branch === 'apax') return APAX_STEPS;
   return LOTUS_STEPS;
 }

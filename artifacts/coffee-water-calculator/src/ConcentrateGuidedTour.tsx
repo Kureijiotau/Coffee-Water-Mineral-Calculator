@@ -138,7 +138,7 @@ export function ConcentrateGuidedTour({
   const [stepIndex, setStepIndex] = useState(0);
   const [layout, setLayout] = useState<TourLayout | null>(null);
   const currentStep = steps[stepIndex];
-  const hasStepVisual = Boolean(renderStepVisual);
+  const hasStepVisual = Boolean(currentStep?.illustrationKey && renderStepVisual);
   const descriptionId = `${testIdPrefix}-description`;
   const targetRef = useRef<HTMLElement | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
@@ -280,7 +280,7 @@ export function ConcentrateGuidedTour({
           top: layout.dialog.top,
           left: layout.dialog.left,
           width: layout.dialog.width,
-          ...(renderStepVisual && window.innerWidth < 640
+          ...(hasStepVisual && window.innerWidth < 640
             ? { maxHeight: `min(${mobileDialogMaxHeightVh}dvh, 420px)` }
             : {}),
         }}
@@ -297,10 +297,10 @@ export function ConcentrateGuidedTour({
             {stepIndex + 1} of {steps.length}
           </span>
         </header>
-        <div className={renderStepVisual
+        <div className={hasStepVisual
           ? 'mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(150px,0.85fr)] sm:items-center'
           : ''}>
-          {renderStepVisual && (
+        {hasStepVisual && renderStepVisual && (
             <div className="min-w-0">
               <div
                 aria-hidden="true"
@@ -312,7 +312,7 @@ export function ConcentrateGuidedTour({
               </div>
             </div>
           )}
-          <p id={descriptionId} aria-live="polite" aria-atomic="true" className={renderStepVisual
+          <p id={descriptionId} aria-live="polite" aria-atomic="true" className={hasStepVisual
             ? 'text-sm leading-relaxed text-slate-300'
             : 'mt-2 text-sm leading-relaxed text-slate-300'}>
             {currentStep.description}

@@ -165,15 +165,15 @@ export function LotusMassPreparationPanel({
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
           <div className="rounded-lg border border-orange-300/20 bg-slate-950/30 p-2.5 text-orange-100">
             <span className="block text-xs">GH · concentrate</span>
-            <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateGh).toLocaleString()} ppm as CaCO₃</strong>
+            <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateGh).toLocaleString()} mg/L as CaCO₃</strong>
           </div>
           <div className="rounded-lg border border-teal-300/20 bg-slate-950/30 p-2.5 text-teal-100">
             <span className="block text-xs">KH · concentrate</span>
-            <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateKh).toLocaleString()} ppm as CaCO₃</strong>
+            <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateKh).toLocaleString()} mg/L as CaCO₃</strong>
           </div>
           <div className="rounded-lg border border-cyan-300/20 bg-slate-950/30 p-2.5 text-cyan-100">
             <span className="block text-xs">TDS · concentrate</span>
-            <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateTds).toLocaleString()} ppm</strong>
+            <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateTds).toLocaleString()} mg/L</strong>
           </div>
         </div>
       </section>
@@ -182,7 +182,7 @@ export function LotusMassPreparationPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-white">Per-drop strength</h3>
           <strong className="text-sm tabular-nums text-cyan-100" data-testid="lotus-total-ppm-per-drop">
-            +{perDropIonPpm.toFixed(3)} ppm ions / drop · {volumeText} brewing water
+            +{perDropIonPpm.toFixed(3)} mg/L added per drop · {volumeText} brewing water
           </strong>
         </div>
         <div className="grid gap-2 sm:grid-cols-2" data-testid={`lotus-per-drop-summary-${dropper.id}`}>
@@ -191,7 +191,7 @@ export function LotusMassPreparationPanel({
               {dropper.isBonus ? 'Optional Epsom reference · not Lotus' : 'Lotus source reference'}
             </div>
             <div className="mt-1 text-sm font-semibold tabular-nums text-slate-100">
-              +{sourceIonPpm.toFixed(3)} ppm {ionLabel} / drop
+              +{sourceIonPpm.toFixed(3)} mg/L added {ionLabel} per drop
             </div>
             <div className="mt-0.5 text-[9px] text-slate-500">Published source model · {volumeText} final water</div>
           </div>
@@ -200,7 +200,7 @@ export function LotusMassPreparationPanel({
               Your {style} dropper · {isCalibrated ? 'calibrated' : 'estimate'}
             </div>
             <div className="mt-1 text-sm font-semibold tabular-nums text-cyan-100">
-              +{calibratedIonPpm.toFixed(3)} ppm {ionLabel} / drop
+              +{calibratedIonPpm.toFixed(3)} mg/L added {ionLabel} per drop
             </div>
             <div className="mt-0.5 text-[9px] text-slate-500">
               {calibratedPlan.dropsPerMl.toFixed(1)} drops/mL · {volumeText} final water
@@ -532,19 +532,19 @@ export function LotusMassPreparationPanel({
         </div>
         <div className="grid gap-2 sm:grid-cols-3" data-testid="lotus-mixed-strength">
           <div className="rounded-lg border border-orange-300/20 bg-slate-950/30 p-2.5 text-xs text-orange-100">
-            GH · finished mix <strong className="block text-sm">{Math.round(mixResult.ghPpmAsCaco3).toLocaleString()} ppm as CaCO₃</strong>
+            GH · finished mix <strong className="block text-sm">{Math.round(mixResult.ghPpmAsCaco3).toLocaleString()} mg/L as CaCO₃</strong>
           </div>
           <div className="rounded-lg border border-teal-300/20 bg-slate-950/30 p-2.5 text-xs text-teal-100">
-            KH · finished mix <strong className="block text-sm">{Math.round(mixResult.khPpmAsCaco3).toLocaleString()} ppm as CaCO₃</strong>
+            KH · finished mix <strong className="block text-sm">{Math.round(mixResult.khPpmAsCaco3).toLocaleString()} mg/L as CaCO₃</strong>
           </div>
           <div className="rounded-lg border border-cyan-300/20 bg-slate-950/30 p-2.5 text-xs text-cyan-100">
-            TDS · finished mix <strong className="block text-sm">{Math.round(mixResult.tdsPpm).toLocaleString()} ppm</strong>
+            TDS · finished mix <strong className="block text-sm">{Math.round(mixResult.tdsPpm).toLocaleString()} mg/L</strong>
           </div>
         </div>
         <details className="rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2">
           <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Finished-mix ion breakdown</summary>
           <div className="mt-2">
-            <ConcentrateIonRows values={mixResult.ions} unit="ppm" testId="lotus-mixed-ion-breakdown" />
+            <ConcentrateIonRows values={mixResult.ions} unit="mg/L" testId="lotus-mixed-ion-breakdown" />
           </div>
         </details>
       </section>

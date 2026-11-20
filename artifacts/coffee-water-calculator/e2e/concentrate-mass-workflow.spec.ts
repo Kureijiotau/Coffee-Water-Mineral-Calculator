@@ -58,8 +58,8 @@ test('shows the simplified DIY flow in salt-to-preparation order', async ({ page
   await expect(page.getByText('Recipe target (anhydrous-equivalent mg/L)', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Stock strength percent w/w')).toHaveCount(0);
   await expect(page.getByLabel('Stock dropper tip')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'ppm as CaCO₃', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'mg/L salt per drop', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'mg/L of salt per drop', exact: true })).toBeVisible();
 
   const ordered = await page.evaluate(() => {
     const selectors = document.querySelector('[aria-label="DIY concentrate salt"]')?.closest('section');
@@ -281,14 +281,14 @@ test('clears a malformed pre-migration plan once and starts with clean DIY state
   })).toBe(1);
 });
 
-test('automatically applies the DIY CaCO3 drop target to preparation and preserves it', async ({ page }) => {
+test('automatically applies the DIY CaCO3-equivalent target to preparation and preserves it', async ({ page }) => {
   await disableFirstVisitConcentrateTour(page);
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
-  await page.getByRole('button', { name: 'ppm as CaCO₃', exact: true }).click();
+  await page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true }).click();
   const preparation = page.getByTestId('mass-stock-preparation-card');
   const previousPreparation = await preparation.innerText();
-  const targetInput = page.getByLabel('DIY CaCO3 ppm per drop');
+  const targetInput = page.getByLabel('DIY mg/L as CaCO3 per drop');
   await targetInput.fill('2');
   await expect(page.getByRole('button', { name: 'Set strength from drop target' })).toHaveCount(0);
   await expect(preparation).not.toHaveText(previousPreparation);
@@ -300,30 +300,30 @@ test('automatically applies the DIY CaCO3 drop target to preparation and preserv
   await targetInput.fill('2');
   await expect(targetError).toHaveCount(0);
   const doseDetails = page.locator('[data-testid^="mass-stock-dose-details-"]').first();
-  await expect(page.getByTestId('mass-stock-card')).toContainText('Pinned target: 2 ppm CaCO₃-equivalent per drop');
+  await expect(page.getByTestId('mass-stock-card')).toContainText('Pinned target: 2 mg/L as CaCO₃ per drop');
   await expect(doseDetails).not.toHaveAttribute('open', '');
   await doseDetails.locator('summary').click();
-  await expect(doseDetails).toContainText('Pinned planning target: 2 ppm CaCO₃-equivalent per drop');
+  await expect(doseDetails).toContainText('Pinned planning target: 2 mg/L as CaCO₃ per drop');
   await expect(doseDetails).toContainText('not an additional ion or independent GH/KH target');
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
-  await expect(page.getByRole('button', { name: 'ppm as CaCO₃', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByLabel('DIY CaCO3 ppm per drop')).toHaveValue('2');
+  await expect(page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('DIY mg/L as CaCO3 per drop')).toHaveValue('2');
   const reloadedDoseDetails = page.locator('[data-testid^="mass-stock-dose-details-"]').first();
   await reloadedDoseDetails.locator('summary').click();
-  await expect(reloadedDoseDetails).toContainText('Pinned planning target: 2 ppm CaCO₃-equivalent per drop');
+  await expect(reloadedDoseDetails).toContainText('Pinned planning target: 2 mg/L as CaCO₃ per drop');
 });
 
-test('shows live DIY CaCO3-equivalent ppm per drop using finished-stock calibration when available', async ({ page }) => {
+test('shows live DIY CaCO3-equivalent mg/L per drop using finished-stock calibration when available', async ({ page }) => {
   await disableFirstVisitConcentrateTour(page);
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
-  await page.getByRole('button', { name: 'ppm as CaCO₃', exact: true }).click();
+  await page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true }).click();
 
   const perDrop = page.getByTestId('mass-diy-per-drop-equivalent');
   await expect(perDrop).toBeVisible();
   await expect(perDrop).toContainText('CaCO₃-equivalent per drop');
-  await expect(perDrop).toContainText('5 ppm');
+  await expect(perDrop).toContainText('5 mg/L as CaCO₃');
   await expect(perDrop).toContainText('Estimated');
 
   await page.getByLabel('Stock dropper tip').selectOption('straight');
@@ -333,7 +333,7 @@ test('shows live DIY CaCO3-equivalent ppm per drop using finished-stock calibrat
   await stockCalibration.locator('input').nth(1).fill('4');
   await stockCalibration.getByRole('button', { name: 'Use measured stock calibration' }).click();
   await expect(perDrop).toContainText('Measured');
-  await expect(perDrop).toContainText('4 ppm');
+  await expect(perDrop).toContainText('4 mg/L as CaCO₃');
 });
 
 test('hard-stops the shared DIY Recipe dilution at its modeled safety limit', async ({ page }) => {
