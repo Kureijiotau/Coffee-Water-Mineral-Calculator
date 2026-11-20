@@ -10,7 +10,7 @@ async function openAppWithoutFirstRunTours(page: import('@playwright/test').Page
   await page.goto('/');
 }
 
-test('builds an Apax-inspired concentrate with recipe-specific mass and strength', async ({ page }) => {
+test('builds an Apax-inspired concentrate with recipe-specific bottle volume and strength', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('tab-concentrates').click();
 
@@ -30,18 +30,20 @@ test('builds an Apax-inspired concentrate with recipe-specific mass and strength
   await expect(page.getByTestId('apax-strength-kh')).toContainText('KH');
   await expect(page.getByTestId('apax-strength-tds')).toContainText('TDS');
 
-  const batchMass = page.getByRole('spinbutton', { name: 'Finished concentrate batch mass in grams' });
-  await expect(batchMass).toHaveValue('100');
+  const bottle60 = page.getByTestId('apax-bottle-volume-60');
+  const bottle100 = page.getByTestId('apax-bottle-volume-100');
+  await expect(bottle60).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('197.3 mg');
+  await bottle100.click();
+  await expect(bottle100).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('328.9 mg');
-  await batchMass.fill('200');
-  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('657.7 mg');
 
   await recipePicker.selectOption('apax-lab-lylac');
   await expect(page.getByTestId('apax-bottle')).toContainText('Lylac');
   await expect(page.getByTestId('apax-ingredient-mgso4')).toBeVisible();
 
   await recipePicker.selectOption('apax-lab-konflux');
-  await expect(page.getByTestId('apax-ingredient-silica')).toContainText('4 drops at 12.5 mg/drop');
+  await expect(page.getByTestId('apax-ingredient-silica')).toContainText('2 drops at 12.5 mg/drop');
 });
 
 test('keeps the Apax bottle separate from a DIY recipe', async ({ page }) => {
@@ -58,4 +60,48 @@ test('keeps the Apax bottle separate from a DIY recipe', async ({ page }) => {
   await expect(page.getByTestId('apax-bottle')).toContainText('Tonik');
   await expect(page.getByTestId('apax-ingredient-mgcl2')).toBeVisible();
   await expect(page.getByTestId('apax-ingredient-mgso4')).toHaveCount(0);
+});
+
+test('shows dropper calibration, per-drop ions, and a mixer for Apax bottles', async ({ page }) => {
+  await openAppWithoutFirstRunTours(page);
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-goal-apax').click();
+
+  const warning = page.getByTestId('apax-calibration-warning');
+  await expect(warning).toContainText('Calibrate your dropper');
+  await expect(warning).toContainText('Straight tip');
+  await expect(warning).toContainText('20.0 drops/mL');
+  await expect(warning).toContainText('assumed');
+
+  const details = page.getByTestId('apax-dropper-calibration');
+  await details.locator('summary').click();
+  await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('100');
+  await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('4');
+  await expect(warning).toContainText('25.0 drops/mL');
+  await expect(warning).toContainText('calibrated');
+
+  await expect(page.getByTestId('apax-per-drop-results')).toContainText('per drop');
+  const perDropDetails = page.getByTestId('apax-per-drop-ion-breakdown');
+  await expect(perDropDetails).not.toHaveAttribute('open', '');
+  await perDropDetails.locator('summary').click();
+  await expect(perDropDetails).toContainText('Magnesium');
+  await expect(page.getByTestId('apax-strength-gh')).toContainText('concentrate');
+  await expect(page.getByTestId('apax-strength-kh')).toContainText('concentrate');
+  await expect(page.getByTestId('apax-strength-tds')).toContainText('concentrate');
+
+  const mixer = page.getByTestId('apax-concentrate-mixer');
+  await expect(mixer).toContainText('Brewing water');
+  const tonikDrops = mixer.getByTestId('apax-mix-drop-count-apax-lab-tonik');
+  const jammDrops = mixer.getByTestId('apax-mix-drop-count-apax-lab-jamm');
+  await expect(tonikDrops).toHaveValue('0');
+  await tonikDrops.fill('10');
+  await jammDrops.fill('5');
+  const mixedBreakdown = mixer.getByTestId('apax-mixed-ion-breakdown');
+  await mixedBreakdown.locator('summary').click();
+  await expect(mixedBreakdown).toContainText('Magnesium');
+  await expect(mixer.getByTestId('apax-mixed-strength')).toContainText('finished mix');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect.poll(() => page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  )).toBe(true);
 });

@@ -274,11 +274,37 @@ export interface ConcentrateRecipeWorkspaceState {
   plan: MassStockPlan | null;
 }
 
+export type ConcentrateWorkspaceStateLotusBottleVolumeMl = typeof ConcentrateWorkspaceStateLotusBottleVolumeMl[keyof typeof ConcentrateWorkspaceStateLotusBottleVolumeMl];
+
+
+export const ConcentrateWorkspaceStateLotusBottleVolumeMl = {
+  NUMBER_60: 60,
+  NUMBER_100: 100,
+} as const;
+
+export type ConcentrateApaxWorkspaceStateBottleVolumeMl = typeof ConcentrateApaxWorkspaceStateBottleVolumeMl[keyof typeof ConcentrateApaxWorkspaceStateBottleVolumeMl];
+
+
+export const ConcentrateApaxWorkspaceStateBottleVolumeMl = {
+  NUMBER_60: 60,
+  NUMBER_100: 100,
+} as const;
+
+export type ConcentrateApaxWorkspaceStateDropperStyle = typeof ConcentrateApaxWorkspaceStateDropperStyle[keyof typeof ConcentrateApaxWorkspaceStateDropperStyle];
+
+
+export const ConcentrateApaxWorkspaceStateDropperStyle = {
+  straight: 'straight',
+  round: 'round',
+} as const;
+
 export interface ConcentrateApaxWorkspaceState {
   /** @maxLength 200 */
   recipeId: string;
   /** @maxLength 100 */
   batchMassG: string;
+  bottleVolumeMl?: ConcentrateApaxWorkspaceStateBottleVolumeMl;
+  dropperStyle?: ConcentrateApaxWorkspaceStateDropperStyle;
 }
 
 export interface ConcentrateWorkspaceState {
@@ -287,6 +313,7 @@ export interface ConcentrateWorkspaceState {
   diyRecipe: ConcentrateRecipeWorkspaceState;
   diyStockBuilder: MassStockPlan | null;
   lotusDrops: MassStockPlan | null;
+  lotusBottleVolumeMl?: ConcentrateWorkspaceStateLotusBottleVolumeMl;
   apaxLab: ConcentrateApaxWorkspaceState;
 }
 

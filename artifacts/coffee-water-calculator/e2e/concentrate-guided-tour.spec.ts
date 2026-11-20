@@ -200,7 +200,7 @@ test('uses only Lotus Drops targets and keeps each step visible on a small scree
     ['mass-shared-calibration-fields', 'lotus-calibration'],
     ['lotus-brew-volume-section', 'lotus-volume'],
     ['lotus-per-drop-summary', 'lotus-per-drop'],
-    ['lotus-finished-stock-mass', 'lotus-stock-preparation'],
+    ['lotus-bottle-volume', 'lotus-stock-preparation'],
   ];
   for (let index = 0; index < expectedTargets.length; index += 1) {
     const spotlight = page.getByTestId('concentrate-guided-tour-spotlight');

@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createDefaultConcentrateWorkspaceState,
+  migrateConcentrateWorkspaceStateOnce,
+  readConcentrateWorkspaceState,
+} from './concentrateWorkspaceState';
+
+describe('concentrate workspace Stage 2 state', () => {
+  it('adds default bottle settings when reading the existing account-synced state', () => {
+    const previous = {
+      ...createDefaultConcentrateWorkspaceState(),
+      selectedGoal: 'lotus',
+      diyRecipe: {
+        selectedRecipeId: 'saved-recipe-7',
+        handoff: null,
+        plan: null,
+      },
+      apaxLab: {
+        recipeId: 'apax-lab-jamm',
+        batchMassG: '180',
+      },
+    };
+
+    const state = readConcentrateWorkspaceState(previous);
+
+    expect(state?.selectedGoal).toBe('lotus');
+    expect(state?.diyRecipe.selectedRecipeId).toBe('saved-recipe-7');
+    expect(state?.apaxLab).toEqual({
+      recipeId: 'apax-lab-jamm',
+      bottleVolumeMl: 60,
+      dropperStyle: 'straight',
+    });
+  });
+
+  it('preserves selected bottle sizes and Apax tip style in the saved workspace state', () => {
+    const previous = createDefaultConcentrateWorkspaceState();
+    const state = readConcentrateWorkspaceState({
+      ...previous,
+      lotusBottleVolumeMl: 100,
+      apaxLab: {
+        recipeId: 'apax-lab-konflux',
+        bottleVolumeMl: 100,
+        dropperStyle: 'round',
+      },
+    });
+
+    expect(state?.lotusBottleVolumeMl).toBe(100);
+    expect(state?.apaxLab).toEqual({
+      recipeId: 'apax-lab-konflux',
+      bottleVolumeMl: 100,
+      dropperStyle: 'round',
+    });
+  });
+
+  it('does not reset DIY selections or saved dropper calibrations when normalizing the current version', () => {
+    const previous = createDefaultConcentrateWorkspaceState();
+    const stored = {
+      concentrateWorkspaceMigrationVersion: 1 as const,
+      concentrateWorkspaceState: {
+        ...previous,
+        diyRecipe: {
+          selectedRecipeId: 'saved-recipe-3',
+          handoff: null,
+          plan: null,
+        },
+        apaxLab: {
+          recipeId: 'apax-lab-tonik',
+          batchMassG: '100',
+        },
+      },
+      lotusCalibrationInputs: {
+        straight: { dropsInput: '100', weightInput: '4', style: 'straight' as const },
+      },
+    };
+
+    const migrated = migrateConcentrateWorkspaceStateOnce(stored);
+
+    expect(migrated.concentrateWorkspaceState?.diyRecipe.selectedRecipeId).toBe('saved-recipe-3');
+    expect(migrated.concentrateWorkspaceState?.apaxLab.bottleVolumeMl).toBe(60);
+    expect(migrated.lotusCalibrationInputs).toEqual(stored.lotusCalibrationInputs);
+  });
+});

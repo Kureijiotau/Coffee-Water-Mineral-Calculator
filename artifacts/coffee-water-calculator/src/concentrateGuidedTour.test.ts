@@ -49,7 +49,7 @@ describe('getConcentrateTourSteps', () => {
       ['mass-shared-calibration-fields', 'lotus-calibration'],
       ['lotus-brew-volume-section', 'lotus-volume'],
       ['lotus-per-drop-summary', 'lotus-per-drop'],
-      ['lotus-finished-stock-mass', 'lotus-stock-preparation'],
+      ['lotus-bottle-volume', 'lotus-stock-preparation'],
     ]);
     expect(steps.every(step => step.action === undefined)).toBe(true);
   });

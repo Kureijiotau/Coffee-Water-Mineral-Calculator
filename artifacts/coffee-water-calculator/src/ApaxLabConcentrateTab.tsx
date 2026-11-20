@@ -1,49 +1,153 @@
-import { useMemo, useState } from 'react';
-import { BottleWine, FlaskConical, Scale } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, BottleWine, FlaskConical, Pipette, Scale } from 'lucide-react';
+import {
+  ACCOUNT_SYNC_REMOTE_CHANGE_EVENT,
+  loadDiyConcentrateInputs,
+  saveDiyConcentrateInputs,
+  withDiyLotusCalibration,
+} from './accountSyncStorage';
 import { ConcentratePreparationSteps } from './concentratePreparation';
+import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
+import { calculateConcentrateMix, concentrateStockIonMgPerDrop } from './fixedConcentrateMix';
 import {
   APAX_LAB_RECIPES,
   getApaxBatchIngredients,
   getApaxConcentrateStrength,
 } from './apaxLabConcentrates';
+import {
+  getDiyDropperRateForStyle,
+  hasAnyDiyDropperCalibration,
+  lotusMeasuredDropsPerMl,
+  type LotusDropperCalibration,
+  type LotusDropperStyle,
+  type LotusStyleCalibrationInputs,
+} from './lotusConcentrate';
+import type { FixedBottleVolumeMl } from './concentrateWorkspaceState';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-300';
 const displayNumber = (value: number) => new Intl.NumberFormat('en', {
-  maximumFractionDigits: 1,
-  minimumFractionDigits: 1,
+  maximumFractionDigits: value < 10 ? 3 : 1,
+  minimumFractionDigits: value < 10 ? 3 : 1,
 }).format(value);
 
 export default function ApaxLabConcentrateTab({
   recipeId: controlledRecipeId,
-  batchMassInput: controlledBatchMassInput,
+  bottleVolumeMl: controlledBottleVolumeMl,
+  dropperStyle: controlledDropperStyle,
+  fallbackStraightDropsPerMl = 20,
   onStateChange,
 }: {
   recipeId?: string;
-  batchMassInput?: string;
-  onStateChange?: (state: { recipeId: string; batchMassG: string }) => void;
+  bottleVolumeMl?: FixedBottleVolumeMl;
+  dropperStyle?: LotusDropperStyle;
+  fallbackStraightDropsPerMl?: number;
+  onStateChange?: (state: {
+    recipeId: string;
+    batchMassG: string;
+    bottleVolumeMl: FixedBottleVolumeMl;
+    dropperStyle: LotusDropperStyle;
+  }) => void;
 }) {
   const [localRecipeId, setLocalRecipeId] = useState(APAX_LAB_RECIPES[0].id);
-  const [localBatchMassInput, setLocalBatchMassInput] = useState('100');
+  const [localBottleVolumeMl, setLocalBottleVolumeMl] = useState<FixedBottleVolumeMl>(60);
+  const [localDropperStyle, setLocalDropperStyle] = useState<LotusDropperStyle>('straight');
+  const [brewVolumeMl, setBrewVolumeMl] = useState(450);
+  const [mixDropInputs, setMixDropInputs] = useState<Record<string, string>>(
+    () => Object.fromEntries(APAX_LAB_RECIPES.map(item => [item.id, '0'])),
+  );
+  const [sharedCalibrations, setSharedCalibrations] = useState<LotusStyleCalibrationInputs>(
+    () => loadDiyConcentrateInputs().lotusCalibrationInputs ?? {},
+  );
   const recipeId = controlledRecipeId ?? localRecipeId;
-  const batchMassInput = controlledBatchMassInput ?? localBatchMassInput;
+  const bottleVolumeMl = controlledBottleVolumeMl ?? localBottleVolumeMl;
+  const dropperStyle = controlledDropperStyle ?? localDropperStyle;
+  const calibration = sharedCalibrations[dropperStyle];
+  const measuredDropsPerMl = lotusMeasuredDropsPerMl(calibration);
+  const isCalibrated = measuredDropsPerMl !== null;
+  const dropperRates = {
+    straight: getDiyDropperRateForStyle('straight', fallbackStraightDropsPerMl, sharedCalibrations),
+    round: getDiyDropperRateForStyle('round', fallbackStraightDropsPerMl, sharedCalibrations),
+  };
+  const dropsPerMl = dropperRates[dropperStyle];
+
+  useEffect(() => {
+    const sync = () => setSharedCalibrations(loadDiyConcentrateInputs().lotusCalibrationInputs ?? {});
+    window.addEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
+    return () => window.removeEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
+  }, []);
+
+  const publishState = (next: Partial<{
+    recipeId: string;
+    bottleVolumeMl: FixedBottleVolumeMl;
+    dropperStyle: LotusDropperStyle;
+  }>) => onStateChange?.({
+    recipeId,
+    batchMassG: String(bottleVolumeMl),
+    bottleVolumeMl,
+    dropperStyle,
+    ...next,
+  });
+
   const updateRecipeId = (value: string) => {
     setLocalRecipeId(value);
-    onStateChange?.({ recipeId: value, batchMassG: batchMassInput });
+    publishState({ recipeId: value });
   };
-  const updateBatchMassInput = (value: string) => {
-    setLocalBatchMassInput(value);
-    onStateChange?.({ recipeId, batchMassG: value });
+  const updateBottleVolume = (value: FixedBottleVolumeMl) => {
+    setLocalBottleVolumeMl(value);
+    publishState({ bottleVolumeMl: value });
+  };
+  const updateDropperStyle = (value: LotusDropperStyle) => {
+    setLocalDropperStyle(value);
+    publishState({ dropperStyle: value });
+  };
+  const updateCalibration = (
+    style: LotusDropperStyle,
+    field: 'dropsInput' | 'weightInput',
+    value: string,
+  ) => {
+    const existing = sharedCalibrations[style] ?? { dropsInput: '', weightInput: '', style };
+    const nextCalibration: LotusDropperCalibration = { ...existing, [field]: value, style };
+    const nextInputs = withDiyLotusCalibration(loadDiyConcentrateInputs(), style, nextCalibration);
+    setSharedCalibrations(nextInputs.lotusCalibrationInputs ?? {});
+    saveDiyConcentrateInputs(nextInputs);
   };
   const recipe = APAX_LAB_RECIPES.find(item => item.id === recipeId) ?? APAX_LAB_RECIPES[0];
-  const batchMassG = Number(batchMassInput);
-  const validBatchMass = Number.isFinite(batchMassG) && batchMassG > 0;
   const ingredients = useMemo(
-    () => validBatchMass ? getApaxBatchIngredients(recipe, batchMassG) : [],
-    [batchMassG, recipe, validBatchMass],
+    () => getApaxBatchIngredients(recipe, bottleVolumeMl),
+    [bottleVolumeMl, recipe],
   );
   const strength = useMemo(() => getApaxConcentrateStrength(recipe), [recipe]);
   const totalSaltMassG = ingredients.reduce((sum, ingredient) => sum + ingredient.massMg / 1000, 0);
-  const waterMassG = batchMassG - totalSaltMassG;
+  const waterMassG = bottleVolumeMl - totalSaltMassG;
+  const ionsMgPerDrop = useMemo(
+    () => concentrateStockIonMgPerDrop(strength.ions, dropsPerMl),
+    [dropsPerMl, strength],
+  );
+  const nonIonTdsPpm = Math.max(0, strength.tdsPpm - strength.ionTdsPpm);
+  const nonIonTdsMgPerDrop = dropsPerMl > 0 ? nonIonTdsPpm / (1000 * dropsPerMl) : 0;
+  const totalTdsMgPerDrop = ionProfileTds(ionsMgPerDrop) + nonIonTdsMgPerDrop;
+  const positiveBrewVolume = Number.isFinite(brewVolumeMl) && brewVolumeMl > 0;
+  const perDropPpmInBrewWater = positiveBrewVolume
+    ? totalTdsMgPerDrop / (brewVolumeMl / 1000)
+    : 0;
+  const hasSavedCalibration = hasAnyDiyDropperCalibration(sharedCalibrations);
+  const apaxBottleMetrics = APAX_LAB_RECIPES.map(item => {
+    const itemStrength = getApaxConcentrateStrength(item);
+    const itemIonsMgPerDrop = concentrateStockIonMgPerDrop(itemStrength.ions, dropsPerMl);
+    const itemNonIonTdsMgPerDrop = dropsPerMl > 0
+      ? Math.max(0, itemStrength.tdsPpm - itemStrength.ionTdsPpm) / (1000 * dropsPerMl)
+      : 0;
+    return { recipe: item, ionsMgPerDrop: itemIonsMgPerDrop, otherTdsMgPerDrop: itemNonIonTdsMgPerDrop };
+  });
+  const mixResult = calculateConcentrateMix({
+    waterVolumeMl: brewVolumeMl,
+    bottles: apaxBottleMetrics.map(item => ({
+      id: item.recipe.id,
+      drops: Number(mixDropInputs[item.recipe.id] ?? 0),
+      ionsMgPerDrop: item.ionsMgPerDrop,
+      otherTdsMgPerDrop: item.otherTdsMgPerDrop,
+    })),
+  });
 
   return <div className="space-y-4" data-testid="apax-concentrate-workspace">
     <p className="text-sm text-slate-300">
@@ -51,7 +155,7 @@ export default function ApaxLabConcentrateTab({
     </p>
 
     <section className="rounded-2xl border border-cyan-300/20 bg-slate-900/65 p-4 shadow-xl sm:p-5">
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-end">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_250px] sm:items-end">
         <label className="block min-w-0 rounded-xl border border-cyan-300/20 bg-slate-950/35 px-3 py-2.5 text-xs text-slate-300">
           <span className="flex items-center gap-2 font-semibold uppercase tracking-wider text-cyan-200">
             <FlaskConical className="h-4 w-4" aria-hidden="true" />
@@ -67,26 +171,125 @@ export default function ApaxLabConcentrateTab({
           </select>
         </label>
 
-        <label className="block rounded-xl border border-emerald-300/20 bg-slate-950/35 px-3 py-2.5 text-xs text-slate-300">
+        <div className="rounded-xl border border-emerald-300/20 bg-slate-950/35 px-3 py-2.5 text-xs text-slate-300">
           <span className="flex items-center gap-2 font-semibold uppercase tracking-wider text-emerald-200">
             <Scale className="h-4 w-4" aria-hidden="true" />
-            Finished batch mass
+            Finished bottle size
           </span>
-          <span className="flex items-center gap-2">
-            <input
-              aria-label="Finished concentrate batch mass in grams"
-              data-testid="apax-batch-size"
-              className={`${inputClass} min-w-0`}
-              type="number"
-              min="1"
-              step="10"
-              value={batchMassInput}
-              onChange={event => updateBatchMassInput(event.target.value)}
-            />
-            <span className="pt-1 text-sm font-semibold text-emerald-100">g</span>
-          </span>
-        </label>
+          <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/50 p-1" role="group" aria-label="Apax concentrate bottle volume">
+            {([60, 100] as const).map(volume => (
+              <button
+                key={volume}
+                type="button"
+                data-testid={`apax-bottle-volume-${volume}`}
+                aria-pressed={bottleVolumeMl === volume}
+                className={`min-h-10 rounded-md px-2 text-sm font-semibold transition-colors ${
+                  bottleVolumeMl === volume
+                    ? 'bg-emerald-400/20 text-emerald-100'
+                    : 'text-slate-400 hover:bg-slate-800'
+                }`}
+                onClick={() => updateBottleVolume(volume)}
+              >
+                {volume} mL
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[10px] text-slate-500">Bottle capacity, not brewing-water volume.</p>
+        </div>
       </div>
+    </section>
+
+    <section
+      className="rounded-xl border border-amber-300/40 bg-amber-300/[0.12] px-4 py-3 shadow-lg"
+      data-testid="apax-calibration-warning"
+      role="note"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex min-w-0 items-start gap-2 text-sm font-semibold text-amber-100">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Calibrate your dropper. Default values are assumptions based on dropper style (straight or round tip).</span>
+        </p>
+        <span className="shrink-0 rounded-full border border-amber-200/25 bg-slate-950/30 px-2.5 py-1 text-xs font-semibold text-amber-100" data-testid="apax-calibration-rate">
+          {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'calibrated' : 'assumed'}
+        </span>
+      </div>
+    </section>
+
+    <section className="rounded-xl border border-sky-300/20 bg-slate-900/45 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-sky-100">Dropper tip</span>
+        <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/45 p-1" role="group" aria-label="Apax dropper tip style">
+          {(['straight', 'round'] as const).map(style => (
+            <button
+              key={style}
+              type="button"
+              aria-pressed={dropperStyle === style}
+              className={`min-h-9 rounded-md px-3 text-xs font-semibold capitalize ${
+                dropperStyle === style ? 'bg-sky-300/20 text-sky-100' : 'text-slate-400 hover:bg-slate-800'
+              }`}
+              onClick={() => updateDropperStyle(style)}
+            >
+              {style}
+            </button>
+          ))}
+        </div>
+      </div>
+      <details
+        className="mt-2 rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2"
+        data-testid="apax-dropper-calibration"
+        open={!isCalibrated && !hasSavedCalibration}
+      >
+        <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-slate-200 marker:hidden">
+          <span className="flex items-center gap-2"><Pipette className="h-3.5 w-3.5 text-sky-200" aria-hidden="true" /> Dropper calibration</span>
+          <span className="text-[10px] text-slate-400">
+            {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL
+          </span>
+        </summary>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {(['straight', 'round'] as const).map(style => {
+            const saved = sharedCalibrations[style];
+            const rate = dropperRates[style];
+            const savedDrops = Number(saved?.dropsInput ?? 0);
+            const savedWeight = Number(saved?.weightInput ?? 0);
+            const savedRate = lotusMeasuredDropsPerMl(saved);
+            return (
+              <fieldset key={style} className="min-w-0 rounded-lg border border-slate-700/60 p-2.5">
+                <legend className="px-1 text-xs font-semibold capitalize text-slate-200">{style} tip</legend>
+                <label className="block text-[10px] font-semibold text-slate-400">
+                  {style === 'straight' ? 'Straight' : 'Round'} tip measured drops
+                  <input
+                    aria-label={`${style === 'straight' ? 'Straight' : 'Round'} tip measured drops`}
+                    className={`${inputClass} min-h-10`}
+                    inputMode="decimal"
+                    placeholder="e.g. 100"
+                    value={saved?.dropsInput ?? ''}
+                    onChange={event => updateCalibration(style, 'dropsInput', event.target.value)}
+                  />
+                </label>
+                <label className="mt-2 block text-[10px] font-semibold text-slate-400">
+                  {style === 'straight' ? 'Straight' : 'Round'} tip water weight in grams
+                  <span className="flex items-center gap-2">
+                    <input
+                      aria-label={`${style === 'straight' ? 'Straight' : 'Round'} tip water weight in grams`}
+                      className={`${inputClass} min-h-10`}
+                      inputMode="decimal"
+                      placeholder="e.g. 4"
+                      value={saved?.weightInput ?? ''}
+                      onChange={event => updateCalibration(style, 'weightInput', event.target.value)}
+                    />
+                    <span>g</span>
+                  </span>
+                </label>
+                <p className="mt-1 text-[10px] text-slate-500">
+                  {savedRate !== null && savedDrops > 0 && savedWeight > 0
+                    ? `${rate.toFixed(1)} drops/mL calibrated`
+                    : `${rate.toFixed(1)} drops/mL assumed`}
+                </p>
+              </fieldset>
+            );
+          })}
+        </div>
+      </details>
     </section>
 
     <section
@@ -99,7 +302,7 @@ export default function ApaxLabConcentrateTab({
           {recipe.name} bottle
         </h3>
         <span className="rounded-full border border-fuchsia-300/20 bg-fuchsia-300/[0.07] px-2.5 py-1 text-xs font-semibold text-fuchsia-100">
-          {validBatchMass ? `${displayNumber(batchMassG)} g batch` : 'Enter a batch mass'}
+          {bottleVolumeMl} mL bottle
         </span>
       </div>
 
@@ -123,7 +326,6 @@ export default function ApaxLabConcentrateTab({
         ))}
       </div>
 
-      {!validBatchMass && <p role="alert" className="mt-3 text-sm text-amber-200">Enter a positive batch mass to calculate bottle amounts.</p>}
     </section>
 
     <section
@@ -136,34 +338,116 @@ export default function ApaxLabConcentrateTab({
           This is the concentrate itself, not drinking water.
         </p>
       </div>
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div data-testid="apax-strength-gh" className="rounded-xl border border-orange-300/20 bg-slate-950/30 p-3">
-          <span className="block text-xs text-orange-200">GH</span>
+          <span className="block text-xs text-orange-200">GH · concentrate</span>
           <strong className="mt-1 block text-lg tabular-nums text-orange-100">{Math.round(strength.ghPpmAsCaco3).toLocaleString()}</strong>
           <span className="text-[10px] text-slate-400">ppm as CaCO₃</span>
         </div>
         <div data-testid="apax-strength-kh" className="rounded-xl border border-teal-300/20 bg-slate-950/30 p-3">
-          <span className="block text-xs text-teal-200">KH</span>
+          <span className="block text-xs text-teal-200">KH · concentrate</span>
           <strong className="mt-1 block text-lg tabular-nums text-teal-100">{Math.round(strength.khPpmAsCaco3).toLocaleString()}</strong>
           <span className="text-[10px] text-slate-400">ppm as CaCO₃</span>
         </div>
         <div data-testid="apax-strength-tds" className="rounded-xl border border-cyan-300/20 bg-slate-950/30 p-3">
-          <span className="block text-xs text-cyan-200">TDS</span>
+          <span className="block text-xs text-cyan-200">TDS · concentrate</span>
           <strong className="mt-1 block text-lg tabular-nums text-cyan-100">{Math.round(strength.tdsPpm).toLocaleString()}</strong>
           <span className="text-[10px] text-slate-400">ppm in concentrate</span>
         </div>
       </div>
     </section>
 
-    {validBatchMass && waterMassG > 0 && (
+    <section className="rounded-2xl border border-cyan-300/20 bg-slate-900/55 p-4 shadow-lg sm:p-5" data-testid="apax-per-drop-results">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-cyan-100">Per-drop strength</h3>
+        <strong className="text-sm tabular-nums text-cyan-100">
+          {displayNumber(perDropPpmInBrewWater)} ppm TDS contribution · {brewVolumeMl} mL water
+        </strong>
+      </div>
+      <details className="mt-3 rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2" data-testid="apax-per-drop-ion-breakdown">
+        <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Ion contents per drop</summary>
+        <div className="mt-2">
+          <ConcentrateIonRows values={ionsMgPerDrop} unit="mg/drop" testId="apax-per-drop-ion-rows" />
+          {nonIonTdsMgPerDrop > 0 && (
+            <div className="mt-1.5 rounded-lg border border-slate-500/40 bg-slate-500/10 px-2.5 py-2 text-xs text-slate-200">
+              Silica · {displayNumber(nonIonTdsMgPerDrop)} mg/drop
+            </div>
+          )}
+        </div>
+      </details>
+    </section>
+
+    {waterMassG > 0 && isCalibrated && (
       <section className="rounded-2xl border border-slate-700/70 bg-slate-900/55 p-4 shadow-lg sm:p-5">
-        <h3 className="mb-3 text-sm font-semibold text-slate-100">Prepare the bottle by weight</h3>
+        <h3 className="mb-2 text-sm font-semibold text-slate-100">Prepare the bottle</h3>
+        <p className="mb-3 text-xs text-slate-400">
+          Bottle size is finished concentrate volume. This water-based estimate uses 1 mL ≈ 1 g.
+        </p>
         <ConcentratePreparationSteps
-          totalStockMassG={batchMassG}
+          totalStockMassG={bottleVolumeMl}
           waterMassG={waterMassG}
           saltLabel="the listed salt ingredients"
         />
       </section>
     )}
+
+    <section className="space-y-3 rounded-2xl border border-violet-300/20 bg-violet-400/[0.06] p-4 shadow-lg sm:p-5" data-testid="apax-concentrate-mixer">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-violet-100">Mix this concentrate</h3>
+          <p className="mt-0.5 text-xs text-slate-400">Add drops from Apax bottles only; leave unused bottles at zero.</p>
+        </div>
+        <label className="w-full text-xs text-slate-300 sm:w-44">
+          Brewing water (mL)
+          <input
+            aria-label="Apax mixer brewing water in mL"
+            data-testid="apax-mix-water-volume"
+            className={inputClass}
+            type="number"
+            min="1"
+            step="25"
+            value={brewVolumeMl}
+            onChange={event => setBrewVolumeMl(Number(event.target.value))}
+          />
+        </label>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {APAX_LAB_RECIPES.map(item => (
+          <label
+            key={item.id}
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)_110px] items-center gap-3 rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2 text-sm text-slate-200"
+          >
+            <span className="truncate">{item.name}</span>
+            <input
+              aria-label={`Drops of ${item.name}`}
+              data-testid={`apax-mix-drop-count-${item.id}`}
+              className={inputClass}
+              type="number"
+              min="0"
+              step="1"
+              value={mixDropInputs[item.id] ?? '0'}
+              onChange={event => setMixDropInputs(previous => ({ ...previous, [item.id]: event.target.value }))}
+            />
+          </label>
+        ))}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-3" data-testid="apax-mixed-strength">
+        <div className="rounded-lg border border-orange-300/20 bg-slate-950/30 p-2.5 text-xs text-orange-100">
+          GH · finished mix <strong className="block text-sm">{displayNumber(mixResult.ghPpmAsCaco3)} ppm as CaCO₃</strong>
+        </div>
+        <div className="rounded-lg border border-teal-300/20 bg-slate-950/30 p-2.5 text-xs text-teal-100">
+          KH · finished mix <strong className="block text-sm">{displayNumber(mixResult.khPpmAsCaco3)} ppm as CaCO₃</strong>
+        </div>
+        <div className="rounded-lg border border-cyan-300/20 bg-slate-950/30 p-2.5 text-xs text-cyan-100">
+          TDS · finished mix <strong className="block text-sm">{displayNumber(mixResult.tdsPpm)} ppm</strong>
+        </div>
+      </div>
+      <details className="rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2">
+        <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Finished-mix ion breakdown</summary>
+        <div className="mt-2">
+          <ConcentrateIonRows values={mixResult.ions} unit="ppm" testId="apax-mixed-ion-breakdown" />
+        </div>
+      </details>
+    </section>
   </div>;
 }

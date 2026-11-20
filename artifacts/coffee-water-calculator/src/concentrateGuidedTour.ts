@@ -120,9 +120,9 @@ const LOTUS_STEPS: ConcentrateTourStep[] = [
     illustrationKey: 'lotus-per-drop',
   },
   {
-    targetTestId: 'lotus-finished-stock-mass',
-    title: 'Prepare your stock',
-    description: 'After calibrating the tip, enter the finished stock mass. The panel calculates salt and water weights and shows preparation steps.',
+    targetTestId: 'lotus-bottle-volume',
+    title: 'Choose a bottle size',
+    description: 'Choose a 60 or 100 mL bottle. Watermancer keeps the stock strength fixed and calculates the salt and water to weigh.',
     illustrationKey: 'lotus-stock-preparation',
   },
 ];

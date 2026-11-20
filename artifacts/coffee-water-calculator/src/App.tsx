@@ -107,6 +107,7 @@ import {
   type ConcentrateGoal,
   type ConcentrateRecipeHandoff,
   type ConcentrateWorkspaceStateV1,
+  type FixedBottleVolumeMl,
 } from './concentrateWorkspaceState';
 import { WatermancerCompactReadings } from './WatermancerCompactReadings';
 import { WatermancerIonRelationshipDisplay } from './WatermancerIonRelationshipDisplay';
@@ -3046,6 +3047,9 @@ function App() {
   }, [updateConcentrateWorkspaceState]);
   const updateApaxConcentrate = useCallback((apaxLab: ConcentrateWorkspaceStateV1['apaxLab']) => {
     updateConcentrateWorkspaceState(previous => ({ ...previous, apaxLab }));
+  }, [updateConcentrateWorkspaceState]);
+  const updateLotusBottleVolume = useCallback((lotusBottleVolumeMl: FixedBottleVolumeMl) => {
+    updateConcentrateWorkspaceState(previous => ({ ...previous, lotusBottleVolumeMl }));
   }, [updateConcentrateWorkspaceState]);
   const clearDiyRecipeSelection = useCallback(() => {
     updateConcentrateWorkspaceState(previous => ({
@@ -6743,7 +6747,9 @@ function App() {
           {concentrateWorkspaceState.selectedGoal === 'apax' ? (
             <ApaxLabConcentrateTab
               recipeId={concentrateWorkspaceState.apaxLab.recipeId}
-              batchMassInput={concentrateWorkspaceState.apaxLab.batchMassG}
+              bottleVolumeMl={concentrateWorkspaceState.apaxLab.bottleVolumeMl}
+              dropperStyle={concentrateWorkspaceState.apaxLab.dropperStyle}
+              fallbackStraightDropsPerMl={brewerDropsPerMl}
               onStateChange={updateApaxConcentrate}
             />
           ) : (
@@ -6768,6 +6774,8 @@ function App() {
                 : concentrateWorkspaceState.diyMode === 'recipe'
                   ? concentrateWorkspaceState.diyRecipe.plan
                   : concentrateWorkspaceState.diyStockBuilder}
+              lotusBottleVolumeMl={concentrateWorkspaceState.lotusBottleVolumeMl}
+              onLotusBottleVolumeChange={updateLotusBottleVolume}
               onWorkflowPlanChange={concentrateWorkspaceState.selectedGoal === 'lotus'
                 ? saveLotusDropsPlan
                 : concentrateWorkspaceState.diyMode === 'recipe'

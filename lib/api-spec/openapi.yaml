@@ -249,6 +249,12 @@ components:
         batchMassG:
           type: string
           maxLength: 100
+        bottleVolumeMl:
+          type: integer
+          enum: [60, 100]
+        dropperStyle:
+          type: string
+          enum: [straight, round]
       required: [recipeId, batchMassG]
       additionalProperties: false
     ConcentrateWorkspaceState:
@@ -270,6 +276,9 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MassStockPlan"
             - type: "null"
+        lotusBottleVolumeMl:
+          type: integer
+          enum: [60, 100]
         apaxLab:
           $ref: "#/components/schemas/ConcentrateApaxWorkspaceState"
       required: [selectedGoal, diyMode, diyRecipe, diyStockBuilder, lotusDrops, apaxLab]

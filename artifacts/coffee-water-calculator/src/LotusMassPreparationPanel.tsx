@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Droplet, RotateCcw, Scale } from 'lucide-react';
-import { HelpTip } from './HelpTip';
+import { AlertTriangle, Droplet, RotateCcw, Scale } from 'lucide-react';
 import { ConcentratePreparationSteps } from './concentratePreparation';
+import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
+import { calculateConcentrateMix, concentrateStockIonMgPerDrop } from './fixedConcentrateMix';
 import {
   ACCOUNT_SYNC_REMOTE_CHANGE_EVENT,
   loadDiyConcentrateInputs,
@@ -23,7 +24,8 @@ import {
   type LotusStockDropMeasurement,
 } from './lotusConcentrate';
 import { LOTUS_RECIPES } from './lotusRecipes';
-import { SALTS } from './waterData';
+import { computeGH, computeIonTotals, computeKH, computeSaltTargetPpm, SALTS } from './waterData';
+import type { FixedBottleVolumeMl } from './concentrateWorkspaceState';
 
 const US_GALLON_IN_ML = 3785.411784;
 const DROP_MASS_SOURCE_LABELS = {
@@ -37,19 +39,22 @@ export function LotusMassPreparationPanel({
   style,
   fallbackStraightDropsPerMl = LOTUS_NOMINAL_STRAIGHT_DROPS_PER_ML,
   calibration,
-  massInput,
-  onMassInputChange,
+  bottleVolumeMl,
+  onBottleVolumeChange,
 }: {
   dropper: typeof LOTUS_DROPPER_DEFINITIONS[number];
   style: LotusDropperStyle;
   fallbackStraightDropsPerMl?: number;
   calibration?: LotusDropperCalibration;
-  massInput: string;
-  onMassInputChange: (value: string) => void;
+  bottleVolumeMl: FixedBottleVolumeMl;
+  onBottleVolumeChange: (value: FixedBottleVolumeMl) => void;
 }) {
   const [brewVolumeMl, setBrewVolumeMl] = useState(LOTUS_BREW_VOLUME_ML);
   const [volumeUnit, setVolumeUnit] = useState<'mL' | 'L' | 'Gal'>('mL');
   const [selectedRecipeId, setSelectedRecipeId] = useState('');
+  const [mixDropInputs, setMixDropInputs] = useState<Record<string, string>>(
+    () => Object.fromEntries(LOTUS_DROPPER_DEFINITIONS.map(item => [item.id, '0'])),
+  );
   const [stockDropMeasurements, setStockDropMeasurements] = useState(
     () => loadDiyConcentrateInputs().lotusStockDropMeasurements ?? {},
   );
@@ -97,9 +102,8 @@ export function LotusMassPreparationPanel({
   const referenceScale = LOTUS_BREW_VOLUME_ML / brewVolumeMl;
   const sourceIonPpm = referencePlan.lotusReferenceIonPpmPerDrop * referenceScale;
   const calibratedIonPpm = calibratedPlan.ionPpmPerDrop * referenceScale;
-  const parsedMass = massInput.trim() === '' ? null : Number(massInput);
-  const stockPlan = isCalibrated && parsedMass !== null
-    ? lotusMassStockPlan(dropper, parsedMass)
+  const stockPlan = isCalibrated
+    ? lotusMassStockPlan(dropper, bottleVolumeMl)
     : null;
   const salt = SALTS.find(item => item.id === dropper.saltId) ?? SALTS[0];
   const hydrationForm = salt.hydrationForms[salt.defaultFormIdx ?? 0] ?? salt.hydrationForms[0];
@@ -109,94 +113,109 @@ export function LotusMassPreparationPanel({
     potassium: 'potassium',
     sodium: 'sodium',
   } as Record<string, string>)[dropper.ionId] ?? dropper.ionId;
+  const bottleMetrics = LOTUS_DROPPER_DEFINITIONS.map(item => {
+    const plan = lotusCalibratedStockPlan(item, style, bottleVolumeMl, fallbackStraightDropsPerMl, calibration);
+    const itemSalt = SALTS.find(candidate => candidate.id === item.saltId) ?? SALTS[0];
+    const targetPpm = computeSaltTargetPpm(
+      plan.saltMgPerMl * 1000,
+      1,
+      plan.hydrationMolarMass,
+      itemSalt.anhydrousMass,
+    );
+    const stockIons = computeIonTotals({ [item.saltId]: targetPpm }, {}, 1);
+    const ionsMgPerDrop = concentrateStockIonMgPerDrop(stockIons, plan.dropsPerMl);
+    return { dropper: item, plan, stockIons, ionsMgPerDrop };
+  });
+  const selectedBottleMetrics = bottleMetrics.find(item => item.dropper.id === dropper.id) ?? bottleMetrics[0];
+  const concentrateGh = computeGH(selectedBottleMetrics.stockIons);
+  const concentrateKh = computeKH(selectedBottleMetrics.stockIons);
+  const concentrateTds = ionProfileTds(selectedBottleMetrics.stockIons);
+  const perDropIonPpm = brewVolumeMl > 0
+    ? ionProfileTds(selectedBottleMetrics.ionsMgPerDrop) * 1000 / brewVolumeMl
+    : 0;
+  const mixResult = calculateConcentrateMix({
+    waterVolumeMl: brewVolumeMl,
+    bottles: bottleMetrics.map(item => ({
+      id: item.dropper.id,
+      drops: Number(mixDropInputs[item.dropper.id] ?? 0),
+      ionsMgPerDrop: item.ionsMgPerDrop,
+    })),
+  });
 
   return (
     <>
       <section
-        className="space-y-3 rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-cyan-400/[0.06] via-slate-800/75 to-slate-800/70 p-4 shadow-xl sm:p-5"
-        data-testid="lotus-brew-volume-section"
+        className="rounded-xl border border-amber-300/40 bg-amber-300/[0.12] px-4 py-3 shadow-lg"
+        data-testid="lotus-calibration-warning"
+        role="note"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Droplet className="h-4 w-4 text-cyan-300" aria-hidden="true" /> Brew-water volume
-            </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex min-w-0 items-start gap-2 text-sm font-semibold text-amber-100">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Calibrate your dropper. Default values are assumptions based on dropper style (straight or round tip).</span>
+          </p>
+          <span className="shrink-0 rounded-full border border-amber-200/25 bg-slate-950/30 px-2.5 py-1 text-xs font-semibold text-amber-100">
+            {style === 'straight' ? 'Straight' : 'Round'} tip · {calibratedPlan.dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'calibrated' : 'assumed'}
+          </span>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-emerald-300/20 bg-emerald-400/[0.06] p-4 shadow-xl sm:p-5" data-testid="lotus-concentrate-strength">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-emerald-100">Concentrate strength</h3>
+          <p className="text-xs text-slate-400">This is the bottle itself, not drinking water.</p>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="rounded-lg border border-orange-300/20 bg-slate-950/30 p-2.5 text-orange-100">
+            <span className="block text-xs">GH · concentrate</span>
+            <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateGh).toLocaleString()} ppm as CaCO₃</strong>
           </div>
-          <strong className="text-sm tabular-nums text-cyan-100" data-testid="lotus-brew-volume-value">
-            {volumeText}
+          <div className="rounded-lg border border-teal-300/20 bg-slate-950/30 p-2.5 text-teal-100">
+            <span className="block text-xs">KH · concentrate</span>
+            <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateKh).toLocaleString()} ppm as CaCO₃</strong>
+          </div>
+          <div className="rounded-lg border border-cyan-300/20 bg-slate-950/30 p-2.5 text-cyan-100">
+            <span className="block text-xs">TDS · concentrate</span>
+            <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateTds).toLocaleString()} ppm</strong>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-cyan-400/[0.06] via-slate-800/75 to-slate-800/70 p-4 shadow-xl sm:p-5" data-testid="lotus-per-drop-summary">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-white">Per-drop strength</h3>
+          <strong className="text-sm tabular-nums text-cyan-100" data-testid="lotus-calibrated-ppm-per-drop">
+            +{perDropIonPpm.toFixed(3)} ppm ions / drop · {volumeText} brewing water
           </strong>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1 rounded-lg border border-slate-700/70 bg-slate-950/35 p-1" role="group" aria-label="Lotus brew volume units">
-            {(['mL', 'L', 'Gal'] as const).map(unit => (
-              <button
-                key={unit}
-                type="button"
-                aria-pressed={volumeUnit === unit}
-                onClick={() => setVolumeUnit(unit)}
-                className={`min-h-10 rounded-md px-3 py-2 text-[10px] font-semibold transition ${
-                  volumeUnit === unit
-                    ? 'bg-cyan-300/20 text-cyan-100 ring-1 ring-cyan-200/30'
-                    : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100'
-                }`}
-              >
-                {unit}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            aria-label="Reset brew volume"
-            onClick={() => {
-              setBrewVolumeMl(LOTUS_BREW_VOLUME_ML);
-              setVolumeUnit('mL');
-            }}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-600/70 bg-slate-900/60 px-3 py-2 text-[10px] font-semibold text-slate-300 transition hover:border-cyan-200/40 hover:text-cyan-100"
-          >
-            <RotateCcw className="h-3 w-3" aria-hidden="true" /> Reset
-          </button>
-        </div>
-        <input
-          type="range"
-          aria-label="Final brewing water volume"
-          aria-valuetext={volumeText}
-          data-testid="lotus-brew-volume-slider"
-          min={50 / displayedVolumeScale}
-          max={2000 / displayedVolumeScale}
-          step={10 / displayedVolumeScale}
-          value={displayedVolume}
-          onChange={event => setBrewVolumeMl(Number(event.target.value) * displayedVolumeScale)}
-          className="h-10 w-full cursor-pointer accent-cyan-300"
-        />
-        <div className="flex justify-between text-[9px] tabular-nums text-slate-500">
-          <span>50 mL</span>
-          <span className="text-cyan-100/65">Changes ppm per drop</span>
-          <span>2 L</span>
-        </div>
-        <div data-testid="lotus-per-drop-summary">
-          <div className="grid gap-2 sm:grid-cols-2" data-testid={`lotus-per-drop-summary-${dropper.id}`}>
-            <div className="rounded-lg border border-slate-700/70 bg-slate-950/35 p-2.5" data-testid="lotus-fixed-reference">
-              <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
-                {dropper.isBonus ? 'Optional Epsom reference · not Lotus' : 'Lotus source reference'}
-              </div>
-              <div className="mt-1 text-sm font-semibold tabular-nums text-slate-100">
-                +{sourceIonPpm.toFixed(3)} ppm {ionLabel} / drop
-              </div>
-              <div className="mt-0.5 text-[9px] text-slate-500">Published source model · {volumeText} final water</div>
+        <div className="grid gap-2 sm:grid-cols-2" data-testid={`lotus-per-drop-summary-${dropper.id}`}>
+          <div className="rounded-lg border border-slate-700/70 bg-slate-950/35 p-2.5" data-testid="lotus-fixed-reference">
+            <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
+              {dropper.isBonus ? 'Optional Epsom reference · not Lotus' : 'Lotus source reference'}
             </div>
-            <div className="rounded-lg border border-cyan-300/25 bg-cyan-400/[0.06] p-2.5" data-testid="lotus-calibrated-ppm-per-drop">
-              <div className="text-[9px] font-semibold uppercase tracking-wider text-cyan-200/75">
-                Your {style} dropper · {isCalibrated ? 'calibrated' : 'estimate'}
-              </div>
-              <div className="mt-1 text-sm font-semibold tabular-nums text-cyan-100">
-                +{calibratedIonPpm.toFixed(3)} ppm {ionLabel} / drop
-              </div>
-              <div className="mt-0.5 text-[9px] text-slate-500">
-                {calibratedPlan.dropsPerMl.toFixed(1)} drops/mL · {volumeText} final water
-              </div>
+            <div className="mt-1 text-sm font-semibold tabular-nums text-slate-100">
+              +{sourceIonPpm.toFixed(3)} ppm {ionLabel} / drop
+            </div>
+            <div className="mt-0.5 text-[9px] text-slate-500">Published source model · {volumeText} final water</div>
+          </div>
+          <div className="rounded-lg border border-cyan-300/25 bg-cyan-400/[0.06] p-2.5" data-testid="lotus-calibrated-ppm-per-drop">
+            <div className="text-[9px] font-semibold uppercase tracking-wider text-cyan-200/75">
+              Your {style} dropper · {isCalibrated ? 'calibrated' : 'estimate'}
+            </div>
+            <div className="mt-1 text-sm font-semibold tabular-nums text-cyan-100">
+              +{calibratedIonPpm.toFixed(3)} ppm {ionLabel} / drop
+            </div>
+            <div className="mt-0.5 text-[9px] text-slate-500">
+              {calibratedPlan.dropsPerMl.toFixed(1)} drops/mL · {volumeText} final water
             </div>
           </div>
         </div>
+        <details className="rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2" data-testid="lotus-per-drop-ion-breakdown">
+          <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Ion contents per drop</summary>
+          <div className="mt-2">
+            <ConcentrateIonRows values={selectedBottleMetrics.ionsMgPerDrop} unit="mg/drop" testId="lotus-per-drop-ion-rows" />
+          </div>
+        </details>
         {dropper.isBonus && (
           <p className="text-[9px] leading-relaxed text-amber-100/70">
             The Epsom reference matches Lotus’s magnesium contribution only; Epsom is not a Lotus product.
@@ -207,32 +226,35 @@ export function LotusMassPreparationPanel({
         className="space-y-3 rounded-2xl border border-emerald-300/20 bg-gradient-to-br from-emerald-400/[0.07] via-slate-800/75 to-slate-800/70 p-4 shadow-xl sm:p-5"
         data-testid="lotus-stock-preparation-section"
       >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <p className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.16em] text-emerald-200/75">
-              <Scale className="h-3.5 w-3.5" aria-hidden="true" /> Weight-based preparation
-              <HelpTip testId="lotus-weight-help" label="Why weight-based preparation" text="Weighing is more accurate than measuring volume, so this asks for the finished concentrate mass instead of a volume. For water, 1 mL is about 1 g, so grams and mL are interchangeable for the water." />
-            </p>
-            <h3 className="mt-1 text-base font-semibold text-white">Make this concentrate </h3>
-          </div>
+        <div>
+          <p className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.16em] text-emerald-200/75">
+            <Scale className="h-3.5 w-3.5" aria-hidden="true" /> Fixed-strength stock
+          </p>
+          <h3 className="mt-1 text-base font-semibold text-white">Make this bottle</h3>
         </div>
         <div className={`grid gap-2 ${stockPlan?.valid ? 'sm:grid-cols-3' : 'sm:grid-cols-1'}`}>
-          <label className="block rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2.5">
-            <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-500">Finished concentrate mass</span>
-            <span className="mt-1 flex items-center gap-2">
-              <input
-                inputMode="decimal"
-                value={massInput}
-                onChange={event => onMassInputChange(event.target.value)}
-                disabled={!isCalibrated}
-                placeholder="e.g. 100"
-                aria-label="Finished stock mass in grams"
-                data-testid="lotus-finished-stock-mass"
-                className="min-h-11 w-full bg-transparent text-sm font-semibold tabular-nums text-slate-100 outline-none disabled:cursor-not-allowed disabled:opacity-50"
-              />
-              <span className="text-xs text-slate-400">g</span>
-            </span>
-          </label>
+          <div className="rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2.5" data-testid="lotus-bottle-volume">
+            <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-500">Bottle size</span>
+            <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/50 p-1" role="group" aria-label="Lotus concentrate bottle volume">
+              {([60, 100] as const).map(volume => (
+                <button
+                  key={volume}
+                  type="button"
+                  data-testid={`lotus-bottle-volume-${volume}`}
+                  aria-pressed={bottleVolumeMl === volume}
+                  onClick={() => onBottleVolumeChange(volume)}
+                  className={`min-h-10 rounded-md px-2 text-xs font-semibold ${
+                    bottleVolumeMl === volume
+                      ? 'bg-emerald-400/20 text-emerald-100'
+                      : 'text-slate-400 hover:bg-slate-800'
+                  }`}
+                >
+                  {volume} mL
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-[9px] text-slate-500">Bottle capacity, not brewing water.</p>
+          </div>
           {stockPlan?.valid && (
             <div className="contents" data-testid="lotus-finished-stock-amounts">
               <div className="rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2.5">
@@ -252,11 +274,14 @@ export function LotusMassPreparationPanel({
             </div>
           )}
         </div>
-        {parsedMass !== null && !stockPlan?.valid && (
-          <p role="alert" className="text-[10px] text-amber-200">Enter a positive, finite finished stock mass.</p>
+        {!isCalibrated && (
+          <p className="text-[10px] text-amber-100/80">Calibrate this tip to show the preparation amounts.</p>
         )}
         {stockPlan?.valid && (
           <>
+            <p className="text-[10px] text-slate-400">
+              A {bottleVolumeMl} mL finished bottle is estimated as about {bottleVolumeMl} g of stock; water is weighed after the salt.
+            </p>
             <div className="rounded-lg border border-emerald-300/20 bg-slate-950/25 p-3" data-testid="lotus-selected-stock-preparation">
               <h4 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">Preparation steps</h4>
               <ConcentratePreparationSteps
@@ -267,13 +292,11 @@ export function LotusMassPreparationPanel({
             </div>
           </>
         )}
-        <div
-          className="rounded-xl border border-cyan-300/20 bg-cyan-400/[0.04] p-3"
-          data-testid="lotus-stock-drop-measurement"
-        >
-          <div className="text-[9px] font-semibold uppercase tracking-wider text-cyan-100/80">
-            Measure this finished stock
-          </div>
+        <details className="rounded-xl border border-cyan-300/20 bg-cyan-400/[0.04] p-3" data-testid="lotus-stock-drop-measurement">
+          <summary className="min-h-9 cursor-pointer text-[10px] font-semibold text-cyan-100/80">
+            Advanced · measure this finished stock
+          </summary>
+          <div className="mt-2">
           <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
             Weigh drops from this {dropper.label} stock, not plain water. Saved separately for each stock.
           </p>
@@ -319,7 +342,8 @@ export function LotusMassPreparationPanel({
               Recipe doses use the active fallback basis until measured.
             </p>
           )}
-        </div>
+          </div>
+        </details>
       </section>
       <details
         className="rounded-2xl border border-fuchsia-300/20 bg-gradient-to-br from-fuchsia-400/[0.06] via-slate-800/75 to-violet-400/[0.045] p-4 shadow-xl sm:p-5"
@@ -398,10 +422,128 @@ export function LotusMassPreparationPanel({
                   Lotus instructions
                 </a>
               </p>
+              <button
+                type="button"
+                className="min-h-10 rounded-lg border border-fuchsia-300/25 bg-fuchsia-300/[0.08] px-3 py-2 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-300/[0.14]"
+                onClick={() => setMixDropInputs(previous => ({
+                  ...previous,
+                  ...Object.fromEntries(
+                    Object.entries(recipeDosePlan.counts).map(([id, count]) => [id, String(count)]),
+                  ),
+                }))}
+              >
+                Use these drops in the mixer
+              </button>
             </div>
           )}
         </div>
       </details>
+
+      <section
+        className="space-y-3 rounded-2xl border border-violet-300/20 bg-gradient-to-br from-violet-400/[0.07] via-slate-800/75 to-cyan-400/[0.04] p-4 shadow-xl sm:p-5"
+        data-testid="lotus-concentrate-mixer"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Droplet className="h-4 w-4 text-violet-200" aria-hidden="true" /> Mix brewing water
+            </h3>
+            <p className="mt-1 text-[10px] text-slate-400">Enter drops from Lotus bottles only. Each bottle is calculated from its own stock.</p>
+          </div>
+          <strong className="text-sm tabular-nums text-violet-100" data-testid="lotus-brew-volume-value">{volumeText}</strong>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1 rounded-lg border border-slate-700/70 bg-slate-950/35 p-1" role="group" aria-label="Lotus brew volume units">
+            {(['mL', 'L', 'Gal'] as const).map(unit => (
+              <button
+                key={unit}
+                type="button"
+                aria-pressed={volumeUnit === unit}
+                onClick={() => setVolumeUnit(unit)}
+                className={`min-h-10 rounded-md px-3 py-2 text-[10px] font-semibold transition ${
+                  volumeUnit === unit
+                    ? 'bg-cyan-300/20 text-cyan-100 ring-1 ring-cyan-200/30'
+                    : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100'
+                }`}
+              >
+                {unit}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            aria-label="Reset brew volume"
+            onClick={() => {
+              setBrewVolumeMl(LOTUS_BREW_VOLUME_ML);
+              setVolumeUnit('mL');
+            }}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-600/70 bg-slate-900/60 px-3 py-2 text-[10px] font-semibold text-slate-300 transition hover:border-cyan-200/40 hover:text-cyan-100"
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" /> Reset
+          </button>
+        </div>
+        <input
+          type="range"
+          aria-label="Final brewing water volume"
+          aria-valuetext={volumeText}
+          data-testid="lotus-brew-volume-slider"
+          min={50 / displayedVolumeScale}
+          max={2000 / displayedVolumeScale}
+          step={10 / displayedVolumeScale}
+          value={displayedVolume}
+          onChange={event => setBrewVolumeMl(Number(event.target.value) * displayedVolumeScale)}
+          className="h-10 w-full cursor-pointer accent-cyan-300"
+        />
+        <div className="flex justify-between text-[9px] tabular-nums text-slate-500">
+          <span>50 mL</span>
+          <span className="text-cyan-100/65">Final brewing water</span>
+          <span>2 L</span>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {bottleMetrics.map(({ dropper: stock }) => (
+            <label
+              key={stock.id}
+              className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2.5"
+              data-testid={`lotus-mixer-bottle-${stock.id}`}
+            >
+              <span className="min-w-0">
+                <span className="block truncate text-xs font-medium text-slate-200">{stock.label}</span>
+                {stock.isBonus && <span className="block text-[9px] text-amber-200/70">Optional · not Lotus</span>}
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <input
+                  aria-label={`Drops of ${stock.label}`}
+                  data-testid={`lotus-mixer-drops-${stock.id}`}
+                  className="min-h-10 w-16 rounded-lg border border-slate-700/70 bg-slate-900/70 px-2 text-right text-sm font-semibold tabular-nums text-white outline-none focus:border-violet-300"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={mixDropInputs[stock.id] ?? '0'}
+                  onChange={event => setMixDropInputs(previous => ({ ...previous, [stock.id]: event.target.value }))}
+                />
+                <span className="text-[10px] text-slate-500">drops</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className="grid gap-2 sm:grid-cols-3" data-testid="lotus-mixed-strength">
+          <div className="rounded-lg border border-orange-300/20 bg-slate-950/30 p-2.5 text-xs text-orange-100">
+            GH · finished mix <strong className="block text-sm">{Math.round(mixResult.ghPpmAsCaco3).toLocaleString()} ppm as CaCO₃</strong>
+          </div>
+          <div className="rounded-lg border border-teal-300/20 bg-slate-950/30 p-2.5 text-xs text-teal-100">
+            KH · finished mix <strong className="block text-sm">{Math.round(mixResult.khPpmAsCaco3).toLocaleString()} ppm as CaCO₃</strong>
+          </div>
+          <div className="rounded-lg border border-cyan-300/20 bg-slate-950/30 p-2.5 text-xs text-cyan-100">
+            TDS · finished mix <strong className="block text-sm">{Math.round(mixResult.tdsPpm).toLocaleString()} ppm</strong>
+          </div>
+        </div>
+        <details className="rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2">
+          <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Finished-mix ion breakdown</summary>
+          <div className="mt-2">
+            <ConcentrateIonRows values={mixResult.ions} unit="ppm" testId="lotus-mixed-ion-breakdown" />
+          </div>
+        </details>
+      </section>
     </>
   );
 }

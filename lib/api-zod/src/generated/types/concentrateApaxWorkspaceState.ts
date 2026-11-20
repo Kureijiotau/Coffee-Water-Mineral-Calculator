@@ -5,10 +5,14 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ConcentrateApaxWorkspaceStateBottleVolumeMl } from './concentrateApaxWorkspaceStateBottleVolumeMl';
+import type { ConcentrateApaxWorkspaceStateDropperStyle } from './concentrateApaxWorkspaceStateDropperStyle';
 
 export interface ConcentrateApaxWorkspaceState {
   /** @maxLength 200 */
   recipeId: string;
   /** @maxLength 100 */
   batchMassG: string;
+  bottleVolumeMl?: ConcentrateApaxWorkspaceStateBottleVolumeMl;
+  dropperStyle?: ConcentrateApaxWorkspaceStateDropperStyle;
 }

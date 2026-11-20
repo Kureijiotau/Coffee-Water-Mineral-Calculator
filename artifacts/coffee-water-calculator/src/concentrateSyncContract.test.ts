@@ -14,7 +14,13 @@ it('retains versioned mass stocks and water-calibration provenance through the a
     diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
     diyStockBuilder: null,
     lotusDrops: massStockPlan,
-    apaxLab: { recipeId: 'apax-lab-tonik', batchMassG: '250' },
+    lotusBottleVolumeMl: 100,
+    apaxLab: {
+      recipeId: 'apax-lab-tonik',
+      batchMassG: '100',
+      bottleVolumeMl: 100,
+      dropperStyle: 'round',
+    },
   };
   const result = SaveAccountSyncDataBody.parse({ expectedRevision: 0, alchemistProfiles: [], watermancerProfiles: [],
     diyConcentrateInputs: {

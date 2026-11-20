@@ -149,16 +149,17 @@ test('restores Lotus and Apax state independently when changing goal cards', asy
 
   await page.getByTestId('concentrate-goal-apax').click();
   const apaxRecipePicker = page.getByRole('combobox', { name: 'Apax-style concentrate recipe' });
-  const apaxBatch = page.getByRole('spinbutton', { name: 'Finished concentrate batch mass in grams' });
+  const apaxBottle60 = page.getByTestId('apax-bottle-volume-60');
+  const apaxBottle100 = page.getByTestId('apax-bottle-volume-100');
   await apaxRecipePicker.selectOption('apax-lab-jamm');
-  await apaxBatch.fill('180');
+  await apaxBottle100.click();
 
   await page.getByTestId('concentrate-goal-diy').click();
   await page.getByTestId('concentrate-goal-lotus').click();
   await expect(dropperPicker).toHaveValue('calcium');
   await page.getByTestId('concentrate-goal-apax').click();
   await expect(apaxRecipePicker).toHaveValue('apax-lab-jamm');
-  await expect(apaxBatch).toHaveValue('180');
+  await expect(apaxBottle100).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('stacks the three goal cards without horizontal overflow on a phone', async ({ page }) => {

@@ -18,6 +18,7 @@ import {
 } from './concentrateGuidedTour';
 import { LotusMassPreparationPanel } from './LotusMassPreparationPanel';
 import { lotusMassStockPlan, LOTUS_DROPPER_DEFINITIONS, getDiyDropperRateForStyle, hasAnyDiyDropperCalibration, lotusMeasuredDropsPerMl, type LotusDropperCalibration, type LotusDropperId, type LotusDropperStyle, type LotusStyleCalibrationInputs } from './lotusConcentrate';
+import type { FixedBottleVolumeMl } from './concentrateWorkspaceState';
 import type { WaterPlanConcentrateSnapshot } from './waterPlans';
 import {
   createVolumeInputValues,
@@ -35,6 +36,8 @@ type Props = {
   onSelectedRecipeIdChange: (recipeId: string | null) => void;
   onDiyModeChange: (mode: 'recipe' | 'stock-builder') => void;
   initialPlan: MassConcentratePlanSnapshot | null;
+  lotusBottleVolumeMl: FixedBottleVolumeMl;
+  onLotusBottleVolumeChange: (volumeMl: FixedBottleVolumeMl) => void;
   onWorkflowPlanChange: (plan: MassConcentratePlanSnapshot) => void;
   initialSnapshot: WaterPlanConcentrateSnapshot;
   restoreSnapshot: WaterPlanConcentrateSnapshot | null;
@@ -181,11 +184,6 @@ export function MassConcentrateWorkspace(props: Props) {
     }
     return 'magnesium';
   });
-  const [lotusMassInputs, setLotusMassInputs] = useState<Record<string, string>>(() => Object.fromEntries(
-    (initialPlan?.groups ?? [])
-      .filter(group => group.id.startsWith('lotus-') && Number.isFinite(group.totalStockMassG) && group.totalStockMassG > 0)
-      .map(group => [group.id.slice('lotus-'.length), String(group.totalStockMassG)]),
-  ));
   const [strategy, setStrategy] = useState<MassConcentratePlanSnapshot['strategy']>(initialPlan?.strategy ?? 'individual');
   const [groups, setGroups] = useState<Record<string, Group>>(() => {
     const savedGroups = Object.fromEntries(initialPlan?.groups.map(group => [group.id, group]) ?? []);
@@ -295,10 +293,14 @@ export function MassConcentrateWorkspace(props: Props) {
   const waterEstimate: StockDropCalibration = { basis: 'water-estimate', drops: waterRate, massG: 1, compositionKey: '', tipKey };
   const groupFor = (id: string) => groups[id] ?? emptyGroup(id);
   const update = (id: string, patch: Partial<Group>) => setGroups(previous => ({ ...previous, [id]: { ...(previous[id] ?? emptyGroup(id)), ...patch } }));
-  const updateLotusMassInput = (value: string) => {
-    setLotusMassInputs(previous => ({ ...previous, [selectedLotusDropperId]: value }));
+  const updateLotusBottleVolume = (volumeMl: FixedBottleVolumeMl) => {
+    props.onLotusBottleVolumeChange(volumeMl);
+    setGroups(previous => Object.fromEntries(Object.entries(previous).map(([id, group]) => [
+      id,
+      id.startsWith('lotus-') ? { ...group, totalStockMassG: volumeMl, batchScale: 1 } : group,
+    ])));
     update(`lotus-${selectedLotusDropperId}`, {
-      totalStockMassG: value.trim() === '' ? NaN : Number(value),
+      totalStockMassG: volumeMl,
       batchScale: 1,
     });
   };
@@ -369,9 +371,6 @@ export function MassConcentrateWorkspace(props: Props) {
     setActiveDiyTab(props.workspaceMode === 'diy' && plan.toolMode === 'lotus' ? 'lotus' : 'stock');
     if (props.workspaceMode === 'diy' && plan.toolMode === 'lotus') {
       setSelectedLotusDropperId(LOTUS_DROPPER_DEFINITIONS.find(dropper => dropper.saltId === plan.selectedSaltId)?.id ?? 'magnesium');
-      setLotusMassInputs(Object.fromEntries(plan.groups
-        .filter(group => group.id.startsWith('lotus-') && Number.isFinite(group.totalStockMassG) && group.totalStockMassG > 0)
-        .map(group => [group.id.slice('lotus-'.length), String(group.totalStockMassG)])));
     }
     setFinalVolumeInputs(previous => ({ ...previous, liters: String(plan.finalLiters) }));
     setSaltId(plan.selectedSaltId ?? 'mgso4'); setPercentInput(String(plan.percentWw ?? 5));
@@ -659,8 +658,8 @@ export function MassConcentrateWorkspace(props: Props) {
           style={tipKey}
           fallbackStraightDropsPerMl={props.dropsPerMl}
           calibration={shared[tipKey]}
-          massInput={lotusMassInputs[selectedLotusDropperId] ?? ''}
-          onMassInputChange={updateLotusMassInput}
+          bottleVolumeMl={props.lotusBottleVolumeMl}
+          onBottleVolumeChange={updateLotusBottleVolume}
         />
       ) : activeGroups.map(g => {
         const state = groupFor(g.id);

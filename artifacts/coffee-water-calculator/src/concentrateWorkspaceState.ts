@@ -14,6 +14,7 @@ export const CONCENTRATE_WORKSPACE_MIGRATION_VERSION = 1 as const;
 
 export type ConcentrateGoal = "diy" | "lotus" | "apax";
 export type DiyConcentrateMode = "recipe" | "stock-builder";
+export type FixedBottleVolumeMl = 60 | 100;
 
 export type ConcentrateRecipeHandoff = {
   name: string;
@@ -31,9 +32,13 @@ export type ConcentrateWorkspaceStateV1 = {
   };
   diyStockBuilder: MassConcentratePlanSnapshot | null;
   lotusDrops: MassConcentratePlanSnapshot | null;
+  lotusBottleVolumeMl: FixedBottleVolumeMl;
   apaxLab: {
     recipeId: string;
+    /** Kept for compatibility with the account-sync contract; mirrors bottleVolumeMl. */
     batchMassG: string;
+    bottleVolumeMl: FixedBottleVolumeMl;
+    dropperStyle: "straight" | "round";
   };
 };
 
@@ -48,9 +53,12 @@ export function createDefaultConcentrateWorkspaceState(): ConcentrateWorkspaceSt
     },
     diyStockBuilder: null,
     lotusDrops: null,
+    lotusBottleVolumeMl: 60,
     apaxLab: {
       recipeId: APAX_LAB_RECIPES[0].id,
-      batchMassG: "100",
+      bottleVolumeMl: 60,
+      batchMassG: "60",
+      dropperStyle: "straight",
     },
   };
 }
@@ -121,12 +129,26 @@ export function readConcentrateWorkspaceState(value: unknown): ConcentrateWorksp
     || (value.diyRecipe.plan !== null && !readPlan(value.diyRecipe.plan))
     || (value.diyStockBuilder !== null && !readPlan(value.diyStockBuilder))
     || (value.lotusDrops !== null && !readPlan(value.lotusDrops))
+    || (value.lotusBottleVolumeMl !== undefined
+      && value.lotusBottleVolumeMl !== 60
+      && value.lotusBottleVolumeMl !== 100)
     || !isRecord(value.apaxLab)
     || typeof value.apaxLab.recipeId !== "string"
-    || typeof value.apaxLab.batchMassG !== "string"
+    || (value.apaxLab.batchMassG !== undefined && typeof value.apaxLab.batchMassG !== "string")
+    || (value.apaxLab.bottleVolumeMl !== undefined
+      && value.apaxLab.bottleVolumeMl !== 60
+      && value.apaxLab.bottleVolumeMl !== 100)
+    || (value.apaxLab.dropperStyle !== undefined
+      && value.apaxLab.dropperStyle !== "straight"
+      && value.apaxLab.dropperStyle !== "round")
   ) {
     return null;
   }
+
+  const apaxBottleVolumeMl: FixedBottleVolumeMl = value.apaxLab.bottleVolumeMl === 100
+    || (value.apaxLab.bottleVolumeMl === undefined && value.apaxLab.batchMassG === "100")
+    ? 100
+    : 60;
 
   return {
     selectedGoal: value.selectedGoal,
@@ -138,9 +160,12 @@ export function readConcentrateWorkspaceState(value: unknown): ConcentrateWorksp
     },
     diyStockBuilder: value.diyStockBuilder === null ? null : readPlan(value.diyStockBuilder),
     lotusDrops: value.lotusDrops === null ? null : readPlan(value.lotusDrops),
+    lotusBottleVolumeMl: value.lotusBottleVolumeMl === 100 ? 100 : 60,
     apaxLab: {
       recipeId: value.apaxLab.recipeId,
-      batchMassG: value.apaxLab.batchMassG,
+      bottleVolumeMl: apaxBottleVolumeMl,
+      batchMassG: String(apaxBottleVolumeMl),
+      dropperStyle: value.apaxLab.dropperStyle === "round" ? "round" : "straight",
     },
   };
 }

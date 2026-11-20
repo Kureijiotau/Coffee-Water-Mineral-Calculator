@@ -8,6 +8,7 @@
 import type { ConcentrateApaxWorkspaceState } from './concentrateApaxWorkspaceState';
 import type { ConcentrateRecipeWorkspaceState } from './concentrateRecipeWorkspaceState';
 import type { ConcentrateWorkspaceStateDiyMode } from './concentrateWorkspaceStateDiyMode';
+import type { ConcentrateWorkspaceStateLotusBottleVolumeMl } from './concentrateWorkspaceStateLotusBottleVolumeMl';
 import type { ConcentrateWorkspaceStateSelectedGoal } from './concentrateWorkspaceStateSelectedGoal';
 import type { MassStockPlan } from './massStockPlan';
 
@@ -17,5 +18,6 @@ export interface ConcentrateWorkspaceState {
   diyRecipe: ConcentrateRecipeWorkspaceState;
   diyStockBuilder: MassStockPlan | null;
   lotusDrops: MassStockPlan | null;
+  lotusBottleVolumeMl?: ConcentrateWorkspaceStateLotusBottleVolumeMl;
   apaxLab: ConcentrateApaxWorkspaceState;
 }

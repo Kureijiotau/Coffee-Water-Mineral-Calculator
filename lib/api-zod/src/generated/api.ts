@@ -518,9 +518,12 @@ export const GetAccountSyncDataResponse = zod.object({
 })).min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsMax),
   "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
 }),zod.null()]),
+  "lotusBottleVolumeMl": zod.union([zod.literal(60),zod.literal(100)]).optional(),
   "apaxLab": zod.object({
   "recipeId": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax),
-  "batchMassG": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax)
+  "batchMassG": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax),
+  "bottleVolumeMl": zod.union([zod.literal(60),zod.literal(100)]).optional(),
+  "dropperStyle": zod.enum(['straight', 'round']).optional()
 })
 }).optional(),
   "lotusCalibrationInputs": zod.record(zod.string(), zod.object({
@@ -1107,9 +1110,12 @@ export const SaveAccountSyncDataBody = zod.object({
 })).min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsMax),
   "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
 }),zod.null()]),
+  "lotusBottleVolumeMl": zod.union([zod.literal(60),zod.literal(100)]).optional(),
   "apaxLab": zod.object({
   "recipeId": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax),
-  "batchMassG": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax)
+  "batchMassG": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax),
+  "bottleVolumeMl": zod.union([zod.literal(60),zod.literal(100)]).optional(),
+  "dropperStyle": zod.enum(['straight', 'round']).optional()
 })
 }).optional(),
   "lotusCalibrationInputs": zod.record(zod.string(), zod.object({
@@ -1693,9 +1699,12 @@ export const SaveAccountSyncDataResponse = zod.object({
 })).min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsMax),
   "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
 }),zod.null()]),
+  "lotusBottleVolumeMl": zod.union([zod.literal(60),zod.literal(100)]).optional(),
   "apaxLab": zod.object({
   "recipeId": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax),
-  "batchMassG": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax)
+  "batchMassG": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax),
+  "bottleVolumeMl": zod.union([zod.literal(60),zod.literal(100)]).optional(),
+  "dropperStyle": zod.enum(['straight', 'round']).optional()
 })
 }).optional(),
   "lotusCalibrationInputs": zod.record(zod.string(), zod.object({
