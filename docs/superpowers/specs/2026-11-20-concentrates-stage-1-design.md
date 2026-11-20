@@ -42,7 +42,7 @@ Switching goals or DIY modes restores only that workflow's saved state. A Calcul
 - Run a versioned migration once before loading the new workspace states.
 - Reset legacy active concentrate plan, selected-workflow, and bottle-edit state so no stale recipe rows are carried into the new shell.
 - Preserve saved recipes, saved calculator sessions, and measured dropper calibration/stock-drop measurements. Do not rewrite, delete, or migrate their records.
-- Keep saved-session serialization and restore behavior unchanged; the new per-workflow editor state is not written into saved-session records.
+- Keep the current saved-session schema and active concentrate snapshot behavior unchanged. Continue saving/restoring only the currently active concentrate snapshot through the existing fields; do not serialize inactive workflow-state buckets or rewrite sessions during migration.
 - Mark the migration complete only after the reset has completed. Reopening the app must not reset newly saved card state.
 
 ## Guided Tour
