@@ -2,6 +2,15 @@ import { expect, test } from '@playwright/test';
 import { recipeStockSaltMasses } from '../src/concentrateMass';
 import { SALTS } from '../src/waterData';
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
+    localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
+    localStorage.setItem('watermancer.watermancer-tour.v1', 'seen');
+  });
+});
+
 function expectedStockSaltMassValue(saltId: string, targetPpm: number, doseMgPerLiter?: number) {
   const salt = SALTS.find(item => item.id === saltId)!;
   const target = doseMgPerLiter === undefined

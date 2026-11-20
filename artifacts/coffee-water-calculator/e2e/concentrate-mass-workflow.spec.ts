@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
+    localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
+    localStorage.setItem('watermancer.watermancer-tour.v1', 'seen');
+  });
+});
+
 async function disableFirstVisitConcentrateTour(page: import('@playwright/test').Page) {
   await page.addInitScript(() => {
     localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
@@ -314,7 +323,7 @@ test('shows recipe stock controls beside preparation on desktop and stacks them 
   const magnesium = page.getByTestId('mass-stock-card')
     .filter({ has: page.getByRole('heading', { name: 'Magnesium Sulfate concentrate', exact: true }) });
   const controls = magnesium.locator('[data-testid^="mass-recipe-controls-"]');
-  const preparation = magnesium.locator('[data-testid^="mass-recipe-preparation-"]');
+  const preparation = magnesium.getByTestId('mass-recipe-preparation-card');
   await expect(controls).toBeVisible();
   await expect(preparation).toBeVisible();
   const desktop = await Promise.all([controls.boundingBox(), preparation.boundingBox()]);

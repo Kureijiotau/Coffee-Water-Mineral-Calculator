@@ -17,6 +17,7 @@ import {
   rememberConcentrateTour,
 } from './concentrateGuidedTour';
 import { LotusMassPreparationPanel } from './LotusMassPreparationPanel';
+import ApaxLabConcentrateTab from './ApaxLabConcentrateTab';
 import { lotusMassStockPlan, LOTUS_DROPPER_DEFINITIONS, getDiyDropperRateForStyle, hasAnyDiyDropperCalibration, lotusMeasuredDropsPerMl, type LotusDropperCalibration, type LotusDropperId, type LotusDropperStyle, type LotusStyleCalibrationInputs } from './lotusConcentrate';
 import type { WaterPlanConcentrateSnapshot } from './waterPlans';
 import {
@@ -152,6 +153,8 @@ export function MassConcentrateWorkspace(props: Props) {
   const initialPlan = initial.kind === 'mass' && (!initial.plan.workspaceMode || initial.plan.workspaceMode === props.workspaceMode) ? initial.plan : null;
   const [toolMode, setToolMode] = useState<'recipe' | 'lotus'>(() =>
     props.workspaceMode === 'diy' && initialPlan?.toolMode === 'lotus' ? 'lotus' : 'recipe');
+  const [activeDiyTab, setActiveDiyTab] = useState<'stock' | 'lotus' | 'apax'>(() =>
+    props.workspaceMode === 'diy' && initialPlan?.toolMode === 'lotus' ? 'lotus' : 'stock');
   const [selectedLotusDropperId, setSelectedLotusDropperId] = useState<LotusDropperId>(() => {
     if (initialPlan?.toolMode === 'lotus') {
       return LOTUS_DROPPER_DEFINITIONS.find(dropper => dropper.saltId === initialPlan.selectedSaltId)?.id ?? 'magnesium';
@@ -207,7 +210,7 @@ export function MassConcentrateWorkspace(props: Props) {
   };
   const toggleMassVolumeUnit = () => props.onToggleVolumeUnit();
   const isRecipe = props.workspaceMode === 'recipe';
-  const tourBranch = isRecipe ? 'recipe' : toolMode === 'lotus' ? 'lotus' : 'stock-builder';
+  const tourBranch = isRecipe ? 'recipe' : activeDiyTab === 'lotus' ? 'lotus' : 'stock-builder';
   const tourSteps = getConcentrateTourSteps(tourBranch, Boolean(props.recipeHandoff));
   const restoreTourFocus = () => {
     window.requestAnimationFrame(() => {
@@ -336,6 +339,9 @@ export function MassConcentrateWorkspace(props: Props) {
   const applyPlan = (plan: MassConcentratePlanSnapshot) => {
     setGroups(Object.fromEntries(plan.groups.map(g => [g.id, g]))); setStrategy(plan.strategy);
     setToolMode(props.workspaceMode === 'diy' && plan.toolMode === 'lotus' ? 'lotus' : 'recipe');
+    if (activeDiyTab !== 'apax') {
+      setActiveDiyTab(props.workspaceMode === 'diy' && plan.toolMode === 'lotus' ? 'lotus' : 'stock');
+    }
     if (props.workspaceMode === 'diy' && plan.toolMode === 'lotus') {
       setSelectedLotusDropperId(LOTUS_DROPPER_DEFINITIONS.find(dropper => dropper.saltId === plan.selectedSaltId)?.id ?? 'magnesium');
       setLotusMassInputs(Object.fromEntries(plan.groups
@@ -360,16 +366,16 @@ export function MassConcentrateWorkspace(props: Props) {
     props.onRestoreSnapshotConsumed();
   }, [props.restoreSnapshot, props.onRestoreSnapshotConsumed]);
   useEffect(() => {
-    if (legacy || restoreError || !data.groups.length || readConcentrateStockRecord(data).kind !== 'mass') return;
+    if ((!isRecipe && activeDiyTab === 'apax') || legacy || restoreError || !data.groups.length || readConcentrateStockRecord(data).kind !== 'mass') return;
     const snapshot: WaterPlanConcentrateSnapshot = { ...snapshotRef.current, basis: 'mass', stockFormatVersion: 2,
       saltId: salt.id, formIdx: selectedForm, strengthInput: percentInput, totalStockMassInput: String(data.groups[0].totalStockMassG),
       recipeConcentratePlan: data, dropperStyle: tipKey };
     props.onSnapshotChange(snapshot);
     if (!isRecipe) saveDiyConcentrateInputs({ ...loadDiyConcentrateInputs(), massStockPlan: data });
-  }, [dataKey, tipKey, legacy, restoreError, props.onSnapshotChange]);
+  }, [dataKey, tipKey, legacy, restoreError, activeDiyTab, isRecipe, props.onSnapshotChange]);
   useEffect(() => {
     const sync = () => {
-      if (isRecipe) return;
+      if (isRecipe || activeDiyTab === 'apax') return;
       const plan = loadDiyConcentrateStockState();
       setSharedCalibrations(loadDiyConcentrateInputs().lotusCalibrationInputs ?? {});
       if (plan?.kind === 'mass') applyPlan(plan.plan);
@@ -377,7 +383,7 @@ export function MassConcentrateWorkspace(props: Props) {
     };
     window.addEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
     return () => window.removeEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
-  }, [isRecipe]);
+  }, [isRecipe, activeDiyTab]);
   useEffect(() => {
     if (automaticTourAttemptedRef.current) return;
     automaticTourAttemptedRef.current = true;
@@ -419,7 +425,7 @@ export function MassConcentrateWorkspace(props: Props) {
         : null}
     />}
   </>;
-  return <div className={`concentrate-workspace ${!isRecipe && toolMode === 'lotus' ? 'space-y-3 sm:space-y-4' : 'space-y-4'}`}>
+  return <div className={`concentrate-workspace ${!isRecipe && activeDiyTab === 'lotus' ? 'space-y-3 sm:space-y-4' : 'space-y-4'}`}>
     <div className="app-panel app-panel--quiet app-card rounded-2xl border px-4 py-3 shadow-xl backdrop-blur-xl sm:px-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div data-testid="concentrate-title-group" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
@@ -427,18 +433,26 @@ export function MassConcentrateWorkspace(props: Props) {
             <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-fuchsia-300" aria-hidden="true" />
             <div className="min-w-0">
               <h2 ref={workspaceHeadingRef} tabIndex={-1} data-testid="concentrate-workspace-heading" className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                {isRecipe ? 'Recipe concentrate workspace' : toolMode === 'lotus' ? 'DIY concentrate workspace' : 'Concentrates / DIY stock'}
+                {isRecipe
+                  ? 'Recipe concentrate workspace'
+                  : activeDiyTab === 'apax'
+                    ? 'Apax-style concentrates'
+                    : toolMode === 'lotus'
+                      ? 'DIY concentrate workspace'
+                      : 'Concentrates / DIY stock'}
               </h2>
               <div className="mt-0.5 text-xs text-slate-500">
                 {isRecipe
                   ? 'Build and calibrate the concentrate for the imported calculator recipe.'
-                  : toolMode === 'lotus'
-                    ? 'Prepare one Lotus-style mineral stock at a time.'
-                    : <span className="block text-lg font-semibold tracking-tight text-slate-50">Build a single-salt stock</span>}
+                  : activeDiyTab === 'apax'
+                    ? 'Prepare one recipe-specific bottle at a time.'
+                    : toolMode === 'lotus'
+                      ? 'Prepare one Lotus-style mineral stock at a time.'
+                      : <h3 className="text-lg font-semibold tracking-tight text-slate-50">Build a single-salt stock</h3>}
               </div>
             </div>
           </div>
-          <button
+          {activeDiyTab !== 'apax' && <button
             ref={tourTriggerRef}
             type="button"
             data-testid="concentrate-tour-trigger"
@@ -448,17 +462,21 @@ export function MassConcentrateWorkspace(props: Props) {
           >
             <CircleHelp className="h-4 w-4" aria-hidden="true" />
             <span>Concentrates tour</span>
-          </button>
+          </button>}
         </div>
         <div data-testid="concentrate-header-actions" className="flex w-full items-center justify-end gap-2 sm:w-auto">
-          {!isRecipe && <div role="tablist" aria-label="DIY concentrate workspace" className="grid grid-cols-2 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1">
-            <button type="button" role="tab" aria-selected={toolMode !== 'lotus'} onClick={() => setToolMode('recipe')}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${toolMode !== 'lotus' ? 'border border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200 shadow-sm' : 'border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'}`}>
+          {!isRecipe && <div role="tablist" aria-label="DIY concentrate workspace" className="grid grid-cols-3 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1">
+            <button type="button" role="tab" data-testid="concentrate-workspace-stock" aria-selected={activeDiyTab === 'stock'} onClick={() => { setActiveDiyTab('stock'); setToolMode('recipe'); }}
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${activeDiyTab === 'stock' ? 'border border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200 shadow-sm' : 'border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'}`}>
               Stock builder
             </button>
-            <button type="button" role="tab" aria-selected={toolMode === 'lotus'} onClick={() => setToolMode('lotus')}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${toolMode === 'lotus' ? 'border border-rose-400/40 bg-rose-500/15 text-rose-200 shadow-sm' : 'border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'}`}>
+            <button type="button" role="tab" data-testid="concentrate-workspace-lotus" aria-selected={activeDiyTab === 'lotus'} onClick={() => { setActiveDiyTab('lotus'); setToolMode('lotus'); }}
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${activeDiyTab === 'lotus' ? 'border border-rose-400/40 bg-rose-500/15 text-rose-200 shadow-sm' : 'border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'}`}>
               DIY Lotus Drops
+            </button>
+            <button type="button" role="tab" data-testid="concentrate-workspace-apax" aria-selected={activeDiyTab === 'apax'} onClick={() => setActiveDiyTab('apax')}
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${activeDiyTab === 'apax' ? 'border border-cyan-400/40 bg-cyan-500/15 text-cyan-100 shadow-sm' : 'border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'}`}>
+              Apax Lab
             </button>
           </div>}
           {isRecipe && <button className={buttonClass} onClick={props.onClearRecipeHandoff}>Clear recipe</button>}
@@ -569,7 +587,8 @@ export function MassConcentrateWorkspace(props: Props) {
         if (!isRecipe && !archiveDiyConcentrateInputsForRecovery()) { setRestoreError('Could not preserve a local recovery copy. Free browser storage before replacing this plan.'); return; }
         setRestoreError('');
       }}>Start a new mass plan</button></div>}
-    {legacy ? <section className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-5 space-y-3">
+    {!isRecipe && activeDiyTab === 'apax' ? <div ref={cardsRef} className="space-y-4"><ApaxLabConcentrateTab /></div>
+      : legacy ? <section className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-5 space-y-3">
       <h3 className="font-semibold text-amber-100">Legacy volume-based stock — historical record</h3>
       <p className="text-sm">These original settings are not grams of finished concentrate. Do not use this rebuild for an already-prepared bottle; prepare a new stock.</p>
       <pre className="max-h-48 overflow-auto whitespace-pre-wrap text-xs">{JSON.stringify(legacy, null, 2)}</pre>

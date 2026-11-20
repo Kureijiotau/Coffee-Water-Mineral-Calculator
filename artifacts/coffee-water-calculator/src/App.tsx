@@ -141,11 +141,6 @@ import {
 import { ROBERT_ASAMI_RECIPES, type ExternalRecipe } from './externalRecipes';
 import { WATERING_HOLE_WATER_RECIPES, type WateringHoleWaterRecipe } from './wateringHoleWaterRecipes';
 import { LOTUS_RECIPES, type LotusRecipe, lotusIonTargetsForWatermancer } from './lotusRecipes';
-import {
-  getPeakKitchenSilicaTargetPpm,
-  PEAK_KITCHEN_RECIPE_PICKER_GROUP,
-  PEAK_KITCHEN_SALT_RECIPES,
-} from './peakKitchenRecipes';
 import { buildBrewerSaltGroups, type BrewerSaltGroupId } from './brewerSaltGroups';
 import { LotusInlineStockPreparation } from './LotusInlineStockPreparation';
 import {
@@ -296,7 +291,6 @@ const Week1Guide = lazy(() => import('./Week1Guide'));
 const BUILT_IN_SALT_RECIPES = [
   ...RECIPES,
   ...ROBERT_ASAMI_WEEK1_SALT_RECIPES,
-  ...PEAK_KITCHEN_SALT_RECIPES,
 ];
 
 const WatermancerGuide = lazy(() => import('./WatermancerGuide'));
@@ -3359,14 +3353,6 @@ function App() {
     setWatermancerTargetOverride(null);
     setWatermancerImportedRecipeName(null);
     setWatermancerTargetSource(source);
-    if (source.startsWith('recipe:')) {
-      const silicaTargetPpm = getPeakKitchenSilicaTargetPpm(source.slice('recipe:'.length));
-      if (silicaTargetPpm !== undefined) {
-        setWatermancerSilicaTargetPpmInput(String(silicaTargetPpm));
-        setWatermancerSilicaTargetEnabled(true);
-        setWatermancerSilicaDrops(watermancerSilicaDropsForTarget(silicaTargetPpm, L));
-      }
-    }
   };
   const handleWatermancerTargetOverrideChange = (targets: IonicTargetValues | null) => {
     enterWatermancerManualMode();
@@ -4973,11 +4959,6 @@ function App() {
       label: ROBERT_ASAMI_WEEK1_RECIPE_PICKER_GROUP.label,
       accent: 'amber',
       options: ROBERT_ASAMI_WEEK1_RECIPE_PICKER_GROUP.options,
-    },
-    {
-      label: PEAK_KITCHEN_RECIPE_PICKER_GROUP.label,
-      accent: 'violet',
-      options: PEAK_KITCHEN_RECIPE_PICKER_GROUP.options,
     },
     {
       label: 'Watering Hole · Filter',
@@ -9175,7 +9156,6 @@ function App() {
           batchMl={batchMl}
           suggestedSaltTargets={recipeStepsSuggestedSaltTargets}
           watermancerSilicaDrops={showWatermancer ? watermancerSilicaDrops : 0}
-          recipeSilicaTargetPpm={getPeakKitchenSilicaTargetPpm(activeRecipeId)}
           nerdLevel={nerdLevel}
            tdsTarget={showBrewer ? tdsSalt : tdsForRecipeSteps}
            dropsPerMl={brewerDropsPerMl}
@@ -14099,11 +14079,6 @@ function WatermancerIonProfileCard({
       options: ROBERT_ASAMI_WEEK1_RECIPE_PICKER_GROUP.options,
     },
     {
-      label: PEAK_KITCHEN_RECIPE_PICKER_GROUP.label,
-      accent: 'violet',
-      options: PEAK_KITCHEN_RECIPE_PICKER_GROUP.options,
-    },
-    {
       label: 'Empirical Water Profiles',
       accent: 'cyan',
       options: profiles
@@ -17260,7 +17235,6 @@ function BrewerRecipeStepsModal({
   batchMl,
   suggestedSaltTargets,
   watermancerSilicaDrops,
-  recipeSilicaTargetPpm,
   nerdLevel,
   tdsTarget,
   dropsPerMl,
@@ -17283,7 +17257,6 @@ function BrewerRecipeStepsModal({
   batchMl: number;
   suggestedSaltTargets: Record<string, number>;
   watermancerSilicaDrops: number;
-  recipeSilicaTargetPpm?: number;
   nerdLevel: NerdLevel;
   tdsTarget: number;
   dropsPerMl: number;
@@ -17367,9 +17340,7 @@ function BrewerRecipeStepsModal({
   const dosedStepSaltCount = stepSalts.filter(salt => (stepSaltTargets[salt.id] ?? 0) > 0).length;
   const silicaDrops = nerdLevel === 'watermancer'
     ? Math.max(0, Math.floor(watermancerSilicaDrops))
-    : recipeSilicaTargetPpm === undefined
-      ? 0
-      : watermancerSilicaDropsForTarget(recipeSilicaTargetPpm, liters);
+    : 0;
   const silicaDoseMg = watermancerSilicaDoseMg(silicaDrops);
   const silicaConcentrationPpm = calculateWatermancerSilicaPpm(silicaDrops, liters);
   // Keep recipe cards in the same canonical order as the main salt table.
