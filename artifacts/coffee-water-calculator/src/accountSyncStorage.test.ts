@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DIY_CONCENTRATE_INPUTS_STORAGE_KEY,
   loadDiyConcentrateInputs,
+  loadDiyConcentrateInputsRecord,
   loadDiyConcentrateStockState,
   saveDiyConcentrateInputs,
   setAccountSyncScope,
@@ -9,6 +10,13 @@ import {
 
 describe('DIY concentrate input storage', () => {
   const values = new Map<string, string>();
+  const defaultWorkspace = {
+    concentrateWorkspaceMigrationVersion: 1,
+    concentrateWorkspaceState: {
+      selectedGoal: 'diy',
+      diyMode: 'stock-builder',
+    },
+  };
   it('surfaces a malformed saved mass stock and preserves it during other DIY edits', () => {
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => values.get(key) ?? null,
@@ -31,7 +39,7 @@ describe('DIY concentrate input storage', () => {
     saveDiyConcentrateInputs({ calibrationDropsInput: '100' }, false);
     expect(values.get(`${DIY_CONCENTRATE_INPUTS_STORAGE_KEY}:recovery`)).toBe(raw);
   });
-  it('retains a mass plan without overwriting historical input units', () => {
+  it('clears the legacy active plan during its one-time migration', () => {
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => values.get(key) ?? null,
       setItem: (key: string, value: string) => values.set(key, value),
@@ -39,7 +47,10 @@ describe('DIY concentrate input storage', () => {
     const massStockPlan = { version: 2 as const, basis: 'mass' as const, strategy: 'individual' as const, finalLiters: 1,
       groups: [{ id: 'mgso4', totalStockMassG: 100, strength: 20, saltIds: ['mgso4'], calibration: null }] };
     saveDiyConcentrateInputs({ stockVolumeInput: '59', massStockPlan }, false);
-    expect(loadDiyConcentrateInputs()).toEqual({ stockVolumeInput: '59', massStockPlan });
+    const restored = loadDiyConcentrateInputs();
+    expect(restored).toMatchObject(defaultWorkspace);
+    expect(restored.massStockPlan).toBeUndefined();
+    expect(restored.stockVolumeInput).toBeUndefined();
   });
 
   afterEach(() => {
@@ -63,13 +74,15 @@ describe('DIY concentrate input storage', () => {
     }));
 
     const restored = loadDiyConcentrateInputs();
+    expect(restored).toMatchObject(defaultWorkspace);
     expect(restored.lotusCalibrationInputs).toEqual({
       magnesium: { dropsInput: '100', weightInput: '5', style: 'round' },
       calcium: { dropsInput: '90', weightInput: '4.5', style: 'straight' },
     });
 
     saveDiyConcentrateInputs({ ...restored, stockWeightInput: '125' }, false);
-    expect(loadDiyConcentrateInputs()).toEqual({
+    expect(loadDiyConcentrateInputs()).toMatchObject({
+      ...defaultWorkspace,
       stockWeightInput: '125',
       lotusCalibrationInputs: {
         magnesium: { dropsInput: '100', weightInput: '5', style: 'round' },
@@ -92,7 +105,10 @@ describe('DIY concentrate input storage', () => {
 
     saveDiyConcentrateInputs(inputs, false);
 
-    expect(loadDiyConcentrateInputs()).toEqual(inputs);
+    expect(loadDiyConcentrateInputs()).toMatchObject({
+      ...defaultWorkspace,
+      ...inputs,
+    });
   });
 
   it('restores and preserves measured drop weights for each Lotus stock', () => {
@@ -110,7 +126,8 @@ describe('DIY concentrate input storage', () => {
     saveDiyConcentrateInputs(inputs, false);
 
     const restored = loadDiyConcentrateInputs();
-    expect(restored).toEqual({
+    expect(restored).toMatchObject({
+      ...defaultWorkspace,
       lotusStockDropMeasurements: {
         magnesium: { dropsInput: '20', weightInput: '1.8' },
         calcium: { dropsInput: '15', weightInput: '1.2' },
@@ -118,7 +135,8 @@ describe('DIY concentrate input storage', () => {
     });
 
     saveDiyConcentrateInputs({ ...restored, stockWeightInput: '125' }, false);
-    expect(loadDiyConcentrateInputs()).toEqual({
+    expect(loadDiyConcentrateInputs()).toMatchObject({
+      ...defaultWorkspace,
       stockWeightInput: '125',
       lotusStockDropMeasurements: {
         magnesium: { dropsInput: '20', weightInput: '1.8' },
@@ -126,4 +144,97 @@ describe('DIY concentrate input storage', () => {
       },
     });
   });
+
+  it('migrates legacy working plans once while preserving calibration, recipes, and sessions', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    });
+    const savedRecipes = JSON.stringify([{ id: 'saved-1', name: 'Keep me', salts: {} }]);
+    const savedSessions = JSON.stringify([{ id: 'session-1', name: 'Keep session' }]);
+    values.set('cwc-saved-recipes', savedRecipes);
+    values.set('cwm.waterPlans', savedSessions);
+    values.set(DIY_CONCENTRATE_INPUTS_STORAGE_KEY, JSON.stringify({
+      massStockPlan: {
+        version: 2,
+        basis: 'mass',
+        strategy: 'individual',
+        finalLiters: 1,
+        groups: [{
+          id: 'legacy-magnesium',
+          totalStockMassG: 100,
+          strength: 20,
+          saltIds: ['mgso4'],
+          calibration: null,
+        }],
+      },
+      stockWeightInput: '100',
+      calibrationDropsInput: '50',
+      calibrationWeightInput: '2.5',
+      lotusCalibrationInputs: {
+        round: { dropsInput: '100', weightInput: '5', style: 'round' },
+      },
+      lotusStockDropMeasurements: {
+        magnesium: { dropsInput: '20', weightInput: '1.8' },
+      },
+    }));
+
+    const migrated = loadDiyConcentrateInputsRecord();
+
+    expect(migrated).toMatchObject({
+      concentrateWorkspaceMigrationVersion: 1,
+      concentrateWorkspaceState: {
+        selectedGoal: 'diy',
+        diyMode: 'stock-builder',
+        diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
+        diyStockBuilder: null,
+        lotusDrops: null,
+        apaxLab: { recipeId: 'apax-lab-tonik', batchMassG: '100' },
+      },
+      lotusCalibrationInputs: {
+        round: { dropsInput: '100', weightInput: '5', style: 'round' },
+      },
+      lotusStockDropMeasurements: {
+        magnesium: { dropsInput: '20', weightInput: '1.8' },
+      },
+      calibrationDropsInput: '50',
+      calibrationWeightInput: '2.5',
+    });
+    expect(migrated?.massStockPlan).toBeUndefined();
+    expect(migrated?.stockWeightInput).toBeUndefined();
+    expect(JSON.parse(values.get(DIY_CONCENTRATE_INPUTS_STORAGE_KEY)!).concentrateWorkspaceMigrationVersion).toBe(1);
+    expect(values.get('cwc-saved-recipes')).toBe(savedRecipes);
+    expect(values.get('cwm.waterPlans')).toBe(savedSessions);
+  });
+
+  it('does not reset the saved workflow state after its migration version is set', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    });
+    const state = {
+      selectedGoal: 'apax',
+      diyMode: 'recipe',
+      diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
+      diyStockBuilder: null,
+      lotusDrops: null,
+      apaxLab: { recipeId: 'apax-lab-konflux', batchMassG: '250' },
+    };
+    saveDiyConcentrateInputs({
+      concentrateWorkspaceMigrationVersion: 1,
+      concentrateWorkspaceState: state,
+      lotusCalibrationInputs: {
+        straight: { dropsInput: '80', weightInput: '4', style: 'straight' },
+      },
+    } as never, false);
+
+    const restored = loadDiyConcentrateInputsRecord();
+
+    expect(restored?.concentrateWorkspaceState).toEqual(state);
+    expect(restored?.concentrateWorkspaceMigrationVersion).toBe(1);
+    expect(restored?.lotusCalibrationInputs).toEqual({
+      straight: { dropsInput: '80', weightInput: '4', style: 'straight' },
+    });
+  });
+
 });

@@ -54,6 +54,13 @@ export interface WatermancerProfile {
   [key: string]: unknown;
  }
 
+export type DiyConcentrateInputsConcentrateWorkspaceMigrationVersion = typeof DiyConcentrateInputsConcentrateWorkspaceMigrationVersion[keyof typeof DiyConcentrateInputsConcentrateWorkspaceMigrationVersion];
+
+
+export const DiyConcentrateInputsConcentrateWorkspaceMigrationVersion = {
+  NUMBER_1: 1,
+} as const;
+
 export type DiyConcentrateInputsLotusCalibrationInputsStyle = typeof DiyConcentrateInputsLotusCalibrationInputsStyle[keyof typeof DiyConcentrateInputsLotusCalibrationInputsStyle];
 
 
@@ -68,6 +75,13 @@ export type DiyConcentrateInputsLotusCalibrationInputs = {[key: string]: {
   /** @maxLength 100 */
   weightInput: string;
   style?: DiyConcentrateInputsLotusCalibrationInputsStyle;
+}};
+
+export type DiyConcentrateInputsLotusStockDropMeasurements = {[key: string]: {
+  /** @maxLength 100 */
+  dropsInput: string;
+  /** @maxLength 100 */
+  weightInput: string;
 }};
 
 export type DiyConcentrateInputsDesiredDoseBasis = typeof DiyConcentrateInputsDesiredDoseBasis[keyof typeof DiyConcentrateInputsDesiredDoseBasis];
@@ -206,9 +220,82 @@ export interface MassStockPlan {
   legacyVolumePlan?: MassStockPlanLegacyVolumePlan;
 }
 
+export type ConcentrateWorkspaceStateSelectedGoal = typeof ConcentrateWorkspaceStateSelectedGoal[keyof typeof ConcentrateWorkspaceStateSelectedGoal];
+
+
+export const ConcentrateWorkspaceStateSelectedGoal = {
+  diy: 'diy',
+  lotus: 'lotus',
+  apax: 'apax',
+} as const;
+
+export type ConcentrateWorkspaceStateDiyMode = typeof ConcentrateWorkspaceStateDiyMode[keyof typeof ConcentrateWorkspaceStateDiyMode];
+
+
+export const ConcentrateWorkspaceStateDiyMode = {
+  recipe: 'recipe',
+  'stock-builder': 'stock-builder',
+} as const;
+
+export type ConcentrateRecipeHandoffSaltsSourceUnit = typeof ConcentrateRecipeHandoffSaltsSourceUnit[keyof typeof ConcentrateRecipeHandoffSaltsSourceUnit];
+
+
+export const ConcentrateRecipeHandoffSaltsSourceUnit = {
+  'salt-ppm': 'salt-ppm',
+  'gh-ppm-as-caco3': 'gh-ppm-as-caco3',
+  'kh-ppm-as-caco3': 'kh-ppm-as-caco3',
+} as const;
+
+export type ConcentrateRecipeHandoffSalts = {[key: string]: {
+  /** @maxLength 100 */
+  target: string;
+  /** @minimum 0 */
+  formIdx: number;
+  /** @maxLength 100 */
+  sourceTarget?: string;
+  sourceUnit?: ConcentrateRecipeHandoffSaltsSourceUnit;
+}};
+
+export interface ConcentrateRecipeHandoff {
+  /** @maxLength 200 */
+  name: string;
+  salts: ConcentrateRecipeHandoffSalts;
+  /** @exclusiveMinimum 0 */
+  finalLiters: number;
+}
+
+export interface ConcentrateRecipeWorkspaceState {
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  selectedRecipeId: string | null;
+  handoff: ConcentrateRecipeHandoff | null;
+  plan: MassStockPlan | null;
+}
+
+export interface ConcentrateApaxWorkspaceState {
+  /** @maxLength 200 */
+  recipeId: string;
+  /** @maxLength 100 */
+  batchMassG: string;
+}
+
+export interface ConcentrateWorkspaceState {
+  selectedGoal: ConcentrateWorkspaceStateSelectedGoal;
+  diyMode: ConcentrateWorkspaceStateDiyMode;
+  diyRecipe: ConcentrateRecipeWorkspaceState;
+  diyStockBuilder: MassStockPlan | null;
+  lotusDrops: MassStockPlan | null;
+  apaxLab: ConcentrateApaxWorkspaceState;
+}
+
 export interface DiyConcentrateInputs {
   massStockPlan?: MassStockPlan;
+  concentrateWorkspaceMigrationVersion?: DiyConcentrateInputsConcentrateWorkspaceMigrationVersion;
+  concentrateWorkspaceState?: ConcentrateWorkspaceState;
   lotusCalibrationInputs?: DiyConcentrateInputsLotusCalibrationInputs;
+  lotusStockDropMeasurements?: DiyConcentrateInputsLotusStockDropMeasurements;
   /** @maxLength 100 */
   stockWeightInput?: string;
   /** @maxLength 100 */

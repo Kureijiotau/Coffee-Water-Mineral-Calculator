@@ -39,7 +39,7 @@
 - Generate: `lib/api-client-react/src/generated/*` and `lib/api-zod/src/generated/*` via API codegen; never hand-edit generated files.
 - Create: `artifacts/coffee-water-calculator/src/concentrateWorkspaceState.ts`
 - Modify: `artifacts/coffee-water-calculator/src/accountSyncStorage.ts`
-- Modify: `artifacts/coffee-water-calculator/src/AccountSyncProvider.tsx` only if required to run the migration before account-sync upload/restore.
+- Modify: `artifacts/coffee-water-calculator/src/AccountSyncProvider.tsx` to preserve local calibration measurements when older remote records omit them and to apply migrated inputs.
 - Test: `artifacts/coffee-water-calculator/src/accountSyncStorage.test.ts`
 - Test: `artifacts/coffee-water-calculator/src/concentrateSyncContract.test.ts`
 - Test: `artifacts/coffee-water-calculator/src/accountSyncMerge.test.ts`
@@ -48,6 +48,7 @@
 - Produce `ConcentrateRecipeHandoff = { name: string, salts: Record<string, SaltRecipeEntry>, finalLiters: number }` in `concentrateWorkspaceState.ts` so Recipe state can be loaded independently of the App.
 - Produce `ConcentrateWorkspaceStateV1` with `selectedGoal: 'diy' | 'lotus' | 'apax'`, `diyMode: 'recipe' | 'stock-builder'`, `diyRecipe: { selectedRecipeId: string | null, handoff: ConcentrateRecipeHandoff | null, plan: MassConcentratePlanSnapshot | null }`, `diyStockBuilder: MassConcentratePlanSnapshot | null`, `lotusDrops: MassConcentratePlanSnapshot | null`, and `apaxLab: { recipeId: string, batchMassG: string }`.
 - Add optional `concentrateWorkspaceState` and `concentrateWorkspaceMigrationVersion: 1` to `DiyConcentrateStoredInputs` and the OpenAPI `DiyConcentrateInputs` schema.
+- Add optional `lotusStockDropMeasurements` to the OpenAPI account-sync schema so measured stock drops survive a full account sync.
 - Produce `migrateConcentrateWorkspaceStateOnce(inputs): DiyConcentrateStoredInputs`, using that account-scoped version marker.
 - Preserve the existing Lotus calibration and stock-drop measurement fields outside the reset working plans.
 - Keep the current WaterPlan session schema and active concentrate snapshot save/restore behavior unchanged; never migrate or rewrite saved session records or user recipes.
@@ -58,6 +59,8 @@
   - Verify saved recipe and saved-session storage values are unchanged.
   - Verify newly saved per-workflow state survives a second migration/load.
   - Verify a legacy remote concentrate record cannot replace migrated state after the version marker is set.
+  - Verify conflict rebasing keeps version-1 local state over a legacy remote response.
+  - Verify an account record that omits calibration measurements does not erase the local measurements.
   - Verify account-sync merge round-trips the full per-workflow state without dropping a card's state.
 - [ ] **Step 2: Run the focused tests and verify the expected failure**
 

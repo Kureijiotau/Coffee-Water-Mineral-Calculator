@@ -4,7 +4,11 @@ import {
   mergeWatermancerProfileCollections,
   sameProfileCollection,
 } from "./profileSync";
-import type { AccountSyncLocalData } from "./accountSyncStorage";
+import type {
+  AccountSyncLocalData,
+  DiyConcentrateStoredInputs,
+} from "./accountSyncStorage";
+import { migrateConcentrateWorkspaceStateOnce } from "./concentrateWorkspaceState";
 import type {
   WaterTastingCollection,
   WaterTastingDeletionMarker,
@@ -25,12 +29,39 @@ export function accountSyncRemoteToLocal(data: AccountSyncData): AccountSyncLoca
   return {
     alchemistProfiles: data.alchemistProfiles as unknown as AccountSyncLocalData["alchemistProfiles"],
     watermancerProfiles: data.watermancerProfiles as unknown as AccountSyncLocalData["watermancerProfiles"],
-    diyConcentrateInputs: data.diyConcentrateInputs,
+    diyConcentrateInputs: data.diyConcentrateInputs
+      ? migrateConcentrateWorkspaceStateOnce(data.diyConcentrateInputs as DiyConcentrateStoredInputs)
+      : null,
     waterTastingCollection: {
       records: data.waterTastings as unknown as WaterTastingRecord[],
       deletions: data.waterTastingDeletions as WaterTastingDeletionMarker[],
     },
   };
+}
+
+function preserveLocalConcentrateMeasurements(
+  preferred: DiyConcentrateStoredInputs | null,
+  fallback: DiyConcentrateStoredInputs | null,
+): DiyConcentrateStoredInputs | null {
+  if (!preferred) return fallback
+    ? migrateConcentrateWorkspaceStateOnce(fallback)
+    : null;
+
+  return migrateConcentrateWorkspaceStateOnce({
+    ...preferred,
+    ...(preferred.lotusCalibrationInputs === undefined && fallback?.lotusCalibrationInputs
+      ? { lotusCalibrationInputs: fallback.lotusCalibrationInputs }
+      : {}),
+    ...(preferred.lotusStockDropMeasurements === undefined && fallback?.lotusStockDropMeasurements
+      ? { lotusStockDropMeasurements: fallback.lotusStockDropMeasurements }
+      : {}),
+    ...(preferred.calibrationDropsInput === undefined && fallback?.calibrationDropsInput !== undefined
+      ? { calibrationDropsInput: fallback.calibrationDropsInput }
+      : {}),
+    ...(preferred.calibrationWeightInput === undefined && fallback?.calibrationWeightInput !== undefined
+      ? { calibrationWeightInput: fallback.calibrationWeightInput }
+      : {}),
+  });
 }
 
 export function mergeWaterTastingCollections(
@@ -98,8 +129,19 @@ export function mergeAccountSyncWithRemote(
     !== JSON.stringify(baseline.diyConcentrateInputs);
   const remoteDiyChanged = JSON.stringify(remote.diyConcentrateInputs)
     !== JSON.stringify(baseline.diyConcentrateInputs);
+  const localDiyVersion = local.diyConcentrateInputs?.concentrateWorkspaceMigrationVersion ?? 0;
+  const remoteDiyVersion = remote.diyConcentrateInputs?.concentrateWorkspaceMigrationVersion ?? 0;
+  const preferLocalDiy = remote.diyConcentrateInputs === null
+    || (localDiyVersion >= 1 && remoteDiyVersion < 1)
+    || (localDiyChanged && !remoteDiyChanged && !(remoteDiyVersion >= 1 && localDiyVersion < 1));
   const localTastings = local.waterTastingCollection;
   const remoteTastings = remoteLocal.waterTastingCollection;
+  const preferredDiy = preferLocalDiy
+    ? local.diyConcentrateInputs
+    : remoteLocal.diyConcentrateInputs;
+  const fallbackDiy = preferLocalDiy
+    ? remoteLocal.diyConcentrateInputs
+    : local.diyConcentrateInputs;
 
   return {
     ...remote,
@@ -115,10 +157,7 @@ export function mergeAccountSyncWithRemote(
     ) as unknown as AccountSyncData["watermancerProfiles"],
     // If the account already has DIY values, keep them authoritative when this
     // device has no saved baseline or when the remote value changed elsewhere.
-    diyConcentrateInputs: remote.diyConcentrateInputs === null
-      || (localDiyChanged && !remoteDiyChanged)
-      ? local.diyConcentrateInputs
-      : remote.diyConcentrateInputs,
+    diyConcentrateInputs: preserveLocalConcentrateMeasurements(preferredDiy, fallbackDiy),
     waterTastings: mergeWaterTastingCollections(
       localTastings ?? remoteTastings ?? { records: [], deletions: [] },
       remoteTastings ?? { records: [], deletions: [] },
@@ -136,6 +175,19 @@ export function rebaseAccountSyncLocalChanges(
   remote: AccountSyncData,
 ): AccountSyncData {
   const remoteLocal = accountSyncRemoteToLocal(remote);
+  const latestDiyVersion = latestLocal.diyConcentrateInputs?.concentrateWorkspaceMigrationVersion ?? 0;
+  const remoteDiyVersion = remote.diyConcentrateInputs?.concentrateWorkspaceMigrationVersion ?? 0;
+  const latestDiyChanged = JSON.stringify(latestLocal.diyConcentrateInputs)
+    !== JSON.stringify(inFlightLocal.diyConcentrateInputs);
+  const preferLatestDiy = remote.diyConcentrateInputs === null
+    || (latestDiyVersion >= 1 && remoteDiyVersion < 1)
+    || latestDiyChanged;
+  const preferredDiy = preferLatestDiy
+    ? latestLocal.diyConcentrateInputs
+    : remoteLocal.diyConcentrateInputs;
+  const fallbackDiy = preferLatestDiy
+    ? remoteLocal.diyConcentrateInputs
+    : latestLocal.diyConcentrateInputs;
   return {
     ...remote,
     alchemistProfiles: mergeProfileCollections(
@@ -148,10 +200,7 @@ export function rebaseAccountSyncLocalChanges(
       latestLocal.watermancerProfiles,
       remoteLocal.watermancerProfiles,
     ) as unknown as AccountSyncData["watermancerProfiles"],
-    diyConcentrateInputs: JSON.stringify(latestLocal.diyConcentrateInputs)
-      !== JSON.stringify(inFlightLocal.diyConcentrateInputs)
-      ? latestLocal.diyConcentrateInputs
-      : remote.diyConcentrateInputs,
+    diyConcentrateInputs: preserveLocalConcentrateMeasurements(preferredDiy, fallbackDiy),
     ...(() => {
       const latestCollection = latestLocal.waterTastingCollection
         ?? remoteLocal.waterTastingCollection

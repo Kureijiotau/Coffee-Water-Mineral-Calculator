@@ -145,6 +145,11 @@ components:
       properties:
         massStockPlan:
           $ref: "#/components/schemas/MassStockPlan"
+        concentrateWorkspaceMigrationVersion:
+          type: integer
+          enum: [1]
+        concentrateWorkspaceState:
+          $ref: "#/components/schemas/ConcentrateWorkspaceState"
         lotusCalibrationInputs:
           type: object
           additionalProperties:
@@ -153,6 +158,15 @@ components:
               dropsInput: { type: string, maxLength: 100 }
               weightInput: { type: string, maxLength: 100 }
               style: { type: string, enum: [round, straight] }
+            required: [dropsInput, weightInput]
+            additionalProperties: false
+        lotusStockDropMeasurements:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              dropsInput: { type: string, maxLength: 100 }
+              weightInput: { type: string, maxLength: 100 }
             required: [dropsInput, weightInput]
             additionalProperties: false
         stockWeightInput:
@@ -179,6 +193,86 @@ components:
         desiredDoseBasis:
           type: string
           enum: [caco3, salt-mg]
+      additionalProperties: false
+    ConcentrateRecipeHandoff:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        salts:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              target:
+                type: string
+                maxLength: 100
+              formIdx:
+                type: integer
+                minimum: 0
+              sourceTarget:
+                type: string
+                maxLength: 100
+              sourceUnit:
+                type: string
+                enum: [salt-ppm, gh-ppm-as-caco3, kh-ppm-as-caco3]
+            required: [target, formIdx]
+            additionalProperties: false
+        finalLiters:
+          type: number
+          exclusiveMinimum: 0
+      required: [name, salts, finalLiters]
+      additionalProperties: false
+    ConcentrateRecipeWorkspaceState:
+      type: object
+      properties:
+        selectedRecipeId:
+          type: [string, "null"]
+          maxLength: 200
+        handoff:
+          oneOf:
+            - $ref: "#/components/schemas/ConcentrateRecipeHandoff"
+            - type: "null"
+        plan:
+          oneOf:
+            - $ref: "#/components/schemas/MassStockPlan"
+            - type: "null"
+      required: [selectedRecipeId, handoff, plan]
+      additionalProperties: false
+    ConcentrateApaxWorkspaceState:
+      type: object
+      properties:
+        recipeId:
+          type: string
+          maxLength: 200
+        batchMassG:
+          type: string
+          maxLength: 100
+      required: [recipeId, batchMassG]
+      additionalProperties: false
+    ConcentrateWorkspaceState:
+      type: object
+      properties:
+        selectedGoal:
+          type: string
+          enum: [diy, lotus, apax]
+        diyMode:
+          type: string
+          enum: [recipe, stock-builder]
+        diyRecipe:
+          $ref: "#/components/schemas/ConcentrateRecipeWorkspaceState"
+        diyStockBuilder:
+          oneOf:
+            - $ref: "#/components/schemas/MassStockPlan"
+            - type: "null"
+        lotusDrops:
+          oneOf:
+            - $ref: "#/components/schemas/MassStockPlan"
+            - type: "null"
+        apaxLab:
+          $ref: "#/components/schemas/ConcentrateApaxWorkspaceState"
+      required: [selectedGoal, diyMode, diyRecipe, diyStockBuilder, lotusDrops, apaxLab]
       additionalProperties: false
     StockDropMassCalibration:
       type: object

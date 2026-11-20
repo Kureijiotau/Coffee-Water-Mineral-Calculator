@@ -5,13 +5,19 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ConcentrateWorkspaceState } from './concentrateWorkspaceState';
+import type { DiyConcentrateInputsConcentrateWorkspaceMigrationVersion } from './diyConcentrateInputsConcentrateWorkspaceMigrationVersion';
 import type { DiyConcentrateInputsDesiredDoseBasis } from './diyConcentrateInputsDesiredDoseBasis';
 import type { DiyConcentrateInputsLotusCalibrationInputs } from './diyConcentrateInputsLotusCalibrationInputs';
+import type { DiyConcentrateInputsLotusStockDropMeasurements } from './diyConcentrateInputsLotusStockDropMeasurements';
 import type { MassStockPlan } from './massStockPlan';
 
 export interface DiyConcentrateInputs {
   massStockPlan?: MassStockPlan;
+  concentrateWorkspaceMigrationVersion?: DiyConcentrateInputsConcentrateWorkspaceMigrationVersion;
+  concentrateWorkspaceState?: ConcentrateWorkspaceState;
   lotusCalibrationInputs?: DiyConcentrateInputsLotusCalibrationInputs;
+  lotusStockDropMeasurements?: DiyConcentrateInputsLotusStockDropMeasurements;
   /** @maxLength 100 */
   stockWeightInput?: string;
   /** @maxLength 100 */

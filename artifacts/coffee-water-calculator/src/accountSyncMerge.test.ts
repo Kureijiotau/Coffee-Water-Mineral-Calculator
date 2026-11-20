@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AccountSyncData } from "@workspace/api-client-react";
 import type { WaterProfile } from "@/waterData";
 import {
+  accountSyncRemoteToLocal,
   emptyAccountSyncData,
   mergeAccountSyncWithRemote,
   mergeFirstDeviceAccountData,
@@ -103,6 +104,132 @@ describe("account sync merge", () => {
       ["remote-target", "Remote target"],
       ["local-target", "Local target"],
     ]);
+  });
+
+  it("keeps the migrated concentrate workspace over a legacy remote value", () => {
+    const baseline = serverData({
+      diyConcentrateInputs: { desiredPpmInput: "500" },
+    });
+    const workspaceState = {
+      selectedGoal: "diy",
+      diyMode: "stock-builder",
+      diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
+      diyStockBuilder: null,
+      lotusDrops: null,
+      apaxLab: { recipeId: "apax-lab-tonik", batchMassG: "100" },
+    };
+    const migratedInputs = {
+      concentrateWorkspaceMigrationVersion: 1,
+      concentrateWorkspaceState: workspaceState,
+      lotusCalibrationInputs: {
+        round: { dropsInput: "100", weightInput: "5", style: "round" },
+      },
+    } as unknown as NonNullable<AccountSyncLocalData["diyConcentrateInputs"]>;
+    const local = localData({ diyConcentrateInputs: migratedInputs });
+    const remote = serverData({
+      revision: 3,
+      diyConcentrateInputs: { desiredPpmInput: "750" },
+    });
+
+    const merged = mergeAccountSyncWithRemote(baseline, local, remote);
+
+    expect(merged.diyConcentrateInputs).toEqual(migratedInputs);
+  });
+
+  it("migrates legacy concentrate data when restoring an account with no local copy", () => {
+    const remote = serverData({
+      diyConcentrateInputs: {
+        desiredPpmInput: "750",
+        massStockPlan: {
+          version: 2,
+          basis: "mass",
+          strategy: "individual",
+          finalLiters: 1,
+          groups: [{
+            id: "legacy-magnesium",
+            totalStockMassG: 100,
+            strength: 20,
+            saltIds: ["mgso4"],
+            calibration: null,
+          }],
+        },
+      },
+    });
+
+    const restored = accountSyncRemoteToLocal(remote);
+
+    expect(restored.diyConcentrateInputs).toMatchObject({
+      concentrateWorkspaceMigrationVersion: 1,
+      concentrateWorkspaceState: {
+        selectedGoal: "diy",
+        diyMode: "stock-builder",
+      },
+    });
+    expect(restored.diyConcentrateInputs?.massStockPlan).toBeUndefined();
+    expect(restored.diyConcentrateInputs?.desiredPpmInput).toBeUndefined();
+  });
+
+  it("keeps versioned workspace state when rebasing over a legacy conflict response", () => {
+    const migratedInputs = {
+      concentrateWorkspaceMigrationVersion: 1,
+      concentrateWorkspaceState: {
+        selectedGoal: "lotus",
+        diyMode: "recipe",
+        diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
+        diyStockBuilder: null,
+        lotusDrops: null,
+        apaxLab: { recipeId: "apax-lab-tonik", batchMassG: "100" },
+      },
+    } as unknown as NonNullable<AccountSyncLocalData["diyConcentrateInputs"]>;
+    const local = localData({ diyConcentrateInputs: migratedInputs });
+    const remote = serverData({
+      revision: 4,
+      diyConcentrateInputs: { stockWeightInput: "legacy" },
+    });
+
+    const rebased = rebaseAccountSyncLocalChanges(local, local, remote);
+
+    expect(rebased.diyConcentrateInputs).toEqual(migratedInputs);
+  });
+
+  it("preserves local Lotus measurements when a newer remote workspace omits them", () => {
+    const state = {
+      selectedGoal: "diy",
+      diyMode: "stock-builder",
+      diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
+      diyStockBuilder: null,
+      lotusDrops: null,
+      apaxLab: { recipeId: "apax-lab-tonik", batchMassG: "100" },
+    };
+    const baselineInputs = {
+      concentrateWorkspaceMigrationVersion: 1,
+      concentrateWorkspaceState: state,
+    };
+    const localInputs = {
+      ...baselineInputs,
+      lotusCalibrationInputs: {
+        straight: { dropsInput: "100", weightInput: "5", style: "straight" },
+      },
+      lotusStockDropMeasurements: {
+        magnesium: { dropsInput: "20", weightInput: "1.8" },
+      },
+    } as unknown as NonNullable<AccountSyncLocalData["diyConcentrateInputs"]>;
+    const remoteInputs = {
+      ...baselineInputs,
+      concentrateWorkspaceState: {
+        ...state,
+        selectedGoal: "apax",
+      },
+    } as unknown as NonNullable<AccountSyncData["diyConcentrateInputs"]>;
+    const merged = mergeAccountSyncWithRemote(
+      serverData({ diyConcentrateInputs: baselineInputs as never }),
+      localData({ diyConcentrateInputs: localInputs }),
+      serverData({ revision: 5, diyConcentrateInputs: remoteInputs }),
+    );
+
+    expect(merged.diyConcentrateInputs?.concentrateWorkspaceState?.selectedGoal).toBe("apax");
+    expect(merged.diyConcentrateInputs?.lotusCalibrationInputs).toEqual(localInputs.lotusCalibrationInputs);
+    expect(merged.diyConcentrateInputs?.lotusStockDropMeasurements).toEqual(localInputs.lotusStockDropMeasurements);
   });
 
   it("uses saved account DIY values over a device's different local values", () => {

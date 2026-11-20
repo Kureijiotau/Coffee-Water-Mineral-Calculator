@@ -7,6 +7,12 @@ import type {
   LotusStockDropMeasurement,
 } from "./lotusConcentrate";
 import { readConcentrateStockRecord, type MassConcentratePlanSnapshot } from "./concentrateStockStorage";
+import {
+  CONCENTRATE_WORKSPACE_MIGRATION_VERSION,
+  migrateConcentrateWorkspaceStateOnce,
+  readConcentrateWorkspaceState,
+  type ConcentrateWorkspaceStateV1,
+} from "./concentrateWorkspaceState";
 
 export const DIY_CONCENTRATE_INPUTS_STORAGE_KEY = "coffee-water-diy-concentrate-inputs";
 export const ACCOUNT_SYNC_LOCAL_CHANGE_EVENT = "cwm:account-sync-local-change";
@@ -15,6 +21,8 @@ export const ACCOUNT_SYNC_BASELINE_KEY = "cwm.accountSync.baseline";
 
 export type DiyConcentrateStoredInputs = {
   massStockPlan?: MassConcentratePlanSnapshot;
+  concentrateWorkspaceMigrationVersion?: 1;
+  concentrateWorkspaceState?: ConcentrateWorkspaceStateV1;
   stockWeightInput?: string;
   stockVolumeInput?: string;
   finalVolumeInput?: string;
@@ -94,6 +102,11 @@ export function loadDiyConcentrateInputsRecord(): DiyConcentrateStoredInputs | n
     const stored: DiyConcentrateStoredInputs = {};
     const massPlan = readConcentrateStockRecord(source.massStockPlan);
     if (massPlan.kind === 'mass') stored.massStockPlan = massPlan.plan;
+    if (source.concentrateWorkspaceMigrationVersion === CONCENTRATE_WORKSPACE_MIGRATION_VERSION) {
+      stored.concentrateWorkspaceMigrationVersion = CONCENTRATE_WORKSPACE_MIGRATION_VERSION;
+      const workspaceState = readConcentrateWorkspaceState(source.concentrateWorkspaceState);
+      if (workspaceState) stored.concentrateWorkspaceState = workspaceState;
+    }
     const stringKeys = [
       "stockWeightInput",
       "stockVolumeInput",
@@ -163,7 +176,18 @@ export function loadDiyConcentrateInputsRecord(): DiyConcentrateStoredInputs | n
       }
       stored.lotusStockDropMeasurements = measurements;
     }
-    return stored;
+    const migrated = migrateConcentrateWorkspaceStateOnce(stored);
+    const workspaceIsPersisted =
+      source.concentrateWorkspaceMigrationVersion === CONCENTRATE_WORKSPACE_MIGRATION_VERSION
+      && readConcentrateWorkspaceState(source.concentrateWorkspaceState) !== null;
+    if (!workspaceIsPersisted) {
+      writeAccountSyncStorageValue(
+        DIY_CONCENTRATE_INPUTS_STORAGE_KEY,
+        JSON.stringify(migrated),
+        true,
+      );
+    }
+    return migrated;
   } catch {
     return null;
   }
@@ -202,7 +226,11 @@ export function saveDiyConcentrateInputs(
 ): void {
   let serialized: object = inputs;
   // Other DIY edits (e.g. water-tip calibration) must not erase rejected data.
-  if (inputs.massStockPlan === undefined && loadDiyConcentrateStockState()?.kind === 'invalid') {
+  if (
+    inputs.concentrateWorkspaceMigrationVersion !== CONCENTRATE_WORKSPACE_MIGRATION_VERSION
+    && inputs.massStockPlan === undefined
+    && loadDiyConcentrateStockState()?.kind === 'invalid'
+  ) {
     const raw = readAccountSyncStorageValue(DIY_CONCENTRATE_INPUTS_STORAGE_KEY);
     try {
       const source = JSON.parse(raw ?? 'null');

@@ -89,9 +89,146 @@ export const getAccountSyncDataResponseDiyConcentrateInputsOneMassStockPlanGroup
 
 export const getAccountSyncDataResponseDiyConcentrateInputsOneMassStockPlanGroupsMax = 40;
 
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeSelectedRecipeIdMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneNameMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsTargetMax = 100;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsFormIdxMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsSourceTargetMax = 100;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneFinalLitersExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneFinalLitersExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneSelectedSaltIdMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOnePercentWwExclusiveMin = 0;
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOnePercentWwExclusiveMax = 100;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneRecipeTargetExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneRecipeFormIdxMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemIdMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemTotalStockMassGExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemStrengthExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemBatchScaleExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemDesiredSaltMassMgExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCaCo3PpmPerDropExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemSaltIdsItemMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemSaltIdsMax = 40;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneDropsExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneMassGExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneCompositionKeyMax = 10000;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneTipKeyMax = 100;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsMax = 40;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneFinalLitersExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneSelectedSaltIdMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOnePercentWwExclusiveMin = 0;
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOnePercentWwExclusiveMax = 100;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneRecipeTargetExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneRecipeFormIdxMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemIdMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemTotalStockMassGExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemStrengthExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemBatchScaleExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemDesiredSaltMassMgExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCaCo3PpmPerDropExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemSaltIdsItemMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemSaltIdsMax = 40;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneDropsExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneMassGExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneCompositionKeyMax = 10000;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneTipKeyMax = 100;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsMax = 40;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneFinalLitersExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneSelectedSaltIdMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOnePercentWwExclusiveMin = 0;
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOnePercentWwExclusiveMax = 100;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneRecipeTargetExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneRecipeFormIdxMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemIdMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemTotalStockMassGExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemStrengthExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemBatchScaleExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemDesiredSaltMassMgExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCaCo3PpmPerDropExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemSaltIdsItemMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemSaltIdsMax = 40;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneDropsExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneMassGExclusiveMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneCompositionKeyMax = 10000;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneTipKeyMax = 100;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsMax = 40;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax = 100;
+
 export const getAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationInputsDropsInputMax = 100;
 
 export const getAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationInputsWeightInputMax = 100;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsDropsInputMax = 100;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsWeightInputMax = 100;
 
 export const getAccountSyncDataResponseDiyConcentrateInputsOneStockWeightInputMax = 100;
 
@@ -265,10 +402,135 @@ export const GetAccountSyncDataResponse = zod.object({
 })).min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneMassStockPlanGroupsMax),
   "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
 }).optional(),
+  "concentrateWorkspaceMigrationVersion": zod.literal(1).optional(),
+  "concentrateWorkspaceState": zod.object({
+  "selectedGoal": zod.enum(['diy', 'lotus', 'apax']),
+  "diyMode": zod.enum(['recipe', 'stock-builder']),
+  "diyRecipe": zod.object({
+  "selectedRecipeId": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeSelectedRecipeIdMax).nullable(),
+  "handoff": zod.union([zod.object({
+  "name": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneNameMax),
+  "salts": zod.record(zod.string(), zod.object({
+  "target": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsTargetMax),
+  "formIdx": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsFormIdxMin),
+  "sourceTarget": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsSourceTargetMax).optional(),
+  "sourceUnit": zod.enum(['salt-ppm', 'gh-ppm-as-caco3', 'kh-ppm-as-caco3']).optional()
+})),
+  "finalLiters": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneFinalLitersExclusiveMin)
+}),zod.null()]),
+  "plan": zod.union([zod.object({
+  "version": zod.literal(2),
+  "basis": zod.enum(['mass']),
+  "strategy": zod.enum(['individual', 'gh-kh', 'all-in-one']),
+  "finalLiters": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneFinalLitersExclusiveMin),
+  "workspaceMode": zod.enum(['recipe', 'diy']).optional(),
+  "toolMode": zod.enum(['recipe', 'percent', 'lotus']).optional(),
+  "selectedSaltId": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneSelectedSaltIdMax).optional(),
+  "dropperStyle": zod.enum(['straight', 'round']).optional(),
+  "percentWw": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOnePercentWwExclusiveMin).lt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOnePercentWwExclusiveMax).optional(),
+  "recipe": zod.record(zod.string(), zod.object({
+  "target": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneRecipeTargetExclusiveMin),
+  "formIdx": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneRecipeFormIdxMin)
+})).optional(),
+  "groups": zod.array(zod.object({
+  "id": zod.string().min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemIdMax),
+  "totalStockMassG": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemTotalStockMassGExclusiveMin),
+  "strength": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemStrengthExclusiveMin),
+  "batchScale": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemBatchScaleExclusiveMin).optional(),
+  "desiredSaltMassMg": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemDesiredSaltMassMgExclusiveMin).optional(),
+  "physicalSaltPpmPerDrop": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin).optional(),
+  "caCo3PpmPerDrop": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCaCo3PpmPerDropExclusiveMin).optional(),
+  "saltIds": zod.array(zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemSaltIdsItemMax)).max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemSaltIdsMax),
+  "calibration": zod.union([zod.object({
+  "basis": zod.enum(['stock', 'water-estimate']),
+  "drops": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneDropsExclusiveMin),
+  "massG": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneMassGExclusiveMin),
+  "compositionKey": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneCompositionKeyMax),
+  "tipKey": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneTipKeyMax)
+}),zod.null()])
+})).min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsMax),
+  "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
+}),zod.null()])
+}),
+  "diyStockBuilder": zod.union([zod.object({
+  "version": zod.literal(2),
+  "basis": zod.enum(['mass']),
+  "strategy": zod.enum(['individual', 'gh-kh', 'all-in-one']),
+  "finalLiters": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneFinalLitersExclusiveMin),
+  "workspaceMode": zod.enum(['recipe', 'diy']).optional(),
+  "toolMode": zod.enum(['recipe', 'percent', 'lotus']).optional(),
+  "selectedSaltId": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneSelectedSaltIdMax).optional(),
+  "dropperStyle": zod.enum(['straight', 'round']).optional(),
+  "percentWw": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOnePercentWwExclusiveMin).lt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOnePercentWwExclusiveMax).optional(),
+  "recipe": zod.record(zod.string(), zod.object({
+  "target": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneRecipeTargetExclusiveMin),
+  "formIdx": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneRecipeFormIdxMin)
+})).optional(),
+  "groups": zod.array(zod.object({
+  "id": zod.string().min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemIdMax),
+  "totalStockMassG": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemTotalStockMassGExclusiveMin),
+  "strength": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemStrengthExclusiveMin),
+  "batchScale": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemBatchScaleExclusiveMin).optional(),
+  "desiredSaltMassMg": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemDesiredSaltMassMgExclusiveMin).optional(),
+  "physicalSaltPpmPerDrop": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin).optional(),
+  "caCo3PpmPerDrop": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCaCo3PpmPerDropExclusiveMin).optional(),
+  "saltIds": zod.array(zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemSaltIdsItemMax)).max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemSaltIdsMax),
+  "calibration": zod.union([zod.object({
+  "basis": zod.enum(['stock', 'water-estimate']),
+  "drops": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneDropsExclusiveMin),
+  "massG": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneMassGExclusiveMin),
+  "compositionKey": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneCompositionKeyMax),
+  "tipKey": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneTipKeyMax)
+}),zod.null()])
+})).min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsMax),
+  "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
+}),zod.null()]),
+  "lotusDrops": zod.union([zod.object({
+  "version": zod.literal(2),
+  "basis": zod.enum(['mass']),
+  "strategy": zod.enum(['individual', 'gh-kh', 'all-in-one']),
+  "finalLiters": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneFinalLitersExclusiveMin),
+  "workspaceMode": zod.enum(['recipe', 'diy']).optional(),
+  "toolMode": zod.enum(['recipe', 'percent', 'lotus']).optional(),
+  "selectedSaltId": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneSelectedSaltIdMax).optional(),
+  "dropperStyle": zod.enum(['straight', 'round']).optional(),
+  "percentWw": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOnePercentWwExclusiveMin).lt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOnePercentWwExclusiveMax).optional(),
+  "recipe": zod.record(zod.string(), zod.object({
+  "target": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneRecipeTargetExclusiveMin),
+  "formIdx": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneRecipeFormIdxMin)
+})).optional(),
+  "groups": zod.array(zod.object({
+  "id": zod.string().min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemIdMax),
+  "totalStockMassG": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemTotalStockMassGExclusiveMin),
+  "strength": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemStrengthExclusiveMin),
+  "batchScale": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemBatchScaleExclusiveMin).optional(),
+  "desiredSaltMassMg": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemDesiredSaltMassMgExclusiveMin).optional(),
+  "physicalSaltPpmPerDrop": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin).optional(),
+  "caCo3PpmPerDrop": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCaCo3PpmPerDropExclusiveMin).optional(),
+  "saltIds": zod.array(zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemSaltIdsItemMax)).max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemSaltIdsMax),
+  "calibration": zod.union([zod.object({
+  "basis": zod.enum(['stock', 'water-estimate']),
+  "drops": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneDropsExclusiveMin),
+  "massG": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneMassGExclusiveMin),
+  "compositionKey": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneCompositionKeyMax),
+  "tipKey": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneTipKeyMax)
+}),zod.null()])
+})).min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsMax),
+  "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
+}),zod.null()]),
+  "apaxLab": zod.object({
+  "recipeId": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax),
+  "batchMassG": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax)
+})
+}).optional(),
   "lotusCalibrationInputs": zod.record(zod.string(), zod.object({
   "dropsInput": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationInputsDropsInputMax),
   "weightInput": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationInputsWeightInputMax),
   "style": zod.enum(['round', 'straight']).optional()
+})).optional(),
+  "lotusStockDropMeasurements": zod.record(zod.string(), zod.object({
+  "dropsInput": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsDropsInputMax),
+  "weightInput": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsWeightInputMax)
 })).optional(),
   "stockWeightInput": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneStockWeightInputMax).optional(),
   "stockVolumeInput": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneStockVolumeInputMax).optional(),
@@ -417,9 +679,146 @@ export const saveAccountSyncDataBodyDiyConcentrateInputsOneMassStockPlanGroupsIt
 
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneMassStockPlanGroupsMax = 40;
 
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeSelectedRecipeIdMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneNameMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsTargetMax = 100;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsFormIdxMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsSourceTargetMax = 100;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneFinalLitersExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneFinalLitersExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneSelectedSaltIdMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOnePercentWwExclusiveMin = 0;
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOnePercentWwExclusiveMax = 100;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneRecipeTargetExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneRecipeFormIdxMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemIdMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemTotalStockMassGExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemStrengthExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemBatchScaleExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemDesiredSaltMassMgExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCaCo3PpmPerDropExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemSaltIdsItemMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemSaltIdsMax = 40;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneDropsExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneMassGExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneCompositionKeyMax = 10000;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneTipKeyMax = 100;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsMax = 40;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneFinalLitersExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneSelectedSaltIdMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOnePercentWwExclusiveMin = 0;
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOnePercentWwExclusiveMax = 100;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneRecipeTargetExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneRecipeFormIdxMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemIdMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemTotalStockMassGExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemStrengthExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemBatchScaleExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemDesiredSaltMassMgExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCaCo3PpmPerDropExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemSaltIdsItemMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemSaltIdsMax = 40;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneDropsExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneMassGExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneCompositionKeyMax = 10000;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneTipKeyMax = 100;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsMax = 40;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneFinalLitersExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneSelectedSaltIdMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOnePercentWwExclusiveMin = 0;
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOnePercentWwExclusiveMax = 100;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneRecipeTargetExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneRecipeFormIdxMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemIdMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemTotalStockMassGExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemStrengthExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemBatchScaleExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemDesiredSaltMassMgExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCaCo3PpmPerDropExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemSaltIdsItemMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemSaltIdsMax = 40;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneDropsExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneMassGExclusiveMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneCompositionKeyMax = 10000;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneTipKeyMax = 100;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsMax = 40;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax = 100;
+
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneLotusCalibrationInputsDropsInputMax = 100;
 
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneLotusCalibrationInputsWeightInputMax = 100;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneLotusStockDropMeasurementsDropsInputMax = 100;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneLotusStockDropMeasurementsWeightInputMax = 100;
 
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneStockWeightInputMax = 100;
 
@@ -592,10 +991,135 @@ export const SaveAccountSyncDataBody = zod.object({
 })).min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneMassStockPlanGroupsMax),
   "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
 }).optional(),
+  "concentrateWorkspaceMigrationVersion": zod.literal(1).optional(),
+  "concentrateWorkspaceState": zod.object({
+  "selectedGoal": zod.enum(['diy', 'lotus', 'apax']),
+  "diyMode": zod.enum(['recipe', 'stock-builder']),
+  "diyRecipe": zod.object({
+  "selectedRecipeId": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeSelectedRecipeIdMax).nullable(),
+  "handoff": zod.union([zod.object({
+  "name": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneNameMax),
+  "salts": zod.record(zod.string(), zod.object({
+  "target": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsTargetMax),
+  "formIdx": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsFormIdxMin),
+  "sourceTarget": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsSourceTargetMax).optional(),
+  "sourceUnit": zod.enum(['salt-ppm', 'gh-ppm-as-caco3', 'kh-ppm-as-caco3']).optional()
+})),
+  "finalLiters": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneFinalLitersExclusiveMin)
+}),zod.null()]),
+  "plan": zod.union([zod.object({
+  "version": zod.literal(2),
+  "basis": zod.enum(['mass']),
+  "strategy": zod.enum(['individual', 'gh-kh', 'all-in-one']),
+  "finalLiters": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneFinalLitersExclusiveMin),
+  "workspaceMode": zod.enum(['recipe', 'diy']).optional(),
+  "toolMode": zod.enum(['recipe', 'percent', 'lotus']).optional(),
+  "selectedSaltId": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneSelectedSaltIdMax).optional(),
+  "dropperStyle": zod.enum(['straight', 'round']).optional(),
+  "percentWw": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOnePercentWwExclusiveMin).lt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOnePercentWwExclusiveMax).optional(),
+  "recipe": zod.record(zod.string(), zod.object({
+  "target": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneRecipeTargetExclusiveMin),
+  "formIdx": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneRecipeFormIdxMin)
+})).optional(),
+  "groups": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemIdMax),
+  "totalStockMassG": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemTotalStockMassGExclusiveMin),
+  "strength": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemStrengthExclusiveMin),
+  "batchScale": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemBatchScaleExclusiveMin).optional(),
+  "desiredSaltMassMg": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemDesiredSaltMassMgExclusiveMin).optional(),
+  "physicalSaltPpmPerDrop": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin).optional(),
+  "caCo3PpmPerDrop": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCaCo3PpmPerDropExclusiveMin).optional(),
+  "saltIds": zod.array(zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemSaltIdsItemMax)).max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemSaltIdsMax),
+  "calibration": zod.union([zod.object({
+  "basis": zod.enum(['stock', 'water-estimate']),
+  "drops": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneDropsExclusiveMin),
+  "massG": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneMassGExclusiveMin),
+  "compositionKey": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneCompositionKeyMax),
+  "tipKey": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneTipKeyMax)
+}),zod.null()])
+})).min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsMax),
+  "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
+}),zod.null()])
+}),
+  "diyStockBuilder": zod.union([zod.object({
+  "version": zod.literal(2),
+  "basis": zod.enum(['mass']),
+  "strategy": zod.enum(['individual', 'gh-kh', 'all-in-one']),
+  "finalLiters": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneFinalLitersExclusiveMin),
+  "workspaceMode": zod.enum(['recipe', 'diy']).optional(),
+  "toolMode": zod.enum(['recipe', 'percent', 'lotus']).optional(),
+  "selectedSaltId": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneSelectedSaltIdMax).optional(),
+  "dropperStyle": zod.enum(['straight', 'round']).optional(),
+  "percentWw": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOnePercentWwExclusiveMin).lt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOnePercentWwExclusiveMax).optional(),
+  "recipe": zod.record(zod.string(), zod.object({
+  "target": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneRecipeTargetExclusiveMin),
+  "formIdx": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneRecipeFormIdxMin)
+})).optional(),
+  "groups": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemIdMax),
+  "totalStockMassG": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemTotalStockMassGExclusiveMin),
+  "strength": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemStrengthExclusiveMin),
+  "batchScale": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemBatchScaleExclusiveMin).optional(),
+  "desiredSaltMassMg": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemDesiredSaltMassMgExclusiveMin).optional(),
+  "physicalSaltPpmPerDrop": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin).optional(),
+  "caCo3PpmPerDrop": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCaCo3PpmPerDropExclusiveMin).optional(),
+  "saltIds": zod.array(zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemSaltIdsItemMax)).max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemSaltIdsMax),
+  "calibration": zod.union([zod.object({
+  "basis": zod.enum(['stock', 'water-estimate']),
+  "drops": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneDropsExclusiveMin),
+  "massG": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneMassGExclusiveMin),
+  "compositionKey": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneCompositionKeyMax),
+  "tipKey": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneTipKeyMax)
+}),zod.null()])
+})).min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsMax),
+  "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
+}),zod.null()]),
+  "lotusDrops": zod.union([zod.object({
+  "version": zod.literal(2),
+  "basis": zod.enum(['mass']),
+  "strategy": zod.enum(['individual', 'gh-kh', 'all-in-one']),
+  "finalLiters": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneFinalLitersExclusiveMin),
+  "workspaceMode": zod.enum(['recipe', 'diy']).optional(),
+  "toolMode": zod.enum(['recipe', 'percent', 'lotus']).optional(),
+  "selectedSaltId": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneSelectedSaltIdMax).optional(),
+  "dropperStyle": zod.enum(['straight', 'round']).optional(),
+  "percentWw": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOnePercentWwExclusiveMin).lt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOnePercentWwExclusiveMax).optional(),
+  "recipe": zod.record(zod.string(), zod.object({
+  "target": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneRecipeTargetExclusiveMin),
+  "formIdx": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneRecipeFormIdxMin)
+})).optional(),
+  "groups": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemIdMax),
+  "totalStockMassG": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemTotalStockMassGExclusiveMin),
+  "strength": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemStrengthExclusiveMin),
+  "batchScale": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemBatchScaleExclusiveMin).optional(),
+  "desiredSaltMassMg": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemDesiredSaltMassMgExclusiveMin).optional(),
+  "physicalSaltPpmPerDrop": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin).optional(),
+  "caCo3PpmPerDrop": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCaCo3PpmPerDropExclusiveMin).optional(),
+  "saltIds": zod.array(zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemSaltIdsItemMax)).max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemSaltIdsMax),
+  "calibration": zod.union([zod.object({
+  "basis": zod.enum(['stock', 'water-estimate']),
+  "drops": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneDropsExclusiveMin),
+  "massG": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneMassGExclusiveMin),
+  "compositionKey": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneCompositionKeyMax),
+  "tipKey": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneTipKeyMax)
+}),zod.null()])
+})).min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsMax),
+  "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
+}),zod.null()]),
+  "apaxLab": zod.object({
+  "recipeId": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax),
+  "batchMassG": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax)
+})
+}).optional(),
   "lotusCalibrationInputs": zod.record(zod.string(), zod.object({
   "dropsInput": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneLotusCalibrationInputsDropsInputMax),
   "weightInput": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneLotusCalibrationInputsWeightInputMax),
   "style": zod.enum(['round', 'straight']).optional()
+})).optional(),
+  "lotusStockDropMeasurements": zod.record(zod.string(), zod.object({
+  "dropsInput": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneLotusStockDropMeasurementsDropsInputMax),
+  "weightInput": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneLotusStockDropMeasurementsWeightInputMax)
 })).optional(),
   "stockWeightInput": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneStockWeightInputMax).optional(),
   "stockVolumeInput": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneStockVolumeInputMax).optional(),
@@ -740,9 +1264,146 @@ export const saveAccountSyncDataResponseDiyConcentrateInputsOneMassStockPlanGrou
 
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneMassStockPlanGroupsMax = 40;
 
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeSelectedRecipeIdMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneNameMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsTargetMax = 100;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsFormIdxMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsSourceTargetMax = 100;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneFinalLitersExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneFinalLitersExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneSelectedSaltIdMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOnePercentWwExclusiveMin = 0;
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOnePercentWwExclusiveMax = 100;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneRecipeTargetExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneRecipeFormIdxMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemIdMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemTotalStockMassGExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemStrengthExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemBatchScaleExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemDesiredSaltMassMgExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCaCo3PpmPerDropExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemSaltIdsItemMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemSaltIdsMax = 40;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneDropsExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneMassGExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneCompositionKeyMax = 10000;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneTipKeyMax = 100;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsMax = 40;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneFinalLitersExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneSelectedSaltIdMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOnePercentWwExclusiveMin = 0;
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOnePercentWwExclusiveMax = 100;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneRecipeTargetExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneRecipeFormIdxMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemIdMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemTotalStockMassGExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemStrengthExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemBatchScaleExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemDesiredSaltMassMgExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCaCo3PpmPerDropExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemSaltIdsItemMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemSaltIdsMax = 40;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneDropsExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneMassGExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneCompositionKeyMax = 10000;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneTipKeyMax = 100;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsMax = 40;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneFinalLitersExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneSelectedSaltIdMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOnePercentWwExclusiveMin = 0;
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOnePercentWwExclusiveMax = 100;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneRecipeTargetExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneRecipeFormIdxMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemIdMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemTotalStockMassGExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemStrengthExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemBatchScaleExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemDesiredSaltMassMgExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCaCo3PpmPerDropExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemSaltIdsItemMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemSaltIdsMax = 40;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneDropsExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneMassGExclusiveMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneCompositionKeyMax = 10000;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneTipKeyMax = 100;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsMax = 40;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax = 100;
+
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationInputsDropsInputMax = 100;
 
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationInputsWeightInputMax = 100;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsDropsInputMax = 100;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsWeightInputMax = 100;
 
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneStockWeightInputMax = 100;
 
@@ -916,10 +1577,135 @@ export const SaveAccountSyncDataResponse = zod.object({
 })).min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneMassStockPlanGroupsMax),
   "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
 }).optional(),
+  "concentrateWorkspaceMigrationVersion": zod.literal(1).optional(),
+  "concentrateWorkspaceState": zod.object({
+  "selectedGoal": zod.enum(['diy', 'lotus', 'apax']),
+  "diyMode": zod.enum(['recipe', 'stock-builder']),
+  "diyRecipe": zod.object({
+  "selectedRecipeId": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeSelectedRecipeIdMax).nullable(),
+  "handoff": zod.union([zod.object({
+  "name": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneNameMax),
+  "salts": zod.record(zod.string(), zod.object({
+  "target": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsTargetMax),
+  "formIdx": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsFormIdxMin),
+  "sourceTarget": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneSaltsSourceTargetMax).optional(),
+  "sourceUnit": zod.enum(['salt-ppm', 'gh-ppm-as-caco3', 'kh-ppm-as-caco3']).optional()
+})),
+  "finalLiters": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipeHandoffOneFinalLitersExclusiveMin)
+}),zod.null()]),
+  "plan": zod.union([zod.object({
+  "version": zod.literal(2),
+  "basis": zod.enum(['mass']),
+  "strategy": zod.enum(['individual', 'gh-kh', 'all-in-one']),
+  "finalLiters": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneFinalLitersExclusiveMin),
+  "workspaceMode": zod.enum(['recipe', 'diy']).optional(),
+  "toolMode": zod.enum(['recipe', 'percent', 'lotus']).optional(),
+  "selectedSaltId": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneSelectedSaltIdMax).optional(),
+  "dropperStyle": zod.enum(['straight', 'round']).optional(),
+  "percentWw": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOnePercentWwExclusiveMin).lt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOnePercentWwExclusiveMax).optional(),
+  "recipe": zod.record(zod.string(), zod.object({
+  "target": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneRecipeTargetExclusiveMin),
+  "formIdx": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneRecipeFormIdxMin)
+})).optional(),
+  "groups": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemIdMax),
+  "totalStockMassG": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemTotalStockMassGExclusiveMin),
+  "strength": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemStrengthExclusiveMin),
+  "batchScale": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemBatchScaleExclusiveMin).optional(),
+  "desiredSaltMassMg": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemDesiredSaltMassMgExclusiveMin).optional(),
+  "physicalSaltPpmPerDrop": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin).optional(),
+  "caCo3PpmPerDrop": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCaCo3PpmPerDropExclusiveMin).optional(),
+  "saltIds": zod.array(zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemSaltIdsItemMax)).max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemSaltIdsMax),
+  "calibration": zod.union([zod.object({
+  "basis": zod.enum(['stock', 'water-estimate']),
+  "drops": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneDropsExclusiveMin),
+  "massG": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneMassGExclusiveMin),
+  "compositionKey": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneCompositionKeyMax),
+  "tipKey": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsItemCalibrationOneTipKeyMax)
+}),zod.null()])
+})).min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyRecipePlanOneGroupsMax),
+  "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
+}),zod.null()])
+}),
+  "diyStockBuilder": zod.union([zod.object({
+  "version": zod.literal(2),
+  "basis": zod.enum(['mass']),
+  "strategy": zod.enum(['individual', 'gh-kh', 'all-in-one']),
+  "finalLiters": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneFinalLitersExclusiveMin),
+  "workspaceMode": zod.enum(['recipe', 'diy']).optional(),
+  "toolMode": zod.enum(['recipe', 'percent', 'lotus']).optional(),
+  "selectedSaltId": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneSelectedSaltIdMax).optional(),
+  "dropperStyle": zod.enum(['straight', 'round']).optional(),
+  "percentWw": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOnePercentWwExclusiveMin).lt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOnePercentWwExclusiveMax).optional(),
+  "recipe": zod.record(zod.string(), zod.object({
+  "target": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneRecipeTargetExclusiveMin),
+  "formIdx": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneRecipeFormIdxMin)
+})).optional(),
+  "groups": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemIdMax),
+  "totalStockMassG": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemTotalStockMassGExclusiveMin),
+  "strength": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemStrengthExclusiveMin),
+  "batchScale": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemBatchScaleExclusiveMin).optional(),
+  "desiredSaltMassMg": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemDesiredSaltMassMgExclusiveMin).optional(),
+  "physicalSaltPpmPerDrop": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin).optional(),
+  "caCo3PpmPerDrop": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCaCo3PpmPerDropExclusiveMin).optional(),
+  "saltIds": zod.array(zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemSaltIdsItemMax)).max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemSaltIdsMax),
+  "calibration": zod.union([zod.object({
+  "basis": zod.enum(['stock', 'water-estimate']),
+  "drops": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneDropsExclusiveMin),
+  "massG": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneMassGExclusiveMin),
+  "compositionKey": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneCompositionKeyMax),
+  "tipKey": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsItemCalibrationOneTipKeyMax)
+}),zod.null()])
+})).min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateDiyStockBuilderOneGroupsMax),
+  "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
+}),zod.null()]),
+  "lotusDrops": zod.union([zod.object({
+  "version": zod.literal(2),
+  "basis": zod.enum(['mass']),
+  "strategy": zod.enum(['individual', 'gh-kh', 'all-in-one']),
+  "finalLiters": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneFinalLitersExclusiveMin),
+  "workspaceMode": zod.enum(['recipe', 'diy']).optional(),
+  "toolMode": zod.enum(['recipe', 'percent', 'lotus']).optional(),
+  "selectedSaltId": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneSelectedSaltIdMax).optional(),
+  "dropperStyle": zod.enum(['straight', 'round']).optional(),
+  "percentWw": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOnePercentWwExclusiveMin).lt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOnePercentWwExclusiveMax).optional(),
+  "recipe": zod.record(zod.string(), zod.object({
+  "target": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneRecipeTargetExclusiveMin),
+  "formIdx": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneRecipeFormIdxMin)
+})).optional(),
+  "groups": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemIdMax),
+  "totalStockMassG": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemTotalStockMassGExclusiveMin),
+  "strength": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemStrengthExclusiveMin),
+  "batchScale": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemBatchScaleExclusiveMin).optional(),
+  "desiredSaltMassMg": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemDesiredSaltMassMgExclusiveMin).optional(),
+  "physicalSaltPpmPerDrop": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemPhysicalSaltPpmPerDropExclusiveMin).optional(),
+  "caCo3PpmPerDrop": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCaCo3PpmPerDropExclusiveMin).optional(),
+  "saltIds": zod.array(zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemSaltIdsItemMax)).max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemSaltIdsMax),
+  "calibration": zod.union([zod.object({
+  "basis": zod.enum(['stock', 'water-estimate']),
+  "drops": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneDropsExclusiveMin),
+  "massG": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneMassGExclusiveMin),
+  "compositionKey": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneCompositionKeyMax),
+  "tipKey": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsItemCalibrationOneTipKeyMax)
+}),zod.null()])
+})).min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusDropsOneGroupsMax),
+  "legacyVolumePlan": zod.record(zod.string(), zod.unknown()).optional()
+}),zod.null()]),
+  "apaxLab": zod.object({
+  "recipeId": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax),
+  "batchMassG": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax)
+})
+}).optional(),
   "lotusCalibrationInputs": zod.record(zod.string(), zod.object({
   "dropsInput": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationInputsDropsInputMax),
   "weightInput": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationInputsWeightInputMax),
   "style": zod.enum(['round', 'straight']).optional()
+})).optional(),
+  "lotusStockDropMeasurements": zod.record(zod.string(), zod.object({
+  "dropsInput": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsDropsInputMax),
+  "weightInput": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsWeightInputMax)
 })).optional(),
   "stockWeightInput": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneStockWeightInputMax).optional(),
   "stockVolumeInput": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneStockVolumeInputMax).optional(),
