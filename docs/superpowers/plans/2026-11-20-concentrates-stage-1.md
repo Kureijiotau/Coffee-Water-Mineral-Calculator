@@ -39,7 +39,7 @@
 - Generate: `lib/api-client-react/src/generated/*` and `lib/api-zod/src/generated/*` via API codegen; never hand-edit generated files.
 - Create: `artifacts/coffee-water-calculator/src/concentrateWorkspaceState.ts`
 - Modify: `artifacts/coffee-water-calculator/src/accountSyncStorage.ts`
-- Modify: `artifacts/coffee-water-calculator/src/AccountSyncProvider.tsx` to preserve local calibration measurements when older remote records omit them and to apply migrated inputs.
+- `artifacts/coffee-water-calculator/src/AccountSyncProvider.tsx` needs no direct change; storage normalization and merge/rebase logic handle migration and calibration preservation before it writes local state.
 - Test: `artifacts/coffee-water-calculator/src/accountSyncStorage.test.ts`
 - Test: `artifacts/coffee-water-calculator/src/concentrateSyncContract.test.ts`
 - Test: `artifacts/coffee-water-calculator/src/accountSyncMerge.test.ts`
@@ -53,7 +53,7 @@
 - Preserve the existing Lotus calibration and stock-drop measurement fields outside the reset working plans.
 - Keep the current WaterPlan session schema and active concentrate snapshot save/restore behavior unchanged; never migrate or rewrite saved session records or user recipes.
 
-- [ ] **Step 1: Write failing storage tests**
+- [x] **Step 1: Write failing storage tests**
   - Verify an old concentrate record is reset to fresh DIY > Stock Builder state exactly once.
   - Verify the migration preserves Lotus calibration and stock-drop measurements.
   - Verify saved recipe and saved-session storage values are unchanged.
@@ -62,26 +62,26 @@
   - Verify conflict rebasing keeps version-1 local state over a legacy remote response.
   - Verify an account record that omits calibration measurements does not erase the local measurements.
   - Verify account-sync merge round-trips the full per-workflow state without dropping a card's state.
-- [ ] **Step 2: Run the focused tests and verify the expected failure**
+- [x] **Step 2: Run the focused tests and verify the expected failure**
 
 Run: `pnpm --filter @workspace/coffee-water-calculator exec vitest run --config vitest.config.ts src/accountSyncStorage.test.ts src/concentrateSyncContract.test.ts src/accountSyncMerge.test.ts`
 
 Expected: FAIL because the versioned workflow state and migration are not implemented.
 
-- [ ] **Step 3: Add the typed state contract to OpenAPI**
+- [x] **Step 3: Add the typed state contract to OpenAPI**
   - Extend `DiyConcentrateInputs` with the version marker and typed workflow-state object.
   - Run `pnpm --filter @workspace/api-spec run codegen`.
-- [ ] **Step 4: Implement the state defaults, parser, persistence, and migration**
+- [x] **Step 4: Implement the state defaults, parser, persistence, and migration**
   - Add the pure state defaults and migration in `concentrateWorkspaceState.ts`.
   - Default to DIY > Stock Builder, with blank recipe mode, empty Lotus/stock state, and the existing Apax default recipe and batch mass.
   - Reset legacy active concentrate plan/input fields once, retaining calibration fields.
   - Validate and save the state through the existing account-scoped concentrate-input record.
   - Ensure account-sync restoration carries the new state without changing `waterPlans` or saved recipes.
-- [ ] **Step 5: Re-run the focused tests and confirm they pass**
-- [ ] **Step 6: Commit the storage contract and migration**
+- [x] **Step 5: Re-run the focused tests and confirm they pass**
+- [x] **Step 6: Commit the storage contract and migration**
 
 ```bash
-  git add lib/api-spec/openapi.yaml lib/api-client-react lib/api-zod artifacts/coffee-water-calculator/src/concentrateWorkspaceState.ts artifacts/coffee-water-calculator/src/accountSyncStorage.ts artifacts/coffee-water-calculator/src/AccountSyncProvider.tsx artifacts/coffee-water-calculator/src/accountSyncStorage.test.ts artifacts/coffee-water-calculator/src/concentrateSyncContract.test.ts artifacts/coffee-water-calculator/src/accountSyncMerge.test.ts
+  git add lib/api-spec/openapi.yaml lib/api-client-react lib/api-zod artifacts/coffee-water-calculator/src/concentrateWorkspaceState.ts artifacts/coffee-water-calculator/src/accountSyncStorage.ts artifacts/coffee-water-calculator/src/accountSyncStorage.test.ts artifacts/coffee-water-calculator/src/concentrateSyncContract.test.ts artifacts/coffee-water-calculator/src/accountSyncMerge.ts artifacts/coffee-water-calculator/src/accountSyncMerge.test.ts
 git commit -m "feat: isolate concentrate workflow state"
 ```
 

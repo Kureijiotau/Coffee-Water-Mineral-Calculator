@@ -263,30 +263,60 @@ describe("account sync merge", () => {
   });
 
   it("seeds DIY inputs when the account has no saved values", () => {
+    const workspaceState = {
+      selectedGoal: "lotus" as const,
+      diyMode: "stock-builder" as const,
+      diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
+      diyStockBuilder: null,
+      lotusDrops: null,
+      apaxLab: { recipeId: "apax-lab-tonik", batchMassG: "100" },
+    };
     const local = localData({
-      diyConcentrateInputs: { stockWeightInput: "125" },
+      diyConcentrateInputs: {
+        concentrateWorkspaceMigrationVersion: 1,
+        concentrateWorkspaceState: workspaceState,
+      },
     });
 
     expect(
-      mergeAccountSyncWithRemote(serverData(), local, serverData()).diyConcentrateInputs,
-    ).toEqual({ stockWeightInput: "125" });
+      mergeAccountSyncWithRemote(serverData(), local, serverData())
+        .diyConcentrateInputs?.concentrateWorkspaceState,
+    ).toEqual(workspaceState);
   });
 
   it("keeps a local DIY edit when the cloud value has not changed since the baseline", () => {
+    const workspaceState = (selectedGoal: "diy" | "lotus") => ({
+      selectedGoal,
+      diyMode: "stock-builder" as const,
+      diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
+      diyStockBuilder: null,
+      lotusDrops: null,
+      apaxLab: { recipeId: "apax-lab-tonik", batchMassG: "100" },
+    });
     const baseline = serverData({
-      diyConcentrateInputs: { desiredPpmInput: "500" },
+      diyConcentrateInputs: {
+        concentrateWorkspaceMigrationVersion: 1,
+        concentrateWorkspaceState: workspaceState("diy"),
+      },
     });
     const local = localData({
-      diyConcentrateInputs: { desiredPpmInput: "600" },
+      diyConcentrateInputs: {
+        concentrateWorkspaceMigrationVersion: 1,
+        concentrateWorkspaceState: workspaceState("lotus"),
+      },
     });
     const remote = serverData({
       revision: 7,
-      diyConcentrateInputs: { desiredPpmInput: "500" },
+      diyConcentrateInputs: {
+        concentrateWorkspaceMigrationVersion: 1,
+        concentrateWorkspaceState: workspaceState("diy"),
+      },
     });
 
     expect(
-      mergeAccountSyncWithRemote(baseline, local, remote).diyConcentrateInputs,
-    ).toEqual({ desiredPpmInput: "600" });
+      mergeAccountSyncWithRemote(baseline, local, remote)
+        .diyConcentrateInputs?.concentrateWorkspaceState?.selectedGoal,
+    ).toBe("lotus");
   });
 
   it("merges guest profiles into a first-device account cache by ID", () => {
@@ -413,17 +443,34 @@ describe("account sync merge", () => {
     const keptProfile = targetProfile("kept", "Kept target");
     const remoteAddition = targetProfile("remote-addition", "Remote target");
     const lateLocalAddition = targetProfile("late-addition", "Late target");
+    const workspaceState = (selectedGoal: "diy" | "lotus") => ({
+      selectedGoal,
+      diyMode: "stock-builder" as const,
+      diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
+      diyStockBuilder: null,
+      lotusDrops: null,
+      apaxLab: { recipeId: "apax-lab-tonik", batchMassG: "100" },
+    });
     const inFlightLocal = localData({
       watermancerProfiles: [removedProfile, keptProfile],
-      diyConcentrateInputs: { stockWeightInput: "before request" },
+      diyConcentrateInputs: {
+        concentrateWorkspaceMigrationVersion: 1,
+        concentrateWorkspaceState: workspaceState("diy"),
+      },
     });
     const latestLocal = localData({
       watermancerProfiles: [keptProfile, lateLocalAddition],
-      diyConcentrateInputs: { stockWeightInput: "edited during request" },
+      diyConcentrateInputs: {
+        concentrateWorkspaceMigrationVersion: 1,
+        concentrateWorkspaceState: workspaceState("lotus"),
+      },
     });
     const response = serverData({
       watermancerProfiles: [removedProfile, keptProfile, remoteAddition],
-      diyConcentrateInputs: { stockWeightInput: "older submitted value" },
+      diyConcentrateInputs: {
+        concentrateWorkspaceMigrationVersion: 1,
+        concentrateWorkspaceState: workspaceState("diy"),
+      },
     });
 
     const rebased = rebaseAccountSyncLocalChanges(inFlightLocal, latestLocal, response);
@@ -433,9 +480,7 @@ describe("account sync merge", () => {
       "remote-addition",
       "late-addition",
     ]);
-    expect(rebased.diyConcentrateInputs).toEqual({
-      stockWeightInput: "edited during request",
-    });
+    expect(rebased.diyConcentrateInputs?.concentrateWorkspaceState?.selectedGoal).toBe("lotus");
   });
 
   it("compares target maps independent of key order but distinguishes missing targets from zero", () => {
