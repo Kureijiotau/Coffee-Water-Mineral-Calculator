@@ -231,17 +231,17 @@ test('uses the recipe branch and leaves recipe and calibration values unchanged'
   await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
 
-  const readValues = () => page.evaluate(() => Array.from(
-    document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-      '[data-testid="mass-stock-card"] input, [data-testid="mass-stock-card"] select',
-    ),
-  ).map(element => [element.getAttribute('aria-label') ?? element.textContent ?? '', element.value]));
+  const readValues = () => page.evaluate(() => ({
+    dilution: document.querySelector<HTMLInputElement>('[data-testid="diy-recipe-dilution-control"]')?.value ?? '',
+    saltWeights: Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="diy-recipe-salt-weight-"]'))
+      .map(element => element.innerText),
+  }));
   const before = await readValues();
   const expectedTargets = [
     ['concentrate-recipe-overview', 'recipe-concentrate-overview'],
     ['mass-recipe-stock-arrangement', 'recipe-stock-arrangement'],
-    ['mass-recipe-stock-weight', 'recipe-stock-weight'],
-    ['recipe-dose-result', 'recipe-dose-result'],
+    ['diy-recipe-dilution-control', 'recipe-stock-weight'],
+    ['diy-recipe-drinking-water', 'recipe-dose-result'],
     ['mass-recipe-preparation-card', 'recipe-preparation'],
   ];
   for (let index = 0; index < expectedTargets.length; index += 1) {

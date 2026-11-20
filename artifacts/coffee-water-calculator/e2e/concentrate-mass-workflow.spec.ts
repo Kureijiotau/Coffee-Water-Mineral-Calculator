@@ -15,6 +15,19 @@ async function disableFirstVisitConcentrateTour(page: import('@playwright/test')
   });
 }
 
+async function openDiyRecipe(page: import('@playwright/test').Page, recipe: {
+  id: string;
+  name: string;
+  salts: Record<string, { target: string; formIdx: number }>;
+}) {
+  await disableFirstVisitConcentrateTour(page);
+  await page.addInitScript(value => localStorage.setItem('cwc-saved-recipes', JSON.stringify([value])), recipe);
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+  await page.getByRole('combobox', { name: 'Saved recipe or blank' }).selectOption(recipe.id);
+}
+
 test('places DIY stock controls beside preparation on desktop and stacks them on phones', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
@@ -164,201 +177,68 @@ test('keeps DIY image export without a preparation text download button', async 
   await expect(page.getByRole('button', { name: 'Save preparation card as JPG' })).toBeVisible();
 });
 
-test('keeps separate recipe stocks independent and doses an all-in-one stock by mass', async ({ page }) => {
-  await disableFirstVisitConcentrateTour(page);
-  await page.goto('/');
-  await page.getByTestId('mode-alchemist').click();
-  await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('30');
-  await page.getByRole('textbox', { name: 'Sodium Bicarbonate target ppm', exact: true }).fill('10');
-  await page.getByRole('button', { name: 'Make Concentrate', exact: true }).click();
-  await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
-  const magnesium = page.getByTestId('mass-stock-card').filter({ has: page.getByRole('heading', { name: 'Magnesium Sulfate concentrate', exact: true }) });
-  const sodium = page.getByTestId('mass-stock-card').filter({ has: page.getByRole('heading', { name: 'Sodium Bicarbonate concentrate', exact: true }) });
-  await magnesium.getByLabel('Magnesium Sulfate concentrate target stock weight in grams').fill('150');
-  await expect(sodium.getByLabel('Sodium Bicarbonate concentrate target stock weight in grams')).toHaveValue('100');
-  await expect(magnesium.getByLabel('Magnesium Sulfate concentrate dose in grams')).toHaveValue('5');
+test('keeps recipe bottles proportioned by one shared strength control', async ({ page }) => {
+  await openDiyRecipe(page, {
+    id: 'stage-3-shared-recipe',
+    name: 'Shared strength recipe',
+    salts: {
+      mgso4: { target: '30', formIdx: 1 },
+      nahco3: { target: '10', formIdx: 0 },
+    },
+  });
+  const waterValues = page.getByTestId('diy-recipe-drinking-water');
+  await expect(page.getByTestId('diy-recipe-bottle-mgso4')).toBeVisible();
+  await expect(page.getByTestId('diy-recipe-bottle-nahco3')).toBeVisible();
+  await expect(waterValues).toContainText('GH');
+  await expect(waterValues).toContainText('KH');
+  await expect(waterValues).toContainText('as CaCO₃');
+  await expect(waterValues).toContainText('TDS');
+  const targetValues = (await waterValues.innerText()).replace(/\s+/g, ' ').trim();
+  expect(targetValues).not.toMatch(/\bppm\b/i);
+  const advanced = page.getByTestId('diy-recipe-advanced');
+  await expect(advanced).not.toHaveAttribute('open', '');
+  await advanced.locator('summary').click();
+  await expect(advanced).toContainText('mg/L of salt');
+  await expect(advanced).not.toContainText(/\bppm\b/i);
+  await page.getByTestId('diy-recipe-dilution-control').press('End');
+  await expect.poll(async () => (await waterValues.innerText()).replace(/\s+/g, ' ').trim()).toBe(targetValues);
+
   await page.getByLabel('Stock arrangement', { exact: true }).selectOption('all-in-one');
-  const combined = page.getByTestId('mass-stock-card');
-  await expect(combined).toHaveCount(1);
-  await combined.getByLabel('All-in-one concentrate target stock weight in grams').fill('100');
-  await combined.getByLabel('All-in-one concentrate recipe strength').fill('20');
-  await expect(combined.getByLabel('All-in-one concentrate dose in grams')).toHaveValue('5');
-  await page.getByRole('button', { name: 'Open concentrate recipe steps', exact: true }).click();
-  await expect(combined).toContainText('total contents weigh');
-  const recipePreparation = combined.getByTestId('mass-recipe-preparation-card');
-  const previousPreparation = await recipePreparation.innerText();
-  await combined.getByLabel('All-in-one concentrate physical salt mg per L per drop').fill('0.5');
-  await expect(combined.getByRole('button', { name: 'Set strength from drop target' })).toHaveCount(0);
-  await expect.poll(() => recipePreparation.innerText()).not.toBe(previousPreparation);
-  const pinnedStrength = Number(await combined.getByLabel('All-in-one concentrate recipe strength').inputValue());
-  await combined.getByLabel('All-in-one concentrate target stock weight in grams').fill('200');
-  await expect(combined).toContainText('Pinned target');
-  await expect.poll(async () => Number(await combined.getByLabel('All-in-one concentrate recipe strength').inputValue())).toBeCloseTo(pinnedStrength * 2, 6);
+  const combined = page.getByTestId('diy-recipe-bottle-all-in-one');
+  await expect(combined).toBeVisible();
+  await expect(combined.getByTestId('diy-recipe-salt-row-mgso4')).toBeVisible();
+  await expect(combined.getByTestId('diy-recipe-salt-row-nahco3')).toBeVisible();
 });
 
-test('edits the displayed recipe stock grams and preserves the recipe target', async ({ page }) => {
-  await disableFirstVisitConcentrateTour(page);
-  await page.goto('/');
-  await page.getByTestId('mode-alchemist').click();
-  await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('30');
-  await page.getByRole('button', { name: 'Make Concentrate', exact: true }).click();
+test('keeps recipe dilution and advanced details simple across phone and reload', async ({ page }) => {
+  await openDiyRecipe(page, {
+    id: 'stage-3-persisted-recipe',
+    name: 'Persisted strength recipe',
+    salts: { mgso4: { target: '30', formIdx: 1 } },
+  });
+  const dilution = page.getByTestId('diy-recipe-dilution-control');
+  await dilution.press('End');
+  const selectedRatio = await dilution.inputValue();
+  await expect(page.getByTestId('diy-recipe-advanced')).not.toHaveAttribute('open', '');
 
-  const magnesium = page.getByTestId('mass-stock-card')
-    .filter({ has: page.getByRole('heading', { name: 'Magnesium Sulfate concentrate', exact: true }) });
-  const doseResult = magnesium.getByTestId('recipe-dose-result');
-  const doseInput = magnesium.getByLabel('Magnesium Sulfate concentrate dose in grams');
-  const strengthInput = magnesium.getByLabel('Magnesium Sulfate concentrate recipe strength');
-  const stockWeightInput = magnesium.getByLabel('Magnesium Sulfate concentrate target stock weight in grams');
-  await expect(doseResult.getByLabel('Magnesium Sulfate concentrate dose in grams')).toHaveValue('5');
-  await expect(doseResult).not.toContainText('g/L stock');
-  await expect(doseInput).toHaveValue('5');
-  await expect(doseInput).toHaveCSS('border-top-width', '0px');
-  await expect(doseInput).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  const doseLabel = doseResult.getByText('Dose', { exact: true });
-  const doseGapPx = await doseLabel.evaluate((label, input) =>
-    input.getBoundingClientRect().left - label.getBoundingClientRect().right,
-  await doseInput.elementHandle());
-  expect(doseGapPx).toBeLessThanOrEqual(6);
-  const doseInputWidthPx = await doseInput.evaluate(input => input.getBoundingClientRect().width);
-  expect(doseInputWidthPx).toBeLessThanOrEqual(20);
-  await magnesium.getByLabel('Magnesium Sulfate concentrate CaCO3 ppm per drop').fill('5');
-  const appliedStrength = await strengthInput.inputValue();
-  for (const invalidDose of ['', '0', '-1', 'NaN', 'Infinity']) {
-    await doseInput.fill(invalidDose);
-    await expect(strengthInput).toHaveValue(appliedStrength);
-    await expect(magnesium.getByTestId('recipe-dose-input-error')).toBeVisible();
-  }
-  await doseInput.fill('10');
-
-  await expect(strengthInput).toHaveValue('10');
-  await expect(doseResult).toContainText('g stock for 1 L brewing water');
-  await expect(doseInput).toHaveValue('10');
-  await expect(magnesium).not.toContainText('Pinned target');
-
-  await stockWeightInput.fill('');
-  await expect(stockWeightInput).toHaveValue('');
-  await expect(doseInput).toHaveValue('10');
-  await stockWeightInput.fill('200');
-  await expect(doseInput).toHaveValue('10');
-  await expect(strengthInput).toHaveValue('20');
-  await expect(doseResult).toContainText('g stock for 1 L brewing water');
-
-  await page.getByLabel('Final brewing water').fill('2');
-  await expect(doseInput).toHaveValue('20');
-  await expect(doseResult).toContainText('g stock for 2 L brewing water');
-  await doseInput.fill('30');
-  await expect(strengthInput).toHaveValue('13.333333333333334');
-  await expect(doseInput).toHaveValue('30');
-});
-
-test('warns when a recipe dose implies unsafe strength and suggests a safer dose', async ({ page }) => {
-  await disableFirstVisitConcentrateTour(page);
-  await page.goto('/');
-  await page.getByTestId('mode-alchemist').click();
-  await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('30');
-  await page.getByRole('button', { name: 'Make Concentrate', exact: true }).click();
-
-  const magnesium = page.getByTestId('mass-stock-card')
-    .filter({ has: page.getByRole('heading', { name: 'Magnesium Sulfate concentrate', exact: true }) });
-  await magnesium.getByLabel('Magnesium Sulfate concentrate dose in grams').fill('0.01');
-
-  const safety = magnesium.getByTestId('recipe-dose-safety');
-  await expect(safety).toBeVisible();
-  await expect(safety).toContainText('too concentrated');
-  await expect(magnesium.getByTestId('recipe-dose-result')
-    .getByLabel('Magnesium Sulfate concentrate dose in grams')).toHaveValue('0.01');
-  const safeDoseText = await safety.textContent();
-  const safeDoseMatch = safeDoseText?.match(/Use at least\s+([\d,.]+)\s+g\/L/);
-  expect(safeDoseMatch, `expected a numeric safe dose recommendation in: ${safeDoseText}`).not.toBeNull();
-  expect(Number(safeDoseMatch![1].replaceAll(',', ''))).toBeGreaterThan(0.01);
-  await expect(magnesium.getByText('Dose details', { exact: true })).toHaveCount(0);
-});
-
-test('saves and restores the editable recipe dose without a stale per-drop pin', async ({ page }) => {
-  const planName = 'Editable dose pin regression';
-  await disableFirstVisitConcentrateTour(page);
-  await page.goto('/');
-  await page.getByTestId('mode-alchemist').click();
-  await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('30');
-  await page.getByRole('button', { name: 'Make Concentrate', exact: true }).click();
-
-  const magnesium = page.getByTestId('mass-stock-card')
-    .filter({ has: page.getByRole('heading', { name: 'Magnesium Sulfate concentrate', exact: true }) });
-  const doseInput = magnesium.getByLabel('Magnesium Sulfate concentrate dose in grams');
-  await magnesium.getByLabel('Magnesium Sulfate concentrate CaCO3 ppm per drop').fill('5');
-  await doseInput.fill('10');
-  await expect(magnesium).not.toContainText('Pinned target');
-  await expect(magnesium.getByLabel('Magnesium Sulfate concentrate recipe strength')).toHaveValue('10');
-
-  await page.getByRole('button', { name: 'Open saved calculator sessions' }).click();
-  await page.getByLabel('New calculator session name').fill(planName);
-  await page.getByRole('button', { name: 'Save session', exact: true }).click();
-  await expect.poll(async () => page.evaluate(() => localStorage.getItem('cwm.waterPlans') ?? ''))
-    .toContain(planName);
-
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const controlBox = await dilution.boundingBox();
+  expect(controlBox).not.toBeNull();
+  expect(controlBox!.x).toBeGreaterThanOrEqual(0);
+  expect(controlBox!.x + controlBox!.width).toBeLessThanOrEqual(375);
   await page.reload();
-  await page.getByRole('button', { name: 'Open saved calculator sessions' }).click();
-  const savedPlan = page.locator('.water-plan-card').filter({ hasText: planName });
-  await expect(savedPlan).toBeVisible();
-  await savedPlan.getByRole('button', { name: 'Restore', exact: true }).click();
-  await savedPlan.getByRole('button', { name: 'Restore', exact: true }).click();
-
-  await expect(page.getByTestId('tab-concentrates')).toHaveAttribute('aria-selected', 'true');
-  const restoredMagnesium = page.getByTestId('mass-stock-card')
-    .filter({ has: page.getByRole('heading', { name: 'Magnesium Sulfate concentrate', exact: true }) });
-  await expect(restoredMagnesium.getByLabel('Magnesium Sulfate concentrate dose in grams')).toHaveValue('10');
-  await expect(restoredMagnesium.getByLabel('Magnesium Sulfate concentrate recipe strength')).toHaveValue('10');
-  await expect(restoredMagnesium).not.toContainText('Pinned target');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+  await expect(page.getByTestId('diy-recipe-dilution-control')).toHaveValue(selectedRatio);
 });
 
-test('keeps the editable recipe dose out of DIY and Lotus concentrate workflows', async ({ page }) => {
+test('keeps the unified dilution control scoped to DIY Recipe', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
-  await expect(page.locator('[data-testid^="recipe-dose-grams-"]')).toHaveCount(0);
+  await expect(page.getByTestId('diy-recipe-dilution-control')).toHaveCount(0);
   await page.getByTestId('concentrate-goal-lotus').click();
-  await expect(page.locator('[data-testid^="recipe-dose-grams-"]')).toHaveCount(0);
-});
-
-test('shows recipe stock controls beside preparation on desktop and stacks them on phones', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/');
-  await page.getByTestId('mode-alchemist').click();
-  await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('30');
-  await page.getByRole('button', { name: 'Make Concentrate', exact: true }).click();
-
-  const magnesium = page.getByTestId('mass-stock-card')
-    .filter({ has: page.getByRole('heading', { name: 'Magnesium Sulfate concentrate', exact: true }) });
-  const controls = magnesium.locator('[data-testid^="mass-recipe-controls-"]');
-  const preparation = magnesium.getByTestId('mass-recipe-preparation-card');
-  await expect(controls).toBeVisible();
-  await expect(preparation).toBeVisible();
-  const desktop = await Promise.all([controls.boundingBox(), preparation.boundingBox()]);
-  expect(desktop[0]).not.toBeNull();
-  expect(desktop[1]).not.toBeNull();
-  expect(desktop[1]!.x).toBeGreaterThan(desktop[0]!.x);
-  await expect(magnesium.getByLabel('Magnesium Sulfate concentrate target stock weight in grams')).toBeVisible();
-  await expect(magnesium.getByLabel('Magnesium Sulfate concentrate recipe strength')).toBeVisible();
-  await expect(magnesium.getByRole('button', { name: 'Download preparation text' })).toBeVisible();
-  await page.evaluate(() => {
-    const original = URL.createObjectURL;
-    URL.createObjectURL = function (blob: Blob | MediaSource) {
-      if (blob instanceof Blob) (window as unknown as { recipePreparationBlob: Blob }).recipePreparationBlob = blob;
-      return original.call(URL, blob);
-    };
-  });
-  await magnesium.getByRole('button', { name: 'Download preparation text' }).click();
-  const exportedText = await page.evaluate(() => (window as unknown as { recipePreparationBlob: Blob }).recipePreparationBlob.text());
-  expect(exportedText).toContain('total contents weigh 100 g');
-  expect(exportedText).toContain('salt + water');
-  expect(exportedText).toContain('Dose');
-
-  await page.setViewportSize({ width: 402, height: 874 });
-  const mobile = await Promise.all([controls.boundingBox(), preparation.boundingBox()]);
-  expect(mobile[0]).not.toBeNull();
-  expect(mobile[1]).not.toBeNull();
-  expect(mobile[1]!.y).toBeGreaterThan(mobile[0]!.y);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expect(page.getByTestId('diy-recipe-dilution-control')).toHaveCount(0);
 });
 
 test('uses salt-first mass preparation in the Watermancer Guide', async ({ page }) => {
@@ -454,4 +334,64 @@ test('shows live DIY CaCO3-equivalent ppm per drop using finished-stock calibrat
   await stockCalibration.getByRole('button', { name: 'Use measured stock calibration' }).click();
   await expect(perDrop).toContainText('Measured');
   await expect(perDrop).toContainText('4 ppm');
+});
+
+test('hard-stops the shared DIY Recipe dilution at its modeled safety limit', async ({ page }) => {
+  await openDiyRecipe(page, {
+    id: 'stage-3-safety-recipe',
+    name: 'Stage 3 safety recipe',
+    salts: {
+      cacl2: { target: '120', formIdx: 1 },
+      mgso4: { target: '120', formIdx: 1 },
+      nahco3: { target: '80', formIdx: 0 },
+    },
+  });
+  await page.getByLabel('Stock arrangement').selectOption('all-in-one');
+
+  const dilution = page.getByTestId('diy-recipe-dilution-control');
+  await expect(dilution).toHaveAttribute('type', 'range');
+  const safeLimit = Number(await dilution.getAttribute('max'));
+  expect(safeLimit).toBeGreaterThan(1);
+
+  await dilution.press('End');
+  await expect(dilution).toHaveValue(String(safeLimit));
+  await dilution.press('ArrowRight');
+  await expect(dilution).toHaveValue(String(safeLimit));
+  await expect(page.getByTestId('diy-recipe-dilution-limit')).toBeVisible();
+  await expect(page.getByTestId('diy-recipe-dilution-limit')).not.toContainText(/\bppm\b/i);
+  await expect(page.getByTestId('diy-recipe-drinking-water')).toContainText('GH');
+  await expect(page.getByTestId('diy-recipe-drinking-water')).toContainText('KH');
+  await expect(page.getByTestId('diy-recipe-drinking-water')).toContainText('TDS');
+  await expect(page.getByTestId('diy-recipe-bottle-contents')).toBeVisible();
+});
+
+test('scales the DIY Recipe batch until every salt weighs at least 0.1 g', async ({ page }) => {
+  await openDiyRecipe(page, {
+    id: 'stage-3-scale-recipe',
+    name: 'Stage 3 scale recipe',
+    salts: {
+      nacl: { target: '1', formIdx: 0 },
+      mgso4: { target: '2', formIdx: 1 },
+    },
+  });
+  await page.getByLabel('Stock arrangement').selectOption('all-in-one');
+
+  const batchSize = page.getByTestId('diy-recipe-batch-size');
+  await expect(batchSize).toContainText('1×');
+  const scaleToggle = page.getByRole('checkbox', { name: 'My scale reads 0.1 g' });
+  await expect(scaleToggle).not.toBeChecked();
+  await scaleToggle.check();
+  await expect(batchSize).not.toContainText('1×');
+  await expect(batchSize).toContainText('g total stock');
+  const saltWeights = page.locator('[data-testid^="diy-recipe-salt-weight-"]');
+  await expect(saltWeights).toHaveCount(2);
+  for (const weight of await saltWeights.all()) {
+    const grams = Number((await weight.innerText()).match(/[\d.]+/)?.[0]);
+    expect(grams).toBeGreaterThanOrEqual(0.1);
+  }
+  await expect(page.getByTestId('diy-recipe-dilution-limit')).toBeVisible();
+  await page.reload();
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+  await expect(page.getByRole('checkbox', { name: 'My scale reads 0.1 g' })).toBeChecked();
 });

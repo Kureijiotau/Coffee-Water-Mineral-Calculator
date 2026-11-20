@@ -18,29 +18,17 @@ function expectedStockSaltMassValue(saltId: string, targetPpm: number, doseMgPer
     : doseMgPerLiter * salt.anhydrousMass / (salt.hydrationForms[salt.defaultFormIdx ?? 0].molarMass);
   const amount = recipeStockSaltMasses({ [saltId]: target }, { [saltId]: salt.defaultFormIdx ?? 0 }, 20)
     .find(row => row.saltId === saltId)!.physicalMassMg / 1000;
-  return Number(amount.toFixed(6)).toString();
+  return Number(amount.toFixed(3)).toString();
 }
 
 async function expectRecipeHandoff(page: import('@playwright/test').Page, expectedSaltMassValue: string) {
   await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
-  const card = page.getByTestId('mass-stock-card').filter({
-    has: page.getByRole('heading', { name: 'Magnesium Sulfate concentrate', exact: true }),
-  });
-  await expect(card.getByRole('textbox', {
-    name: 'Magnesium Sulfate concentrate salt mass in grams',
-    exact: true,
-  })).toHaveValue(expectedSaltMassValue);
+  await expect(page.getByTestId('diy-recipe-salt-weight-mgso4')).toContainText(`${expectedSaltMassValue} g salt`);
 }
 
 async function getMagnesiumStockSaltMass(page: import('@playwright/test').Page) {
-  const card = page.getByTestId('mass-stock-card').filter({
-    has: page.getByRole('heading', { name: 'Magnesium Sulfate concentrate', exact: true }),
-  });
-  return card.getByRole('textbox', {
-    name: 'Magnesium Sulfate concentrate salt mass in grams',
-    exact: true,
-  }).inputValue();
+  return (await page.getByTestId('diy-recipe-salt-weight-mgso4').innerText()).match(/[\d.]+/)?.[0] ?? '';
 }
 
 test('shows three goal cards and defaults to DIY Stock Builder', async ({ page }) => {
@@ -130,10 +118,7 @@ test('keeps Recipe and Stock Builder state independent while switching DIY modes
   await page.getByTestId('concentrate-diy-mode-recipe').click();
   await expect(recipePicker).toHaveValue(savedRecipe.id);
   await expect(page.getByRole('combobox', { name: 'Stock arrangement' })).toHaveValue('all-in-one');
-  await expect(page.getByTestId('mass-stock-card').getByRole('heading', {
-    name: 'All-in-one concentrate',
-    exact: true,
-  })).toBeVisible();
+  await expect(page.getByTestId('diy-recipe-bottle-all-in-one')).toBeVisible();
 
   expect(await page.evaluate(() => localStorage.getItem('cwc-saved-recipes')))
     .toBe(JSON.stringify([savedRecipe]));
@@ -233,10 +218,7 @@ test('Conflate handoff replaces the previous recipe bottles', async ({ page }) =
   const conflateOptions = recipeGroup.getByRole('option', { name: 'Recipe · Conflate', exact: true });
   await conflateOptions.nth(0).click();
   await page.getByRole('button', { name: 'Make Concentrate' }).click();
-  await expect(page.getByTestId('mass-stock-card').getByRole('heading', {
-    name: 'Magnesium Sulfate concentrate',
-    exact: true,
-  })).toBeVisible();
+  await expect(page.getByTestId('diy-recipe-bottle-mgso4')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Calculator', exact: true }).click();
   await page.getByRole('textbox', { name: 'Calcium Chloride target ppm', exact: true }).fill('12');
@@ -252,10 +234,9 @@ test('Conflate handoff replaces the previous recipe bottles', async ({ page }) =
 
   await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
-  const recipeCards = page.getByTestId('mass-stock-card');
-  await expect(recipeCards.getByRole('heading', { name: 'Magnesium Sulfate concentrate', exact: true })).toHaveCount(0);
-  await expect(recipeCards.getByRole('heading', { name: 'Potassium Chloride concentrate', exact: true })).toBeVisible();
-  await expect(recipeCards.getByRole('heading', { name: 'Potassium Bicarbonate concentrate', exact: true })).toBeVisible();
+  await expect(page.getByTestId('diy-recipe-salt-row-mgso4')).toHaveCount(0);
+  await expect(page.getByTestId('diy-recipe-salt-row-kcl')).toBeVisible();
+  await expect(page.getByTestId('diy-recipe-salt-row-khco3')).toBeVisible();
 });
 
 test('an empty active recipe opens DIY without deleting the previous recipe handoff', async ({ page }) => {

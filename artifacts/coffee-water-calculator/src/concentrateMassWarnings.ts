@@ -1,4 +1,15 @@
-import { checkConcentrate, getSaltSolubilityLimitGPer100Ml, SALTS, ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH, ALL_IN_ONE_CONCENTRATE_SAFETY_FACTOR, type ConcentrateWarning } from './waterData';
+import {
+  checkConcentrate,
+  computeGH,
+  computeIonTotals,
+  computeKH,
+  getSaltSolubilityLimitGPer100Ml,
+  IONS,
+  SALTS,
+  ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH,
+  ALL_IN_ONE_CONCENTRATE_SAFETY_FACTOR,
+  type ConcentrateWarning,
+} from './waterData';
 import { buildMassStockPlan, recipeStockSaltMasses } from './concentrateMass';
 
 export function checkMassConcentrate(input: {
@@ -38,4 +49,169 @@ export function recommendMassConcentrateStrength(input: {
     if (concern(mid)) high = mid - 1; else low = mid;
   }
   return Math.max(1, Math.floor(low * ALL_IN_ONE_CONCENTRATE_SAFETY_FACTOR));
+}
+
+export type DiyRecipeDilutionGroup = {
+  id: string;
+  saltIds: string[];
+  totalStockMassG: number;
+};
+
+export type DiyRecipeDilutionPlan = {
+  dilutionParts: number;
+  maxSafeDilutionParts: number;
+  limitingReason: string;
+  wasClamped: boolean;
+  safe: boolean;
+  batchScale: number;
+  drinkingWater: {
+    ions: ReturnType<typeof computeIonTotals>;
+    gh: number;
+    kh: number;
+    tds: number;
+  };
+  groups: Array<{
+    id: string;
+    strength: number;
+    effectiveStrength: number;
+    totalStockMassG: number;
+    salts: Array<{ saltId: string; physicalMassMg: number }>;
+  }>;
+};
+
+/**
+ * Turn one shared "1 part stock to N parts water" setting into proportioned
+ * bottle plans. Each bottle contributes its recipe share to the same final
+ * water, while the existing mass-stock checks enforce precipitation limits.
+ */
+export function buildDiyRecipeDilutionPlan(input: {
+  saltTargets: Record<string, number>;
+  formIdxBySaltId: Record<string, number>;
+  groups: DiyRecipeDilutionGroup[];
+  dilutionParts: number;
+  minimumSaltMassMg?: number;
+  scaleSmallSaltBatch?: boolean;
+}): DiyRecipeDilutionPlan | null {
+  const activeTargets = Object.fromEntries(
+    Object.entries(input.saltTargets).filter(([, target]) => Number.isFinite(target) && target > 0),
+  );
+  const activeSaltIds = Object.keys(activeTargets);
+  if (!activeSaltIds.length || !input.groups.length) return null;
+
+  const groups = input.groups
+    .map(group => ({
+      ...group,
+      saltIds: group.saltIds.filter(id => activeTargets[id] !== undefined),
+    }))
+    .filter(group => group.saltIds.length > 0);
+  const coveredSaltIds = new Set(groups.flatMap(group => group.saltIds));
+  if (activeSaltIds.some(id => !coveredSaltIds.has(id))) return null;
+
+  const baseSaltMassByGroup = groups.map(group => {
+    const targets = Object.fromEntries(group.saltIds.map(id => [id, activeTargets[id]]));
+    const salts = recipeStockSaltMasses(targets, input.formIdxBySaltId, 1);
+    return { group, targets, baseSaltMassMg: salts.reduce((sum, salt) => sum + salt.physicalMassMg, 0) };
+  });
+  const totalBaseSaltMassMg = baseSaltMassByGroup.reduce((sum, row) => sum + row.baseSaltMassMg, 0);
+  if (!Number.isFinite(totalBaseSaltMassMg) || totalBaseSaltMassMg <= 0
+    || baseSaltMassByGroup.some(row => !Number.isFinite(row.baseSaltMassMg) || row.baseSaltMassMg <= 0
+      || !Number.isFinite(row.group.totalStockMassG) || row.group.totalStockMassG <= 0)) return null;
+
+  const buildGroupsAt = (parts: number, batchScale = 1) => baseSaltMassByGroup.map(({ group, targets, baseSaltMassMg }) => {
+    const baseStockMass = group.totalStockMassG;
+    const strength = baseStockMass * parts * totalBaseSaltMassMg / (1000 * baseSaltMassMg);
+    const effectiveStrength = strength * batchScale;
+    const salts = recipeStockSaltMasses(targets, input.formIdxBySaltId, effectiveStrength);
+    return {
+      id: group.id,
+      strength,
+      effectiveStrength,
+      totalStockMassG: baseStockMass * batchScale,
+      salts: salts.map(salt => ({
+        saltId: salt.saltId,
+        physicalMassMg: salt.physicalMassMg,
+      })),
+      saltTargets: targets,
+    };
+  });
+
+  const isSafeAt = (parts: number) => buildGroupsAt(parts).every(group => {
+    const stock = buildMassStockPlan({ totalStockMassG: group.totalStockMassG, salts: group.salts });
+    if (!stock.valid || group.strength > ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH) return false;
+    return !checkMassConcentrate({
+      strength: group.strength,
+      saltTargets: group.saltTargets,
+      formIdxBySaltId: input.formIdxBySaltId,
+      totalStockMassG: group.totalStockMassG,
+    }).some(warning => warning.severity !== 'info');
+  });
+
+  const maxByModelStrength = Math.min(...baseSaltMassByGroup.map(({ group, baseSaltMassMg }) =>
+    ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH * 1000 * baseSaltMassMg / (group.totalStockMassG * totalBaseSaltMassMg),
+  ));
+  const searchHigh = Math.max(1, Math.min(1_000_000, Math.floor(maxByModelStrength)));
+  let low = 0;
+  let high = searchHigh;
+  while (low < high) {
+    const midpoint = Math.ceil((low + high) / 2);
+    if (isSafeAt(midpoint)) low = midpoint;
+    else high = midpoint - 1;
+  }
+  const maxSafeDilutionParts = low;
+  const requestedParts = Number.isFinite(input.dilutionParts) && input.dilutionParts > 0
+    ? Math.round(input.dilutionParts)
+    : 1;
+  const dilutionParts = maxSafeDilutionParts > 0
+    ? Math.min(Math.max(1, requestedParts), maxSafeDilutionParts)
+    : 1;
+  const wasClamped = dilutionParts !== requestedParts;
+  const safe = maxSafeDilutionParts > 0 && isSafeAt(dilutionParts);
+  const nextUnsafeParts = maxSafeDilutionParts + 1;
+  const nextWarnings = buildGroupsAt(nextUnsafeParts).flatMap(group =>
+    checkMassConcentrate({
+      strength: group.strength,
+      saltTargets: group.saltTargets,
+      formIdxBySaltId: input.formIdxBySaltId,
+      totalStockMassG: group.totalStockMassG,
+    }).filter(warning => warning.severity !== 'info'),
+  );
+  const firstWarning = nextWarnings[0];
+  const limitingReason = firstWarning
+    ? firstWarning.message.replace(/\bppm\b/gi, 'mg/L').replace(/\s+/g, ' ').trim()
+    : maxSafeDilutionParts > 0
+      ? `The modeled stock-strength cap is ×${ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH}.`
+      : 'This recipe has no safe dilution under the current precipitation checks.';
+
+  const initialGroups = buildGroupsAt(dilutionParts);
+  const minimumSaltMassMg = Number.isFinite(input.minimumSaltMassMg) && (input.minimumSaltMassMg ?? 0) > 0
+    ? input.minimumSaltMassMg!
+    : 100;
+  const batchScale = input.scaleSmallSaltBatch
+    ? Math.max(1, ...initialGroups.flatMap(group => group.salts.map(salt =>
+      minimumSaltMassMg / salt.physicalMassMg,
+    )))
+    : 1;
+  const plannedGroups = buildGroupsAt(dilutionParts, batchScale);
+  const ions = computeIonTotals(activeTargets, {}, 1);
+  return {
+    dilutionParts,
+    maxSafeDilutionParts,
+    limitingReason,
+    wasClamped,
+    safe,
+    batchScale,
+    drinkingWater: {
+      ions,
+      gh: computeGH(ions),
+      kh: computeKH(ions),
+      tds: IONS.reduce((sum, ion) => sum + ions[ion.id], 0),
+    },
+    groups: plannedGroups.map(({ id, strength, effectiveStrength, totalStockMassG, salts }) => ({
+      id,
+      strength,
+      effectiveStrength,
+      totalStockMassG,
+      salts,
+    })),
+  };
 }

@@ -8,8 +8,8 @@ describe('getConcentrateTourSteps', () => {
     expect(steps.map(step => [step.targetTestId, step.illustrationKey])).toEqual([
       ['concentrate-recipe-overview', 'recipe-concentrate-overview'],
       ['mass-recipe-stock-arrangement', 'recipe-stock-arrangement'],
-      ['mass-recipe-stock-weight', 'recipe-stock-weight'],
-      ['recipe-dose-result', 'recipe-dose-result'],
+      ['diy-recipe-dilution-control', 'recipe-stock-weight'],
+      ['diy-recipe-drinking-water', 'recipe-dose-result'],
       ['mass-recipe-preparation-card', 'recipe-preparation'],
     ]);
     expect(steps.every(step => step.action === undefined)).toBe(true);

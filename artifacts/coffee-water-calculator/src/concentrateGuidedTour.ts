@@ -28,7 +28,7 @@ const RECIPE_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'concentrate-recipe-overview',
     title: 'Your recipe',
-    description: 'This recipe came from Calculator. Set the brewing-water amount and review its stock plan here.',
+    description: 'This recipe came from Calculator. Choose a bottle arrangement, set concentrate strength, and review the drinking-water values here.',
     illustrationKey: 'recipe-concentrate-overview',
   },
   {
@@ -42,21 +42,21 @@ const RECIPE_STEPS: ConcentrateTourStep[] = [
     illustrationKey: 'recipe-stock-arrangement',
   },
   {
-    targetTestId: 'mass-recipe-stock-weight',
-    title: 'Set stock size',
-    description: 'Each card shows one stock. Set its finished mass and recipe strength; the stock mass includes salt and water, not the bottle.',
+    targetTestId: 'diy-recipe-dilution-control',
+    title: 'Set concentrate strength',
+    description: 'Choose 1 part concentrate to N parts water. The app keeps the bottle mix inside its modeled precipitation limits.',
     illustrationKey: 'recipe-stock-weight',
   },
   {
-    targetTestId: 'recipe-dose-result',
-    title: 'Dose for your brew',
-    description: 'This is the stock mass to add for the selected water amount. Drop counts use calibration when available and are labeled when estimated.',
+    targetTestId: 'diy-recipe-drinking-water',
+    title: 'Review your drinking water',
+    description: 'See the recipe’s final GH, KH and TDS for drinking water. Changing the bottle strength keeps these recipe values the same.',
     illustrationKey: 'recipe-dose-result',
   },
   {
     targetTestId: 'mass-recipe-preparation-card',
-    title: 'Prepare the stock',
-    description: 'Use Recipe steps for the exact salt and water weights. Tare the bottle, add the salt, then water to the target mass, leaving room to shake.',
+    title: 'Check bottle contents',
+    description: 'Each bottle lists its salts and weights. Open Advanced recipe details for per-salt targets and solubility information.',
     illustrationKey: 'recipe-preparation',
   },
 ];
