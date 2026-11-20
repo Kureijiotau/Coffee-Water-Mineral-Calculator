@@ -14,9 +14,9 @@ test('builds an Apax-inspired concentrate with recipe-specific mass and strength
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('tab-concentrates').click();
 
-  const apaxTab = page.getByTestId('concentrate-workspace-apax');
-  await expect(apaxTab).toBeVisible();
-  await apaxTab.click();
+  const apaxCard = page.getByTestId('concentrate-goal-apax');
+  await expect(apaxCard).toBeVisible();
+  await apaxCard.click();
 
   await expect(page.getByText('Inspired by popular commercial concentrates', { exact: false })).toBeVisible();
   const recipePicker = page.getByRole('combobox', { name: 'Apax-style concentrate recipe' });
@@ -44,15 +44,15 @@ test('builds an Apax-inspired concentrate with recipe-specific mass and strength
   await expect(page.getByTestId('apax-ingredient-silica')).toContainText('4 drops at 12.5 mg/drop');
 });
 
-test('does not use a saved Recipe Concentrate recipe for the Apax bottle', async ({ page }) => {
+test('keeps the Apax bottle separate from a DIY recipe', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('mode-alchemist').click();
   await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('25');
   await page.getByTestId('tab-concentrates').click();
-  await expect(page.getByTestId('concentrate-workspace-recipe')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
 
-  await page.getByTestId('concentrate-workspace-diy').click();
-  await page.getByTestId('concentrate-workspace-apax').click();
+  await page.getByTestId('concentrate-goal-apax').click();
 
   await expect(page.getByRole('combobox', { name: 'Apax-style concentrate recipe' })).toHaveValue('apax-lab-tonik');
   await expect(page.getByTestId('apax-bottle')).toContainText('Tonik');

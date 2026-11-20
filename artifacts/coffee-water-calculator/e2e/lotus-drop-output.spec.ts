@@ -2,6 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 async function openLotusDropsWithoutSavedCalibration(page: Page) {
   await page.addInitScript(() => {
+    localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
+    localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
+    localStorage.setItem('watermancer.watermancer-tour.v1', 'seen');
     const initializedKey = 'lotus-output-test-initialized';
     if (sessionStorage.getItem(initializedKey) === '1') return;
     localStorage.setItem('coffee-water-diy-concentrate-inputs', JSON.stringify({
@@ -11,8 +15,9 @@ async function openLotusDropsWithoutSavedCalibration(page: Page) {
     sessionStorage.setItem(initializedKey, '1');
   });
   await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('watermancer.concentrates-tour.v1', 'seen'));
   await page.getByTestId('tab-concentrates').click();
-  await page.getByRole('tab', { name: 'DIY Lotus Drops', exact: true }).click();
+  await page.getByTestId('concentrate-goal-lotus').click();
 }
 
 async function selectStyle(page: Page, style: 'Round' | 'Straight') {
@@ -116,7 +121,7 @@ test('selects one dropper and gates mass preparation on its tip calibration', as
 
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
-  await page.getByRole('tab', { name: 'DIY Lotus Drops', exact: true }).click();
+  await page.getByTestId('concentrate-goal-lotus').click();
   await expect(page.getByRole('combobox', { name: 'Dropper to prepare' })).toHaveValue('magnesium');
   await expect(page.getByTestId('lotus-finished-stock-mass')).toHaveValue('100');
   await expect(page.getByTestId('lotus-selected-stock-preparation')).toBeVisible();
@@ -609,7 +614,7 @@ test('uses and restores a separate finished-stock drop measurement for each stoc
   await expect(magnesiumWeight).toHaveValue('2');
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
-  await page.getByRole('tab', { name: 'DIY Lotus Drops', exact: true }).click();
+  await page.getByTestId('concentrate-goal-lotus').click();
   await expect(page.getByRole('textbox', { name: 'Magnesium stock measured drops' })).toHaveValue('10');
   await expect(page.getByRole('textbox', { name: 'Magnesium stock measured weight in grams' })).toHaveValue('2');
   await page.getByTestId('lotus-recipe-dose-panel').locator('summary').click();

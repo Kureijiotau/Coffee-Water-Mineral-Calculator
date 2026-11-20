@@ -180,8 +180,8 @@ test('labels both concentrate help buttons as guided tours', async ({ page }) =>
   await expect(stockBuilderTour).toContainText('Concentrates tour');
   await expect(page.getByTestId('concentrate-header-actions').getByTestId('concentrate-tour-trigger')).toHaveCount(0);
 
-  await page.getByTestId('concentrate-workspace-recipe').click();
-  await expect(page.getByRole('heading', { name: 'No recipe concentrate loaded' })).toBeVisible();
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+  await expect(page.getByRole('heading', { name: 'DIY recipe' })).toBeVisible();
   const emptyStateTitle = page.getByTestId('concentrate-empty-state').getByTestId('concentrate-title-group');
   const recipeConcentrateTour = emptyStateTitle.getByRole('button', { name: 'Open Concentrates tour', exact: true });
   await expect(recipeConcentrateTour).toBeVisible();
@@ -192,7 +192,7 @@ test('uses only Lotus Drops targets and keeps each step visible on a small scree
   await openFreshConcentratesTour(page, 375, 667);
 
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
-  await page.getByRole('tab', { name: 'DIY Lotus Drops', exact: true }).click();
+  await page.getByTestId('concentrate-goal-lotus').click();
   await page.getByTestId('concentrate-tour-trigger').click();
 
   const expectedTargets = [
@@ -228,7 +228,8 @@ test('uses the recipe branch and leaves recipe and calibration values unchanged'
   await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('30');
   await page.getByRole('button', { name: 'Make Concentrate', exact: true }).click();
   await expect(tourDialog(page)).toBeVisible();
-  await expect(page.getByTestId('concentrate-workspace-recipe')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
 
   const readValues = () => page.evaluate(() => Array.from(
     document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
@@ -265,8 +266,8 @@ test('offers a Calculator route when Recipe Concentrate has no recipe loaded', a
   await openFreshConcentratesTour(page);
 
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
-  await page.getByTestId('concentrate-workspace-recipe').click();
-  await expect(page.getByRole('heading', { name: 'No recipe concentrate loaded' })).toBeVisible();
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+  await expect(page.getByRole('heading', { name: 'DIY recipe' })).toBeVisible();
   await page.getByTestId('concentrate-tour-trigger').click();
 
   await expect(tourDialog(page)).toContainText('Start with a recipe');

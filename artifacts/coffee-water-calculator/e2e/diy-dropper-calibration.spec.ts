@@ -45,7 +45,7 @@ test('edits the shared tip calibration in Stock Builder and reuses it in the Gui
   await expect(dropsInput).toHaveValue('120');
   await expect(weightInput).toHaveValue('4');
 
-  await page.getByRole('tab', { name: 'DIY Lotus Drops', exact: true }).click();
+  await page.getByTestId('concentrate-goal-lotus').click();
   await page.getByTestId('mass-shared-calibration').locator('summary').click();
   await expect(page.getByRole('textbox', { name: 'Straight tip measured drops' })).toHaveValue('120');
   await expect(page.getByRole('textbox', { name: 'Straight tip water weight in grams' })).toHaveValue('4');
@@ -61,7 +61,7 @@ test('edits the shared tip calibration in Stock Builder and reuses it in the Gui
 
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
-  await page.getByRole('tab', { name: 'DIY Lotus Drops', exact: true }).click();
+  await page.getByTestId('concentrate-goal-lotus').click();
   await page.getByTestId('mass-shared-calibration').locator('summary').click();
   await expect(page.getByRole('textbox', { name: 'Straight tip measured drops' })).toHaveValue('120');
   await expect(page.getByRole('textbox', { name: 'Straight tip water weight in grams' })).toHaveValue('4');

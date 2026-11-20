@@ -85,32 +85,41 @@ test('simplified DIY flow calibrates both tips independently and collapses after
   await expect(reopenedPanel).toContainText('measured');
 });
 
-test('simplified DIY flow retains legacy percent-plan data without showing percent controls', async ({ page }) => {
+test('resets the legacy DIY plan once while preserving measured dropper calibration', async ({ page }) => {
   await page.goto('/');
   const calibration = { basis: 'stock', drops: 100, massG: 5, compositionKey: 'legacy-stock', tipKey: 'straight' };
-  await page.evaluate(({ calibration }) => localStorage.setItem('coffee-water-diy-concentrate-inputs', JSON.stringify({
+  const lotusCalibration = { straight: { dropsInput: '80', weightInput: '4', style: 'straight' } };
+  await page.evaluate(({ calibration, lotusCalibration }) => localStorage.setItem('coffee-water-diy-concentrate-inputs', JSON.stringify({
     massStockPlan: {
       version: 2, basis: 'mass', workspaceMode: 'diy', toolMode: 'percent', selectedSaltId: 'mgso4',
       dropperStyle: 'straight', percentWw: 5, strategy: 'individual', finalLiters: 1,
       recipe: { mgso4: { target: 30, formIdx: 0 } },
       groups: [{ id: 'diy-mgso4', totalStockMassG: 75, strength: 20, saltIds: ['mgso4'], calibration }],
     },
-  })), { calibration });
+    lotusCalibrationInputs: lotusCalibration,
+  })), { calibration, lotusCalibration });
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
 
-  await expect(page.getByLabel('DIY single-salt concentrate target stock weight in grams')).toHaveValue('75');
+  await expect(page.getByLabel('DIY single-salt concentrate target stock weight in grams')).toHaveValue('100');
   await expect(page.getByLabel('Stock strength percent w/w')).toHaveCount(0);
   await expect(page.getByText('Advanced stock targets', { exact: true })).toHaveCount(0);
   await expect.poll(async () => page.evaluate(() => {
-    const plan = JSON.parse(localStorage.getItem('coffee-water-diy-concentrate-inputs') ?? '{}').massStockPlan;
+    const stored = JSON.parse(localStorage.getItem('coffee-water-diy-concentrate-inputs') ?? '{}');
     return {
-      mode: plan.toolMode,
-      percent: plan.percentWw,
-      stockWeight: plan.groups?.[0]?.totalStockMassG,
-      calibration: plan.groups?.[0]?.calibration,
+      version: stored.concentrateWorkspaceMigrationVersion,
+      goal: stored.concentrateWorkspaceState?.selectedGoal,
+      mode: stored.concentrateWorkspaceState?.diyMode,
+      oldPlanRemoved: stored.massStockPlan === undefined,
+      lotusCalibration: stored.lotusCalibrationInputs,
     };
-  })).toEqual({ mode: 'recipe', percent: 5, stockWeight: 75, calibration });
+  })).toEqual({
+    version: 1,
+    goal: 'diy',
+    mode: 'stock-builder',
+    oldPlanRemoved: true,
+    lotusCalibration,
+  });
 });
 
 test('keeps supporting explanations tucked away and dose math collapsed', async ({ page }) => {
@@ -129,22 +138,19 @@ test('keeps supporting explanations tucked away and dose math collapsed', async 
   await expect(page.locator('[data-testid^="mass-stock-dose-details-"]')).not.toHaveAttribute('open', '');
 });
 
-test('keeps original volume inputs and requires an explicit weight rebuild', async ({ page }) => {
+test('resets the legacy volume plan but keeps measured calibration inputs', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('coffee-water-diy-concentrate-inputs', JSON.stringify({
     stockVolumeInput: '59', calibrationDropsInput: '100', calibrationWeightInput: '5',
   })));
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
-  await expect(page.getByText('Legacy volume-based stock — historical record')).toBeVisible();
-  await expect(page.getByTestId('mass-stock-card')).toHaveCount(0);
-  await page.getByLabel('New target stock weight (g)').fill('100');
-  await page.getByRole('button', { name: 'Rebuild by weight' }).click();
   await expect(page.getByTestId('mass-stock-card')).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('coffee-water-diy-concentrate-inputs') ?? '{}'));
-  expect(saved.stockVolumeInput).toBe('59');
-  expect(saved.massStockPlan.basis).toBe('mass');
-  expect(saved.massStockPlan.legacyVolumePlan.stockVolumeInput).toBe('59');
+  expect(saved.stockVolumeInput).toBeUndefined();
+  expect(saved.massStockPlan).toBeUndefined();
+  expect(saved.calibrationDropsInput).toBe('100');
+  expect(saved.calibrationWeightInput).toBe('5');
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
   await expect(page.getByTestId('mass-stock-card')).toBeVisible();
@@ -165,7 +171,8 @@ test('keeps separate recipe stocks independent and doses an all-in-one stock by 
   await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('30');
   await page.getByRole('textbox', { name: 'Sodium Bicarbonate target ppm', exact: true }).fill('10');
   await page.getByRole('button', { name: 'Make Concentrate', exact: true }).click();
-  await expect(page.getByTestId('concentrate-workspace-recipe')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
   const magnesium = page.getByTestId('mass-stock-card').filter({ has: page.getByRole('heading', { name: 'Magnesium Sulfate concentrate', exact: true }) });
   const sodium = page.getByTestId('mass-stock-card').filter({ has: page.getByRole('heading', { name: 'Sodium Bicarbonate concentrate', exact: true }) });
   await magnesium.getByLabel('Magnesium Sulfate concentrate target stock weight in grams').fill('150');
@@ -309,7 +316,7 @@ test('keeps the editable recipe dose out of DIY and Lotus concentrate workflows'
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
   await expect(page.locator('[data-testid^="recipe-dose-grams-"]')).toHaveCount(0);
-  await page.getByRole('tab', { name: 'DIY Lotus Drops', exact: true }).click();
+  await page.getByTestId('concentrate-goal-lotus').click();
   await expect(page.locator('[data-testid^="recipe-dose-grams-"]')).toHaveCount(0);
 });
 
@@ -372,19 +379,26 @@ test('uses salt-first mass preparation in the Watermancer Guide', async ({ page 
   await expect(guide).not.toContainText('mL stock');
 });
 
-test('does not silently replace a malformed saved mass plan', async ({ page }) => {
+test('clears a malformed pre-migration plan once and starts with clean DIY state', async ({ page }) => {
   await page.goto('/');
   const original = JSON.stringify({ massStockPlan: { version: 2, basis: 'mass', strategy: 'individual', finalLiters: 1,
     groups: [{ id: 'bad', totalStockMassG: 100, strength: 20, saltIds: ['unknown'], calibration: null }] } });
   await page.evaluate(value => localStorage.setItem('coffee-water-diy-concentrate-inputs', value), original);
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
-  await expect(page.getByRole('alert')).toContainText('Invalid stock group');
-  await expect(page.getByTestId('mass-stock-card')).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('coffee-water-diy-concentrate-inputs'))).toBe(original);
-  await page.getByRole('button', { name: 'Start a new mass plan', exact: true }).click();
   await expect(page.getByTestId('mass-stock-card')).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('coffee-water-diy-concentrate-inputs:recovery'))).toBe(original);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const migrated = await page.evaluate(() => JSON.parse(localStorage.getItem('coffee-water-diy-concentrate-inputs') ?? '{}'));
+  expect(migrated.concentrateWorkspaceMigrationVersion).toBe(1);
+  expect(migrated.concentrateWorkspaceState?.selectedGoal).toBe('diy');
+  expect(migrated.massStockPlan).toBeUndefined();
+  await page.reload();
+  await page.getByTestId('tab-concentrates').click();
+  await expect(page.getByTestId('mass-stock-card')).toBeVisible();
+  expect(await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem('coffee-water-diy-concentrate-inputs') ?? '{}');
+    return stored.concentrateWorkspaceMigrationVersion;
+  })).toBe(1);
 });
 
 test('automatically applies the DIY CaCO3 drop target to preparation and preserves it', async ({ page }) => {

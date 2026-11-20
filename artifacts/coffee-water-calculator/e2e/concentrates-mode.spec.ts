@@ -22,7 +22,8 @@ function expectedStockSaltMassValue(saltId: string, targetPpm: number, doseMgPer
 }
 
 async function expectRecipeHandoff(page: import('@playwright/test').Page, expectedSaltMassValue: string) {
-  await expect(page.getByTestId('concentrate-workspace-recipe')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
   const card = page.getByTestId('mass-stock-card').filter({
     has: page.getByRole('heading', { name: 'Magnesium Sulfate concentrate', exact: true }),
   });
@@ -42,7 +43,7 @@ async function getMagnesiumStockSaltMass(page: import('@playwright/test').Page) 
   }).inputValue();
 }
 
-test('keeps both concentrate workspaces under Concentrates and defaults to DIY', async ({ page }) => {
+test('shows three goal cards and defaults to DIY Stock Builder', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.getByTestId('mode-alchemist')).toBeVisible();
@@ -60,26 +61,36 @@ test('keeps both concentrate workspaces under Concentrates and defaults to DIY',
   await page.getByTestId('tab-concentrates').click();
   await expect(page.getByTestId('tab-concentrates')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tab', { name: 'Calculator', exact: true })).toHaveAttribute('aria-selected', 'false');
-  await expect(page.getByTestId('concentrate-workspace-diy')).toHaveAttribute('aria-selected', 'true');
+  const goalCards = [
+    page.getByTestId('concentrate-goal-diy'),
+    page.getByTestId('concentrate-goal-lotus'),
+    page.getByTestId('concentrate-goal-apax'),
+  ];
+  for (const goalCard of goalCards) await expect(goalCard).toBeVisible();
+  await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('concentrate-goal-lotus')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('concentrate-goal-apax')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('concentrate-workspace-recipe')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Build a single-salt stock', exact: true })).toBeVisible();
+  await expect(page.getByTestId('concentrate-diy-mode-stock-builder')).toHaveAttribute('aria-selected', 'true');
 
-  await page.getByTestId('concentrate-workspace-recipe').click();
-  await expect(page.getByTestId('concentrate-workspace-recipe')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByText('No recipe concentrate loaded', { exact: true })).toBeVisible();
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+  await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('DIY recipe', { exact: true })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Calculator', exact: true }).click();
   await expect(page.getByTestId('mode-alchemist')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('tab-concentrates').click();
-  await expect(page.getByTestId('concentrate-workspace-diy')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('aligns concentrate mode tabs at the right edge without a save button', async ({ page }) => {
+test('aligns DIY mode controls at the right edge without a save button', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
 
   const header = page.locator('.concentrate-workspace > .app-panel').first();
   const actions = page.getByTestId('concentrate-header-actions');
-  await expect(actions.getByRole('tablist', { name: 'DIY concentrate workspace' })).toBeVisible();
+  await expect(actions.getByRole('tablist', { name: 'DIY workflow mode' })).toBeVisible();
   await expect(actions.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
 
   const headerBox = await header.boundingBox();
@@ -87,6 +98,80 @@ test('aligns concentrate mode tabs at the right edge without a save button', asy
   expect(headerBox).not.toBeNull();
   expect(actionsBox).not.toBeNull();
   expect(Math.abs(headerBox!.x + headerBox!.width - actionsBox!.x - actionsBox!.width)).toBeLessThan(36);
+});
+
+test('keeps Recipe and Stock Builder state independent while switching DIY modes', async ({ page }) => {
+  const savedRecipe = {
+    id: 'saved-concentrate-state-test',
+    name: 'Saved concentrate state test',
+    salts: { mgso4: { target: '24', formIdx: 1 } },
+  };
+  await page.addInitScript(recipe => {
+    localStorage.setItem('cwc-saved-recipes', JSON.stringify([recipe]));
+  }, savedRecipe);
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+
+  const stockMass = page.getByRole('textbox', {
+    name: 'DIY single-salt concentrate target stock weight in grams',
+    exact: true,
+  });
+  await stockMass.fill('250');
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+
+  const recipePicker = page.getByRole('combobox', { name: 'Saved recipe or blank' });
+  await expect(recipePicker.locator('option', { hasText: 'Blank recipe' })).toHaveCount(1);
+  await expect(recipePicker.locator('option', { hasText: 'Saved concentrate state test' })).toHaveCount(1);
+  await recipePicker.selectOption(savedRecipe.id);
+  await page.getByRole('combobox', { name: 'Stock arrangement' }).selectOption('all-in-one');
+
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
+  await expect(stockMass).toHaveValue('250');
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+  await expect(recipePicker).toHaveValue(savedRecipe.id);
+  await expect(page.getByRole('combobox', { name: 'Stock arrangement' })).toHaveValue('all-in-one');
+  await expect(page.getByTestId('mass-stock-card').getByRole('heading', {
+    name: 'All-in-one concentrate',
+    exact: true,
+  })).toBeVisible();
+
+  expect(await page.evaluate(() => localStorage.getItem('cwc-saved-recipes')))
+    .toBe(JSON.stringify([savedRecipe]));
+});
+
+test('restores Lotus and Apax state independently when changing goal cards', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+
+  await page.getByTestId('concentrate-goal-lotus').click();
+  const dropperPicker = page.getByRole('combobox', { name: 'Dropper to prepare' });
+  await dropperPicker.selectOption('calcium');
+
+  await page.getByTestId('concentrate-goal-apax').click();
+  const apaxRecipePicker = page.getByRole('combobox', { name: 'Apax-style concentrate recipe' });
+  const apaxBatch = page.getByRole('spinbutton', { name: 'Finished concentrate batch mass in grams' });
+  await apaxRecipePicker.selectOption('apax-lab-jamm');
+  await apaxBatch.fill('180');
+
+  await page.getByTestId('concentrate-goal-diy').click();
+  await page.getByTestId('concentrate-goal-lotus').click();
+  await expect(dropperPicker).toHaveValue('calcium');
+  await page.getByTestId('concentrate-goal-apax').click();
+  await expect(apaxRecipePicker).toHaveValue('apax-lab-jamm');
+  await expect(apaxBatch).toHaveValue('180');
+});
+
+test('stacks the three goal cards without horizontal overflow on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+
+  await expect(page.getByTestId('concentrate-goal-diy')).toBeVisible();
+  await expect(page.getByTestId('concentrate-goal-lotus')).toBeVisible();
+  await expect(page.getByTestId('concentrate-goal-apax')).toBeVisible();
+  await expect.poll(() => page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  )).toBe(true);
 });
 
 test('opens Recipe Concentrate with the active Alchemist salt target', async ({ page }) => {
@@ -104,7 +189,7 @@ test('opens Recipe Concentrate with Brewer targets instead of Alchemist rows', a
   await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('');
   await page.getByTestId('mode-brewer').click();
   await page.getByTestId('tab-concentrates').click();
-  await expect(page.getByTestId('concentrate-workspace-recipe')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
   const defaultBrewerMass = await getMagnesiumStockSaltMass(page);
   expect(Number.parseFloat(defaultBrewerMass)).toBeGreaterThan(0);
 
@@ -113,7 +198,7 @@ test('opens Recipe Concentrate with Brewer targets instead of Alchemist rows', a
   await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('100');
   await page.getByTestId('mode-brewer').click();
   await page.getByTestId('tab-concentrates').click();
-  await expect(page.getByTestId('concentrate-workspace-recipe')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
   expect(await getMagnesiumStockSaltMass(page)).toBe(defaultBrewerMass);
 });
 
@@ -129,6 +214,49 @@ test('opens Recipe Concentrate with Watermancer dose overrides', async ({ page }
   await expectRecipeHandoff(page, expectedStockSaltMassValue('mgso4', 0, 30));
 });
 
+test('Conflate handoff replaces the previous recipe bottles', async ({ page }) => {
+  const staleRecipe = {
+    id: 'conflate-saved-recipe',
+    name: 'Conflate',
+    salts: { mgso4: { target: '25', formIdx: 1 } },
+  };
+  await page.addInitScript(recipes => {
+    localStorage.setItem('cwc-saved-recipes', JSON.stringify(recipes));
+  }, [staleRecipe]);
+  await page.goto('/');
+  await page.getByTestId('mode-alchemist').click();
+  const recipePicker = page.getByRole('button', { name: 'Select mineral recipe' });
+  await recipePicker.click();
+  const recipeGroup = page.getByRole('dialog', { name: 'Mineral recipes' })
+    .getByRole('group', { name: 'My saved profiles' });
+  const conflateOptions = recipeGroup.getByRole('option', { name: 'Recipe · Conflate', exact: true });
+  await conflateOptions.nth(0).click();
+  await page.getByRole('button', { name: 'Make Concentrate' }).click();
+  await expect(page.getByTestId('mass-stock-card').getByRole('heading', {
+    name: 'Magnesium Sulfate concentrate',
+    exact: true,
+  })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Calculator', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Calcium Chloride target ppm', exact: true }).fill('12');
+  await page.getByRole('textbox', { name: 'Potassium Chloride target ppm', exact: true }).fill('10');
+  await page.getByRole('textbox', { name: 'Sodium Chloride target ppm', exact: true }).fill('10');
+  await page.getByRole('textbox', { name: 'Potassium Bicarbonate target ppm', exact: true }).fill('10');
+  await page.getByRole('textbox', { name: 'Sodium Bicarbonate target ppm', exact: true }).fill('8');
+  await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('');
+  page.once('dialog', dialog => { void dialog.accept('Conflate'); });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(recipePicker).toContainText('Conflate');
+  await page.getByRole('button', { name: 'Make Concentrate' }).click();
+
+  await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
+  const recipeCards = page.getByTestId('mass-stock-card');
+  await expect(recipeCards.getByRole('heading', { name: 'Magnesium Sulfate concentrate', exact: true })).toHaveCount(0);
+  await expect(recipeCards.getByRole('heading', { name: 'Potassium Chloride concentrate', exact: true })).toBeVisible();
+  await expect(recipeCards.getByRole('heading', { name: 'Potassium Bicarbonate concentrate', exact: true })).toBeVisible();
+});
+
 test('an empty active recipe opens DIY without deleting the previous recipe handoff', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('mode-alchemist').click();
@@ -140,7 +268,7 @@ test('an empty active recipe opens DIY without deleting the previous recipe hand
   await page.getByRole('tab', { name: 'Calculator', exact: true }).click();
   await target.fill('');
   await page.getByTestId('tab-concentrates').click();
-  await expect(page.getByTestId('concentrate-workspace-diy')).toHaveAttribute('aria-selected', 'true');
-  await page.getByTestId('concentrate-workspace-recipe').click();
+  await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
   await expectRecipeHandoff(page, expectedStockSaltMassValue('mgso4', 12));
 });

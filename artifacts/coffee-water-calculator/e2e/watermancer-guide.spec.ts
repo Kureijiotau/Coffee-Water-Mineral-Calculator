@@ -205,7 +205,7 @@ test('opens the existing tools without changing the selected Watermancer target'
   await expect(page.getByTestId('text-current-step')).toHaveText('Step 1 of 7');
   await page.getByTestId('tab-concentrates').click();
   await expect(page.getByTestId('tab-concentrates')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('concentrate-workspace-diy')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByRole('tab', { name: 'Calculator', exact: true }).click();
   await expect(page.getByTestId('mode-watermancer')).toHaveAttribute('aria-pressed', 'true');

@@ -1,6 +1,8 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DependencyList, type ReactNode, type SVGProps } from 'react';
 import { createPortal } from 'react-dom';
 import { MassConcentrateWorkspace } from './MassConcentrateWorkspace';
+import { ConcentrateGoalCards } from './ConcentrateGoalCards';
+import ApaxLabConcentrateTab from './ApaxLabConcentrateTab';
 import pepeImage from '@assets/ez_1785735003821.png';
 import roundedDropperImage from '@assets/rounded_1786763676557.jpg';
 import straightDropperImage from '@assets/straight_1786763676557.jpg';
@@ -99,6 +101,13 @@ import {
   withDiyLotusCalibration,
   type DiyConcentrateStoredInputs,
 } from './accountSyncStorage';
+import {
+  createDefaultConcentrateWorkspaceState,
+  readConcentrateWorkspaceState,
+  type ConcentrateGoal,
+  type ConcentrateRecipeHandoff,
+  type ConcentrateWorkspaceStateV1,
+} from './concentrateWorkspaceState';
 import { WatermancerCompactReadings } from './WatermancerCompactReadings';
 import { WatermancerIonRelationshipDisplay } from './WatermancerIonRelationshipDisplay';
 import { WatermancerCustomIonRatio } from './WatermancerCustomIonRatio';
@@ -143,6 +152,7 @@ import { WATERING_HOLE_WATER_RECIPES, type WateringHoleWaterRecipe } from './wat
 import { LOTUS_RECIPES, type LotusRecipe, lotusIonTargetsForWatermancer } from './lotusRecipes';
 import { buildBrewerSaltGroups, type BrewerSaltGroupId } from './brewerSaltGroups';
 import { LotusInlineStockPreparation } from './LotusInlineStockPreparation';
+import { readConcentrateStockRecord, type MassConcentratePlanSnapshot } from './concentrateStockStorage';
 import {
   getDiyDropperRateForStyle,
   resolveDiyDropperCalibration,
@@ -393,11 +403,7 @@ export function positiveSaltIdsFromRows(rows: SaltRow[]): string[] {
     .filter((_, index) => num(rows[index]?.target ?? '') > 0)
     .map(salt => salt.id);
 }
-export type ConcentrateRecipeHandoff = {
-  name: string;
-  salts: Record<string, SaltRecipeEntry>;
-  finalLiters: number;
-};
+export type { ConcentrateRecipeHandoff } from './concentrateWorkspaceState';
 
 export function buildSaltRecipeEntries(
   rows: SaltRow[],
@@ -802,7 +808,6 @@ type WatermancerComparisonProfile = {
   targets: Partial<Record<IonId, number>>;
 };
 type AppTab = 'calculator' | 'water-tasting' | 'guide' | 'watermancer-guide' | 'concentrates' | 'ion-ratios' | 'mixer';
-type ConcentrateWorkspaceTab = 'recipe' | 'diy';
 type ConcentrateMode = 'builder' | 'lotus';
 
 // Ratio matching remains implemented for saved/imported sessions, but the
@@ -2985,14 +2990,80 @@ function App() {
   const [calculatorTourMode, setCalculatorTourMode] = useState<CalculatorTourMode | null>(null);
   const calculatorTourTriggerRef = useRef<HTMLButtonElement | null>(null);
   const attemptedCalculatorToursRef = useRef(new Set<CalculatorTourMode>());
-  const [concentrateWorkspaceTab, setConcentrateWorkspaceTab] = useState<ConcentrateWorkspaceTab>('diy');
+  const [concentrateWorkspaceState, setConcentrateWorkspaceState] = useState<ConcentrateWorkspaceStateV1>(
+    () => readConcentrateWorkspaceState(loadDiyConcentrateInputs().concentrateWorkspaceState)
+      ?? createDefaultConcentrateWorkspaceState(),
+  );
+  const concentrateWorkspaceStateRef = useRef(concentrateWorkspaceState);
+  const updateConcentrateWorkspaceState = useCallback((
+    action: ConcentrateWorkspaceStateV1 | ((previous: ConcentrateWorkspaceStateV1) => ConcentrateWorkspaceStateV1),
+  ) => {
+    const next = typeof action === 'function'
+      ? action(concentrateWorkspaceStateRef.current)
+      : action;
+    concentrateWorkspaceStateRef.current = next;
+    setConcentrateWorkspaceState(next);
+    saveDiyConcentrateInputs({
+      ...loadDiyConcentrateInputs(),
+      concentrateWorkspaceMigrationVersion: 1,
+      concentrateWorkspaceState: next,
+    });
+  }, []);
   const [ionRatioSeedDraft, setIonRatioSeedDraft] = useState<IonRatioDraft | null>(null);
   const [prepMethod, setPrepMethod] = useState<BrewerPrepMethod>('dropper');
   const [savedPlans, setSavedPlans] = useState<WaterPlan[]>(() => loadWaterPlans());
   const [plansOpen, setPlansOpen] = useState(false);
-  const [concentrateRecipeHandoff, setConcentrateRecipeHandoff] = useState<ConcentrateRecipeHandoff | null>(null);
+  const concentrateRecipeHandoff = concentrateWorkspaceState.diyRecipe.handoff;
   const [concentrateSnapshot, setConcentrateSnapshot] = useState<WaterPlanConcentrateSnapshot>(DEFAULT_WATER_PLAN_CONCENTRATE);
   const [pendingConcentrateRestore, setPendingConcentrateRestore] = useState<WaterPlanConcentrateSnapshot | null>(null);
+  const updateConcentratePlan = useCallback((
+    workflow: 'recipe' | 'stock-builder' | 'lotus',
+    plan: MassConcentratePlanSnapshot,
+  ) => {
+    updateConcentrateWorkspaceState(previous => workflow === 'recipe'
+      ? { ...previous, diyRecipe: { ...previous.diyRecipe, plan } }
+      : workflow === 'stock-builder'
+        ? { ...previous, diyStockBuilder: plan }
+        : { ...previous, lotusDrops: plan });
+  }, [updateConcentrateWorkspaceState]);
+  const saveRecipeConcentratePlan = useCallback((plan: MassConcentratePlanSnapshot) => {
+    updateConcentratePlan('recipe', plan);
+  }, [updateConcentratePlan]);
+  const saveStockBuilderPlan = useCallback((plan: MassConcentratePlanSnapshot) => {
+    updateConcentratePlan('stock-builder', plan);
+  }, [updateConcentratePlan]);
+  const saveLotusDropsPlan = useCallback((plan: MassConcentratePlanSnapshot) => {
+    updateConcentratePlan('lotus', plan);
+  }, [updateConcentratePlan]);
+  const changeDiyConcentrateMode = useCallback((mode: 'recipe' | 'stock-builder') => {
+    updateConcentrateWorkspaceState(previous => ({ ...previous, selectedGoal: 'diy', diyMode: mode }));
+  }, [updateConcentrateWorkspaceState]);
+  const selectDiySavedRecipe = useCallback((recipeId: string | null) => {
+    updateConcentrateWorkspaceState(previous => ({
+      ...previous,
+      diyRecipe: { selectedRecipeId: recipeId, handoff: null, plan: null },
+    }));
+  }, [updateConcentrateWorkspaceState]);
+  const updateApaxConcentrate = useCallback((apaxLab: ConcentrateWorkspaceStateV1['apaxLab']) => {
+    updateConcentrateWorkspaceState(previous => ({ ...previous, apaxLab }));
+  }, [updateConcentrateWorkspaceState]);
+  const clearDiyRecipeSelection = useCallback(() => {
+    updateConcentrateWorkspaceState(previous => ({
+      ...previous,
+      diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
+    }));
+  }, [updateConcentrateWorkspaceState]);
+  const consumeConcentrateRestore = useCallback(() => setPendingConcentrateRestore(null), []);
+  useEffect(() => {
+    const restoreWorkspaceState = () => {
+      const stored = readConcentrateWorkspaceState(loadDiyConcentrateInputs().concentrateWorkspaceState);
+      if (!stored) return;
+      concentrateWorkspaceStateRef.current = stored;
+      setConcentrateWorkspaceState(stored);
+    };
+    window.addEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, restoreWorkspaceState);
+    return () => window.removeEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, restoreWorkspaceState);
+  }, []);
   const [volumeUnit, setVolumeUnit] = useState<VolumeUnit>('liters');
   const [nerdLevel, setNerdLevel] = useState<NerdLevel>(() => (
     calculatorMode === 'watermancer' ? 'watermancer' : 'alchemist'
@@ -5235,16 +5306,29 @@ function App() {
   const handleOpenConcentrateFromCurrentRecipe = () => {
     const salts = buildCurrentSalts(activeConcentrateSaltTargets);
     if (Object.keys(salts).length === 0) {
-      setConcentrateWorkspaceTab('diy');
+      updateConcentrateWorkspaceState(previous => ({
+        ...previous,
+        selectedGoal: 'diy',
+        diyMode: 'stock-builder',
+      }));
       setAppTab('concentrates');
       return;
     }
-    setConcentrateWorkspaceTab('recipe');
-    setConcentrateRecipeHandoff({
+    const handoff: ConcentrateRecipeHandoff = {
       name: displayedRecipeName === 'Custom' ? 'Current recipe' : displayedRecipeName,
       salts,
       finalLiters: L > 0 ? L : 1,
-    });
+    };
+    updateConcentrateWorkspaceState(previous => ({
+      ...previous,
+      selectedGoal: 'diy',
+      diyMode: 'recipe',
+      diyRecipe: {
+        selectedRecipeId: null,
+        handoff,
+        plan: null,
+      },
+    }));
     setConcentrateSnapshot(previous => ({
       ...previous,
       recipeConcentratePlan: null,
@@ -5902,7 +5986,10 @@ function App() {
   const captureWaterPlanSnapshot = (): WaterPlanSnapshot => ({
     version: 1,
     appTab: appTab === 'concentrates'
-      ? concentrateWorkspaceTab === 'diy' ? 'diy-concentrate' : 'concentrate'
+      ? concentrateWorkspaceState.selectedGoal === 'diy'
+        && concentrateWorkspaceState.diyMode === 'recipe'
+        ? 'concentrate'
+        : 'diy-concentrate'
       : 'calculator',
     nerdLevel: calculatorMode === 'watermancer' ? 'watermancer' : 'alchemist',
     calculatorMode,
@@ -6120,11 +6207,34 @@ function App() {
     setWatermancerSilicaTargetPpmInput(snapshot.watermancerSilicaTargetPpm ?? '');
     setSodiumCorrectionOn(snapshot.sodiumCorrectionOn);
     setWatermancerMatchMode('automatic');
-    setConcentrateRecipeHandoff(snapshot.concentrateRecipeHandoff);
     setPendingConcentrateRestore({ ...snapshot.concentrate });
     setConcentrateSnapshot({ ...snapshot.concentrate });
     if (snapshot.appTab === 'concentrate' || snapshot.appTab === 'diy-concentrate') {
-      setConcentrateWorkspaceTab(snapshot.appTab === 'diy-concentrate' ? 'diy' : 'recipe');
+      const restored = readConcentrateStockRecord(snapshot.concentrate.recipeConcentratePlan);
+      const restoredPlan = restored.kind === 'mass' ? restored.plan : null;
+      const restoredToolMode = restoredPlan?.toolMode
+        ?? (restored.kind === 'legacy-volume' && restored.original.toolMode === 'lotus' ? 'lotus' : 'recipe');
+      const restoredGoal: ConcentrateGoal = snapshot.appTab === 'concentrate'
+        ? 'diy'
+        : restoredToolMode === 'lotus' ? 'lotus' : 'diy';
+      const restoredDiyMode = snapshot.appTab === 'concentrate' ? 'recipe' : 'stock-builder';
+      updateConcentrateWorkspaceState(previous => ({
+        ...previous,
+        selectedGoal: restoredGoal,
+        diyMode: restoredDiyMode,
+        ...(restoredGoal === 'lotus' && restoredPlan
+          ? { lotusDrops: restoredPlan }
+          : restoredGoal === 'diy' && restoredDiyMode === 'recipe'
+            ? {
+              diyRecipe: {
+                ...previous.diyRecipe,
+                selectedRecipeId: null,
+                handoff: snapshot.concentrateRecipeHandoff ?? previous.diyRecipe.handoff,
+                plan: restoredPlan,
+              },
+            }
+            : restoredPlan ? { diyStockBuilder: restoredPlan } : {}),
+      }));
       setAppTab('concentrates');
     } else {
       setAppTab('calculator');
@@ -6626,63 +6736,59 @@ function App() {
               </div>
             </div>
           </section>
-          <div
-            role="tablist"
-            aria-label="Concentrate workspace"
-            className="grid grid-cols-2 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={concentrateWorkspaceTab === 'recipe'}
-              data-testid="concentrate-workspace-recipe"
-              onClick={() => setConcentrateWorkspaceTab('recipe')}
-              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
-                concentrateWorkspaceTab === 'recipe'
-                  ? 'border border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200 shadow-sm'
-                  : 'border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
-              }`}
-            >
-              <BottleWine className="h-4 w-4" aria-hidden="true" />
-              Recipe Concentrate
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={concentrateWorkspaceTab === 'diy'}
-              data-testid="concentrate-workspace-diy"
-              onClick={() => setConcentrateWorkspaceTab('diy')}
-              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
-                concentrateWorkspaceTab === 'diy'
-                  ? 'border border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200 shadow-sm'
-                  : 'border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
-              }`}
-            >
-              <FlaskConical className="h-4 w-4" aria-hidden="true" />
-              DIY Concentrate
-            </button>
-          </div>
-          <MassConcentrateWorkspace
-            key={`${concentrateWorkspaceTab}:${concentrateRecipeHandoff?.name ?? ''}`}
-            workspaceMode={concentrateWorkspaceTab === 'diy' ? 'diy' : 'recipe'}
-            volumeUnit={volumeUnit}
-            onToggleVolumeUnit={() => setVolumeUnit(unit => unit === 'liters' ? 'gallons' : 'liters')}
-            recipeHandoff={concentrateWorkspaceTab === 'recipe' ? concentrateRecipeHandoff : null}
-            onClearRecipeHandoff={() => setConcentrateRecipeHandoff(null)}
-            onNavigateToCalculator={() => setAppTab('calculator')}
-            dropsPerMl={brewerDropsPerMl}
-            diySaltTargets={dosingSaltTargets}
-            diySaltForms={concentrateDiySaltForms}
-            diyFinalLiters={L > 0 ? L : 1}
-            initialSnapshot={concentrateSnapshot}
-            restoreSnapshot={pendingConcentrateRestore}
-            onRestoreSnapshotConsumed={() => setPendingConcentrateRestore(null)}
-            onSnapshotChange={setConcentrateSnapshot}
-            onSaveSnapshot={() => {
-              const name = window.prompt('Name this concentrate snapshot:')?.trim();
-              if (name) handleSaveWaterPlan(name);
-            }}
+          <ConcentrateGoalCards
+            selectedGoal={concentrateWorkspaceState.selectedGoal}
+            onSelectGoal={goal => updateConcentrateWorkspaceState(previous => ({ ...previous, selectedGoal: goal }))}
           />
+          {concentrateWorkspaceState.selectedGoal === 'apax' ? (
+            <ApaxLabConcentrateTab
+              recipeId={concentrateWorkspaceState.apaxLab.recipeId}
+              batchMassInput={concentrateWorkspaceState.apaxLab.batchMassG}
+              onStateChange={updateApaxConcentrate}
+            />
+          ) : (
+            <MassConcentrateWorkspace
+              key={`${concentrateWorkspaceState.selectedGoal}:${concentrateWorkspaceState.diyMode}:${concentrateWorkspaceState.diyRecipe.selectedRecipeId ?? 'blank'}:${JSON.stringify(concentrateRecipeHandoff)}`}
+              workspaceMode={concentrateWorkspaceState.selectedGoal === 'diy' && concentrateWorkspaceState.diyMode === 'recipe' ? 'recipe' : 'diy'}
+              workflow={concentrateWorkspaceState.selectedGoal === 'lotus'
+                ? 'lotus'
+                : concentrateWorkspaceState.selectedGoal === 'diy'
+                  ? concentrateWorkspaceState.diyMode
+                  : 'stock-builder'}
+              diyMode={concentrateWorkspaceState.diyMode}
+              volumeUnit={volumeUnit}
+              onToggleVolumeUnit={() => setVolumeUnit(unit => unit === 'liters' ? 'gallons' : 'liters')}
+              recipeHandoff={concentrateWorkspaceState.selectedGoal === 'diy' && concentrateWorkspaceState.diyMode === 'recipe' ? concentrateRecipeHandoff : null}
+              savedRecipes={savedRecipes}
+              selectedRecipeId={concentrateWorkspaceState.diyRecipe.selectedRecipeId}
+              onSelectedRecipeIdChange={selectDiySavedRecipe}
+              onDiyModeChange={changeDiyConcentrateMode}
+              initialPlan={concentrateWorkspaceState.selectedGoal === 'lotus'
+                ? concentrateWorkspaceState.lotusDrops
+                : concentrateWorkspaceState.diyMode === 'recipe'
+                  ? concentrateWorkspaceState.diyRecipe.plan
+                  : concentrateWorkspaceState.diyStockBuilder}
+              onWorkflowPlanChange={concentrateWorkspaceState.selectedGoal === 'lotus'
+                ? saveLotusDropsPlan
+                : concentrateWorkspaceState.diyMode === 'recipe'
+                  ? saveRecipeConcentratePlan
+                  : saveStockBuilderPlan}
+              onClearRecipeHandoff={clearDiyRecipeSelection}
+              onNavigateToCalculator={() => setAppTab('calculator')}
+              dropsPerMl={brewerDropsPerMl}
+              diySaltTargets={dosingSaltTargets}
+              diySaltForms={concentrateDiySaltForms}
+              diyFinalLiters={L > 0 ? L : 1}
+              initialSnapshot={concentrateSnapshot}
+              restoreSnapshot={pendingConcentrateRestore}
+              onRestoreSnapshotConsumed={consumeConcentrateRestore}
+              onSnapshotChange={setConcentrateSnapshot}
+              onSaveSnapshot={() => {
+                const name = window.prompt('Name this concentrate snapshot:')?.trim();
+                if (name) handleSaveWaterPlan(name);
+              }}
+            />
+          )}
         </div>
         </div>
       </div>

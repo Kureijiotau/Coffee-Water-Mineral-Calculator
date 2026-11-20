@@ -13,9 +13,27 @@ const displayNumber = (value: number) => new Intl.NumberFormat('en', {
   minimumFractionDigits: 1,
 }).format(value);
 
-export default function ApaxLabConcentrateTab() {
-  const [recipeId, setRecipeId] = useState(APAX_LAB_RECIPES[0].id);
-  const [batchMassInput, setBatchMassInput] = useState('100');
+export default function ApaxLabConcentrateTab({
+  recipeId: controlledRecipeId,
+  batchMassInput: controlledBatchMassInput,
+  onStateChange,
+}: {
+  recipeId?: string;
+  batchMassInput?: string;
+  onStateChange?: (state: { recipeId: string; batchMassG: string }) => void;
+}) {
+  const [localRecipeId, setLocalRecipeId] = useState(APAX_LAB_RECIPES[0].id);
+  const [localBatchMassInput, setLocalBatchMassInput] = useState('100');
+  const recipeId = controlledRecipeId ?? localRecipeId;
+  const batchMassInput = controlledBatchMassInput ?? localBatchMassInput;
+  const updateRecipeId = (value: string) => {
+    setLocalRecipeId(value);
+    onStateChange?.({ recipeId: value, batchMassG: batchMassInput });
+  };
+  const updateBatchMassInput = (value: string) => {
+    setLocalBatchMassInput(value);
+    onStateChange?.({ recipeId, batchMassG: value });
+  };
   const recipe = APAX_LAB_RECIPES.find(item => item.id === recipeId) ?? APAX_LAB_RECIPES[0];
   const batchMassG = Number(batchMassInput);
   const validBatchMass = Number.isFinite(batchMassG) && batchMassG > 0;
@@ -43,7 +61,7 @@ export default function ApaxLabConcentrateTab() {
             aria-label="Apax-style concentrate recipe"
             className={`${inputClass} mt-2`}
             value={recipe.id}
-            onChange={event => setRecipeId(event.target.value)}
+            onChange={event => updateRecipeId(event.target.value)}
           >
             {APAX_LAB_RECIPES.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
@@ -63,7 +81,7 @@ export default function ApaxLabConcentrateTab() {
               min="1"
               step="10"
               value={batchMassInput}
-              onChange={event => setBatchMassInput(event.target.value)}
+              onChange={event => updateBatchMassInput(event.target.value)}
             />
             <span className="pt-1 text-sm font-semibold text-emerald-100">g</span>
           </span>
