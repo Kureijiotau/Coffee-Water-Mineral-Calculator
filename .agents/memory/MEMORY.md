@@ -102,7 +102,7 @@
 - [Mixer source picker](mixer-picker-cleanup.md) — preserve source records, group recipes by origin, and remove only exact Watermancer duplicates from Built-in
 - [DIY spreadsheet concentrate basis](diy-spreadsheet-concentrate.md) — DIY ppm/drop means CaCO₃ equivalent; hydration changes physical mass, not solved strength
 - [Silica target scope](silica-target-scope.md) — silica-only target controls; do not generalize Use/Not used to other ions or salts
-- [Lotus shared calibration](lotus-shared-calibration.md) — share per-tip measurements with DIY Stock Builder and Lotus Drops only; keep regular recipe tools independent
+- [Lotus shared calibration](lotus-shared-calibration.md) — share per-tip measurements with DIY Stock Builder, Lotus, and Apax; keep regular recipe tools independent
 - [Ratio preview usefulness](ratio-preview-usefulness.md) — colored ion ratios help users understand recipes and draw comparisons
 - [Citrate ratio eligibility](citrate-ratio-eligibility.md) — offer Citrates in the custom Watermancer ratio only when its current final reading is positive
 - [Citrate alkalinity estimate](citrate-alkalinity-estimate.md) — show citrate as estimated HCO₃⁻ equivalent without changing KH or solver targets
@@ -110,5 +110,5 @@
 - [Watermancer 1 mg/drop guide](watermancer-one-mg-drop-guide.md) — calculate for the working fill volume, advise 5–10 mL of bottle headroom, and keep SodaStream salts out
 - [SodaStream bicarbonate salt model](watermancer-carbonated-salt-model.md) — model Mg(OH)₂ and CaCO₃ powder doses as full CO₂-reacted bicarbonate ions in final water.
 - [Watermancer GH-only strength](watermancer-gh-only-strength.md) — keep GH-only scaling paused until the user revisits its ion-balance behavior
-- [Concentrate mass workflow](concentrate-mass-workflow.md) — use mass-only concentrate math, salt-first preparation, crystal rinse-in, and mL≈g for water only
+- [Concentrate mass workflow](concentrate-mass-workflow.md) — retain mass-based DIY; Lotus/Apax alone use requested bottle-volume presets with explicit density estimates
 - [Live unused-code validation](live-unused-code-check.md) — scope import/CSS checks to active workflows while preserving archive-only selectors without hiding neighboring dead styles

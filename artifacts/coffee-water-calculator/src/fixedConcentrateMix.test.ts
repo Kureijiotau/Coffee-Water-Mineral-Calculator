@@ -1,7 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { calculateConcentrateMix, concentrateStockIonMgPerDrop } from './fixedConcentrateMix';
+import { lotusFinishedStockIonPpm } from './fixedConcentrateMix';
+import { LOTUS_DROPPER_DEFINITIONS, lotusMassStockPlan } from './lotusConcentrate';
+import { computeIonTotals, SALTS } from './waterData';
 
 describe('fixed-concentrate dose math', () => {
+  it('uses the Lotus finished-stock salt fraction, not salt per gram of water, for bottle strength', () => {
+    const dropper = LOTUS_DROPPER_DEFINITIONS[0];
+    const salt = SALTS.find(item => item.id === dropper.saltId)!;
+    const form = salt.hydrationForms[salt.defaultFormIdx ?? 0];
+    const plan = lotusMassStockPlan(dropper, 100);
+    if (!plan.valid) throw new Error('Expected valid stock plan');
+    const expected = computeIonTotals({
+      [salt.id]: plan.anhydrousEquivalentMassMg / 0.1,
+    }, {}, 1);
+    const stock = lotusFinishedStockIonPpm(dropper, 100);
+    expect(stock.magnesium).toBeCloseTo(expected.magnesium, 8);
+    expect(stock.chloride).toBeCloseTo(expected.chloride, 8);
+    expect(stock.magnesium).toBeCloseTo(lotusFinishedStockIonPpm(dropper, 60).magnesium, 8);
+    expect(form.molarMass).toBeGreaterThan(salt.anhydrousMass);
+  });
   it('converts stock ion concentration to calibrated mass per drop', () => {
     const ions = concentrateStockIonMgPerDrop(
       { magnesium: 1000, chloride: 500 },

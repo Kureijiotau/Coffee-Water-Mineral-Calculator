@@ -82,7 +82,7 @@ export default function ApaxLabConcentrateTab({
     dropperStyle: LotusDropperStyle;
   }>) => onStateChange?.({
     recipeId,
-    batchMassG: String(bottleVolumeMl),
+    batchMassG: String(next.bottleVolumeMl ?? bottleVolumeMl),
     bottleVolumeMl,
     dropperStyle,
     ...next,

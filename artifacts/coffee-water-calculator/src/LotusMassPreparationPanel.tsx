@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, Droplet, RotateCcw, Scale } from 'lucide-react';
 import { ConcentratePreparationSteps } from './concentratePreparation';
 import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
-import { calculateConcentrateMix, concentrateStockIonMgPerDrop } from './fixedConcentrateMix';
+import { calculateConcentrateMix, concentrateStockIonMgPerDrop, lotusFinishedStockIonPpm } from './fixedConcentrateMix';
 import {
   ACCOUNT_SYNC_REMOTE_CHANGE_EVENT,
   loadDiyConcentrateInputs,
@@ -24,7 +24,7 @@ import {
   type LotusStockDropMeasurement,
 } from './lotusConcentrate';
 import { LOTUS_RECIPES } from './lotusRecipes';
-import { computeGH, computeIonTotals, computeKH, computeSaltTargetPpm, SALTS } from './waterData';
+import { computeGH, computeKH, SALTS } from './waterData';
 import type { FixedBottleVolumeMl } from './concentrateWorkspaceState';
 
 const US_GALLON_IN_ML = 3785.411784;
@@ -115,15 +115,12 @@ export function LotusMassPreparationPanel({
   } as Record<string, string>)[dropper.ionId] ?? dropper.ionId;
   const bottleMetrics = LOTUS_DROPPER_DEFINITIONS.map(item => {
     const plan = lotusCalibratedStockPlan(item, style, bottleVolumeMl, fallbackStraightDropsPerMl, calibration);
-    const itemSalt = SALTS.find(candidate => candidate.id === item.saltId) ?? SALTS[0];
-    const targetPpm = computeSaltTargetPpm(
-      plan.saltMgPerMl * 1000,
-      1,
-      plan.hydrationMolarMass,
-      itemSalt.anhydrousMass,
+    const stockIons = lotusFinishedStockIonPpm(item, bottleVolumeMl);
+    const measuredDropMass = lotusMeasuredStockDropMassG(stockDropMeasurements[item.id]);
+    const ionsMgPerDrop = concentrateStockIonMgPerDrop(
+      stockIons,
+      measuredDropMass === null ? plan.dropsPerMl : 1 / measuredDropMass,
     );
-    const stockIons = computeIonTotals({ [item.saltId]: targetPpm }, {}, 1);
-    const ionsMgPerDrop = concentrateStockIonMgPerDrop(stockIons, plan.dropsPerMl);
     return { dropper: item, plan, stockIons, ionsMgPerDrop };
   });
   const selectedBottleMetrics = bottleMetrics.find(item => item.dropper.id === dropper.id) ?? bottleMetrics[0];
@@ -184,7 +181,7 @@ export function LotusMassPreparationPanel({
       <section className="space-y-3 rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-cyan-400/[0.06] via-slate-800/75 to-slate-800/70 p-4 shadow-xl sm:p-5" data-testid="lotus-per-drop-summary">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-white">Per-drop strength</h3>
-          <strong className="text-sm tabular-nums text-cyan-100" data-testid="lotus-calibrated-ppm-per-drop">
+          <strong className="text-sm tabular-nums text-cyan-100" data-testid="lotus-total-ppm-per-drop">
             +{perDropIonPpm.toFixed(3)} ppm ions / drop · {volumeText} brewing water
           </strong>
         </div>
@@ -214,6 +211,11 @@ export function LotusMassPreparationPanel({
           <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Ion contents per drop</summary>
           <div className="mt-2">
             <ConcentrateIonRows values={selectedBottleMetrics.ionsMgPerDrop} unit="mg/drop" testId="lotus-per-drop-ion-rows" />
+            <p className="mt-2 text-[10px] text-slate-400">
+              {measuredStockDropMassG === null
+                ? 'Estimated from the bottle composition and plain-water tip calibration.'
+                : 'Uses the measured finished-stock drop weight.'}
+            </p>
           </div>
         </details>
         {dropper.isBonus && (
@@ -279,10 +281,10 @@ export function LotusMassPreparationPanel({
         )}
         {stockPlan?.valid && (
           <>
-            <p className="text-[10px] text-slate-400">
-              A {bottleVolumeMl} mL finished bottle is estimated as about {bottleVolumeMl} g of stock; water is weighed after the salt.
-            </p>
             <div className="rounded-lg border border-emerald-300/20 bg-slate-950/25 p-3" data-testid="lotus-selected-stock-preparation">
+              <p className="mb-2 text-[10px] text-slate-400">
+                {bottleVolumeMl} mL bottle · estimated as {bottleVolumeMl} g finished stock, not a measured density.
+              </p>
               <h4 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">Preparation steps</h4>
               <ConcentratePreparationSteps
                 totalStockMassG={stockPlan.totalStockMassG}
@@ -443,6 +445,7 @@ export function LotusMassPreparationPanel({
         className="space-y-3 rounded-2xl border border-violet-300/20 bg-gradient-to-br from-violet-400/[0.07] via-slate-800/75 to-cyan-400/[0.04] p-4 shadow-xl sm:p-5"
         data-testid="lotus-concentrate-mixer"
       >
+        <div data-testid="lotus-brew-volume-section" className="space-y-3 rounded-2xl p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
@@ -498,6 +501,7 @@ export function LotusMassPreparationPanel({
           <span>50 mL</span>
           <span className="text-cyan-100/65">Final brewing water</span>
           <span>2 L</span>
+        </div>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           {bottleMetrics.map(({ dropper: stock }) => (

@@ -74,7 +74,9 @@ test('shows dropper calibration, per-drop ions, and a mixer for Apax bottles', a
   await expect(warning).toContainText('assumed');
 
   const details = page.getByTestId('apax-dropper-calibration');
-  await details.locator('summary').click();
+  if (!await details.evaluate(element => (element as HTMLDetailsElement).open)) {
+    await details.locator('summary').click();
+  }
   await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('100');
   await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('4');
   await expect(warning).toContainText('25.0 drops/mL');
@@ -97,7 +99,7 @@ test('shows dropper calibration, per-drop ions, and a mixer for Apax bottles', a
   await tonikDrops.fill('10');
   await jammDrops.fill('5');
   const mixedBreakdown = mixer.getByTestId('apax-mixed-ion-breakdown');
-  await mixedBreakdown.locator('summary').click();
+  await mixer.locator('summary').filter({ hasText: 'Finished-mix ion breakdown' }).click();
   await expect(mixedBreakdown).toContainText('Magnesium');
   await expect(mixer.getByTestId('apax-mixed-strength')).toContainText('finished mix');
   await page.setViewportSize({ width: 375, height: 812 });

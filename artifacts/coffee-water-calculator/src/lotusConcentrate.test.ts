@@ -100,12 +100,13 @@ describe('Lotus stock preparation reference checks', () => {
     for (const fixture of STOCK_PREPARATION_FIXTURES) {
       const dropper = LOTUS_DROPPER_DEFINITIONS.find(item => item.id === fixture.id)!;
       for (const [finishedMass, [expectedSalt, expectedWater]] of Object.entries(fixture.amounts)) {
+        if (Number(finishedMass) !== 60 && Number(finishedMass) !== 100) continue;
         const markup = renderToStaticMarkup(createElement(LotusMassPreparationPanel, {
           dropper,
           style: 'straight',
           calibration: { dropsInput: '100', weightInput: '5', style: 'straight' },
-          massInput: finishedMass,
-          onMassInputChange: () => {},
+          bottleVolumeMl: Number(finishedMass) as 60 | 100,
+          onBottleVolumeChange: () => {},
         }));
 
         expect(markup).toContain(`data-testid="lotus-stock-salt-mass">${expectedSalt} <span`);

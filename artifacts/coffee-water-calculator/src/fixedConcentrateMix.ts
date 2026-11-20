@@ -1,4 +1,5 @@
-import { computeGH, computeKH, IONS, type IonId } from './waterData';
+import { computeGH, computeIonTotals, computeKH, IONS, type IonId } from './waterData';
+import { lotusMassStockPlan, LOTUS_DROPPER_DEFINITIONS } from './lotusConcentrate';
 
 export type IonPpmProfile = Partial<Record<IonId, number>>;
 export type IonMgProfile = Partial<Record<IonId, number>>;
@@ -24,6 +25,18 @@ function emptyIonProfile(): Record<IonId, number> {
 
 function validPositive(value: number): boolean {
   return Number.isFinite(value) && value > 0;
+}
+
+/** Model the prepared bottle from the existing finished-mass plan (mL ≈ g estimate). */
+export function lotusFinishedStockIonPpm(
+  dropper: typeof LOTUS_DROPPER_DEFINITIONS[number],
+  bottleVolumeMl: number,
+): Record<IonId, number> {
+  const plan = lotusMassStockPlan(dropper, bottleVolumeMl);
+  if (!plan.valid) return emptyIonProfile();
+  return computeIonTotals({
+    [dropper.saltId]: plan.anhydrousEquivalentMassMg / (bottleVolumeMl / 1000),
+  }, {}, 1);
 }
 
 /** Convert stock ion ppm (mg/L) to ion mass per drop, assuming 1 mL ≈ 1 g. */

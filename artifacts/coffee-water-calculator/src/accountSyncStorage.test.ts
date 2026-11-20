@@ -189,7 +189,7 @@ describe('DIY concentrate input storage', () => {
         diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
         diyStockBuilder: null,
         lotusDrops: null,
-        apaxLab: { recipeId: 'apax-lab-tonik', batchMassG: '100' },
+        apaxLab: { recipeId: 'apax-lab-tonik', batchMassG: '60', bottleVolumeMl: 60, dropperStyle: 'straight' },
       },
       lotusCalibrationInputs: {
         round: { dropsInput: '100', weightInput: '5', style: 'round' },
@@ -218,7 +218,8 @@ describe('DIY concentrate input storage', () => {
       diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
       diyStockBuilder: null,
       lotusDrops: null,
-      apaxLab: { recipeId: 'apax-lab-konflux', batchMassG: '250' },
+      lotusBottleVolumeMl: 100,
+      apaxLab: { recipeId: 'apax-lab-konflux', batchMassG: '100', bottleVolumeMl: 100, dropperStyle: 'round' },
     };
     saveDiyConcentrateInputs({
       concentrateWorkspaceMigrationVersion: 1,

@@ -27,6 +27,7 @@ describe('concentrate workspace Stage 2 state', () => {
     expect(state?.diyRecipe.selectedRecipeId).toBe('saved-recipe-7');
     expect(state?.apaxLab).toEqual({
       recipeId: 'apax-lab-jamm',
+      batchMassG: '60',
       bottleVolumeMl: 60,
       dropperStyle: 'straight',
     });
@@ -47,6 +48,7 @@ describe('concentrate workspace Stage 2 state', () => {
     expect(state?.lotusBottleVolumeMl).toBe(100);
     expect(state?.apaxLab).toEqual({
       recipeId: 'apax-lab-konflux',
+      batchMassG: '100',
       bottleVolumeMl: 100,
       dropperStyle: 'round',
     });
@@ -76,7 +78,7 @@ describe('concentrate workspace Stage 2 state', () => {
     const migrated = migrateConcentrateWorkspaceStateOnce(stored);
 
     expect(migrated.concentrateWorkspaceState?.diyRecipe.selectedRecipeId).toBe('saved-recipe-3');
-    expect(migrated.concentrateWorkspaceState?.apaxLab.bottleVolumeMl).toBe(60);
+    expect(migrated.concentrateWorkspaceState?.apaxLab.bottleVolumeMl).toBe(100);
     expect(migrated.lotusCalibrationInputs).toEqual(stored.lotusCalibrationInputs);
   });
 });

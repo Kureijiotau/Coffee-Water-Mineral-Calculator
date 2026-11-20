@@ -221,7 +221,7 @@ test('shows a Lotus calibration warning, ion details, and a manual bottle mixer'
   await expect(page.getByTestId('lotus-selected-stock-preparation')).toContainText('100 mL bottle');
 
   await expect(page.getByTestId('lotus-concentrate-strength')).toContainText('concentrate');
-  await expect(page.getByTestId('lotus-per-drop-results')).toContainText('per drop');
+  await expect(page.getByTestId('lotus-per-drop-summary')).toContainText('Per-drop strength');
   const perDropBreakdown = page.getByTestId('lotus-per-drop-ion-breakdown');
   await perDropBreakdown.locator('summary').click();
   await expect(perDropBreakdown).toContainText('Chloride');
@@ -232,7 +232,7 @@ test('shows a Lotus calibration warning, ion details, and a manual bottle mixer'
   await mixer.getByTestId('lotus-mixer-drops-magnesium').fill('3');
   await mixer.getByTestId('lotus-mixer-drops-sodium').fill('2');
   const mixedBreakdown = page.getByTestId('lotus-mixed-ion-breakdown');
-  await mixedBreakdown.locator('summary').click();
+  await mixer.locator('summary').filter({ hasText: 'Finished-mix ion breakdown' }).click();
   await expect(mixedBreakdown).toContainText('Magnesium');
   await expect(page.getByTestId('lotus-mixed-strength')).toContainText('finished mix');
   await expect(mixer).not.toContainText('Tonik');
@@ -266,7 +266,7 @@ test('supports the complete Lotus preparation flow at a phone viewport', async (
     'Place the bottle on the scale and tare it once.',
     /^Add \d+\.\d{3} g Dihydrate Calcium Chloride to the bottle\.$/,
     'If you weigh the salt on parchment, use a splash of your measured water to rinse any clinging crystals into the bottle.',
-    'Add water until the total contents weigh about 100 g (salt + water; bottle excluded).',
+    'Add water until the total contents weigh 100 g (salt + water; bottle excluded).',
     'Leave enough headspace for shaking.',
     'Cap the bottle and shake/mix until the salt dissolves.',
   ]);
@@ -637,6 +637,7 @@ test('uses and restores a separate finished-stock drop measurement for each stoc
 
   const magnesiumDrops = page.getByRole('textbox', { name: 'Magnesium stock measured drops' });
   const magnesiumWeight = page.getByRole('textbox', { name: 'Magnesium stock measured weight in grams' });
+  await page.getByTestId('lotus-stock-drop-measurement').locator('summary').click();
   await magnesiumDrops.fill('10');
   await magnesiumWeight.fill('2');
   await expect(page.getByTestId('lotus-stock-measurement-status'))
@@ -657,6 +658,7 @@ test('uses and restores a separate finished-stock drop measurement for each stoc
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-goal-lotus').click();
+  await page.getByTestId('lotus-stock-drop-measurement').locator('summary').click();
   await expect(page.getByRole('textbox', { name: 'Magnesium stock measured drops' })).toHaveValue('10');
   await expect(page.getByRole('textbox', { name: 'Magnesium stock measured weight in grams' })).toHaveValue('2');
   await page.getByTestId('lotus-recipe-dose-panel').locator('summary').click();
@@ -668,6 +670,7 @@ test('uses and restores a separate finished-stock drop measurement for each stoc
 
 test('uses each measured stock drop mass across all published Lotus recipes', async ({ page }) => {
   await openLotusDropsWithoutSavedCalibration(page);
+  await page.getByTestId('lotus-stock-drop-measurement').locator('summary').click();
   await selectStyle(page, 'Straight');
 
   const measurements = [

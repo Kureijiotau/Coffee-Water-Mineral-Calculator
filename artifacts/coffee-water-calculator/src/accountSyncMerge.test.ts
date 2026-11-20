@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AccountSyncData } from "@workspace/api-client-react";
+import { readConcentrateWorkspaceState } from "./concentrateWorkspaceState";
 import type { WaterProfile } from "@/waterData";
 import {
   accountSyncRemoteToLocal,
@@ -133,7 +134,10 @@ describe("account sync merge", () => {
 
     const merged = mergeAccountSyncWithRemote(baseline, local, remote);
 
-    expect(merged.diyConcentrateInputs).toEqual(migratedInputs);
+    expect(merged.diyConcentrateInputs).toEqual({
+      ...migratedInputs,
+      concentrateWorkspaceState: readConcentrateWorkspaceState(migratedInputs.concentrateWorkspaceState),
+    });
   });
 
   it("migrates legacy concentrate data when restoring an account with no local copy", () => {
@@ -189,7 +193,10 @@ describe("account sync merge", () => {
 
     const rebased = rebaseAccountSyncLocalChanges(local, local, remote);
 
-    expect(rebased.diyConcentrateInputs).toEqual(migratedInputs);
+    expect(rebased.diyConcentrateInputs).toEqual({
+      ...migratedInputs,
+      concentrateWorkspaceState: readConcentrateWorkspaceState(migratedInputs.concentrateWorkspaceState),
+    });
   });
 
   it("preserves local Lotus measurements when a newer remote workspace omits them", () => {
@@ -281,7 +288,7 @@ describe("account sync merge", () => {
     expect(
       mergeAccountSyncWithRemote(serverData(), local, serverData())
         .diyConcentrateInputs?.concentrateWorkspaceState,
-    ).toEqual(workspaceState);
+    ).toEqual(readConcentrateWorkspaceState(workspaceState));
   });
 
   it("keeps a local DIY edit when the cloud value has not changed since the baseline", () => {
