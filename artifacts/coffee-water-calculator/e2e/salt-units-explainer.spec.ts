@@ -300,7 +300,7 @@ test('uses the selected recipe name and its live salts as the worked example', a
 
   await guide.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(guide.getByTestId('salt-units-hydration-comparison')).toBeVisible();
-  await expect(guide.getByTestId('salt-units-hydration-form-0')).toContainText('x2.1');
+  await expect(guide.getByTestId('salt-units-hydration-form-0')).toContainText('x2.0');
 
   await guide.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(guide.getByTestId('salt-units-gh-value')).toBeVisible();

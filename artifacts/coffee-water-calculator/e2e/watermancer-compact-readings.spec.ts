@@ -126,7 +126,10 @@ test('keeps compact readings pinned and preserves separate Classic Follow behavi
   await expect(magnesiumReading).toHaveAttribute('aria-label', /Updated\. Magnesium:/);
 
   await readings.getByRole('button', { name: 'Unpin compact ion readings from the screen' }).click();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem(COMPACT_FOLLOW_KEY))).toBe('false');
+  await expect.poll(() => page.evaluate(
+    key => localStorage.getItem(key),
+    COMPACT_FOLLOW_KEY,
+  )).toBe('false');
   await page.reload();
   const watermancerButton = page.getByRole('button', { name: 'Watermancer', exact: true });
   await watermancerButton.click();
@@ -135,7 +138,10 @@ test('keeps compact readings pinned and preserves separate Classic Follow behavi
   await expect.poll(() => readPosition(unpinnedReadings)).toBe('relative');
 
   await unpinnedReadings.getByRole('button', { name: 'Keep compact ion readings visible while scrolling' }).click();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem(COMPACT_FOLLOW_KEY))).toBe('true');
+  await expect.poll(() => page.evaluate(
+    key => localStorage.getItem(key),
+    COMPACT_FOLLOW_KEY,
+  )).toBe('true');
   await page.reload();
   await page.getByRole('button', { name: 'Watermancer', exact: true }).click();
   const repinnedReadings = page.getByRole('region', { name: 'Current ion readings' });
@@ -206,10 +212,7 @@ test('keeps pinned readings and Watermancer controls usable on short landscape s
   const rail = readings.locator('[aria-label="Live ions and current mixture ratios"]');
   await expect.poll(() => isFullyVisibleWithinRail(magnesiumReading, rail)).toBe(true);
 
-  const targetStage = page.locator('[data-watermancer-stage="target"]');
-  const calciumTargetCard = targetStage
-    .locator('[class~="group/ion"]')
-    .filter({ has: targetStage.getByText('Calcium', { exact: true }) });
+  const calciumTargetCard = page.getByRole('button', { name: 'Edit Calcium target' });
   await expect(calciumTargetCard).toHaveAttribute('aria-label', 'Edit Calcium target');
   await calciumTargetCard.click();
 

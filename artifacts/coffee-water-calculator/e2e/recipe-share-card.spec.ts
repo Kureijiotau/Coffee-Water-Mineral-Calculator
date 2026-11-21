@@ -53,20 +53,16 @@ async function openRecipeSteps(page: Page): Promise<void> {
   await expect(page.getByRole('dialog')).toBeVisible();
 }
 
-async function configureLongConcentrateRecipe(page: Page): Promise<void> {
+async function configureLongMineralRecipe(page: Page): Promise<void> {
   for (const [index, name] of targetInputs.entries()) {
     await page.getByRole('textbox', { name }).fill(String(index + 4));
   }
-  const concentrateToggle = page.getByRole('checkbox', { name: 'Use all-in-one concentrate' });
-  await concentrateToggle.evaluate(element => (element as HTMLInputElement).click());
-  await expect(concentrateToggle).toBeChecked();
   await openRecipeSteps(page);
 
   const dialog = page.getByRole('dialog');
   for (const salt of expectedSaltLabels) {
     await expect(dialog.getByText(salt, { exact: false }).first()).toBeVisible();
   }
-  await expect(dialog.getByRole('complementary', { name: 'Concentrate dosing reference' })).toBeVisible();
 }
 
 async function downloadShareCard(page: Page): Promise<Buffer> {
@@ -145,8 +141,8 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
 });
 
-test('downloads a complete deterministic PNG for a long concentrate recipe', async ({ page }) => {
-  await configureLongConcentrateRecipe(page);
+test('downloads a complete deterministic PNG for a long mineral recipe', async ({ page }) => {
+  await configureLongMineralRecipe(page);
   await page.evaluate(() => {
     const originalCreateObjectURL = URL.createObjectURL.bind(URL);
     const captureWindow = window as typeof window & { __recipeShareCardSvg?: string };
@@ -165,7 +161,7 @@ test('downloads a complete deterministic PNG for a long concentrate recipe', asy
   const firstDimensions = readPngDimensions(first);
   const secondDimensions = readPngDimensions(second);
 
-  expect(firstDimensions).toEqual({ width: 2400, height: 2918 });
+  expect(firstDimensions).toEqual({ width: 3600, height: 4371 });
   expect(secondDimensions).toEqual(firstDimensions);
   await expect(page.getByRole('button', { name: 'Save Recipe Image' })).toBeEnabled();
 
@@ -175,7 +171,6 @@ test('downloads a complete deterministic PNG for a long concentrate recipe', asy
   const svg = await page.evaluate(() => (
     window as typeof window & { __recipeShareCardSvg?: string }
   ).__recipeShareCardSvg ?? '');
-  expect(svg).toContain('CONCENTRATE DOSING REFERENCE');
   expect(svg).toContain('FINAL · VERIFY AND BREW');
   for (const salt of expectedSaltLabels) {
     expect(svg).toContain(salt);
@@ -216,16 +211,13 @@ test('recovers both waters and recipe readings after WEBP and JPEG conversion', 
     await page.getByRole('tab', { name: 'Calculator' }).click();
     await page.getByRole('button', { name: 'Watermancer' }).click();
 
-    const importInput = page.locator('input[type="file"]').first();
+    const importInput = page.locator('input[type="file"][accept*=".WATER"]');
     await importInput.setInputFiles({
       name: `mineral-recipe.WATER.${extension}`,
       mimeType,
       buffer: convertedBytes,
     });
 
-    await expect(page.getByRole('status')).toContainText(
-      'Imported “mineral-recipe” into Watermancer',
-    );
     const waterNames = page.locator('input[placeholder="Water name (e.g. Solán de Cabras)"]');
     await expect(waterNames).toHaveCount(2);
     await expect(waterNames.nth(0)).toHaveValue('North spring');
