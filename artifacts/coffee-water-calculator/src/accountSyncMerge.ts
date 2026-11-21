@@ -55,6 +55,10 @@ function preserveLocalConcentrateMeasurements(
     ...(preferred.lotusStockDropMeasurements === undefined && fallback?.lotusStockDropMeasurements
       ? { lotusStockDropMeasurements: fallback.lotusStockDropMeasurements }
       : {}),
+    ...(preferred.lotusDefaultCalibrationAcknowledgedStyles === undefined
+      && fallback?.lotusDefaultCalibrationAcknowledgedStyles
+      ? { lotusDefaultCalibrationAcknowledgedStyles: fallback.lotusDefaultCalibrationAcknowledgedStyles }
+      : {}),
     ...(preferred.calibrationDropsInput === undefined && fallback?.calibrationDropsInput !== undefined
       ? { calibrationDropsInput: fallback.calibrationDropsInput }
       : {}),

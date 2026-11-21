@@ -25,6 +25,7 @@ export * from './diyConcentrateInputsConcentrateWorkspaceMigrationVersion';
 export * from './diyConcentrateInputsDesiredDoseBasis';
 export * from './diyConcentrateInputsLotusCalibrationInputs';
 export * from './diyConcentrateInputsLotusCalibrationInputsStyle';
+export * from './diyConcentrateInputsLotusDefaultCalibrationAcknowledgedStylesItem';
 export * from './diyConcentrateInputsLotusStockDropMeasurements';
 export * from './healthStatus';
 export * from './ionicTargets';

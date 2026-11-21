@@ -6,6 +6,7 @@ import {
   loadDiyConcentrateStockState,
   saveDiyConcentrateInputs,
   setAccountSyncScope,
+  withDiyLotusDefaultCalibrationAcknowledgement,
 } from './accountSyncStorage';
 
 describe('DIY concentrate input storage', () => {
@@ -17,6 +18,20 @@ describe('DIY concentrate input storage', () => {
       diyMode: 'stock-builder',
     },
   };
+  it('records default-rate acknowledgment separately from measured calibration', () => {
+    const measured = {
+      straight: { dropsInput: '100', weightInput: '4', style: 'straight' as const },
+    };
+    const acknowledged = withDiyLotusDefaultCalibrationAcknowledgement(
+      { lotusCalibrationInputs: measured },
+      'round',
+    );
+
+    expect(acknowledged.lotusDefaultCalibrationAcknowledgedStyles).toEqual(['round']);
+    expect(acknowledged.lotusCalibrationInputs).toEqual(measured);
+    expect(withDiyLotusDefaultCalibrationAcknowledgement(acknowledged, 'straight')
+      .lotusDefaultCalibrationAcknowledgedStyles).toEqual(['round', 'straight']);
+  });
   it('surfaces a malformed saved mass stock and preserves it during other DIY edits', () => {
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => values.get(key) ?? null,
@@ -71,6 +86,7 @@ describe('DIY concentrate input storage', () => {
         calcium: { dropsInput: '90', weightInput: '4.5', style: 'straight' },
         invalid: { dropsInput: 90, weightInput: '4.5' },
       },
+      lotusDefaultCalibrationAcknowledgedStyles: ['round', 'invalid'],
     }));
 
     const restored = loadDiyConcentrateInputs();
@@ -79,6 +95,7 @@ describe('DIY concentrate input storage', () => {
       magnesium: { dropsInput: '100', weightInput: '5', style: 'round' },
       calcium: { dropsInput: '90', weightInput: '4.5', style: 'straight' },
     });
+    expect(restored.lotusDefaultCalibrationAcknowledgedStyles).toEqual(['round']);
 
     saveDiyConcentrateInputs({ ...restored, stockWeightInput: '125' }, false);
     expect(loadDiyConcentrateInputs()).toMatchObject({
@@ -88,6 +105,7 @@ describe('DIY concentrate input storage', () => {
         magnesium: { dropsInput: '100', weightInput: '5', style: 'round' },
         calcium: { dropsInput: '90', weightInput: '4.5', style: 'straight' },
       },
+      lotusDefaultCalibrationAcknowledgedStyles: ['round'],
     });
   });
 

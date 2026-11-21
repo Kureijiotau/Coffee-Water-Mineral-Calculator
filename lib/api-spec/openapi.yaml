@@ -160,6 +160,13 @@ components:
               style: { type: string, enum: [round, straight] }
             required: [dropsInput, weightInput]
             additionalProperties: false
+        lotusDefaultCalibrationAcknowledgedStyles:
+          type: array
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: string
+            enum: [straight, round]
         lotusStockDropMeasurements:
           type: object
           additionalProperties:

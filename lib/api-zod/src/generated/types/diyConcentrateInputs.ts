@@ -9,6 +9,7 @@ import type { ConcentrateWorkspaceState } from './concentrateWorkspaceState';
 import type { DiyConcentrateInputsConcentrateWorkspaceMigrationVersion } from './diyConcentrateInputsConcentrateWorkspaceMigrationVersion';
 import type { DiyConcentrateInputsDesiredDoseBasis } from './diyConcentrateInputsDesiredDoseBasis';
 import type { DiyConcentrateInputsLotusCalibrationInputs } from './diyConcentrateInputsLotusCalibrationInputs';
+import type { DiyConcentrateInputsLotusDefaultCalibrationAcknowledgedStylesItem } from './diyConcentrateInputsLotusDefaultCalibrationAcknowledgedStylesItem';
 import type { DiyConcentrateInputsLotusStockDropMeasurements } from './diyConcentrateInputsLotusStockDropMeasurements';
 import type { MassStockPlan } from './massStockPlan';
 
@@ -17,6 +18,8 @@ export interface DiyConcentrateInputs {
   concentrateWorkspaceMigrationVersion?: DiyConcentrateInputsConcentrateWorkspaceMigrationVersion;
   concentrateWorkspaceState?: ConcentrateWorkspaceState;
   lotusCalibrationInputs?: DiyConcentrateInputsLotusCalibrationInputs;
+  /** @maxItems 2 */
+  lotusDefaultCalibrationAcknowledgedStyles?: DiyConcentrateInputsLotusDefaultCalibrationAcknowledgedStylesItem[];
   lotusStockDropMeasurements?: DiyConcentrateInputsLotusStockDropMeasurements;
   /** @maxLength 100 */
   stockWeightInput?: string;

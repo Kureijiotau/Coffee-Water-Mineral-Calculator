@@ -44,6 +44,9 @@ export function LotusMassPreparationPanel({
   style,
   fallbackStraightDropsPerMl = LOTUS_NOMINAL_STRAIGHT_DROPS_PER_ML,
   calibration,
+  hasAnyMeasuredCalibration = false,
+  defaultAcknowledged = false,
+  selectedDefaultAcknowledged = false,
   bottleVolumeMl,
   customBottleVolumeMl,
   onBottleVolumeChange,
@@ -52,6 +55,9 @@ export function LotusMassPreparationPanel({
   style: LotusDropperStyle;
   fallbackStraightDropsPerMl?: number;
   calibration?: LotusDropperCalibration;
+  hasAnyMeasuredCalibration?: boolean;
+  defaultAcknowledged?: boolean;
+  selectedDefaultAcknowledged?: boolean;
   bottleVolumeMl: FixedBottleVolumeMl;
   customBottleVolumeMl: number;
   onBottleVolumeChange: (value: FixedBottleVolumeMl) => void;
@@ -90,6 +96,7 @@ export function LotusMassPreparationPanel({
   const measuredStockDropMassG = lotusMeasuredStockDropMassG(stockDropMeasurement);
   const measuredDropsPerMl = lotusMeasuredDropsPerMl(calibration);
   const isCalibrated = measuredDropsPerMl !== null;
+  const canPrepareWithSelectedRate = isCalibrated || selectedDefaultAcknowledged;
   const referencePlan = lotusStockPlan(dropper, style, LOTUS_BOTTLE_VOLUME_ML, fallbackStraightDropsPerMl);
   const calibratedPlan = lotusCalibratedStockPlan(
     dropper,
@@ -111,7 +118,7 @@ export function LotusMassPreparationPanel({
   const referenceScale = LOTUS_BREW_VOLUME_ML / brewVolumeMl;
   const sourceIonPpm = referencePlan.lotusReferenceIonPpmPerDrop * referenceScale;
   const calibratedIonPpm = calibratedPlan.ionPpmPerDrop * referenceScale;
-  const stockPlan = isCalibrated
+  const stockPlan = canPrepareWithSelectedRate
     ? lotusMassStockPlan(dropper, bottleVolumeMl)
     : null;
   const isPresetBottleVolume = bottleVolumeMl === 60 || bottleVolumeMl === 100;
@@ -161,7 +168,7 @@ export function LotusMassPreparationPanel({
 
   return (
     <>
-      <section
+      {!hasAnyMeasuredCalibration && !defaultAcknowledged && <section
         className="rounded-xl border border-amber-300/40 bg-amber-300/[0.12] px-4 py-3 shadow-lg"
         data-testid="lotus-calibration-warning"
         role="note"
@@ -172,10 +179,10 @@ export function LotusMassPreparationPanel({
             <span>Calibrate your dropper. Default values are assumptions based on dropper style (straight or round tip).</span>
           </p>
           <span className="shrink-0 rounded-full border border-amber-200/25 bg-slate-950/30 px-2.5 py-1 text-xs font-semibold text-amber-100">
-            {style === 'straight' ? 'Straight' : 'Round'} tip · {calibratedPlan.dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'calibrated' : 'assumed'}
+            {style === 'straight' ? 'Straight' : 'Round'} tip · {calibratedPlan.dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
           </span>
         </div>
-      </section>
+      </section>}
 
       <section className="rounded-2xl border border-emerald-300/20 bg-emerald-400/[0.06] p-4 shadow-xl sm:p-5" data-testid="lotus-concentrate-strength">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -329,7 +336,7 @@ export function LotusMassPreparationPanel({
             </div>
           )}
         </div>
-        {!isCalibrated && (
+        {!canPrepareWithSelectedRate && (
           <p className="text-[10px] text-amber-100/80">Calibrate this tip to show the preparation amounts.</p>
         )}
         {stockPlan?.valid && (

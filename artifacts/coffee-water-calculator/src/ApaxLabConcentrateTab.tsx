@@ -5,6 +5,7 @@ import {
   loadDiyConcentrateInputs,
   saveDiyConcentrateInputs,
   withDiyLotusCalibration,
+  withDiyLotusDefaultCalibrationAcknowledgement,
 } from './accountSyncStorage';
 import { ConcentratePreparationSteps } from './concentratePreparation';
 import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
@@ -73,6 +74,9 @@ export default function ApaxLabConcentrateTab({
   const [sharedCalibrations, setSharedCalibrations] = useState<LotusStyleCalibrationInputs>(
     () => loadDiyConcentrateInputs().lotusCalibrationInputs ?? {},
   );
+  const [defaultAcknowledgedStyles, setDefaultAcknowledgedStyles] = useState<LotusDropperStyle[]>(
+    () => loadDiyConcentrateInputs().lotusDefaultCalibrationAcknowledgedStyles ?? [],
+  );
   const [tourOpen, setTourOpen] = useState(false);
   const tourTriggerRef = useRef<HTMLButtonElement>(null);
   const recipeId = controlledRecipeId ?? localRecipeId;
@@ -84,6 +88,8 @@ export default function ApaxLabConcentrateTab({
   const calibration = sharedCalibrations[dropperStyle];
   const measuredDropsPerMl = lotusMeasuredDropsPerMl(calibration);
   const isCalibrated = measuredDropsPerMl !== null;
+  const selectedDefaultAcknowledged = defaultAcknowledgedStyles.includes(dropperStyle);
+  const canPrepareWithSelectedRate = isCalibrated || selectedDefaultAcknowledged;
   const dropperRates = {
     straight: getDiyDropperRateForStyle('straight', fallbackStraightDropsPerMl, sharedCalibrations),
     round: getDiyDropperRateForStyle('round', fallbackStraightDropsPerMl, sharedCalibrations),
@@ -91,7 +97,11 @@ export default function ApaxLabConcentrateTab({
   const dropsPerMl = dropperRates[dropperStyle];
 
   useEffect(() => {
-    const sync = () => setSharedCalibrations(loadDiyConcentrateInputs().lotusCalibrationInputs ?? {});
+    const sync = () => {
+      const inputs = loadDiyConcentrateInputs();
+      setSharedCalibrations(inputs.lotusCalibrationInputs ?? {});
+      setDefaultAcknowledgedStyles(inputs.lotusDefaultCalibrationAcknowledgedStyles ?? []);
+    };
     window.addEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
     return () => window.removeEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
   }, []);
@@ -150,6 +160,11 @@ export default function ApaxLabConcentrateTab({
     setSharedCalibrations(nextInputs.lotusCalibrationInputs ?? {});
     saveDiyConcentrateInputs(nextInputs);
   };
+  const useDefaultCalibration = (style: LotusDropperStyle) => {
+    const nextInputs = withDiyLotusDefaultCalibrationAcknowledgement(loadDiyConcentrateInputs(), style);
+    setDefaultAcknowledgedStyles(nextInputs.lotusDefaultCalibrationAcknowledgedStyles ?? []);
+    saveDiyConcentrateInputs(nextInputs);
+  };
   const closeTour = (reason: ConcentrateTourCloseReason) => {
     if (reason === 'skip') rememberConcentrateTour();
     setTourOpen(false);
@@ -178,6 +193,7 @@ export default function ApaxLabConcentrateTab({
     ? totalTdsMgPerDrop / (brewVolumeMl / 1000)
     : 0;
   const hasSavedCalibration = hasAnyDiyDropperCalibration(sharedCalibrations);
+  const hasAcknowledgedDefault = defaultAcknowledgedStyles.length > 0;
   const apaxBottleMetrics = APAX_LAB_RECIPES.map(item => {
     const itemStrength = getApaxConcentrateStrength(item);
     const itemIonsMgPerDrop = concentrateStockIonMgPerDrop(itemStrength.ions, dropsPerMl);
@@ -295,7 +311,7 @@ export default function ApaxLabConcentrateTab({
       </div>
     </section>
 
-    <section
+    {!hasSavedCalibration && !hasAcknowledgedDefault && <section
       className="rounded-xl border border-amber-300/40 bg-amber-300/[0.12] px-4 py-3 shadow-lg"
       data-testid="apax-calibration-warning"
       role="note"
@@ -306,14 +322,20 @@ export default function ApaxLabConcentrateTab({
           <span>Calibrate your dropper. Default values are assumptions based on dropper style (straight or round tip).</span>
         </p>
         <span className="shrink-0 rounded-full border border-amber-200/25 bg-slate-950/30 px-2.5 py-1 text-xs font-semibold text-amber-100" data-testid="apax-calibration-rate">
-          {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'calibrated' : 'assumed'}
+          {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
         </span>
       </div>
-    </section>
+    </section>}
 
     <section className="rounded-xl border border-sky-300/20 bg-slate-900/45 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-semibold text-sky-100">Dropper tip</span>
+        <span
+          className="rounded-full border border-sky-200/20 bg-slate-950/35 px-2.5 py-1 text-[10px] font-semibold text-sky-100"
+          data-testid="apax-selected-calibration-status"
+        >
+          {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
+        </span>
         <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/45 p-1" role="group" aria-label="Apax dropper tip style">
           {(['straight', 'round'] as const).map(style => (
             <button
@@ -338,7 +360,7 @@ export default function ApaxLabConcentrateTab({
         <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-slate-200 marker:hidden">
           <span className="flex items-center gap-2"><Pipette className="h-3.5 w-3.5 text-sky-200" aria-hidden="true" /> Dropper calibration</span>
           <span className="text-[10px] text-slate-400">
-            {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL
+            {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
           </span>
         </summary>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -378,9 +400,24 @@ export default function ApaxLabConcentrateTab({
                 </label>
                 <p className="mt-1 text-[10px] text-slate-500">
                   {savedRate !== null && savedDrops > 0 && savedWeight > 0
-                    ? `${rate.toFixed(1)} drops/mL calibrated`
-                    : `${rate.toFixed(1)} drops/mL assumed`}
+                    ? `${rate.toFixed(1)} drops/mL measured`
+                    : `${rate.toFixed(1)} drops/mL default`}
                 </p>
+                {style === dropperStyle && savedRate === null && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    {defaultAcknowledgedStyles.includes(style) && (
+                      <span className="text-[10px] font-medium text-emerald-200">Using the default for this tip.</span>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="apax-use-default"
+                      onClick={() => useDefaultCalibration(style)}
+                      className="min-h-9 rounded-lg border border-amber-200/25 bg-amber-300/[0.08] px-3 text-xs font-semibold text-amber-100 hover:bg-amber-300/[0.15] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200"
+                    >
+                      Use default
+                    </button>
+                  </div>
+                )}
               </fieldset>
             );
           })}
@@ -474,7 +511,7 @@ export default function ApaxLabConcentrateTab({
       </details>
     </section>
 
-    {waterMassG > 0 && isCalibrated && (
+    {waterMassG > 0 && canPrepareWithSelectedRate && (
       <section className="rounded-2xl border border-slate-700/70 bg-slate-900/55 p-4 shadow-lg sm:p-5">
         <h3 className="mb-2 text-sm font-semibold text-slate-100">Prepare the bottle</h3>
         <p className="mb-3 text-xs text-slate-400">

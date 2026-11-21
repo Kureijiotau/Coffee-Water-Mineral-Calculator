@@ -7,7 +7,13 @@ import { buildMassStockPlan, computeRecipeMassDropEquivalents, recipeStockSaltMa
 import { buildDiyRecipeDilutionPlan, checkMassConcentrate, recommendMassConcentrateStrength, type DiyRecipeDilutionPlan } from './concentrateMassWarnings';
 import { ConcentratePreparationSteps, buildConcentratePreparationSteps, WATER_MASS_NOTE } from './concentratePreparation';
 import { readConcentrateStockRecord, readStandaloneMassSnapshot, isRecord, type MassConcentratePlanSnapshot } from './concentrateStockStorage';
-import { ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, loadDiyConcentrateInputs, archiveDiyConcentrateInputsForRecovery, saveDiyConcentrateInputs } from './accountSyncStorage';
+import {
+  ACCOUNT_SYNC_REMOTE_CHANGE_EVENT,
+  loadDiyConcentrateInputs,
+  archiveDiyConcentrateInputsForRecovery,
+  saveDiyConcentrateInputs,
+  withDiyLotusDefaultCalibrationAcknowledgement,
+} from './accountSyncStorage';
 import { HelpTip } from './HelpTip';
 import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour';
 import { GuidedTourIllustration } from './GuidedTourIllustration';
@@ -17,7 +23,7 @@ import {
   rememberConcentrateTour,
 } from './concentrateGuidedTour';
 import { LotusMassPreparationPanel } from './LotusMassPreparationPanel';
-import { lotusMassStockPlan, LOTUS_DROPPER_DEFINITIONS, getDiyDropperRateForStyle, hasAnyDiyDropperCalibration, lotusMeasuredDropsPerMl, type LotusDropperCalibration, type LotusDropperId, type LotusDropperStyle, type LotusStyleCalibrationInputs } from './lotusConcentrate';
+import { LOTUS_DROPPER_DEFINITIONS, getDiyDropperRateForStyle, hasAnyDiyDropperCalibration, lotusMeasuredDropsPerMl, type LotusDropperCalibration, type LotusDropperId, type LotusDropperStyle, type LotusStyleCalibrationInputs } from './lotusConcentrate';
 import type { FixedBottleVolumeMl } from './concentrateWorkspaceState';
 import type { WaterPlanConcentrateSnapshot } from './waterPlans';
 import {
@@ -61,11 +67,23 @@ const buttonClass = 'rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/10 p
 const tourButtonClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-cyan-200/25 bg-cyan-300/[0.07] px-3 py-2 text-xs font-semibold text-cyan-100 shadow-sm shadow-cyan-950/20 transition-colors hover:border-cyan-200/45 hover:bg-cyan-300/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/70';
 const emptyGroup = (id: string): Group => ({ id, totalStockMassG: 100, strength: 20, saltIds: [], calibration: null });
 
-function SharedDropperCalibrationPanel({ dropperRates, sharedCalibrations, selectedStyle, onCalibrationChange, footer }: {
+function SharedDropperCalibrationPanel({
+  dropperRates,
+  sharedCalibrations,
+  selectedStyle,
+  defaultAcknowledgedStyles,
+  onCalibrationChange,
+  onUseDefault,
+  allowDefaultAcknowledgement = false,
+  footer,
+}: {
   dropperRates: Record<LotusDropperStyle, number>;
   sharedCalibrations: LotusStyleCalibrationInputs;
   selectedStyle: LotusDropperStyle;
+  defaultAcknowledgedStyles: LotusDropperStyle[];
   onCalibrationChange: (style: LotusDropperStyle, field: 'dropsInput' | 'weightInput', value: string) => void;
+  onUseDefault: (style: LotusDropperStyle) => void;
+  allowDefaultAcknowledgement?: boolean;
   footer?: ReactNode;
 }) {
   const hasSavedCalibration = hasAnyDiyDropperCalibration(sharedCalibrations);
@@ -87,6 +105,7 @@ function SharedDropperCalibrationPanel({ dropperRates, sharedCalibrations, selec
       </span>
       <span className="flex items-center gap-2 text-[10px] text-slate-400">
         {selectedStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropperRates[selectedStyle].toFixed(1)} drops/mL
+        {allowDefaultAcknowledgement && ` · ${lotusMeasuredDropsPerMl(sharedCalibrations[selectedStyle]) === null ? 'default' : 'measured'}`}
         <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
       </span>
     </summary>
@@ -134,6 +153,21 @@ function SharedDropperCalibrationPanel({ dropperRates, sharedCalibrations, selec
                 ? `${rate.toFixed(1)} drops/mL measured · ${(weightG / drops).toFixed(4)} g/drop`
                 : `${rate.toFixed(1)} drops/mL estimated`}
             </p>
+            {allowDefaultAcknowledgement && style === selectedStyle && measuredRate === null && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                {defaultAcknowledgedStyles.includes(style) && (
+                  <span className="text-[10px] font-medium text-emerald-200">Using the default for this tip.</span>
+                )}
+                <button
+                  type="button"
+                  data-testid="lotus-use-default"
+                  onClick={() => onUseDefault(style)}
+                  className="min-h-9 rounded-lg border border-amber-200/25 bg-amber-300/[0.08] px-3 text-xs font-semibold text-amber-100 hover:bg-amber-300/[0.15] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200"
+                >
+                  Use default
+                </button>
+              </div>
+            )}
           </fieldset>;
         })}
       </div>
@@ -277,6 +311,9 @@ export function MassConcentrateWorkspace(props: Props) {
   const [sharedCalibrations, setSharedCalibrations] = useState<Record<string, LotusDropperCalibration>>(
     () => loadDiyConcentrateInputs().lotusCalibrationInputs ?? {},
   );
+  const [defaultAcknowledgedStyles, setDefaultAcknowledgedStyles] = useState<LotusDropperStyle[]>(
+    () => loadDiyConcentrateInputs().lotusDefaultCalibrationAcknowledgedStyles ?? [],
+  );
   const shared = sharedCalibrations;
   const selectedLotusCalibrated = lotusMeasuredDropsPerMl(shared[tipKey]) !== null;
   const updateSharedCalibration = (style: LotusDropperStyle, field: 'dropsInput' | 'weightInput', value: string) => {
@@ -285,6 +322,11 @@ export function MassConcentrateWorkspace(props: Props) {
     const calibrations = { ...shared, [style]: next };
     setSharedCalibrations(calibrations);
     saveDiyConcentrateInputs({ ...loadDiyConcentrateInputs(), lotusCalibrationInputs: calibrations });
+  };
+  const acknowledgeDefaultRate = (style: LotusDropperStyle) => {
+    const nextInputs = withDiyLotusDefaultCalibrationAcknowledgement(loadDiyConcentrateInputs(), style);
+    setDefaultAcknowledgedStyles(nextInputs.lotusDefaultCalibrationAcknowledgedStyles ?? []);
+    saveDiyConcentrateInputs(nextInputs);
   };
   const waterRate = getDiyDropperRateForStyle(tipKey, props.dropsPerMl, shared);
   const dropperRates = {
@@ -363,7 +405,9 @@ export function MassConcentrateWorkspace(props: Props) {
       dropperRates={dropperRates}
       sharedCalibrations={shared}
       selectedStyle={tipKey}
+      defaultAcknowledgedStyles={defaultAcknowledgedStyles}
       onCalibrationChange={updateSharedCalibration}
+      onUseDefault={acknowledgeDefaultRate}
       footer={
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-300/15 bg-slate-950/35 px-3 py-2.5" data-testid="mass-dosing-tip-selection">
           <label className="min-w-40 text-xs font-semibold text-sky-100">
@@ -417,7 +461,9 @@ export function MassConcentrateWorkspace(props: Props) {
   useEffect(() => {
     const sync = () => {
       if (isRecipe) return;
-      setSharedCalibrations(loadDiyConcentrateInputs().lotusCalibrationInputs ?? {});
+      const inputs = loadDiyConcentrateInputs();
+      setSharedCalibrations(inputs.lotusCalibrationInputs ?? {});
+      setDefaultAcknowledgedStyles(inputs.lotusDefaultCalibrationAcknowledgedStyles ?? []);
     };
     window.addEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
     return () => window.removeEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
@@ -559,9 +605,7 @@ export function MassConcentrateWorkspace(props: Props) {
               : 'border-amber-300/25 bg-amber-400/10 text-amber-200'
           }`}
         >
-          {selectedLotusCalibrated
-            ? `${tipKey === 'straight' ? 'Straight' : 'Round'} calibrated`
-            : 'Not calibrated'}
+          {`${tipKey === 'straight' ? 'Straight' : 'Round'} tip · ${dropperRates[tipKey].toFixed(1)} drops/mL · ${selectedLotusCalibrated ? 'measured' : 'default'}`}
         </span>
       </div>
       <div className="mt-3 grid items-start gap-2 sm:grid-cols-[1.15fr_1fr]">
@@ -613,7 +657,10 @@ export function MassConcentrateWorkspace(props: Props) {
         dropperRates={dropperRates}
         sharedCalibrations={shared}
         selectedStyle={tipKey}
+        defaultAcknowledgedStyles={defaultAcknowledgedStyles}
         onCalibrationChange={updateSharedCalibration}
+        onUseDefault={acknowledgeDefaultRate}
+        allowDefaultAcknowledgement
       />
     </section>}
     {isRecipe ? <section className="app-panel app-panel--quiet app-card rounded-2xl border px-4 py-4 shadow-xl backdrop-blur-xl sm:px-6" data-testid="concentrate-recipe-overview">
@@ -674,6 +721,9 @@ export function MassConcentrateWorkspace(props: Props) {
           style={tipKey}
           fallbackStraightDropsPerMl={props.dropsPerMl}
           calibration={shared[tipKey]}
+          hasAnyMeasuredCalibration={hasAnyDiyDropperCalibration(shared)}
+          defaultAcknowledged={defaultAcknowledgedStyles.length > 0}
+          selectedDefaultAcknowledged={defaultAcknowledgedStyles.includes(tipKey)}
           bottleVolumeMl={props.lotusBottleVolumeMl}
           customBottleVolumeMl={props.lotusCustomBottleVolumeMl}
           onBottleVolumeChange={updateLotusBottleVolume}

@@ -238,6 +238,8 @@ export const getAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationIn
 
 export const getAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationInputsWeightInputMax = 100;
 
+export const getAccountSyncDataResponseDiyConcentrateInputsOneLotusDefaultCalibrationAcknowledgedStylesMax = 2;
+
 export const getAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsDropsInputMax = 100;
 
 export const getAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsWeightInputMax = 100;
@@ -545,6 +547,7 @@ export const GetAccountSyncDataResponse = zod.object({
   "weightInput": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationInputsWeightInputMax),
   "style": zod.enum(['round', 'straight']).optional()
 })).optional(),
+  "lotusDefaultCalibrationAcknowledgedStyles": zod.array(zod.enum(['straight', 'round'])).max(getAccountSyncDataResponseDiyConcentrateInputsOneLotusDefaultCalibrationAcknowledgedStylesMax).optional(),
   "lotusStockDropMeasurements": zod.record(zod.string(), zod.object({
   "dropsInput": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsDropsInputMax),
   "weightInput": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsWeightInputMax)
@@ -844,6 +847,8 @@ export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceS
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneLotusCalibrationInputsDropsInputMax = 100;
 
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneLotusCalibrationInputsWeightInputMax = 100;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneLotusDefaultCalibrationAcknowledgedStylesMax = 2;
 
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneLotusStockDropMeasurementsDropsInputMax = 100;
 
@@ -1151,6 +1156,7 @@ export const SaveAccountSyncDataBody = zod.object({
   "weightInput": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneLotusCalibrationInputsWeightInputMax),
   "style": zod.enum(['round', 'straight']).optional()
 })).optional(),
+  "lotusDefaultCalibrationAcknowledgedStyles": zod.array(zod.enum(['straight', 'round'])).max(saveAccountSyncDataBodyDiyConcentrateInputsOneLotusDefaultCalibrationAcknowledgedStylesMax).optional(),
   "lotusStockDropMeasurements": zod.record(zod.string(), zod.object({
   "dropsInput": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneLotusStockDropMeasurementsDropsInputMax),
   "weightInput": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneLotusStockDropMeasurementsWeightInputMax)
@@ -1446,6 +1452,8 @@ export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorksp
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationInputsDropsInputMax = 100;
 
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationInputsWeightInputMax = 100;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneLotusDefaultCalibrationAcknowledgedStylesMax = 2;
 
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsDropsInputMax = 100;
 
@@ -1754,6 +1762,7 @@ export const SaveAccountSyncDataResponse = zod.object({
   "weightInput": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneLotusCalibrationInputsWeightInputMax),
   "style": zod.enum(['round', 'straight']).optional()
 })).optional(),
+  "lotusDefaultCalibrationAcknowledgedStyles": zod.array(zod.enum(['straight', 'round'])).max(saveAccountSyncDataResponseDiyConcentrateInputsOneLotusDefaultCalibrationAcknowledgedStylesMax).optional(),
   "lotusStockDropMeasurements": zod.record(zod.string(), zod.object({
   "dropsInput": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsDropsInputMax),
   "weightInput": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneLotusStockDropMeasurementsWeightInputMax)

@@ -48,7 +48,7 @@ test('groups Lotus dropper selection, tip style, and calibration into one setup 
   await expect(setup).toContainText('Dropper setup');
   await expect(setup.getByRole('group', { name: 'Lotus dropper tip style' })).toBeVisible();
   await expect(setup.getByTestId('mass-shared-calibration')).toBeVisible();
-  await expect(setup.getByTestId('lotus-selected-calibration-status')).toContainText('Not calibrated');
+  await expect(setup.getByTestId('lotus-selected-calibration-status')).toContainText('default');
   await expect(setup.getByTestId('mass-shared-calibration').locator('summary')).not.toContainText('Not calibrated');
   await expect(page.getByRole('button', { name: 'Open concentrate recipe steps' })).toHaveCount(0);
 });
@@ -65,23 +65,57 @@ test('restores each Lotus tip calibration and active status when switching style
   await selectStyle(page, 'Straight');
   await straightDrops.fill('100');
   await straightWeight.fill('4');
-  await expect(status).toHaveText('Straight calibrated');
+  await expect(status).toContainText('measured');
 
   await selectStyle(page, 'Round');
-  await expect(status).toHaveText('Not calibrated');
+  await expect(status).toContainText('default');
   await roundDrops.fill('60');
   await roundWeight.fill('5');
-  await expect(status).toHaveText('Round calibrated');
+  await expect(status).toContainText('measured');
 
   await selectStyle(page, 'Straight');
   await expect(straightDrops).toHaveValue('100');
   await expect(straightWeight).toHaveValue('4');
-  await expect(status).toHaveText('Straight calibrated');
+  await expect(status).toContainText('measured');
 
   await selectStyle(page, 'Round');
   await expect(roundDrops).toHaveValue('60');
   await expect(roundWeight).toHaveValue('5');
-  await expect(status).toHaveText('Round calibrated');
+  await expect(status).toContainText('measured');
+});
+
+test('accepts an assumed Lotus drop rate without marking it measured', async ({ page }) => {
+  await openLotusDropsWithoutSavedCalibration(page);
+
+  const warning = page.getByTestId('lotus-calibration-warning');
+  await expect(warning).toBeVisible();
+  await page.getByTestId('lotus-use-default').click();
+
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByTestId('lotus-selected-calibration-status'))
+    .toContainText('Straight tip · 20.0 drops/mL · default');
+  await expect(page.getByTestId('lotus-selected-stock-preparation')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Straight tip measured drops' })).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Straight tip water weight in grams' })).toHaveValue('');
+
+  await selectStyle(page, 'Round');
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByTestId('lotus-selected-calibration-status')).toContainText('default');
+  await page.getByTestId('lotus-use-default').click();
+  await expect(page.getByTestId('lotus-selected-stock-preparation')).toBeVisible();
+});
+
+test('hides the Lotus warning after one measured tip while labeling the other as default', async ({ page }) => {
+  await openLotusDropsWithoutSavedCalibration(page);
+
+  await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('100');
+  await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('4');
+  await expect(page.getByTestId('lotus-calibration-warning')).toHaveCount(0);
+
+  await selectStyle(page, 'Round');
+  await expect(page.getByTestId('lotus-calibration-warning')).toHaveCount(0);
+  await expect(page.getByTestId('lotus-selected-calibration-status'))
+    .toContainText('Round tip · 11.2 drops/mL · default');
 });
 
 test('selects one dropper and gates mass preparation on its tip calibration', async ({ page }) => {
@@ -229,7 +263,7 @@ test('shows a Lotus calibration warning, ion details, and a manual bottle mixer'
   await expect(warning).toContainText('Calibrate your dropper');
   await expect(warning).toContainText('Straight tip');
   await expect(warning).toContainText('20.0 drops/mL');
-  await expect(warning).toContainText('assumed');
+  await expect(warning).toContainText('default');
 
   const volume60 = page.getByTestId('lotus-bottle-volume-60');
   const volume100 = page.getByTestId('lotus-bottle-volume-100');
@@ -239,8 +273,8 @@ test('shows a Lotus calibration warning, ion details, and a manual bottle mixer'
   await selectStyle(page, 'Straight');
   await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('100');
   await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('4');
-  await expect(warning).toContainText('25.0 drops/mL');
-  await expect(warning).toContainText('calibrated');
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByTestId('lotus-selected-calibration-status')).toContainText('25.0 drops/mL · measured');
   await volume100.click();
   await expect(volume100).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('lotus-selected-stock-preparation')).toContainText('100 mL bottle');
@@ -282,7 +316,7 @@ test('supports the complete Lotus preparation flow at a phone viewport', async (
   await expect(straightTip).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('100');
   await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('4');
-  await expect(page.getByTestId('lotus-selected-calibration-status')).toContainText('Straight calibrated');
+  await expect(page.getByTestId('lotus-selected-calibration-status')).toContainText('measured');
 
   await page.getByTestId('lotus-bottle-volume-100').click();
   const preparation = page.getByTestId('lotus-selected-stock-preparation');
@@ -335,7 +369,7 @@ test('aligns Lotus fields and keeps the calibration status in one place', async 
 
   const section = page.getByTestId('lotus-selected-dropper');
   const dropper = page.getByRole('combobox', { name: 'Dropper to prepare' });
-  await expect(section.getByTestId('lotus-selected-calibration-status')).toContainText('Not calibrated');
+  await expect(section.getByTestId('lotus-selected-calibration-status')).toContainText('default');
   await expect(page.getByTestId('mass-shared-calibration').locator('summary')).not.toContainText('Not calibrated');
 
   const mineral = page.getByTestId('lotus-selected-mineral');
@@ -500,7 +534,7 @@ test('keeps published Lotus recipe counts unchanged with Round tips when bottle 
   const roundWeight = page.getByRole('textbox', { name: 'Round tip water weight in grams' });
   await roundDrops.fill('60');
   await roundWeight.fill('5');
-  await expect(page.getByTestId('lotus-selected-calibration-status')).toContainText('Round calibrated');
+  await expect(page.getByTestId('lotus-selected-calibration-status')).toContainText('measured');
 
   const bottle60 = page.getByTestId('lotus-bottle-volume-60');
   const bottle100 = page.getByTestId('lotus-bottle-volume-100');
@@ -561,7 +595,7 @@ test('scales every published Lotus recipe with a fixed Round-tip calibration', a
   const roundWeight = page.getByRole('textbox', { name: 'Round tip water weight in grams' });
   await roundDrops.fill('60');
   await roundWeight.fill('5');
-  await expect(page.getByTestId('lotus-selected-calibration-status')).toContainText('Round calibrated');
+  await expect(page.getByTestId('lotus-selected-calibration-status')).toContainText('measured');
 
   const panel = page.getByTestId('lotus-recipe-dose-panel');
   await panel.locator('summary').click();

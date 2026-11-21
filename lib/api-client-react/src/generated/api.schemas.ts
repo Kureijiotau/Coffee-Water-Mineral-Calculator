@@ -77,6 +77,14 @@ export type DiyConcentrateInputsLotusCalibrationInputs = {[key: string]: {
   style?: DiyConcentrateInputsLotusCalibrationInputsStyle;
 }};
 
+export type DiyConcentrateInputsLotusDefaultCalibrationAcknowledgedStylesItem = typeof DiyConcentrateInputsLotusDefaultCalibrationAcknowledgedStylesItem[keyof typeof DiyConcentrateInputsLotusDefaultCalibrationAcknowledgedStylesItem];
+
+
+export const DiyConcentrateInputsLotusDefaultCalibrationAcknowledgedStylesItem = {
+  straight: 'straight',
+  round: 'round',
+} as const;
+
 export type DiyConcentrateInputsLotusStockDropMeasurements = {[key: string]: {
   /** @maxLength 100 */
   dropsInput: string;
@@ -324,6 +332,8 @@ export interface DiyConcentrateInputs {
   concentrateWorkspaceMigrationVersion?: DiyConcentrateInputsConcentrateWorkspaceMigrationVersion;
   concentrateWorkspaceState?: ConcentrateWorkspaceState;
   lotusCalibrationInputs?: DiyConcentrateInputsLotusCalibrationInputs;
+  /** @maxItems 2 */
+  lotusDefaultCalibrationAcknowledgedStyles?: DiyConcentrateInputsLotusDefaultCalibrationAcknowledgedStylesItem[];
   lotusStockDropMeasurements?: DiyConcentrateInputsLotusStockDropMeasurements;
   /** @maxLength 100 */
   stockWeightInput?: string;

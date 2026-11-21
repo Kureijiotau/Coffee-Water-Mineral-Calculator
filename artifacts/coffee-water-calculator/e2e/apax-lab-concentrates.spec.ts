@@ -83,6 +83,30 @@ test('supports a validated custom Apax bottle size while preserving its fixed-st
   await expect(page.getByTestId('apax-bottle')).toContainText('120 mL bottle');
 });
 
+test('accepts a default Apax rate without saving it as a measured calibration', async ({ page }) => {
+  await openAppWithoutFirstRunTours(page);
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-goal-apax').click();
+
+  const warning = page.getByTestId('apax-calibration-warning');
+  await expect(warning).toBeVisible();
+  await page.getByTestId('apax-use-default').click();
+
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByTestId('apax-selected-calibration-status'))
+    .toContainText('Straight tip · 20.0 drops/mL · default');
+  await expect(page.getByRole('heading', { name: 'Prepare the bottle' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Straight tip measured drops' })).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Straight tip water weight in grams' })).toHaveValue('');
+
+  await page.getByRole('group', { name: 'Apax dropper tip style' }).getByRole('button', { name: 'round' }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('Round tip');
+  await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('default');
+  await page.getByTestId('apax-use-default').click();
+  await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('default');
+});
+
 test('keeps the Apax bottle separate from a DIY recipe', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('mode-alchemist').click();
@@ -108,7 +132,7 @@ test('shows dropper calibration, per-drop ions, and a mixer for Apax bottles', a
   await expect(warning).toContainText('Calibrate your dropper');
   await expect(warning).toContainText('Straight tip');
   await expect(warning).toContainText('20.0 drops/mL');
-  await expect(warning).toContainText('assumed');
+  await expect(warning).toContainText('default');
 
   const details = page.getByTestId('apax-dropper-calibration');
   if (!await details.evaluate(element => (element as HTMLDetailsElement).open)) {
@@ -116,8 +140,14 @@ test('shows dropper calibration, per-drop ions, and a mixer for Apax bottles', a
   }
   await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('100');
   await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('6.25');
-  await expect(warning).toContainText('16.0 drops/mL');
-  await expect(warning).toContainText('calibrated');
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByTestId('apax-selected-calibration-status'))
+    .toContainText('Straight tip · 16.0 drops/mL · measured');
+
+  await page.getByRole('group', { name: 'Apax dropper tip style' }).getByRole('button', { name: 'round' }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('default');
+  await page.getByRole('group', { name: 'Apax dropper tip style' }).getByRole('button', { name: 'straight' }).click();
 
   await page.getByTestId('apax-mix-water-volume').fill('1000');
   await expect(page.getByTestId('apax-per-drop-results')).toContainText('per drop');

@@ -220,6 +220,7 @@ describe("account sync merge", () => {
       lotusStockDropMeasurements: {
         magnesium: { dropsInput: "20", weightInput: "1.8" },
       },
+      lotusDefaultCalibrationAcknowledgedStyles: ["round"],
     } as unknown as NonNullable<AccountSyncLocalData["diyConcentrateInputs"]>;
     const remoteInputs = {
       ...baselineInputs,
@@ -237,6 +238,7 @@ describe("account sync merge", () => {
     expect(merged.diyConcentrateInputs?.concentrateWorkspaceState?.selectedGoal).toBe("apax");
     expect(merged.diyConcentrateInputs?.lotusCalibrationInputs).toEqual(localInputs.lotusCalibrationInputs);
     expect(merged.diyConcentrateInputs?.lotusStockDropMeasurements).toEqual(localInputs.lotusStockDropMeasurements);
+    expect(merged.diyConcentrateInputs?.lotusDefaultCalibrationAcknowledgedStyles).toEqual(["round"]);
   });
 
   it("uses saved account DIY values over a device's different local values", () => {

@@ -33,6 +33,7 @@ export type DiyConcentrateStoredInputs = {
   desiredSaltMgInput?: string;
   desiredDoseBasis?: "caco3" | "salt-mg";
   lotusCalibrationInputs?: Record<string, LotusDropperCalibration>;
+  lotusDefaultCalibrationAcknowledgedStyles?: LotusDropperStyle[];
   lotusStockDropMeasurements?: Record<string, LotusStockDropMeasurement>;
 };
 
@@ -132,6 +133,14 @@ export function loadDiyConcentrateInputsRecord(): DiyConcentrateStoredInputs | n
     }
     if (source.desiredDoseBasis === "caco3" || source.desiredDoseBasis === "salt-mg") {
       stored.desiredDoseBasis = source.desiredDoseBasis;
+    }
+    if (Array.isArray(source.lotusDefaultCalibrationAcknowledgedStyles)) {
+      const acknowledgedStyles = [...new Set(source.lotusDefaultCalibrationAcknowledgedStyles.filter(
+        (style): style is LotusDropperStyle => style === "straight" || style === "round",
+      ))];
+      if (acknowledgedStyles.length > 0) {
+        stored.lotusDefaultCalibrationAcknowledgedStyles = acknowledgedStyles;
+      }
     }
     if (
       source.lotusCalibrationInputs
@@ -259,5 +268,18 @@ export function withDiyLotusCalibration(
       ...inputs.lotusCalibrationInputs,
       [style]: { ...calibration, style },
     },
+  };
+}
+
+export function withDiyLotusDefaultCalibrationAcknowledgement(
+  inputs: DiyConcentrateStoredInputs,
+  style: LotusDropperStyle,
+): DiyConcentrateStoredInputs {
+  return {
+    ...inputs,
+    lotusDefaultCalibrationAcknowledgedStyles: [...new Set([
+      ...(inputs.lotusDefaultCalibrationAcknowledgedStyles ?? []),
+      style,
+    ])],
   };
 }

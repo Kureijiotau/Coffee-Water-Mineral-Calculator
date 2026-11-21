@@ -47,3 +47,17 @@ do not propagate it to standard recipe-based concentrates or Alchemist.
 the same tip-style calibration mechanism instead of creating a second,
 incompatible set of plain-water measurements. Bottle composition remains
 independent of calibration; only drop output and mixer dosing change.
+
+Default-rate acknowledgment is separate from measured calibration data. A user
+may accept an assumed rate for a tip to enable preparation without recording a
+fake measurement; warning dismissal can follow a measured rate on either tip or
+an explicit default acknowledgment, while each active tip still says "measured"
+or "default".
+
+**Why:** Users who do not have a scale should still be able to prepare a bottle,
+but an assumed rate must never look like a real calibration.
+
+**How to apply:** Keep acknowledgments distinct from measured drops and weight.
+Use the selected style's assumed drops/mL only after that style is acknowledged
+or measured; a measurement for the other tip hides the general warning but does
+not relabel the active unmeasured tip.
