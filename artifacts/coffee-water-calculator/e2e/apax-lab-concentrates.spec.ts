@@ -90,8 +90,11 @@ test('accepts a default Apax rate without saving it as a measured calibration', 
 
   const warning = page.getByTestId('apax-calibration-warning');
   await expect(warning).toBeVisible();
+  const calibrationCard = page.getByTestId('apax-dropper-calibration');
+  await expect(calibrationCard).toHaveAttribute('open', '');
   await page.getByTestId('apax-use-default').click();
 
+  await expect(calibrationCard).toHaveAttribute('open', '');
   await expect(warning).toHaveCount(0);
   await expect(page.getByTestId('apax-selected-calibration-status'))
     .toContainText('Straight tip · 20.0 drops/mL · default');
@@ -104,6 +107,7 @@ test('accepts a default Apax rate without saving it as a measured calibration', 
   await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('Round tip');
   await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('default');
   await page.getByTestId('apax-use-default').click();
+  await expect(calibrationCard).toHaveAttribute('open', '');
   await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('default');
 });
 

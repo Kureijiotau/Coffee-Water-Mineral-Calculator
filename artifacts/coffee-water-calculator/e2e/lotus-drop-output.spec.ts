@@ -89,8 +89,11 @@ test('accepts an assumed Lotus drop rate without marking it measured', async ({ 
 
   const warning = page.getByTestId('lotus-calibration-warning');
   await expect(warning).toBeVisible();
+  const calibrationCard = page.getByTestId('mass-shared-calibration');
+  await expect(calibrationCard).toHaveAttribute('open', '');
   await page.getByTestId('lotus-use-default').click();
 
+  await expect(calibrationCard).toHaveAttribute('open', '');
   await expect(warning).toHaveCount(0);
   await expect(page.getByTestId('lotus-selected-calibration-status'))
     .toContainText('Straight tip · 20.0 drops/mL · default');
@@ -102,6 +105,7 @@ test('accepts an assumed Lotus drop rate without marking it measured', async ({ 
   await expect(warning).toHaveCount(0);
   await expect(page.getByTestId('lotus-selected-calibration-status')).toContainText('default');
   await page.getByTestId('lotus-use-default').click();
+  await expect(calibrationCard).toHaveAttribute('open', '');
   await expect(page.getByTestId('lotus-selected-stock-preparation')).toBeVisible();
 });
 
