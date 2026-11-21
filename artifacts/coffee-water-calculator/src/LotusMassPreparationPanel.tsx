@@ -26,6 +26,11 @@ import {
 import { LOTUS_RECIPES } from './lotusRecipes';
 import { computeGH, computeKH, SALTS } from './waterData';
 import type { FixedBottleVolumeMl } from './concentrateWorkspaceState';
+import {
+  MAX_CONCENTRATE_BOTTLE_VOLUME_ML,
+  MIN_CONCENTRATE_BOTTLE_VOLUME_ML,
+  parseCustomBottleVolumeMl,
+} from './concentrateBottleVolume';
 
 const US_GALLON_IN_ML = 3785.411784;
 const DROP_MASS_SOURCE_LABELS = {
@@ -40,6 +45,7 @@ export function LotusMassPreparationPanel({
   fallbackStraightDropsPerMl = LOTUS_NOMINAL_STRAIGHT_DROPS_PER_ML,
   calibration,
   bottleVolumeMl,
+  customBottleVolumeMl,
   onBottleVolumeChange,
 }: {
   dropper: typeof LOTUS_DROPPER_DEFINITIONS[number];
@@ -47,9 +53,11 @@ export function LotusMassPreparationPanel({
   fallbackStraightDropsPerMl?: number;
   calibration?: LotusDropperCalibration;
   bottleVolumeMl: FixedBottleVolumeMl;
+  customBottleVolumeMl: number;
   onBottleVolumeChange: (value: FixedBottleVolumeMl) => void;
 }) {
   const [brewVolumeMl, setBrewVolumeMl] = useState(LOTUS_BREW_VOLUME_ML);
+  const [customVolumeInput, setCustomVolumeInput] = useState(String(customBottleVolumeMl));
   const [volumeUnit, setVolumeUnit] = useState<'mL' | 'L' | 'Gal'>('mL');
   const [selectedRecipeId, setSelectedRecipeId] = useState('');
   const [mixDropInputs, setMixDropInputs] = useState<Record<string, string>>(
@@ -58,6 +66,7 @@ export function LotusMassPreparationPanel({
   const [stockDropMeasurements, setStockDropMeasurements] = useState(
     () => loadDiyConcentrateInputs().lotusStockDropMeasurements ?? {},
   );
+  useEffect(() => setCustomVolumeInput(String(customBottleVolumeMl)), [customBottleVolumeMl]);
   useEffect(() => {
     const refreshMeasurements = () => {
       setStockDropMeasurements(loadDiyConcentrateInputs().lotusStockDropMeasurements ?? {});
@@ -105,6 +114,17 @@ export function LotusMassPreparationPanel({
   const stockPlan = isCalibrated
     ? lotusMassStockPlan(dropper, bottleVolumeMl)
     : null;
+  const isPresetBottleVolume = bottleVolumeMl === 60 || bottleVolumeMl === 100;
+  const customVolumeValue = parseCustomBottleVolumeMl(customVolumeInput);
+  const selectCustomBottleVolume = () => {
+    setCustomVolumeInput(String(customBottleVolumeMl));
+    onBottleVolumeChange(customBottleVolumeMl);
+  };
+  const updateCustomBottleVolume = (value: string) => {
+    setCustomVolumeInput(value);
+    const parsed = parseCustomBottleVolumeMl(value);
+    if (parsed !== null) onBottleVolumeChange(parsed);
+  };
   const salt = SALTS.find(item => item.id === dropper.saltId) ?? SALTS[0];
   const hydrationForm = salt.hydrationForms[salt.defaultFormIdx ?? 0] ?? salt.hydrationForms[0];
   const ionLabel = ({
@@ -237,7 +257,7 @@ export function LotusMassPreparationPanel({
         <div className={`grid gap-2 ${stockPlan?.valid ? 'sm:grid-cols-3' : 'sm:grid-cols-1'}`}>
           <div className="rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2.5" data-testid="lotus-bottle-volume">
             <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-500">Bottle size</span>
-            <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/50 p-1" role="group" aria-label="Lotus concentrate bottle volume">
+            <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/50 p-1" role="group" aria-label="Lotus concentrate bottle volume">
               {([60, 100] as const).map(volume => (
                 <button
                   key={volume}
@@ -254,7 +274,40 @@ export function LotusMassPreparationPanel({
                   {volume} mL
                 </button>
               ))}
+              <button
+                type="button"
+                data-testid="lotus-bottle-volume-custom"
+                aria-pressed={!isPresetBottleVolume}
+                onClick={selectCustomBottleVolume}
+                className={`min-h-10 rounded-md px-2 text-xs font-semibold ${
+                  !isPresetBottleVolume ? 'bg-emerald-400/20 text-emerald-100' : 'text-slate-400 hover:bg-slate-800'
+                }`}
+              >
+                Custom
+              </button>
             </div>
+            {!isPresetBottleVolume && (
+              <label className="mt-2 block text-[10px] font-medium text-slate-300">
+                Custom bottle volume (10–500 mL)
+                <input
+                  type="number"
+                  min={MIN_CONCENTRATE_BOTTLE_VOLUME_ML}
+                  max={MAX_CONCENTRATE_BOTTLE_VOLUME_ML}
+                  step="1"
+                  inputMode="numeric"
+                  aria-label="Custom Lotus bottle volume in mL"
+                  data-testid="lotus-custom-bottle-volume-input"
+                  className="mt-1 min-h-10 w-full rounded-lg border border-slate-600/70 bg-slate-950/70 px-3 text-sm text-slate-100 outline-none focus:border-emerald-300"
+                  value={customVolumeInput}
+                  onChange={event => updateCustomBottleVolume(event.target.value)}
+                />
+                {customVolumeValue === null && (
+                  <span className="mt-1 block text-amber-200" role="status" data-testid="lotus-custom-bottle-volume-error">
+                    Enter a whole number from 10 to 500 mL.
+                  </span>
+                )}
+              </label>
+            )}
             <p className="mt-1 text-[9px] text-slate-500">Bottle capacity, not brewing water.</p>
           </div>
           {stockPlan?.valid && (

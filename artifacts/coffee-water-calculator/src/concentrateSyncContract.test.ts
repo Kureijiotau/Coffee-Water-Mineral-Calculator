@@ -14,11 +14,13 @@ it('retains versioned mass stocks and water-calibration provenance through the a
     diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
     diyStockBuilder: null,
     lotusDrops: massStockPlan,
-    lotusBottleVolumeMl: 100,
+    lotusBottleVolumeMl: 145,
+    lotusCustomBottleVolumeMl: 225,
     apaxLab: {
       recipeId: 'apax-lab-tonik',
-      batchMassG: '100',
-      bottleVolumeMl: 100,
+      batchMassG: '185',
+      bottleVolumeMl: 185,
+      customBottleVolumeMl: 240,
       dropperStyle: 'round',
     },
   };

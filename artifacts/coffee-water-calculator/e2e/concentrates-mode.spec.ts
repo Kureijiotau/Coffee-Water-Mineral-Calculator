@@ -147,14 +147,58 @@ test('restores Lotus and Apax state independently when changing goal cards', asy
   await expect(apaxBottle100).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('remembers custom bottle volumes independently for Lotus and Apax', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+
+  await page.getByTestId('concentrate-goal-lotus').click();
+  await page.getByTestId('lotus-bottle-volume-custom').click();
+  const lotusVolume = page.getByTestId('lotus-custom-bottle-volume-input');
+  await lotusVolume.fill('145');
+  await page.getByTestId('lotus-bottle-volume-60').click();
+  await page.getByTestId('lotus-bottle-volume-custom').click();
+  await expect(lotusVolume).toHaveValue('145');
+
+  await page.getByTestId('concentrate-goal-apax').click();
+  await page.getByTestId('apax-bottle-volume-custom').click();
+  const apaxVolume = page.getByTestId('apax-custom-bottle-volume-input');
+  await apaxVolume.fill('185');
+  await page.getByTestId('apax-bottle-volume-100').click();
+  await page.getByTestId('apax-bottle-volume-custom').click();
+  await expect(apaxVolume).toHaveValue('185');
+
+  await page.getByTestId('concentrate-goal-diy').click();
+  await page.getByTestId('concentrate-goal-lotus').click();
+  await expect(page.getByTestId('lotus-bottle-volume-custom')).toHaveAttribute('aria-pressed', 'true');
+  await expect(lotusVolume).toHaveValue('145');
+
+  await page.getByTestId('concentrate-goal-apax').click();
+  await expect(page.getByTestId('apax-bottle-volume-custom')).toHaveAttribute('aria-pressed', 'true');
+  await expect(apaxVolume).toHaveValue('185');
+});
+
 test('stacks the three goal cards without horizontal overflow on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
 
   await expect(page.getByTestId('concentrate-goal-diy')).toBeVisible();
   await expect(page.getByTestId('concentrate-goal-lotus')).toBeVisible();
   await expect(page.getByTestId('concentrate-goal-apax')).toBeVisible();
+  await expect.poll(() => page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  )).toBe(true);
+
+  await page.getByTestId('concentrate-goal-lotus').click();
+  await page.getByTestId('lotus-bottle-volume-custom').click();
+  await page.getByTestId('lotus-custom-bottle-volume-input').fill('160');
+  await expect.poll(() => page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  )).toBe(true);
+
+  await page.getByTestId('concentrate-goal-apax').click();
+  await page.getByTestId('apax-bottle-volume-custom').click();
+  await page.getByTestId('apax-custom-bottle-volume-input').fill('160');
   await expect.poll(() => page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
   )).toBe(true);

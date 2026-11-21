@@ -126,6 +126,31 @@ test('selects one dropper and gates mass preparation on its tip calibration', as
   await expect(page.getByTestId('lotus-selected-stock-preparation')).toBeVisible();
 });
 
+test('supports a validated custom Lotus bottle size without changing fixed-strength drop contents', async ({ page }) => {
+  await openLotusDropsWithoutSavedCalibration(page);
+  await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('100');
+  await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('4');
+
+  const saltMass = page.getByTestId('lotus-stock-salt-mass');
+  await page.getByTestId('lotus-per-drop-ion-breakdown').locator('summary').click();
+  const dropRows = page.getByTestId('lotus-per-drop-ion-rows');
+  const dropsBefore = await dropRows.evaluate(element => element.textContent);
+  const initialSaltMassG = Number((await saltMass.innerText()).match(/[\d.]+/)?.[0]);
+  await page.getByTestId('lotus-bottle-volume-custom').click();
+  const customVolume = page.getByTestId('lotus-custom-bottle-volume-input');
+  await customVolume.fill('120');
+
+  await expect(page.getByTestId('lotus-bottle-volume-custom')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lotus-selected-stock-preparation')).toContainText('120 mL bottle');
+  const customSaltMassG = Number((await saltMass.innerText()).match(/[\d.]+/)?.[0]);
+  expect(customSaltMassG).toBeCloseTo(initialSaltMassG * 2, 2);
+  expect(await dropRows.evaluate(element => element.textContent)).toBe(dropsBefore);
+
+  await customVolume.fill('');
+  await expect(page.getByTestId('lotus-custom-bottle-volume-error')).toContainText('Enter a whole number from 10 to 500 mL.');
+  await expect(page.getByTestId('lotus-selected-stock-preparation')).toContainText('120 mL bottle');
+});
+
 test('shows calibrated mg/L per drop separately from the fixed Lotus reference', async ({ page }) => {
   await openLotusDropsWithoutSavedCalibration(page);
   const selector = page.getByRole('combobox', { name: 'Dropper to prepare' });

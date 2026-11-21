@@ -29,6 +29,7 @@ describe('concentrate workspace Stage 2 state', () => {
       recipeId: 'apax-lab-jamm',
       batchMassG: '60',
       bottleVolumeMl: 60,
+      customBottleVolumeMl: 150,
       dropperStyle: 'straight',
     });
   });
@@ -50,8 +51,30 @@ describe('concentrate workspace Stage 2 state', () => {
       recipeId: 'apax-lab-konflux',
       batchMassG: '100',
       bottleVolumeMl: 100,
+      customBottleVolumeMl: 150,
       dropperStyle: 'round',
     });
+  });
+
+  it('keeps custom bottle volumes separate for Lotus and Apax', () => {
+    const previous = createDefaultConcentrateWorkspaceState();
+    const state = readConcentrateWorkspaceState({
+      ...previous,
+      lotusBottleVolumeMl: 145,
+      lotusCustomBottleVolumeMl: 225,
+      apaxLab: {
+        recipeId: 'apax-lab-konflux',
+        batchMassG: '185',
+        bottleVolumeMl: 185,
+        customBottleVolumeMl: 240,
+        dropperStyle: 'round',
+      },
+    });
+
+    expect(state?.lotusBottleVolumeMl).toBe(145);
+    expect(state?.lotusCustomBottleVolumeMl).toBe(225);
+    expect(state?.apaxLab.bottleVolumeMl).toBe(185);
+    expect(state?.apaxLab.customBottleVolumeMl).toBe(240);
   });
 
   it('does not reset DIY selections or saved dropper calibrations when normalizing the current version', () => {
@@ -68,6 +91,9 @@ describe('concentrate workspace Stage 2 state', () => {
         apaxLab: {
           recipeId: 'apax-lab-tonik',
           batchMassG: '100',
+          bottleVolumeMl: 100,
+          customBottleVolumeMl: 150,
+          dropperStyle: 'straight',
         },
       },
       lotusCalibrationInputs: {

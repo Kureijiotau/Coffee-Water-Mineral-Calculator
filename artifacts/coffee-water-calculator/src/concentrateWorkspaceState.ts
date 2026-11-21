@@ -9,12 +9,17 @@ import {
   type SaltRecipeEntry,
 } from "./waterData";
 import type { DiyConcentrateStoredInputs } from "./accountSyncStorage";
+import {
+  DEFAULT_CUSTOM_BOTTLE_VOLUME_ML,
+  isValidConcentrateBottleVolumeMl,
+  normalizeConcentrateBottleVolumeMl,
+} from "./concentrateBottleVolume";
 
 export const CONCENTRATE_WORKSPACE_MIGRATION_VERSION = 1 as const;
 
 export type ConcentrateGoal = "diy" | "lotus" | "apax";
 export type DiyConcentrateMode = "recipe" | "stock-builder";
-export type FixedBottleVolumeMl = 60 | 100;
+export type FixedBottleVolumeMl = number;
 
 export type ConcentrateRecipeHandoff = {
   name: string;
@@ -33,11 +38,13 @@ export type ConcentrateWorkspaceStateV1 = {
   diyStockBuilder: MassConcentratePlanSnapshot | null;
   lotusDrops: MassConcentratePlanSnapshot | null;
   lotusBottleVolumeMl: FixedBottleVolumeMl;
+  lotusCustomBottleVolumeMl: number;
   apaxLab: {
     recipeId: string;
     /** Kept for compatibility with the account-sync contract; mirrors bottleVolumeMl. */
     batchMassG: string;
     bottleVolumeMl: FixedBottleVolumeMl;
+    customBottleVolumeMl: number;
     dropperStyle: "straight" | "round";
   };
 };
@@ -54,9 +61,11 @@ export function createDefaultConcentrateWorkspaceState(): ConcentrateWorkspaceSt
     diyStockBuilder: null,
     lotusDrops: null,
     lotusBottleVolumeMl: 60,
+    lotusCustomBottleVolumeMl: DEFAULT_CUSTOM_BOTTLE_VOLUME_ML,
     apaxLab: {
       recipeId: APAX_LAB_RECIPES[0].id,
       bottleVolumeMl: 60,
+      customBottleVolumeMl: DEFAULT_CUSTOM_BOTTLE_VOLUME_ML,
       batchMassG: "60",
       dropperStyle: "straight",
     },
@@ -129,15 +138,9 @@ export function readConcentrateWorkspaceState(value: unknown): ConcentrateWorksp
     || (value.diyRecipe.plan !== null && !readPlan(value.diyRecipe.plan))
     || (value.diyStockBuilder !== null && !readPlan(value.diyStockBuilder))
     || (value.lotusDrops !== null && !readPlan(value.lotusDrops))
-    || (value.lotusBottleVolumeMl !== undefined
-      && value.lotusBottleVolumeMl !== 60
-      && value.lotusBottleVolumeMl !== 100)
     || !isRecord(value.apaxLab)
     || typeof value.apaxLab.recipeId !== "string"
     || (value.apaxLab.batchMassG !== undefined && typeof value.apaxLab.batchMassG !== "string")
-    || (value.apaxLab.bottleVolumeMl !== undefined
-      && value.apaxLab.bottleVolumeMl !== 60
-      && value.apaxLab.bottleVolumeMl !== 100)
     || (value.apaxLab.dropperStyle !== undefined
       && value.apaxLab.dropperStyle !== "straight"
       && value.apaxLab.dropperStyle !== "round")
@@ -145,10 +148,29 @@ export function readConcentrateWorkspaceState(value: unknown): ConcentrateWorksp
     return null;
   }
 
-  const apaxBottleVolumeMl: FixedBottleVolumeMl = value.apaxLab.bottleVolumeMl === 100
-    || (value.apaxLab.bottleVolumeMl === undefined && value.apaxLab.batchMassG === "100")
-    ? 100
-    : 60;
+  const lotusBottleVolumeMl = normalizeConcentrateBottleVolumeMl(value.lotusBottleVolumeMl, 60);
+  const lotusCustomBottleVolumeMl = normalizeConcentrateBottleVolumeMl(
+    value.lotusCustomBottleVolumeMl,
+    isValidConcentrateBottleVolumeMl(value.lotusBottleVolumeMl)
+      && value.lotusBottleVolumeMl !== 60
+      && value.lotusBottleVolumeMl !== 100
+      ? value.lotusBottleVolumeMl
+      : DEFAULT_CUSTOM_BOTTLE_VOLUME_ML,
+  );
+  const legacyApaxBottleVolumeMl = value.apaxLab.bottleVolumeMl === undefined
+    && value.apaxLab.batchMassG === "100" ? 100 : 60;
+  const apaxBottleVolumeMl = normalizeConcentrateBottleVolumeMl(
+    value.apaxLab.bottleVolumeMl,
+    legacyApaxBottleVolumeMl,
+  );
+  const apaxCustomBottleVolumeMl = normalizeConcentrateBottleVolumeMl(
+    value.apaxLab.customBottleVolumeMl,
+    isValidConcentrateBottleVolumeMl(value.apaxLab.bottleVolumeMl)
+      && value.apaxLab.bottleVolumeMl !== 60
+      && value.apaxLab.bottleVolumeMl !== 100
+      ? value.apaxLab.bottleVolumeMl
+      : DEFAULT_CUSTOM_BOTTLE_VOLUME_ML,
+  );
 
   return {
     selectedGoal: value.selectedGoal,
@@ -160,10 +182,12 @@ export function readConcentrateWorkspaceState(value: unknown): ConcentrateWorksp
     },
     diyStockBuilder: value.diyStockBuilder === null ? null : readPlan(value.diyStockBuilder),
     lotusDrops: value.lotusDrops === null ? null : readPlan(value.lotusDrops),
-    lotusBottleVolumeMl: value.lotusBottleVolumeMl === 100 ? 100 : 60,
+    lotusBottleVolumeMl,
+    lotusCustomBottleVolumeMl,
     apaxLab: {
       recipeId: value.apaxLab.recipeId,
       bottleVolumeMl: apaxBottleVolumeMl,
+      customBottleVolumeMl: apaxCustomBottleVolumeMl,
       batchMassG: String(apaxBottleVolumeMl),
       dropperStyle: value.apaxLab.dropperStyle === "round" ? "round" : "straight",
     },

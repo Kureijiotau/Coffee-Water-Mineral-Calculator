@@ -37,6 +37,7 @@ type Props = {
   onDiyModeChange: (mode: 'recipe' | 'stock-builder') => void;
   initialPlan: MassConcentratePlanSnapshot | null;
   lotusBottleVolumeMl: FixedBottleVolumeMl;
+  lotusCustomBottleVolumeMl: number;
   onLotusBottleVolumeChange: (volumeMl: FixedBottleVolumeMl) => void;
   onWorkflowPlanChange: (plan: MassConcentratePlanSnapshot) => void;
   initialSnapshot: WaterPlanConcentrateSnapshot;
@@ -674,6 +675,7 @@ export function MassConcentrateWorkspace(props: Props) {
           fallbackStraightDropsPerMl={props.dropsPerMl}
           calibration={shared[tipKey]}
           bottleVolumeMl={props.lotusBottleVolumeMl}
+          customBottleVolumeMl={props.lotusCustomBottleVolumeMl}
           onBottleVolumeChange={updateLotusBottleVolume}
         />
       ) : activeGroups.map(g => {

@@ -219,7 +219,14 @@ describe('DIY concentrate input storage', () => {
       diyStockBuilder: null,
       lotusDrops: null,
       lotusBottleVolumeMl: 100,
-      apaxLab: { recipeId: 'apax-lab-konflux', batchMassG: '100', bottleVolumeMl: 100, dropperStyle: 'round' },
+      lotusCustomBottleVolumeMl: 175,
+      apaxLab: {
+        recipeId: 'apax-lab-konflux',
+        batchMassG: '100',
+        bottleVolumeMl: 100,
+        customBottleVolumeMl: 225,
+        dropperStyle: 'round',
+      },
     };
     saveDiyConcentrateInputs({
       concentrateWorkspaceMigrationVersion: 1,

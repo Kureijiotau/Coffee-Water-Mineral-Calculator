@@ -3057,7 +3057,13 @@ function App() {
     updateConcentrateWorkspaceState(previous => ({ ...previous, apaxLab }));
   }, [updateConcentrateWorkspaceState]);
   const updateLotusBottleVolume = useCallback((lotusBottleVolumeMl: FixedBottleVolumeMl) => {
-    updateConcentrateWorkspaceState(previous => ({ ...previous, lotusBottleVolumeMl }));
+    updateConcentrateWorkspaceState(previous => ({
+      ...previous,
+      lotusBottleVolumeMl,
+      ...(lotusBottleVolumeMl === 60 || lotusBottleVolumeMl === 100
+        ? {}
+        : { lotusCustomBottleVolumeMl: lotusBottleVolumeMl }),
+    }));
   }, [updateConcentrateWorkspaceState]);
   const clearDiyRecipeSelection = useCallback(() => {
     updateConcentrateWorkspaceState(previous => ({
@@ -6776,6 +6782,7 @@ function App() {
             <ApaxLabConcentrateTab
               recipeId={concentrateWorkspaceState.apaxLab.recipeId}
               bottleVolumeMl={concentrateWorkspaceState.apaxLab.bottleVolumeMl}
+              customBottleVolumeMl={concentrateWorkspaceState.apaxLab.customBottleVolumeMl}
               dropperStyle={concentrateWorkspaceState.apaxLab.dropperStyle}
               fallbackStraightDropsPerMl={brewerDropsPerMl}
               onStateChange={updateApaxConcentrate}
@@ -6803,6 +6810,7 @@ function App() {
                   ? concentrateWorkspaceState.diyRecipe.plan
                   : concentrateWorkspaceState.diyStockBuilder}
               lotusBottleVolumeMl={concentrateWorkspaceState.lotusBottleVolumeMl}
+              lotusCustomBottleVolumeMl={concentrateWorkspaceState.lotusCustomBottleVolumeMl}
               onLotusBottleVolumeChange={updateLotusBottleVolume}
               onWorkflowPlanChange={concentrateWorkspaceState.selectedGoal === 'lotus'
                 ? saveLotusDropsPlan

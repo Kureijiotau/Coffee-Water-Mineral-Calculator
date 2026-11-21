@@ -23,6 +23,11 @@ import {
   type LotusStyleCalibrationInputs,
 } from './lotusConcentrate';
 import type { FixedBottleVolumeMl } from './concentrateWorkspaceState';
+import {
+  MAX_CONCENTRATE_BOTTLE_VOLUME_ML,
+  MIN_CONCENTRATE_BOTTLE_VOLUME_ML,
+  parseCustomBottleVolumeMl,
+} from './concentrateBottleVolume';
 import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour';
 import { GuidedTourIllustration } from './GuidedTourIllustration';
 import { getConcentrateTourSteps, rememberConcentrateTour } from './concentrateGuidedTour';
@@ -38,23 +43,28 @@ const displayNumber = (value: number) => new Intl.NumberFormat('en', {
 export default function ApaxLabConcentrateTab({
   recipeId: controlledRecipeId,
   bottleVolumeMl: controlledBottleVolumeMl,
+  customBottleVolumeMl: controlledCustomBottleVolumeMl,
   dropperStyle: controlledDropperStyle,
   fallbackStraightDropsPerMl = 20,
   onStateChange,
 }: {
   recipeId?: string;
   bottleVolumeMl?: FixedBottleVolumeMl;
+  customBottleVolumeMl?: number;
   dropperStyle?: LotusDropperStyle;
   fallbackStraightDropsPerMl?: number;
   onStateChange?: (state: {
     recipeId: string;
     batchMassG: string;
     bottleVolumeMl: FixedBottleVolumeMl;
+    customBottleVolumeMl: number;
     dropperStyle: LotusDropperStyle;
   }) => void;
 }) {
   const [localRecipeId, setLocalRecipeId] = useState(APAX_LAB_RECIPES[0].id);
   const [localBottleVolumeMl, setLocalBottleVolumeMl] = useState<FixedBottleVolumeMl>(60);
+  const [localCustomBottleVolumeMl, setLocalCustomBottleVolumeMl] = useState(150);
+  const [customVolumeInput, setCustomVolumeInput] = useState('150');
   const [localDropperStyle, setLocalDropperStyle] = useState<LotusDropperStyle>('straight');
   const [brewVolumeMl, setBrewVolumeMl] = useState(450);
   const [mixDropInputs, setMixDropInputs] = useState<Record<string, string>>(
@@ -67,6 +77,9 @@ export default function ApaxLabConcentrateTab({
   const tourTriggerRef = useRef<HTMLButtonElement>(null);
   const recipeId = controlledRecipeId ?? localRecipeId;
   const bottleVolumeMl = controlledBottleVolumeMl ?? localBottleVolumeMl;
+  const customBottleVolumeMl = controlledCustomBottleVolumeMl ?? localCustomBottleVolumeMl;
+  const isPresetBottleVolume = bottleVolumeMl === 60 || bottleVolumeMl === 100;
+  const customVolumeValue = parseCustomBottleVolumeMl(customVolumeInput);
   const dropperStyle = controlledDropperStyle ?? localDropperStyle;
   const calibration = sharedCalibrations[dropperStyle];
   const measuredDropsPerMl = lotusMeasuredDropsPerMl(calibration);
@@ -82,18 +95,25 @@ export default function ApaxLabConcentrateTab({
     window.addEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
     return () => window.removeEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
   }, []);
+  useEffect(() => setCustomVolumeInput(String(customBottleVolumeMl)), [customBottleVolumeMl]);
 
   const publishState = (next: Partial<{
     recipeId: string;
     bottleVolumeMl: FixedBottleVolumeMl;
+    customBottleVolumeMl: number;
     dropperStyle: LotusDropperStyle;
-  }>) => onStateChange?.({
-    recipeId,
-    batchMassG: String(next.bottleVolumeMl ?? bottleVolumeMl),
-    bottleVolumeMl,
-    dropperStyle,
-    ...next,
-  });
+  }>) => {
+    const nextBottleVolumeMl = next.bottleVolumeMl ?? bottleVolumeMl;
+    const nextCustomBottleVolumeMl = next.customBottleVolumeMl ?? customBottleVolumeMl;
+    onStateChange?.({
+      recipeId,
+      batchMassG: String(nextBottleVolumeMl),
+      bottleVolumeMl: nextBottleVolumeMl,
+      customBottleVolumeMl: nextCustomBottleVolumeMl,
+      dropperStyle,
+      ...next,
+    });
+  };
 
   const updateRecipeId = (value: string) => {
     setLocalRecipeId(value);
@@ -102,6 +122,18 @@ export default function ApaxLabConcentrateTab({
   const updateBottleVolume = (value: FixedBottleVolumeMl) => {
     setLocalBottleVolumeMl(value);
     publishState({ bottleVolumeMl: value });
+  };
+  const selectCustomBottleVolume = () => {
+    setCustomVolumeInput(String(customBottleVolumeMl));
+    updateBottleVolume(customBottleVolumeMl);
+  };
+  const updateCustomBottleVolume = (value: string) => {
+    setCustomVolumeInput(value);
+    const parsed = parseCustomBottleVolumeMl(value);
+    if (parsed === null) return;
+    setLocalBottleVolumeMl(parsed);
+    setLocalCustomBottleVolumeMl(parsed);
+    publishState({ bottleVolumeMl: parsed, customBottleVolumeMl: parsed });
   };
   const updateDropperStyle = (value: LotusDropperStyle) => {
     setLocalDropperStyle(value);
@@ -205,7 +237,7 @@ export default function ApaxLabConcentrateTab({
             <Scale className="h-4 w-4" aria-hidden="true" />
             Finished bottle size
           </span>
-          <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/50 p-1" role="group" aria-label="Apax concentrate bottle volume">
+          <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/50 p-1" role="group" aria-label="Apax concentrate bottle volume">
             {([60, 100] as const).map(volume => (
               <button
                 key={volume}
@@ -222,7 +254,42 @@ export default function ApaxLabConcentrateTab({
                 {volume} mL
               </button>
             ))}
+            <button
+              type="button"
+              data-testid="apax-bottle-volume-custom"
+              aria-pressed={!isPresetBottleVolume}
+              className={`min-h-10 rounded-md px-2 text-sm font-semibold transition-colors ${
+                !isPresetBottleVolume
+                  ? 'bg-emerald-400/20 text-emerald-100'
+                  : 'text-slate-400 hover:bg-slate-800'
+              }`}
+              onClick={selectCustomBottleVolume}
+            >
+              Custom
+            </button>
           </div>
+          {!isPresetBottleVolume && (
+            <label className="mt-2 block text-[10px] font-medium text-slate-300">
+              Custom bottle volume (10–500 mL)
+              <input
+                type="number"
+                min={MIN_CONCENTRATE_BOTTLE_VOLUME_ML}
+                max={MAX_CONCENTRATE_BOTTLE_VOLUME_ML}
+                step="1"
+                inputMode="numeric"
+                aria-label="Custom Apax bottle volume in mL"
+                data-testid="apax-custom-bottle-volume-input"
+                className="mt-1 min-h-10 w-full rounded-lg border border-slate-600/70 bg-slate-950/70 px-3 text-sm text-slate-100 outline-none focus:border-emerald-300"
+                value={customVolumeInput}
+                onChange={event => updateCustomBottleVolume(event.target.value)}
+              />
+              {customVolumeValue === null && (
+                <span className="mt-1 block text-amber-200" role="status" data-testid="apax-custom-bottle-volume-error">
+                  Enter a whole number from 10 to 500 mL.
+                </span>
+              )}
+            </label>
+          )}
           <p className="mt-1.5 text-[10px] text-slate-500">Bottle capacity, not brewing-water volume.</p>
         </div>
       </div>

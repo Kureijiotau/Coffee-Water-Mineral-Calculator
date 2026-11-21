@@ -48,6 +48,41 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(page.getByTestId('apax-ingredient-silica')).toContainText('250.0 mg');
 });
 
+test('supports a validated custom Apax bottle size while preserving its fixed-strength mix', async ({ page }) => {
+  await openAppWithoutFirstRunTours(page);
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-goal-apax').click();
+  await page.getByTestId('apax-mix-water-volume').fill('1000');
+
+  const perDrop = page.getByTestId('apax-per-drop-results');
+  const perDropValue = perDrop.locator('div.flex.flex-wrap.items-center.justify-between > strong');
+  const perDropBefore = await perDropValue.textContent();
+  const perDropDetails = page.getByTestId('apax-per-drop-ion-breakdown');
+  await perDropDetails.locator('summary').click();
+  const ionRows = page.getByTestId('apax-per-drop-ion-rows');
+  const ionsBefore = await ionRows.evaluate(element => element.textContent);
+  const mixer = page.getByTestId('apax-concentrate-mixer');
+  const tonikDrops = mixer.getByTestId('apax-mix-drop-count-apax-lab-tonik');
+  await tonikDrops.fill('1');
+  const mixedStrength = mixer.getByTestId('apax-mixed-strength');
+  const mixedBefore = await mixedStrength.evaluate(element => element.textContent);
+
+  await page.getByTestId('apax-bottle-volume-custom').click();
+  const customVolume = page.getByTestId('apax-custom-bottle-volume-input');
+  await customVolume.fill('120');
+
+  await expect(page.getByTestId('apax-bottle-volume-custom')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('apax-bottle')).toContainText('120 mL bottle');
+  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('3,946.2 mg');
+  expect(await perDropValue.textContent()).toBe(perDropBefore);
+  expect(await ionRows.evaluate(element => element.textContent)).toBe(ionsBefore);
+  expect(await mixedStrength.evaluate(element => element.textContent)).toBe(mixedBefore);
+
+  await customVolume.fill('501');
+  await expect(page.getByTestId('apax-custom-bottle-volume-error')).toContainText('Enter a whole number from 10 to 500 mL.');
+  await expect(page.getByTestId('apax-bottle')).toContainText('120 mL bottle');
+});
+
 test('keeps the Apax bottle separate from a DIY recipe', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('mode-alchemist').click();
