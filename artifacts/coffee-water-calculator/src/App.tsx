@@ -151,6 +151,11 @@ import {
 import { ROBERT_ASAMI_RECIPES, type ExternalRecipe } from './externalRecipes';
 import { WATERING_HOLE_WATER_RECIPES, type WateringHoleWaterRecipe } from './wateringHoleWaterRecipes';
 import { LOTUS_RECIPES, type LotusRecipe, lotusIonTargetsForWatermancer } from './lotusRecipes';
+import {
+  getOptionalSaltRecipeGroup,
+  getOptionalSaltRecipes,
+  getOptionalSaltSilicaTargetPpm,
+} from './optionalSaltRecipes';
 import { buildBrewerSaltGroups, type BrewerSaltGroupId } from './brewerSaltGroups';
 import { LotusInlineStockPreparation } from './LotusInlineStockPreparation';
 import { readConcentrateStockRecord, type MassConcentratePlanSnapshot } from './concentrateStockStorage';
@@ -299,9 +304,12 @@ import {
 } from './watermancerSilica';
 
 const Week1Guide = lazy(() => import('./Week1Guide'));
+const OPTIONAL_SALT_RECIPES = getOptionalSaltRecipes();
+const OPTIONAL_SALT_RECIPE_PICKER_GROUP = getOptionalSaltRecipeGroup();
 const BUILT_IN_SALT_RECIPES = [
   ...RECIPES,
   ...ROBERT_ASAMI_WEEK1_SALT_RECIPES,
+  ...OPTIONAL_SALT_RECIPES,
 ];
 
 const WatermancerGuide = lazy(() => import('./WatermancerGuide'));
@@ -3207,6 +3215,10 @@ function App() {
   }, []);
   const [activeRecipeId, setActiveRecipeId] = useState<string>('custom');
   const [savedRecipes, setSavedRecipes] = useState<SaltRecipe[]>(() => loadSavedRecipes());
+  const concentrateRecipePickerOptions = useMemo(
+    () => [...savedRecipes, ...OPTIONAL_SALT_RECIPES],
+    [savedRecipes],
+  );
   const [sharedRecipeNotice, setSharedRecipeNotice] = useState<string | null>(null);
   const sharedRecipeHandledRef = useRef(false);
   const [profileSortMode, setProfileSortMode] = useState<ProfilePickerSortMode>(() => loadProfilePickerSortMode());
@@ -3428,6 +3440,14 @@ function App() {
     setWatermancerTargetOverride(null);
     setWatermancerImportedRecipeName(null);
     setWatermancerTargetSource(source);
+    if (source.startsWith('recipe:')) {
+      const silicaTargetPpm = getOptionalSaltSilicaTargetPpm(source.slice('recipe:'.length));
+      if (silicaTargetPpm !== undefined) {
+        setWatermancerSilicaTargetPpmInput(String(silicaTargetPpm));
+        setWatermancerSilicaTargetEnabled(true);
+        setWatermancerSilicaDrops(watermancerSilicaDropsForTarget(silicaTargetPpm, L));
+      }
+    }
   };
   const handleWatermancerTargetOverrideChange = (targets: IonicTargetValues | null) => {
     enterWatermancerManualMode();
@@ -3610,7 +3630,8 @@ function App() {
     [savedRecipes],
   );
   const mixerBuiltInRecipeSources = useMemo<WaterMixerSavedSource[]>(
-    () => RECIPES.map(recipe => saltRecipeToWaterMixerSource(recipe, 'built-in')),
+    () => [...RECIPES, ...OPTIONAL_SALT_RECIPES]
+      .map(recipe => saltRecipeToWaterMixerSource(recipe, 'built-in')),
     [],
   );
   const mixerSavedSources = useMemo<WaterMixerSavedSource[]>(
@@ -5035,6 +5056,13 @@ function App() {
       accent: 'amber',
       options: ROBERT_ASAMI_WEEK1_RECIPE_PICKER_GROUP.options,
     },
+    ...(OPTIONAL_SALT_RECIPE_PICKER_GROUP
+      ? [{
+          label: OPTIONAL_SALT_RECIPE_PICKER_GROUP.label,
+          accent: 'violet' as const,
+          options: OPTIONAL_SALT_RECIPE_PICKER_GROUP.options,
+        }]
+      : []),
     {
       label: 'Watering Hole · Filter',
       accent: 'amber',
@@ -6765,7 +6793,7 @@ function App() {
               volumeUnit={volumeUnit}
               onToggleVolumeUnit={() => setVolumeUnit(unit => unit === 'liters' ? 'gallons' : 'liters')}
               recipeHandoff={concentrateWorkspaceState.selectedGoal === 'diy' && concentrateWorkspaceState.diyMode === 'recipe' ? concentrateRecipeHandoff : null}
-              savedRecipes={savedRecipes}
+              savedRecipes={concentrateRecipePickerOptions}
               selectedRecipeId={concentrateWorkspaceState.diyRecipe.selectedRecipeId}
               onSelectedRecipeIdChange={selectDiySavedRecipe}
               onDiyModeChange={changeDiyConcentrateMode}
@@ -14192,6 +14220,13 @@ function WatermancerIonProfileCard({
       accent: 'amber',
       options: ROBERT_ASAMI_WEEK1_RECIPE_PICKER_GROUP.options,
     },
+    ...(OPTIONAL_SALT_RECIPE_PICKER_GROUP
+      ? [{
+          label: OPTIONAL_SALT_RECIPE_PICKER_GROUP.label,
+          accent: 'violet' as const,
+          options: OPTIONAL_SALT_RECIPE_PICKER_GROUP.options,
+        }]
+      : []),
     {
       label: 'Empirical Water Profiles',
       accent: 'cyan',
