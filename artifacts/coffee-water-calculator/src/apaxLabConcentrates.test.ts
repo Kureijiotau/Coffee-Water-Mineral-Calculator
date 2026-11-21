@@ -4,6 +4,8 @@ import {
   getApaxBatchIngredients,
   getApaxConcentrateStrength,
 } from './apaxLabConcentrates';
+import { concentrateStockIonMgPerDrop } from './fixedConcentrateMix';
+import { IONS } from './waterData';
 
 describe('Apax-inspired concentrate recipes', () => {
   it('uses the four product names from the local reconstruction sources', () => {
@@ -15,19 +17,16 @@ describe('Apax-inspired concentrate recipes', () => {
     ]);
   });
 
-  it('scales hydrated salt amounts from the 1 kg reference recipe by batch mass', () => {
+  it('prepares each bottle at ten times the 1 L recipe concentration', () => {
     const tonik = APAX_LAB_RECIPES.find(recipe => recipe.id === 'apax-lab-tonik')!;
     const at100g = getApaxBatchIngredients(tonik, 100);
-    const at200g = getApaxBatchIngredients(tonik, 200);
     const mgcl2At100g = at100g.find(ingredient => ingredient.saltId === 'mgcl2')!;
-    const mgcl2At200g = at200g.find(ingredient => ingredient.saltId === 'mgcl2')!;
 
     expect(mgcl2At100g.formLabel).toBe('Hexahydrate');
-    expect(mgcl2At100g.massMg).toBeCloseTo(328.8, 0);
-    expect(mgcl2At200g.massMg).toBeCloseTo(mgcl2At100g.massMg * 2, 6);
+    expect(mgcl2At100g.massMg / 328.8).toBeCloseTo(10, 1);
   });
 
-  it('matches the reconstruction GH, KH, and TDS as concentrate strength', () => {
+  it('scales concentrate GH, KH, and TDS tenfold from the recipe values', () => {
     const expected: Record<string, [number, number, number]> = {
       'apax-lab-tonik': [2142, 174, 2830],
       'apax-lab-jamm': [1466, 312, 2570],
@@ -38,22 +37,31 @@ describe('Apax-inspired concentrate recipes', () => {
     for (const recipe of APAX_LAB_RECIPES) {
       const [gh, kh, tds] = expected[recipe.id];
       const strength = getApaxConcentrateStrength(recipe);
-      expect(strength.ghPpmAsCaco3).toBeCloseTo(gh, 0);
-      expect(strength.khPpmAsCaco3).toBeCloseTo(kh, 0);
-      expect(strength.tdsPpm).toBeCloseTo(tds, 0);
+      expect(strength.ghPpmAsCaco3 / (gh * 10)).toBeCloseTo(1, 1);
+      expect(strength.khPpmAsCaco3 / (kh * 10)).toBeCloseTo(1, 1);
+      expect(strength.tdsPpm / (tds * 10)).toBeCloseTo(1, 1);
     }
   });
 
-  it('includes colloidal silica in the Conflate bottle and its TDS', () => {
+  it('scales colloidal silica with the ten-times Conflate bottle', () => {
     const conflate = APAX_LAB_RECIPES.find(recipe => recipe.id === 'apax-lab-konflux')!;
     const silica = getApaxBatchIngredients(conflate, 100)
       .find(ingredient => ingredient.saltId === 'silica');
-    expect(silica?.massMg).toBe(25);
+    expect(silica?.massMg).toBe(250);
     expect(silica?.name).toMatch(/silica/i);
-    expect(silica?.formLabel).toBe('2 drops at 12.5 mg/drop');
+    expect(silica?.formLabel).toBe('20 drops at 12.5 mg/drop');
     expect(getApaxBatchIngredients(conflate, 1000).find(ingredient => ingredient.saltId === 'silica')?.formLabel)
-      .toBe('20 drops at 12.5 mg/drop');
+      .toBe('200 drops at 12.5 mg/drop');
     expect(getApaxConcentrateStrength(conflate).tdsPpm)
-      .toBeCloseTo(getApaxConcentrateStrength(conflate).ionTdsPpm + 250, 6);
+      .toBeCloseTo(getApaxConcentrateStrength(conflate).ionTdsPpm + 2500, 6);
+  });
+
+  it('delivers about 1.8 mg/L per drop into 1 L at a 16 drops/mL calibration', () => {
+    const tonik = APAX_LAB_RECIPES.find(recipe => recipe.id === 'apax-lab-tonik')!;
+    const stock = getApaxConcentrateStrength(tonik);
+    const ionsPerDrop = concentrateStockIonMgPerDrop(stock.ions, 16);
+    const totalIonMgPerDrop = IONS.reduce((sum, ion) => sum + ionsPerDrop[ion.id], 0);
+
+    expect(totalIonMgPerDrop).toBeCloseTo(1.76875, 5);
   });
 });

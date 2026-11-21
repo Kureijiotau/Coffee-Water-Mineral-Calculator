@@ -37,8 +37,12 @@ export type ApaxConcentrateStrength = {
   tdsPpm: number;
 };
 
-// Mass targets come from the local Watermancer Apax-style reconstruction,
-// not from official product formulas. They are stored per 1 kg of concentrate.
+// These are reconstructed salt amounts for 1 L of recipe water, represented
+// numerically as mg/kg for the 1 g/mL estimate. Apax bottles are prepared at 10×.
+const APAX_BOTTLE_STRENGTH_MULTIPLIER = 10;
+
+// Recipe values come from the local Watermancer reconstruction, not official
+// product formulas. Keep them at recipe strength here; scale only bottle output.
 export const APAX_LAB_RECIPES: ApaxLabRecipe[] = [
   {
     id: 'apax-lab-tonik',
@@ -98,12 +102,13 @@ export function getApaxBatchIngredients(recipe: ApaxLabRecipe, batchMassG: numbe
     saltTargets[ingredient.saltId] = ingredient.anhydrousMgPerKg;
     forms[ingredient.saltId] = ingredient.formIdx;
   }
-  const masses = new Map(recipeStockSaltMasses(saltTargets, forms, batchMassG / 1000)
+  const bottleEquivalentMassG = batchMassG * APAX_BOTTLE_STRENGTH_MULTIPLIER;
+  const masses = new Map(recipeStockSaltMasses(saltTargets, forms, bottleEquivalentMassG / 1000)
     .map(row => [row.saltId, row.physicalMassMg]));
 
   return recipe.ingredients.map((ingredient, index) => {
     if (ingredient.kind === 'silica') {
-      const silicaMassMg = ingredient.mgPerKg * batchMassG / 1000;
+      const silicaMassMg = ingredient.mgPerKg * bottleEquivalentMassG / 1000;
       return {
         id: `silica-${index}`,
         saltId: 'silica',
@@ -130,11 +135,15 @@ export function getApaxBatchIngredients(recipe: ApaxLabRecipe, batchMassG: numbe
 export function getApaxConcentrateStrength(recipe: ApaxLabRecipe): ApaxConcentrateStrength {
   const saltTargets = Object.fromEntries(recipe.ingredients
     .filter((ingredient): ingredient is ApaxSaltIngredient => ingredient.kind === 'salt')
-    .map(ingredient => [ingredient.saltId, ingredient.anhydrousMgPerKg]));
+    .map(ingredient => [
+      ingredient.saltId,
+      ingredient.anhydrousMgPerKg * APAX_BOTTLE_STRENGTH_MULTIPLIER,
+    ]));
   const ions = computeIonTotals(saltTargets, {}, 1);
   const ionTdsPpm = IONS.reduce((sum, ion) => sum + ions[ion.id], 0);
   const silica = recipe.ingredients.reduce(
-    (sum, ingredient) => sum + (ingredient.kind === 'silica' ? ingredient.mgPerKg : 0),
+    (sum, ingredient) => sum
+      + (ingredient.kind === 'silica' ? ingredient.mgPerKg * APAX_BOTTLE_STRENGTH_MULTIPLIER : 0),
     0,
   );
 

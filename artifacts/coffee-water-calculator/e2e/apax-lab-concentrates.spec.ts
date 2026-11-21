@@ -26,6 +26,7 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(page.getByTestId('apax-bottle')).toContainText('Calcium Chloride');
   await expect(page.getByTestId('apax-strength')).toContainText('Concentrate strength');
   await expect(page.getByTestId('apax-strength-label')).toContainText('not drinking water');
+  await expect(page.getByTestId('apax-strength-label')).toContainText('10× the recipe concentration');
   await expect(page.getByTestId('apax-strength-gh')).toContainText('GH');
   await expect(page.getByTestId('apax-strength-kh')).toContainText('KH');
   await expect(page.getByTestId('apax-strength-tds')).toContainText('TDS');
@@ -33,17 +34,18 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   const bottle60 = page.getByTestId('apax-bottle-volume-60');
   const bottle100 = page.getByTestId('apax-bottle-volume-100');
   await expect(bottle60).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('197.3 mg');
+  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('1,973.1 mg');
   await bottle100.click();
   await expect(bottle100).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('328.9 mg');
+  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('3,288.5 mg');
 
   await recipePicker.selectOption('apax-lab-lylac');
   await expect(page.getByTestId('apax-bottle')).toContainText('Lylac');
   await expect(page.getByTestId('apax-ingredient-mgso4')).toBeVisible();
 
   await recipePicker.selectOption('apax-lab-konflux');
-  await expect(page.getByTestId('apax-ingredient-silica')).toContainText('2 drops at 12.5 mg/drop');
+  await expect(page.getByTestId('apax-ingredient-silica')).toContainText('20 drops at 12.5 mg/drop');
+  await expect(page.getByTestId('apax-ingredient-silica')).toContainText('250.0 mg');
 });
 
 test('keeps the Apax bottle separate from a DIY recipe', async ({ page }) => {
@@ -78,15 +80,17 @@ test('shows dropper calibration, per-drop ions, and a mixer for Apax bottles', a
     await details.locator('summary').click();
   }
   await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('100');
-  await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('4');
-  await expect(warning).toContainText('25.0 drops/mL');
+  await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('6.25');
+  await expect(warning).toContainText('16.0 drops/mL');
   await expect(warning).toContainText('calibrated');
 
+  await page.getByTestId('apax-mix-water-volume').fill('1000');
   await expect(page.getByTestId('apax-per-drop-results')).toContainText('per drop');
+  await expect(page.getByTestId('apax-per-drop-results')).toContainText('1.769 mg/L added per drop');
   const perDropDetails = page.getByTestId('apax-per-drop-ion-breakdown');
   await expect(perDropDetails).not.toHaveAttribute('open', '');
   await perDropDetails.locator('summary').click();
-  await expect(perDropDetails).toContainText('Magnesium');
+  await expect(page.getByTestId('apax-per-drop-ion-rows')).toContainText('0.246 mg/drop');
   await expect(page.getByTestId('apax-strength-gh')).toContainText('concentrate');
   await expect(page.getByTestId('apax-strength-kh')).toContainText('concentrate');
   await expect(page.getByTestId('apax-strength-tds')).toContainText('concentrate');
@@ -96,7 +100,8 @@ test('shows dropper calibration, per-drop ions, and a mixer for Apax bottles', a
   const tonikDrops = mixer.getByTestId('apax-mix-drop-count-apax-lab-tonik');
   const jammDrops = mixer.getByTestId('apax-mix-drop-count-apax-lab-jamm');
   await expect(tonikDrops).toHaveValue('0');
-  await tonikDrops.fill('10');
+  await tonikDrops.fill('1');
+  await expect(mixer.getByTestId('apax-mixed-strength')).toContainText('1.769 mg/L');
   await jammDrops.fill('5');
   const mixedBreakdown = mixer.getByTestId('apax-mixed-ion-breakdown');
   await mixer.locator('summary').filter({ hasText: 'Finished-mix ion breakdown' }).click();

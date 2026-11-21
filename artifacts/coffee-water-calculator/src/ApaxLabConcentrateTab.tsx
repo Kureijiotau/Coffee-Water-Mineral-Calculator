@@ -365,7 +365,7 @@ export default function ApaxLabConcentrateTab({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-emerald-100">Concentrate strength</h3>
         <p data-testid="apax-strength-label" className="text-xs text-slate-400">
-          This is the concentrate itself, not drinking water.
+          10× the recipe concentration. A 1:10 dilution returns the recipe strength; this is the concentrate, not drinking water.
         </p>
       </div>
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
