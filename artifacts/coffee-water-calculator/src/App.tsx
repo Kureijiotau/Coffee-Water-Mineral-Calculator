@@ -17802,7 +17802,7 @@ function BrewerRecipeStepsModal({
                 </div>
               </div>
             </li>
-            {orderedRecipeSalts.length > 0 && (
+            {(orderedRecipeSalts.length > 0 || silicaDrops > 0) && (
              <li className={`flex gap-3 rounded-xl p-3 ${
                allInOneConcentrate
                  ? 'border-amber-300/55 bg-amber-500/[0.12] ring-1 ring-amber-200/30 shadow-[0_0_18px_-6px_rgba(251,191,36,0.65)]'
@@ -17815,12 +17815,18 @@ function BrewerRecipeStepsModal({
                }`}>2</span>
                 <div className="min-w-0">
                   <div className={`text-sm font-semibold ${allInOneConcentrate ? 'text-amber-50' : 'text-slate-200'}`}>
-                    {allInOneConcentrate ? 'Mix the all-in-one concentrate in order' : 'Add the minerals in order'}
+                    {allInOneConcentrate
+                      ? 'Mix the all-in-one concentrate in order'
+                      : orderedRecipeSalts.length > 0
+                        ? 'Add the minerals in order'
+                        : 'Add the silica supplement'}
                   </div>
                   <div className={`mt-0.5 text-xs leading-relaxed ${allInOneConcentrate ? 'text-amber-100/80' : 'text-slate-400'}`}>
                     {allInOneConcentrate
                       ? `Start with ${concentrateWaterVolume} for the concentrate. Add one salt at a time and stir until fully dissolved before adding the next.`
-                      : 'Add one salt at a time. Stir until fully dissolved before adding the next.'}
+                    : orderedRecipeSalts.length > 0
+                      ? 'Add one salt at a time. Stir until fully dissolved before adding the next.'
+                      : 'Add the silica supplement after preparing the water.'}
                   </div>
                   {allInOneConcentrate && (
                     <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200/35 bg-amber-950/35 px-3 py-2.5 text-[11px] leading-relaxed text-amber-50">
@@ -17900,7 +17906,7 @@ function BrewerRecipeStepsModal({
                                <MilligramTooltip amountMg={EIDON_SILICA_LABEL_BASIS.silicaMgPerDrop} suffix="/drop">
                                  {EIDON_SILICA_LABEL_BASIS.silicaMgPerDrop.toFixed(1)} mg/drop
                                </MilligramTooltip>{' '}
-                               · add after the salts
+                               · {orderedRecipeSalts.length > 0 ? 'add after the salts' : 'add after preparing the water'}
                             </div>
                           </div>
                           <div className="shrink-0 text-right">

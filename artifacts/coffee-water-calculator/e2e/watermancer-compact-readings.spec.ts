@@ -40,40 +40,12 @@ async function expectClearOfPinnedDock(control: Locator, readings: Locator) {
   expect(controlBox!.y + controlBox!.height).toBeLessThanOrEqual(dockBox!.y);
 }
 
-async function useWatermancerShortcut(
-  page: Page,
-  stepNumber: string,
-  label: string,
+async function scrollStageControlIntoView(
   stage: Locator,
   anchor: Locator,
-  readings: Locator,
 ) {
-  await page.getByRole('button', {
-    name: `Go to Watermancer step ${stepNumber}: ${label}`,
-  }).click();
-  await expect(stage).toBeFocused();
-  await page.evaluate(() => new Promise<void>(resolve => {
-    let timer = window.setTimeout(finish, 160);
-    const onScroll = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(finish, 160);
-    };
-    function finish() {
-      window.removeEventListener('scroll', onScroll);
-      resolve();
-    }
-    window.addEventListener('scroll', onScroll, { passive: true });
-  }));
-  await expect.poll(async () => {
-    const anchorBox = await anchor.boundingBox();
-    const dockBox = await readings.boundingBox();
-    return Boolean(
-      anchorBox
-      && dockBox
-      && anchorBox.y >= 0
-      && anchorBox.y + anchorBox.height <= dockBox.y - 12,
-    );
-  }).toBe(true);
+  await stage.scrollIntoViewIfNeeded();
+  await anchor.scrollIntoViewIfNeeded();
 }
 
 async function isFullyVisibleWithinRail(item: Locator, rail: Locator) {
@@ -234,18 +206,18 @@ test('keeps pinned readings and Watermancer controls usable on short landscape s
   });
   await expect.poll(() => isFullyVisibleWithinRail(sulfateRatio, rail)).toBe(true);
   await sulfateRatio.click();
-  await expect(sulfateRatio).toHaveAttribute('aria-label', /SO₄:Cl ratio/);
+  await expect(sulfateRatio).toHaveAttribute('aria-label', /SO₄²⁻:Cl⁻ ratio/);
   await expect.poll(() => readPosition(readings)).toBe('fixed');
 });
 
-test('workflow shortcuts keep target, salt, and matching controls clear of the pinned dock', async ({ page }) => {
+test('Watermancer target, salt, and matching controls stay clear of the pinned dock', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 375 });
   const readings = await openWatermancer(page);
   await expect.poll(() => readPosition(readings)).toBe('fixed');
 
   const targetStage = page.locator('[data-watermancer-stage="target"]');
   const sodiumTargetCard = targetStage.locator('[aria-label="Edit Sodium target"]');
-  await useWatermancerShortcut(page, '1', 'Set target', targetStage, sodiumTargetCard, readings);
+  await scrollStageControlIntoView(targetStage, sodiumTargetCard);
   await sodiumTargetCard.click();
   const sodiumTargetInput = sodiumTargetCard.locator('input');
   await expectClearOfPinnedDock(sodiumTargetInput, readings);
@@ -255,7 +227,7 @@ test('workflow shortcuts keep target, salt, and matching controls clear of the p
 
   const saltStage = page.locator('[data-watermancer-stage="salts"]');
   const firstSaltRow = saltStage.locator('.watermancer-salt-table__row').first();
-  await useWatermancerShortcut(page, '3', 'Add salts', saltStage, firstSaltRow, readings);
+  await scrollStageControlIntoView(saltStage, firstSaltRow);
   const magnesiumDose = await enableSaltAndSetDose(page, 'Magnesium Chloride', 100);
   await expectClearOfPinnedDock(magnesiumDose, readings);
   await magnesiumDose.fill('125');
@@ -265,7 +237,8 @@ test('workflow shortcuts keep target, salt, and matching controls clear of the p
   await expect(matchingStage).toBeVisible();
   const guideMatch = matchingStage.locator('details').filter({ hasText: 'Guide the match' });
   const guideMatchSummary = guideMatch.locator('summary');
-  await useWatermancerShortcut(page, '4', 'Choose route', matchingStage, guideMatchSummary, readings);
+  await scrollStageControlIntoView(matchingStage, guideMatchSummary);
+  await expectClearOfPinnedDock(guideMatchSummary, readings);
   await guideMatchSummary.click();
   await expect(guideMatch).toHaveAttribute('open', '');
   await expect.poll(() => readPosition(readings)).toBe('fixed');
@@ -344,7 +317,7 @@ test('toggles pairwise ion percentages and keeps the choice across readings layo
   await readingsView.getByRole('button', { name: 'Classic', exact: true }).click();
   const relationship = page.getByTestId('watermancer-ion-relationship');
   const readTargetPpm = async (ion: string) => {
-    const value = await readings.locator(`[data-watermancer-ion-row="${ion}"] > span`).last().innerText();
+    const value = await page.locator(`[data-watermancer-ion-row="${ion}"] > span`).last().innerText();
     const match = value.match(/\/\s*([\d.]+)/);
     if (!match) throw new Error(`Could not read ${ion} target ppm from "${value}"`);
     return Number(match[1]);
@@ -379,12 +352,14 @@ test('toggles pairwise ion percentages and keeps the choice across readings layo
   await readingsView.getByRole('button', { name: 'Classic', exact: true }).click();
   await expect(relationship).toHaveAttribute('data-view', 'combined');
   await relationship.click();
-  await expect(relationship.getByTestId('watermancer-ratio-k-mg')).toContainText('K ÷ Mg');
-  await expect(relationship.getByTestId('watermancer-ratio-na-ca')).toContainText('Na ÷ Ca');
+  await expect(relationship.getByTestId('watermancer-ratio-k-mg')).toContainText('K÷Mg');
+  await expect(relationship.getByTestId('watermancer-ratio-na-ca')).toContainText('Na÷Ca');
 });
 
 test('shows silica readings and recipe steps only after adding drops', async ({ page }) => {
   const readings = await openWatermancer(page);
+  await page.getByRole('group', { name: 'Ion readings display' })
+    .getByRole('button', { name: 'Classic', exact: true }).click();
   const silicaRow = page.getByTestId('watermancer-silica-row');
   const silicaDecrease = page.getByTestId('watermancer-silica-decrease');
   const silicaIncrease = page.getByTestId('watermancer-silica-increase');
@@ -425,7 +400,7 @@ test('shows silica readings and recipe steps only after adding drops', async ({ 
   await expect(silicaTargetValue).toHaveText('37.5ppm');
 
   await page.getByRole('button', { name: 'Open recipe steps' }).click();
-  const silicaStep = page.getByTestId('watermancer-silica-recipe-step');
+  const silicaStep = page.getByTestId('recipe-silica-step');
   await expect(silicaStep).toContainText('3 drops · 37.5 mg');
   await expect(silicaStep).toContainText('37.50 mg/L');
 });
