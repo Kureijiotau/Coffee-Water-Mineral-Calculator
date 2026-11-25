@@ -94,11 +94,13 @@ test('accepts a default Apax rate without saving it as a measured calibration', 
   await expect(calibrationCard).toHaveAttribute('open', '');
   await page.getByTestId('apax-use-default').click();
 
-  await expect(calibrationCard).toHaveAttribute('open', '');
+  await expect(calibrationCard).not.toHaveAttribute('open', '');
   await expect(warning).toHaveCount(0);
   await expect(page.getByTestId('apax-selected-calibration-status'))
     .toContainText('Straight tip · 20.0 drops/mL · default');
   await expect(page.getByRole('heading', { name: 'Prepare the bottle' })).toBeVisible();
+  await calibrationCard.locator('summary').click();
+  await expect(calibrationCard).toHaveAttribute('open', '');
   await expect(page.getByRole('textbox', { name: 'Straight tip measured drops' })).toHaveValue('');
   await expect(page.getByRole('textbox', { name: 'Straight tip water weight in grams' })).toHaveValue('');
 
@@ -107,7 +109,7 @@ test('accepts a default Apax rate without saving it as a measured calibration', 
   await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('Round tip');
   await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('default');
   await page.getByTestId('apax-use-default').click();
-  await expect(calibrationCard).toHaveAttribute('open', '');
+  await expect(calibrationCard).not.toHaveAttribute('open', '');
   await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('default');
 });
 

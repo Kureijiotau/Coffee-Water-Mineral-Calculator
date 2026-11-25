@@ -61,3 +61,13 @@ but an assumed rate must never look like a real calibration.
 Use the selected style's assumed drops/mL only after that style is acknowledged
 or measured; a measurement for the other tip hides the general warning but does
 not relabel the active unmeasured tip.
+
+After a user clicks "Use default," collapse the calibration details card on both
+Lotus and Apax. The user can reopen it from its summary when they want to review
+or enter measured values.
+
+**Why:** The user chose to dismiss the setup card once they explicitly accept
+the assumed rate so the preparation workflow stays uncluttered.
+
+**How to apply:** Collapse the disclosure after saving the default
+acknowledgment, without changing the default/measured status or calibration data.

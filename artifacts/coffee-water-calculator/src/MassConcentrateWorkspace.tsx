@@ -161,7 +161,10 @@ function SharedDropperCalibrationPanel({
                 <button
                   type="button"
                   data-testid="lotus-use-default"
-                  onClick={() => onUseDefault(style)}
+                  onClick={() => {
+                    onUseDefault(style);
+                    setOpen(false);
+                  }}
                   className="min-h-9 rounded-lg border border-amber-200/25 bg-amber-300/[0.08] px-3 text-xs font-semibold text-amber-100 hover:bg-amber-300/[0.15] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200"
                 >
                   Use default

@@ -93,11 +93,13 @@ test('accepts an assumed Lotus drop rate without marking it measured', async ({ 
   await expect(calibrationCard).toHaveAttribute('open', '');
   await page.getByTestId('lotus-use-default').click();
 
-  await expect(calibrationCard).toHaveAttribute('open', '');
+  await expect(calibrationCard).not.toHaveAttribute('open', '');
   await expect(warning).toHaveCount(0);
   await expect(page.getByTestId('lotus-selected-calibration-status'))
     .toContainText('Straight tip · 20.0 drops/mL · default');
   await expect(page.getByTestId('lotus-selected-stock-preparation')).toBeVisible();
+  await calibrationCard.locator('summary').click();
+  await expect(calibrationCard).toHaveAttribute('open', '');
   await expect(page.getByRole('textbox', { name: 'Straight tip measured drops' })).toHaveValue('');
   await expect(page.getByRole('textbox', { name: 'Straight tip water weight in grams' })).toHaveValue('');
 
@@ -105,7 +107,7 @@ test('accepts an assumed Lotus drop rate without marking it measured', async ({ 
   await expect(warning).toHaveCount(0);
   await expect(page.getByTestId('lotus-selected-calibration-status')).toContainText('default');
   await page.getByTestId('lotus-use-default').click();
-  await expect(calibrationCard).toHaveAttribute('open', '');
+  await expect(calibrationCard).not.toHaveAttribute('open', '');
   await expect(page.getByTestId('lotus-selected-stock-preparation')).toBeVisible();
 });
 
