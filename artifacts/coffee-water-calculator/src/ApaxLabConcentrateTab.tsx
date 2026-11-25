@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, BottleWine, CircleHelp, FlaskConical, Pipette, Scale } from 'lucide-react';
+import { AlertTriangle, BottleWine, ChevronDown, CircleHelp, FlaskConical, Pipette, Scale } from 'lucide-react';
 import {
   ACCOUNT_SYNC_REMOTE_CHANGE_EVENT,
   loadDiyConcentrateInputs,
@@ -67,6 +67,7 @@ export default function ApaxLabConcentrateTab({
   const [localCustomBottleVolumeMl, setLocalCustomBottleVolumeMl] = useState(150);
   const [customVolumeInput, setCustomVolumeInput] = useState('150');
   const [localDropperStyle, setLocalDropperStyle] = useState<LotusDropperStyle>('straight');
+  const [dropperSetupOpen, setDropperSetupOpen] = useState(true);
   const [brewVolumeMl, setBrewVolumeMl] = useState(450);
   const [mixDropInputs, setMixDropInputs] = useState<Record<string, string>>(
     () => Object.fromEntries(APAX_LAB_RECIPES.map(item => [item.id, '0'])),
@@ -327,8 +328,13 @@ export default function ApaxLabConcentrateTab({
       </div>
     </section>}
 
-    <section className="rounded-xl border border-sky-300/20 bg-slate-900/45 p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <details
+      className="rounded-xl border border-sky-300/20 bg-slate-900/45 p-3"
+      data-testid="apax-dropper-setup"
+      open={dropperSetupOpen}
+      onToggle={event => setDropperSetupOpen(event.currentTarget.open)}
+    >
+      <summary className="group flex min-h-9 cursor-pointer list-none flex-wrap items-center justify-between gap-2 marker:hidden">
         <span className="text-xs font-semibold text-sky-100">Dropper tip</span>
         <span
           className="rounded-full border border-sky-200/20 bg-slate-950/35 px-2.5 py-1 text-[10px] font-semibold text-sky-100"
@@ -336,94 +342,99 @@ export default function ApaxLabConcentrateTab({
         >
           {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
         </span>
-        <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/45 p-1" role="group" aria-label="Apax dropper tip style">
-          {(['straight', 'round'] as const).map(style => (
-            <button
-              key={style}
-              type="button"
-              aria-pressed={dropperStyle === style}
-              className={`min-h-9 rounded-md px-3 text-xs font-semibold capitalize ${
-                dropperStyle === style ? 'bg-sky-300/20 text-sky-100' : 'text-slate-400 hover:bg-slate-800'
-              }`}
-              onClick={() => updateDropperStyle(style)}
-            >
-              {style}
-            </button>
-          ))}
+        <ChevronDown className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="mt-3">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/45 p-1" role="group" aria-label="Apax dropper tip style">
+            {(['straight', 'round'] as const).map(style => (
+              <button
+                key={style}
+                type="button"
+                aria-pressed={dropperStyle === style}
+                className={`min-h-9 rounded-md px-3 text-xs font-semibold capitalize ${
+                  dropperStyle === style ? 'bg-sky-300/20 text-sky-100' : 'text-slate-400 hover:bg-slate-800'
+                }`}
+                onClick={() => updateDropperStyle(style)}
+              >
+                {style}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-      <details
-        className="mt-2 rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2"
-        data-testid="apax-dropper-calibration"
-        open={!isCalibrated && !hasSavedCalibration && !selectedDefaultAcknowledged}
-      >
-        <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-slate-200 marker:hidden">
-          <span className="flex items-center gap-2"><Pipette className="h-3.5 w-3.5 text-sky-200" aria-hidden="true" /> Dropper calibration</span>
-          <span className="text-[10px] text-slate-400">
-            {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
-          </span>
-        </summary>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {(['straight', 'round'] as const).map(style => {
-            const saved = sharedCalibrations[style];
-            const rate = dropperRates[style];
-            const savedDrops = Number(saved?.dropsInput ?? 0);
-            const savedWeight = Number(saved?.weightInput ?? 0);
-            const savedRate = lotusMeasuredDropsPerMl(saved);
-            return (
-              <fieldset key={style} className="min-w-0 rounded-lg border border-slate-700/60 p-2.5">
-                <legend className="px-1 text-xs font-semibold capitalize text-slate-200">{style} tip</legend>
-                <label className="block text-[10px] font-semibold text-slate-400">
-                  {style === 'straight' ? 'Straight' : 'Round'} tip measured drops
-                  <input
-                    aria-label={`${style === 'straight' ? 'Straight' : 'Round'} tip measured drops`}
-                    className={`${inputClass} min-h-10`}
-                    inputMode="decimal"
-                    placeholder="e.g. 100"
-                    value={saved?.dropsInput ?? ''}
-                    onChange={event => updateCalibration(style, 'dropsInput', event.target.value)}
-                  />
-                </label>
-                <label className="mt-2 block text-[10px] font-semibold text-slate-400">
-                  {style === 'straight' ? 'Straight' : 'Round'} tip water weight in grams
-                  <span className="flex items-center gap-2">
+        <details
+          className="mt-2 rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2"
+          data-testid="apax-dropper-calibration"
+          open={!isCalibrated && !hasSavedCalibration && !selectedDefaultAcknowledged}
+        >
+          <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-slate-200 marker:hidden">
+            <span className="flex items-center gap-2"><Pipette className="h-3.5 w-3.5 text-sky-200" aria-hidden="true" /> Dropper calibration</span>
+            <span className="text-[10px] text-slate-400">
+              {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
+            </span>
+          </summary>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {(['straight', 'round'] as const).map(style => {
+              const saved = sharedCalibrations[style];
+              const rate = dropperRates[style];
+              const savedDrops = Number(saved?.dropsInput ?? 0);
+              const savedWeight = Number(saved?.weightInput ?? 0);
+              const savedRate = lotusMeasuredDropsPerMl(saved);
+              return (
+                <fieldset key={style} className="min-w-0 rounded-lg border border-slate-700/60 p-2.5">
+                  <legend className="px-1 text-xs font-semibold capitalize text-slate-200">{style} tip</legend>
+                  <label className="block text-[10px] font-semibold text-slate-400">
+                    {style === 'straight' ? 'Straight' : 'Round'} tip measured drops
                     <input
-                      aria-label={`${style === 'straight' ? 'Straight' : 'Round'} tip water weight in grams`}
+                      aria-label={`${style === 'straight' ? 'Straight' : 'Round'} tip measured drops`}
                       className={`${inputClass} min-h-10`}
                       inputMode="decimal"
-                      placeholder="e.g. 4"
-                      value={saved?.weightInput ?? ''}
-                      onChange={event => updateCalibration(style, 'weightInput', event.target.value)}
+                      placeholder="e.g. 100"
+                      value={saved?.dropsInput ?? ''}
+                      onChange={event => updateCalibration(style, 'dropsInput', event.target.value)}
                     />
-                    <span>g</span>
-                  </span>
-                </label>
-                <p className="mt-1 text-[10px] text-slate-500">
-                  {savedRate !== null && savedDrops > 0 && savedWeight > 0
-                    ? `${rate.toFixed(1)} drops/mL measured`
-                    : `${rate.toFixed(1)} drops/mL default`}
-                </p>
-                {style === dropperStyle && savedRate === null && (
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    {defaultAcknowledgedStyles.includes(style) && (
-                      <span className="text-[10px] font-medium text-emerald-200">Using the default for this tip.</span>
-                    )}
-                    <button
-                      type="button"
-                      data-testid="apax-use-default"
-                      onClick={() => useDefaultCalibration(style)}
-                      className="min-h-9 rounded-lg border border-amber-200/25 bg-amber-300/[0.08] px-3 text-xs font-semibold text-amber-100 hover:bg-amber-300/[0.15] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200"
-                    >
-                      Use default
-                    </button>
-                  </div>
-                )}
-              </fieldset>
-            );
-          })}
-        </div>
-      </details>
-    </section>
+                  </label>
+                  <label className="mt-2 block text-[10px] font-semibold text-slate-400">
+                    {style === 'straight' ? 'Straight' : 'Round'} tip water weight in grams
+                    <span className="flex items-center gap-2">
+                      <input
+                        aria-label={`${style === 'straight' ? 'Straight' : 'Round'} tip water weight in grams`}
+                        className={`${inputClass} min-h-10`}
+                        inputMode="decimal"
+                        placeholder="e.g. 4"
+                        value={saved?.weightInput ?? ''}
+                        onChange={event => updateCalibration(style, 'weightInput', event.target.value)}
+                      />
+                      <span>g</span>
+                    </span>
+                  </label>
+                  <p className="mt-1 text-[10px] text-slate-500">
+                    {savedRate !== null && savedDrops > 0 && savedWeight > 0
+                      ? `${rate.toFixed(1)} drops/mL measured`
+                      : `${rate.toFixed(1)} drops/mL default`}
+                  </p>
+                  {style === dropperStyle && savedRate === null && (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      {defaultAcknowledgedStyles.includes(style) && (
+                        <span className="text-[10px] font-medium text-emerald-200">Using the default for this tip.</span>
+                      )}
+                      <button
+                        type="button"
+                        data-testid="apax-use-default"
+                        onClick={() => useDefaultCalibration(style)}
+                        className="min-h-9 rounded-lg border border-amber-200/25 bg-amber-300/[0.08] px-3 text-xs font-semibold text-amber-100 hover:bg-amber-300/[0.15] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200"
+                      >
+                        Use default
+                      </button>
+                    </div>
+                  )}
+                </fieldset>
+              );
+            })}
+          </div>
+        </details>
+      </div>
+    </details>
     </div>
 
     <section

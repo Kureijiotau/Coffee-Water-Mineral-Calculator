@@ -71,3 +71,15 @@ the assumed rate so the preparation workflow stays uncluttered.
 
 **How to apply:** Collapse the disclosure after saving the default
 acknowledgment, without changing the default/measured status or calibration data.
+
+The Apax dropper setup card is also a disclosure: keep the active tip and its
+rate/status visible in the summary, with tip selection and calibration controls
+inside the expanded content. It starts expanded and can be reopened after
+collapsing.
+
+**Why:** The user asked to make the full Apax dropper-tip setup collapsible while
+still being able to identify the active rate at a glance.
+
+**How to apply:** Use a keyboard-operable native disclosure and keep the
+current tip/rate label visible in its summary; do not hide calibration status
+when the setup is collapsed.

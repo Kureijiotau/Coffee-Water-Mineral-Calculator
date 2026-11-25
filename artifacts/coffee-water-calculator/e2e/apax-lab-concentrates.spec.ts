@@ -113,6 +113,29 @@ test('accepts a default Apax rate without saving it as a measured calibration', 
   await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('default');
 });
 
+test('collapses Apax dropper setup while keeping its active rate visible', async ({ page }) => {
+  await openAppWithoutFirstRunTours(page);
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-goal-apax').click();
+
+  const setup = page.getByTestId('apax-dropper-setup');
+  const summary = setup.locator(':scope > summary');
+  const status = page.getByTestId('apax-selected-calibration-status');
+  const tipStyle = page.getByRole('group', { name: 'Apax dropper tip style' });
+
+  await expect(setup).toHaveAttribute('open', '');
+  await expect(status).toContainText('Straight tip · 20.0 drops/mL · default');
+  await expect(tipStyle).toBeVisible();
+  await summary.click();
+  await expect(setup).not.toHaveAttribute('open', '');
+  await expect(status).toBeVisible();
+  await expect(status).toContainText('Straight tip · 20.0 drops/mL · default');
+  await expect(tipStyle).toBeHidden();
+  await summary.click();
+  await expect(setup).toHaveAttribute('open', '');
+  await expect(tipStyle).toBeVisible();
+});
+
 test('keeps the Apax bottle separate from a DIY recipe', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('mode-alchemist').click();
