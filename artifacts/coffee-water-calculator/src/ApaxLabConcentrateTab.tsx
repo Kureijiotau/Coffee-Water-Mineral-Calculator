@@ -166,6 +166,13 @@ export default function ApaxLabConcentrateTab({
     setDefaultAcknowledgedStyles(nextInputs.lotusDefaultCalibrationAcknowledgedStyles ?? []);
     saveDiyConcentrateInputs(nextInputs);
   };
+  const adjustMixDrops = (id: string, amount: number) => {
+    setMixDropInputs(previous => {
+      const current = Number(previous[id] ?? 0);
+      const base = Number.isFinite(current) ? current : 0;
+      return { ...previous, [id]: String(Math.max(0, base + amount)) };
+    });
+  };
   const closeTour = (reason: ConcentrateTourCloseReason) => {
     if (reason === 'skip') rememberConcentrateTour();
     setTourOpen(false);
@@ -560,19 +567,37 @@ export default function ApaxLabConcentrateTab({
         {APAX_LAB_RECIPES.map(item => (
           <label
             key={item.id}
-            className="grid min-w-0 grid-cols-[minmax(0,1fr)_110px] items-center gap-3 rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2 text-sm text-slate-200"
+            className="grid min-w-0 grid-cols-1 items-center gap-2 rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2 text-sm text-slate-200 sm:grid-cols-[minmax(0,1fr)_150px] sm:gap-3"
           >
             <span className="truncate">{item.name}</span>
-            <input
-              aria-label={`Drops of ${item.name}`}
-              data-testid={`apax-mix-drop-count-${item.id}`}
-              className={inputClass}
-              type="number"
-              min="0"
-              step="1"
-              value={mixDropInputs[item.id] ?? '0'}
-              onChange={event => setMixDropInputs(previous => ({ ...previous, [item.id]: event.target.value }))}
-            />
+            <span className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-1" role="group" aria-label={`Dose of ${item.name}`}>
+              <button
+                type="button"
+                aria-label={`Decrease drops of ${item.name}`}
+                className="min-h-11 rounded-lg border border-slate-600/70 bg-slate-900/70 text-lg font-semibold text-slate-200 hover:border-violet-300/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+                onClick={() => adjustMixDrops(item.id, -1)}
+              >
+                −
+              </button>
+              <input
+                aria-label={`Drops of ${item.name}`}
+                data-testid={`apax-mix-drop-count-${item.id}`}
+                className={`${inputClass} min-w-0 px-2 text-center`}
+                type="number"
+                min="0"
+                step="1"
+                value={mixDropInputs[item.id] ?? '0'}
+                onChange={event => setMixDropInputs(previous => ({ ...previous, [item.id]: event.target.value }))}
+              />
+              <button
+                type="button"
+                aria-label={`Increase drops of ${item.name}`}
+                className="min-h-11 rounded-lg border border-slate-600/70 bg-slate-900/70 text-lg font-semibold text-slate-200 hover:border-violet-300/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+                onClick={() => adjustMixDrops(item.id, 1)}
+              >
+                +
+              </button>
+            </span>
           </label>
         ))}
       </div>

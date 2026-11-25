@@ -136,6 +136,23 @@ test('collapses Apax dropper setup while keeping its active rate visible', async
   await expect(tipStyle).toBeVisible();
 });
 
+test('adjusts each Apax mixer dose with bounded plus and minus controls', async ({ page }) => {
+  await openAppWithoutFirstRunTours(page);
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-goal-apax').click();
+
+  const mixer = page.getByTestId('apax-concentrate-mixer');
+  const tonikDrops = mixer.getByTestId('apax-mix-drop-count-apax-lab-tonik');
+  await expect(tonikDrops).toHaveValue('0');
+
+  await mixer.getByRole('button', { name: 'Increase drops of Tonik' }).click();
+  await expect(tonikDrops).toHaveValue('1');
+  await mixer.getByRole('button', { name: 'Decrease drops of Tonik' }).click();
+  await expect(tonikDrops).toHaveValue('0');
+  await mixer.getByRole('button', { name: 'Decrease drops of Tonik' }).click();
+  await expect(tonikDrops).toHaveValue('0');
+});
+
 test('keeps the Apax bottle separate from a DIY recipe', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('mode-alchemist').click();
