@@ -574,7 +574,7 @@ export default function ApaxLabConcentrateTab({
               <button
                 type="button"
                 aria-label={`Decrease drops of ${item.name}`}
-                className="min-h-11 rounded-lg border border-slate-600/70 bg-slate-900/70 text-lg font-semibold text-slate-200 hover:border-violet-300/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+                className="h-11 rounded-lg border border-slate-600/70 bg-slate-900/70 text-lg font-semibold text-slate-200 hover:border-violet-300/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
                 onClick={() => adjustMixDrops(item.id, -1)}
               >
                 −
@@ -582,7 +582,7 @@ export default function ApaxLabConcentrateTab({
               <input
                 aria-label={`Drops of ${item.name}`}
                 data-testid={`apax-mix-drop-count-${item.id}`}
-                className={`${inputClass} min-w-0 px-2 text-center`}
+                className={`${inputClass} !mt-0 h-11 min-w-0 px-2 text-center tabular-nums`}
                 type="number"
                 min="0"
                 step="1"
@@ -592,7 +592,7 @@ export default function ApaxLabConcentrateTab({
               <button
                 type="button"
                 aria-label={`Increase drops of ${item.name}`}
-                className="min-h-11 rounded-lg border border-slate-600/70 bg-slate-900/70 text-lg font-semibold text-slate-200 hover:border-violet-300/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+                className="h-11 rounded-lg border border-slate-600/70 bg-slate-900/70 text-lg font-semibold text-slate-200 hover:border-violet-300/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
                 onClick={() => adjustMixDrops(item.id, 1)}
               >
                 +

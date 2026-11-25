@@ -153,6 +153,47 @@ test('adjusts each Apax mixer dose with bounded plus and minus controls', async 
   await expect(tonikDrops).toHaveValue('0');
 });
 
+test('centres each Apax mixer dose value between its stepper buttons on desktop and mobile', async ({ page }) => {
+  await openAppWithoutFirstRunTours(page);
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-goal-apax').click();
+
+  const mixer = page.getByTestId('apax-concentrate-mixer');
+  const tonikDose = mixer.getByRole('group', { name: 'Dose of Tonik' });
+  const tonikDrops = tonikDose.getByTestId('apax-mix-drop-count-apax-lab-tonik');
+
+  for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    const centers = await page.evaluate(() => {
+      const input = document.querySelector<HTMLInputElement>(
+        '[data-testid="apax-mix-drop-count-apax-lab-tonik"]',
+      );
+      const minus = document.querySelector<HTMLButtonElement>(
+        'button[aria-label="Decrease drops of Tonik"]',
+      );
+      const plus = document.querySelector<HTMLButtonElement>(
+        'button[aria-label="Increase drops of Tonik"]',
+      );
+      if (!input || !minus || !plus) throw new Error('Apax dose stepper is missing a control');
+      const centerY = (element: HTMLElement) => {
+        const rect = element.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      };
+      return {
+        input: centerY(input),
+        minus: centerY(minus),
+        plus: centerY(plus),
+        textAlign: getComputedStyle(input).textAlign,
+      };
+    });
+
+    expect(centers.textAlign).toBe('center');
+    expect(Math.abs(centers.input - centers.minus)).toBeLessThanOrEqual(1);
+    expect(Math.abs(centers.input - centers.plus)).toBeLessThanOrEqual(1);
+  }
+  await expect(tonikDrops).toBeVisible();
+});
+
 test('keeps the Apax bottle separate from a DIY recipe', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('mode-alchemist').click();
