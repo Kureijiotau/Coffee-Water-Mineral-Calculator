@@ -61,6 +61,7 @@ export type DiyRecipeDilutionPlan = {
   dilutionParts: number;
   maxSafeDilutionParts: number;
   limitingReason: string;
+  cautions: string[];
   wasClamped: boolean;
   safe: boolean;
   batchScale: number;
@@ -137,6 +138,10 @@ export function buildDiyRecipeDilutionPlan(input: {
     };
   });
 
+  const isMixingCaution = (warning: ConcentrateWarning) =>
+    warning.severity === 'warning' && warning.message.startsWith('Total dissolved solids at');
+  const isHardConstraint = (warning: ConcentrateWarning) =>
+    warning.severity !== 'info' && !isMixingCaution(warning);
   const isSafeAt = (parts: number) => buildGroupsAt(parts).every(group => {
     const stock = buildMassStockPlan({ totalStockMassG: group.totalStockMassG, salts: group.salts });
     if (!stock.valid || group.strength > ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH) return false;
@@ -145,7 +150,7 @@ export function buildDiyRecipeDilutionPlan(input: {
       saltTargets: group.saltTargets,
       formIdxBySaltId: input.formIdxBySaltId,
       totalStockMassG: group.totalStockMassG,
-    }).some(warning => warning.severity !== 'info');
+    }).some(isHardConstraint);
   });
 
   const maxByModelStrength = Math.min(...baseSaltMassByGroup.map(({ group, baseSaltMassMg }) =>
@@ -175,13 +180,17 @@ export function buildDiyRecipeDilutionPlan(input: {
       saltTargets: group.saltTargets,
       formIdxBySaltId: input.formIdxBySaltId,
       totalStockMassG: group.totalStockMassG,
-    }).filter(warning => warning.severity !== 'info'),
+    }).filter(isHardConstraint),
   );
   const firstWarning = nextWarnings[0];
   const limitingReason = firstWarning
-    ? firstWarning.message.replace(/\bppm\b/gi, 'mg/L').replace(/\s+/g, ' ').trim()
+    ? firstWarning.message
+      .replace(/(?:—\s*)?max safe:\s*×[\d.]+/gi, '')
+      .replace(/\s+(?:at\s+)?×[\d.]+/gi, '')
+      .replace(/\d+\.\d+/g, value => String(Number(Number(value).toFixed(2))))
+      .replace(/\bppm\b/gi, 'mg/L').replace(/\s+/g, ' ').trim()
     : maxSafeDilutionParts > 0
-      ? `The modeled stock-strength cap is ×${ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH}.`
+      ? 'The modeled stock-strength cap prevents a stronger bottle.'
       : 'This recipe has no safe dilution under the current precipitation checks.';
 
   const initialGroups = buildGroupsAt(dilutionParts);
@@ -194,6 +203,16 @@ export function buildDiyRecipeDilutionPlan(input: {
     )))
     : 1;
   const plannedGroups = buildGroupsAt(dilutionParts, batchScale);
+  const cautions = plannedGroups.flatMap(group =>
+    checkMassConcentrate({
+      strength: group.effectiveStrength,
+      saltTargets: group.saltTargets,
+      formIdxBySaltId: input.formIdxBySaltId,
+      totalStockMassG: group.totalStockMassG,
+    }).filter(isMixingCaution).map(() =>
+      `Caution at 1 part to ${dilutionParts} parts water: this bottle may dissolve slowly or require heat. A weaker stock will mix more readily.`,
+    ),
+  );
   const doseGPerLiterFor = (group: (typeof plannedGroups)[number]) => {
     const targetSaltMassMg = recipeStockSaltMasses(group.saltTargets, input.formIdxBySaltId, 1)
       .reduce((sum, salt) => sum + salt.physicalMassMg, 0);
@@ -205,6 +224,7 @@ export function buildDiyRecipeDilutionPlan(input: {
     dilutionParts,
     maxSafeDilutionParts,
     limitingReason,
+    cautions: [...new Set(cautions)],
     wasClamped,
     safe,
     batchScale,

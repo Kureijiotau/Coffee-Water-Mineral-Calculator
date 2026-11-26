@@ -85,6 +85,26 @@ it('rejects waterless stocks and warns for solvent-relative solubility', () => {
   expect(checkMassConcentrate({ strength: 1, saltTargets: { nacl: 30000 }, formIdxBySaltId: {}, totalStockMassG: 100 })
     .some(w => w.severity === 'error' && w.message.includes('water'))).toBe(true);
 });
+
+it('separates current slow-dissolving cautions from hard bottle safety limits', () => {
+  const input = {
+    saltTargets: { mgso4: 152, khco3: 46 },
+    formIdxBySaltId: { mgso4: 1, khco3: 0 },
+    groups: [
+      { id: 'magnesium', saltIds: ['mgso4'], totalStockMassG: 100 },
+      { id: 'potassium', saltIds: ['khco3'], totalStockMassG: 100 },
+    ],
+  };
+  const low = buildDiyRecipeDilutionPlan({ ...input, dilutionParts: 100 })!;
+  expect(low.cautions).toEqual([]);
+  expect(low.limitingReason).not.toMatch(/[×x]\d|\d+\.\d{3}|dissolve slowly|require heat/i);
+  const caution = buildDiyRecipeDilutionPlan({ ...input, dilutionParts: 420 })!;
+  expect(caution.dilutionParts).toBe(420);
+  expect(caution.cautions.join(' ')).toMatch(/Caution.*1 part to 420 parts water.*dissolve slowly/i);
+  expect(caution.cautions.join(' ')).not.toMatch(/[×x]\d|\d+\.\d{3}/);
+  expect(caution.maxSafeDilutionParts).toBeGreaterThan(420);
+  expect(caution.limitingReason).not.toMatch(/dissolve slowly|require heat/i);
+});
 it('recommends a conservative concern-free mass stock, not a volume-based limit', () => {
   const input = { saltTargets: { nacl: 30 }, formIdxBySaltId: {}, totalStockMassG: 100, gramsPerDrop: 0.05 };
   const recommended = recommendMassConcentrateStrength(input);

@@ -267,6 +267,24 @@ test('keeps recipe dilution and advanced details simple across phone and reload'
   await expect(page.getByTestId('diy-recipe-dilution-control')).toHaveValue(selectedRatio);
 });
 
+test('shows DIY mixing cautions only for the selected strength and formats limits plainly', async ({ page }) => {
+  await openDiyRecipe(page, {
+    id: 'holy-water-warning-regression',
+    name: 'Holy Water',
+    salts: { mgso4: { target: '152', formIdx: 1 }, khco3: { target: '46', formIdx: 0 } },
+  });
+  const control = page.getByTestId('diy-recipe-dilution-control');
+  await control.fill('100');
+  await expect(page.getByTestId('diy-recipe-dilution-limit')).toContainText('Hard limit');
+  await expect(page.getByTestId('diy-recipe-dilution-limit')).not.toContainText(/[×x]\d|\d+\.\d{3}/);
+  await expect(page.getByTestId('diy-recipe-dilution-caution')).toHaveCount(0);
+  await control.fill('420');
+  await expect(page.getByTestId('diy-recipe-dilution-caution')).toContainText('Caution');
+  await expect(page.getByTestId('diy-recipe-dilution-caution')).toContainText('1 part to 420 parts water');
+  await control.fill('100');
+  await expect(page.getByTestId('diy-recipe-dilution-caution')).toHaveCount(0);
+});
+
 test('keeps the unified dilution control scoped to DIY Recipe', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();

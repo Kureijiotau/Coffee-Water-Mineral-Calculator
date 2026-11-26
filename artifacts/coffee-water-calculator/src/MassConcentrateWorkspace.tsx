@@ -935,8 +935,11 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
             data-testid="diy-recipe-dilution-limit"
             aria-live="polite"
           >
-            Maximum safe: 1 part to {plan.maxSafeDilutionParts} parts water. {plan.limitingReason}
+            Hard limit — maximum safe: 1 part to {plan.maxSafeDilutionParts} parts water. {plan.limitingReason}
           </p>
+          {plan.cautions.map(caution => <p key={caution} data-testid="diy-recipe-dilution-caution" className="mt-2 text-[10px] leading-relaxed text-amber-100">
+            {caution}
+          </p>)}
         </div>
 
         <section
