@@ -6,11 +6,13 @@ type ApaxSaltIngredient = {
   bottleMgPer100Ml: number;
   labScaleAnhydrousMgPerL: number;
   formIdx: number;
+  rulePicked?: true;
 };
 
 type ApaxSilicaIngredient = {
   kind: 'silica';
-  mgPerKg: number;
+  bottleMgPer100Ml: number;
+  rulePicked: true;
 };
 
 export type ApaxLabIngredientDefinition = ApaxSaltIngredient | ApaxSilicaIngredient;
@@ -27,6 +29,8 @@ export type ApaxBatchIngredient = {
   name: string;
   formLabel?: string;
   massMg: number;
+  rulePicked: boolean;
+  labScaleAnhydrousMgPerL?: number;
 };
 
 export type ApaxConcentrateStrength = {
@@ -35,11 +39,8 @@ export type ApaxConcentrateStrength = {
   khPpmAsCaco3: number;
   ionTdsPpm: number;
   tdsPpm: number;
+  tdsIncludingSilicaPpm: number;
 };
-
-// The researched hydrate weights are stored directly as mg per 100 mL bottle.
-// The 10× factor is used only to express that bottle strength per litre.
-const APAX_BOTTLE_STRENGTH_MULTIPLIER = 10;
 
 // Bottle amounts are local Watermancer reconstructions, not official formulas.
 // The lab-scale anhydrous values are retained as cross-checks only; calculations
@@ -49,10 +50,10 @@ export const APAX_LAB_RECIPES: ApaxLabRecipe[] = [
     id: 'apax-lab-tonik',
     name: 'Tonik',
     ingredients: [
-      { kind: 'salt', saltId: 'mgcl2', bottleMgPer100Ml: 3288, labScaleAnhydrousMgPerL: 1540, formIdx: 1 },
-      { kind: 'salt', saltId: 'cacl2', bottleMgPer100Ml: 768, labScaleAnhydrousMgPerL: 580, formIdx: 1 },
-      { kind: 'salt', saltId: 'nacl', bottleMgPer100Ml: 400, labScaleAnhydrousMgPerL: 400, formIdx: 0 },
-      { kind: 'salt', saltId: 'nahco3', bottleMgPer100Ml: 200, labScaleAnhydrousMgPerL: 200, formIdx: 0 },
+      { kind: 'salt', saltId: 'mgcl2', bottleMgPer100Ml: 3288.4, labScaleAnhydrousMgPerL: 1540, formIdx: 1 },
+      { kind: 'salt', saltId: 'cacl2', bottleMgPer100Ml: 768.3, labScaleAnhydrousMgPerL: 580, formIdx: 1 },
+      { kind: 'salt', saltId: 'nacl', bottleMgPer100Ml: 400, labScaleAnhydrousMgPerL: 400, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'nahco3', bottleMgPer100Ml: 200, labScaleAnhydrousMgPerL: 200, formIdx: 0, rulePicked: true },
       { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 110, labScaleAnhydrousMgPerL: 110, formIdx: 0 },
     ],
   },
@@ -61,9 +62,9 @@ export const APAX_LAB_RECIPES: ApaxLabRecipe[] = [
     name: 'Jamm',
     ingredients: [
       { kind: 'salt', saltId: 'mgcl2', bottleMgPer100Ml: 1751, labScaleAnhydrousMgPerL: 820, formIdx: 1 },
-      { kind: 'salt', saltId: 'cacl2', bottleMgPer100Ml: 888, labScaleAnhydrousMgPerL: 670, formIdx: 1 },
-      { kind: 'salt', saltId: 'kcl', bottleMgPer100Ml: 520, labScaleAnhydrousMgPerL: 520, formIdx: 0 },
-      { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 300, labScaleAnhydrousMgPerL: 300, formIdx: 0 },
+      { kind: 'salt', saltId: 'cacl2', bottleMgPer100Ml: 887.5, labScaleAnhydrousMgPerL: 670, formIdx: 1 },
+      { kind: 'salt', saltId: 'kcl', bottleMgPer100Ml: 460, labScaleAnhydrousMgPerL: 460, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 380, labScaleAnhydrousMgPerL: 380, formIdx: 0, rulePicked: true },
       { kind: 'salt', saltId: 'nahco3', bottleMgPer100Ml: 230, labScaleAnhydrousMgPerL: 230, formIdx: 0 },
     ],
   },
@@ -71,42 +72,57 @@ export const APAX_LAB_RECIPES: ApaxLabRecipe[] = [
     id: 'apax-lab-lylac',
     name: 'Lylac',
     ingredients: [
-      { kind: 'salt', saltId: 'mgso4', bottleMgPer100Ml: 1843, labScaleAnhydrousMgPerL: 900, formIdx: 1 },
-      { kind: 'salt', saltId: 'mgcl2', bottleMgPer100Ml: 1602, labScaleAnhydrousMgPerL: 750, formIdx: 1 },
-      { kind: 'salt', saltId: 'kcl', bottleMgPer100Ml: 700, labScaleAnhydrousMgPerL: 700, formIdx: 0 },
-      { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 200, labScaleAnhydrousMgPerL: 200, formIdx: 0 },
-      { kind: 'salt', saltId: 'nahco3', bottleMgPer100Ml: 160, labScaleAnhydrousMgPerL: 160, formIdx: 0 },
-      { kind: 'salt', saltId: 'nacl', bottleMgPer100Ml: 160, labScaleAnhydrousMgPerL: 160, formIdx: 0 },
+      { kind: 'salt', saltId: 'mgso4', bottleMgPer100Ml: 1843, labScaleAnhydrousMgPerL: 900, formIdx: 1, rulePicked: true },
+      { kind: 'salt', saltId: 'mgcl2', bottleMgPer100Ml: 1601.5, labScaleAnhydrousMgPerL: 750, formIdx: 1, rulePicked: true },
+      { kind: 'salt', saltId: 'kcl', bottleMgPer100Ml: 560, labScaleAnhydrousMgPerL: 560, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 390, labScaleAnhydrousMgPerL: 390, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'nahco3', bottleMgPer100Ml: 320, labScaleAnhydrousMgPerL: 320, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'nacl', bottleMgPer100Ml: 50, labScaleAnhydrousMgPerL: 50, formIdx: 0, rulePicked: true },
     ],
   },
   {
     id: 'apax-lab-konflux',
     name: 'Konflux',
     ingredients: [
-      { kind: 'salt', saltId: 'cacl2', bottleMgPer100Ml: 1046, labScaleAnhydrousMgPerL: 790, formIdx: 1 },
-      { kind: 'salt', saltId: 'kcl', bottleMgPer100Ml: 700, labScaleAnhydrousMgPerL: 700, formIdx: 0 },
-      { kind: 'salt', saltId: 'nacl', bottleMgPer100Ml: 600, labScaleAnhydrousMgPerL: 600, formIdx: 0 },
-      { kind: 'silica', mgPerKg: 250 },
-      { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 200, labScaleAnhydrousMgPerL: 200, formIdx: 0 },
-      { kind: 'salt', saltId: 'nahco3', bottleMgPer100Ml: 150, labScaleAnhydrousMgPerL: 150, formIdx: 0 },
+      { kind: 'salt', saltId: 'cacl2', bottleMgPer100Ml: 1046.5, labScaleAnhydrousMgPerL: 790, formIdx: 1 },
+      { kind: 'salt', saltId: 'kcl', bottleMgPer100Ml: 560, labScaleAnhydrousMgPerL: 560, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'nacl', bottleMgPer100Ml: 490, labScaleAnhydrousMgPerL: 490, formIdx: 0, rulePicked: true },
+      { kind: 'silica', bottleMgPer100Ml: 437.5, rulePicked: true },
+      { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 390, labScaleAnhydrousMgPerL: 390, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'nahco3', bottleMgPer100Ml: 310, labScaleAnhydrousMgPerL: 310, formIdx: 0, rulePicked: true },
     ],
   },
 ];
 
+export const APAX_CONCENTRATE_DENSITY_G_PER_ML: Record<string, number> = {
+  'apax-lab-tonik': 1.0192,
+  'apax-lab-jamm': 1.0161,
+  'apax-lab-konflux': 1.0151,
+  'apax-lab-lylac': 1.0208,
+};
+
+export function getApaxReferenceDose(recipe: ApaxLabRecipe, dropsPerMl: number) {
+  const densityGPerMl = APAX_CONCENTRATE_DENSITY_G_PER_ML[recipe.id];
+  const massG = 3;
+  const volumeMl = massG / densityGPerMl;
+  const calibratedDropsPerMl = Number.isFinite(dropsPerMl) && dropsPerMl > 0 ? dropsPerMl : 0;
+  return { massG, densityGPerMl, volumeMl, drops: volumeMl * calibratedDropsPerMl };
+}
+
 export function getApaxBatchIngredients(recipe: ApaxLabRecipe, bottleVolumeMl: number): ApaxBatchIngredient[] {
   if (!Number.isFinite(bottleVolumeMl) || bottleVolumeMl <= 0) return [];
 
-  const bottleEquivalentMassG = bottleVolumeMl * APAX_BOTTLE_STRENGTH_MULTIPLIER;
-
   return recipe.ingredients.map((ingredient, index) => {
     if (ingredient.kind === 'silica') {
-      const silicaMassMg = ingredient.mgPerKg * bottleEquivalentMassG / 1000;
+      const silicaMassMg = ingredient.bottleMgPer100Ml * bottleVolumeMl / 100;
+      const silicaDrops = silicaMassMg / 12.5;
       return {
         id: `silica-${index}`,
         saltId: 'silica',
         name: 'Colloidal Silica (SiO₂)',
-        formLabel: `${Number((silicaMassMg / 12.5).toFixed(1))} drops at 12.5 mg/drop`,
+        formLabel: `${Number(silicaDrops.toFixed(3))} drops at 12.5 mg SiO₂/drop`,
         massMg: silicaMassMg,
+        rulePicked: true,
       };
     }
     const salt = SALTS.find(item => item.id === ingredient.saltId);
@@ -120,6 +136,8 @@ export function getApaxBatchIngredients(recipe: ApaxLabRecipe, bottleVolumeMl: n
       name: salt.name,
       formLabel: form.label,
       massMg: ingredient.bottleMgPer100Ml * bottleVolumeMl / 100,
+      rulePicked: ingredient.rulePicked === true,
+      labScaleAnhydrousMgPerL: ingredient.labScaleAnhydrousMgPerL,
     };
   });
 }
@@ -136,16 +154,16 @@ export function getApaxConcentrateStrength(recipe: ApaxLabRecipe): ApaxConcentra
       return [
         ingredient.saltId,
         ingredient.bottleMgPer100Ml
-          * APAX_BOTTLE_STRENGTH_MULTIPLIER
+          * 10 // 100 mL recipe weight converted to a per-litre concentration.
           * salt.anhydrousMass
           / form.molarMass,
       ];
     }));
   const ions = computeIonTotals(saltTargets, {}, 1);
   const ionTdsPpm = IONS.reduce((sum, ion) => sum + ions[ion.id], 0);
-  const silica = recipe.ingredients.reduce(
+  const silicaPerLitre = recipe.ingredients.reduce(
     (sum, ingredient) => sum
-      + (ingredient.kind === 'silica' ? ingredient.mgPerKg * APAX_BOTTLE_STRENGTH_MULTIPLIER : 0),
+      + (ingredient.kind === 'silica' ? ingredient.bottleMgPer100Ml * 10 : 0),
     0,
   );
 
@@ -154,6 +172,7 @@ export function getApaxConcentrateStrength(recipe: ApaxLabRecipe): ApaxConcentra
     ghPpmAsCaco3: computeGH(ions),
     khPpmAsCaco3: computeKH(ions),
     ionTdsPpm,
-    tdsPpm: ionTdsPpm + silica,
+    tdsPpm: ionTdsPpm,
+    tdsIncludingSilicaPpm: ionTdsPpm + silicaPerLitre,
   };
 }

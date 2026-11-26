@@ -24,9 +24,12 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(page.getByTestId('apax-bottle')).toContainText('Tonik');
   await expect(page.getByTestId('apax-bottle')).toContainText('Magnesium Chloride');
   await expect(page.getByTestId('apax-bottle')).toContainText('Calcium Chloride');
+  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('[1,540 mg/L anhydrous cross-check]');
   await expect(page.getByTestId('apax-strength')).toContainText('Concentrate strength');
   await expect(page.getByTestId('apax-strength-label')).toContainText('not drinking water');
   await expect(page.getByTestId('apax-strength-label')).toContainText('10× the recipe concentration');
+  await expect(page.getByTestId('apax-rule-picked-legend')).toContainText('† picked by rules, not fixed by the lab');
+  await expect(page.getByTestId('apax-bottle')).toContainText('Shake before use');
   await expect(page.getByTestId('apax-strength-gh')).toContainText('GH');
   await expect(page.getByTestId('apax-strength-kh')).toContainText('KH');
   await expect(page.getByTestId('apax-strength-tds')).toContainText('TDS');
@@ -34,18 +37,36 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   const bottle60 = page.getByTestId('apax-bottle-volume-60');
   const bottle100 = page.getByTestId('apax-bottle-volume-100');
   await expect(bottle60).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('1,972.8 mg');
+  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('1,973.0 mg');
   await bottle100.click();
   await expect(bottle100).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('3,288.0 mg');
+  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('3,288.4 mg');
+  await expect(page.getByTestId('apax-reference-dose')).toContainText('3 g/L reference dose');
 
   await recipePicker.selectOption('apax-lab-lylac');
   await expect(page.getByTestId('apax-bottle')).toContainText('Lylac');
   await expect(page.getByTestId('apax-ingredient-mgso4')).toBeVisible();
 
   await recipePicker.selectOption('apax-lab-konflux');
-  await expect(page.getByTestId('apax-ingredient-silica')).toContainText('20 drops at 12.5 mg/drop');
-  await expect(page.getByTestId('apax-ingredient-silica')).toContainText('250.0 mg');
+  const bottle = page.getByTestId('apax-bottle');
+  await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('35 drops at 12.5 mg SiO₂/drop');
+  await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('437.5 mg');
+  await expect(page.getByTestId('apax-strength-tds')).toContainText('25,400');
+  await expect(page.getByTestId('apax-strength-tds-including-silica')).toContainText('29,775');
+  const ingredientOrder = await bottle.locator('[data-testid^="apax-ingredient-"]')
+    .evaluateAll(elements => elements.map(element => element.getAttribute('data-testid')));
+  expect(ingredientOrder).toEqual([
+    'apax-ingredient-cacl2',
+    'apax-ingredient-kcl',
+    'apax-ingredient-nacl',
+    'apax-ingredient-silica',
+    'apax-ingredient-khco3',
+    'apax-ingredient-nahco3',
+  ]);
+  await page.getByTestId('apax-bottle-volume-custom').click();
+  await page.getByTestId('apax-custom-bottle-volume-input').fill('75');
+  await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('328.1 mg');
+  await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('26.25 drops');
 });
 
 test('supports a validated custom Apax bottle size while preserving its fixed-strength mix', async ({ page }) => {
@@ -73,7 +94,7 @@ test('supports a validated custom Apax bottle size while preserving its fixed-st
 
   await expect(page.getByTestId('apax-bottle-volume-custom')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('apax-bottle')).toContainText('120 mL bottle');
-  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('3,945.6 mg');
+  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('3,946.1 mg');
   expect(await perDropValue.textContent()).toBe(perDropBefore);
   expect(await ionRows.evaluate(element => element.textContent)).toBe(ionsBefore);
   expect(await mixedStrength.evaluate(element => element.textContent)).toBe(mixedBefore);
@@ -98,7 +119,8 @@ test('accepts a default Apax rate without saving it as a measured calibration', 
   await expect(warning).toHaveCount(0);
   await expect(page.getByTestId('apax-selected-calibration-status'))
     .toContainText('Straight tip · 20.0 drops/mL · default');
-  await expect(page.getByRole('heading', { name: 'Prepare the bottle' })).toBeVisible();
+  await expect(page.getByTestId('apax-bottle')).toContainText('Dissolve the salts, then top up');
+  await expect(page.getByTestId('apax-bottle')).toContainText('Shake before use');
   await calibrationCard.locator('summary').click();
   await expect(calibrationCard).toHaveAttribute('open', '');
   await expect(page.getByRole('textbox', { name: 'Straight tip measured drops' })).toHaveValue('');
@@ -111,6 +133,17 @@ test('accepts a default Apax rate without saving it as a measured calibration', 
   await page.getByTestId('apax-use-default').click();
   await expect(calibrationCard).not.toHaveAttribute('open', '');
   await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('default');
+});
+
+test('updates the 3 g reference drop count from the selected measured calibration', async ({ page }) => {
+  await openAppWithoutFirstRunTours(page);
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-goal-apax').click();
+
+  await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('50');
+  await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('2');
+  await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('25.0 drops/mL');
+  await expect(page.getByTestId('apax-reference-dose')).toContainText('73.6 drops');
 });
 
 test('collapses Apax dropper setup while keeping its active rate visible', async ({ page }) => {

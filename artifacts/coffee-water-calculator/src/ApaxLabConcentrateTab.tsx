@@ -7,13 +7,13 @@ import {
   withDiyLotusCalibration,
   withDiyLotusDefaultCalibrationAcknowledgement,
 } from './accountSyncStorage';
-import { ConcentratePreparationSteps } from './concentratePreparation';
 import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
 import { calculateConcentrateMix, concentrateStockIonMgPerDrop } from './fixedConcentrateMix';
 import {
   APAX_LAB_RECIPES,
   getApaxBatchIngredients,
   getApaxConcentrateStrength,
+  getApaxReferenceDose,
 } from './apaxLabConcentrates';
 import {
   getDiyDropperRateForStyle,
@@ -90,7 +90,6 @@ export default function ApaxLabConcentrateTab({
   const measuredDropsPerMl = lotusMeasuredDropsPerMl(calibration);
   const isCalibrated = measuredDropsPerMl !== null;
   const selectedDefaultAcknowledged = defaultAcknowledgedStyles.includes(dropperStyle);
-  const canPrepareWithSelectedRate = isCalibrated || selectedDefaultAcknowledged;
   const dropperRates = {
     straight: getDiyDropperRateForStyle('straight', fallbackStraightDropsPerMl, sharedCalibrations),
     round: getDiyDropperRateForStyle('round', fallbackStraightDropsPerMl, sharedCalibrations),
@@ -187,13 +186,12 @@ export default function ApaxLabConcentrateTab({
     [bottleVolumeMl, recipe],
   );
   const strength = useMemo(() => getApaxConcentrateStrength(recipe), [recipe]);
-  const totalSaltMassG = ingredients.reduce((sum, ingredient) => sum + ingredient.massMg / 1000, 0);
-  const waterMassG = bottleVolumeMl - totalSaltMassG;
+  const referenceDose = useMemo(() => getApaxReferenceDose(recipe, dropsPerMl), [dropsPerMl, recipe]);
   const ionsMgPerDrop = useMemo(
     () => concentrateStockIonMgPerDrop(strength.ions, dropsPerMl),
     [dropsPerMl, strength],
   );
-  const nonIonTdsPpm = Math.max(0, strength.tdsPpm - strength.ionTdsPpm);
+  const nonIonTdsPpm = Math.max(0, strength.tdsIncludingSilicaPpm - strength.ionTdsPpm);
   const nonIonTdsMgPerDrop = dropsPerMl > 0 ? nonIonTdsPpm / (1000 * dropsPerMl) : 0;
   const totalTdsMgPerDrop = ionProfileTds(ionsMgPerDrop) + nonIonTdsMgPerDrop;
   const positiveBrewVolume = Number.isFinite(brewVolumeMl) && brewVolumeMl > 0;
@@ -206,7 +204,7 @@ export default function ApaxLabConcentrateTab({
     const itemStrength = getApaxConcentrateStrength(item);
     const itemIonsMgPerDrop = concentrateStockIonMgPerDrop(itemStrength.ions, dropsPerMl);
     const itemNonIonTdsMgPerDrop = dropsPerMl > 0
-      ? Math.max(0, itemStrength.tdsPpm - itemStrength.ionTdsPpm) / (1000 * dropsPerMl)
+      ? Math.max(0, itemStrength.tdsIncludingSilicaPpm - itemStrength.ionTdsPpm) / (1000 * dropsPerMl)
       : 0;
     return { recipe: item, ionsMgPerDrop: itemIonsMgPerDrop, otherTdsMgPerDrop: itemNonIonTdsMgPerDrop };
   });
@@ -457,6 +455,9 @@ export default function ApaxLabConcentrateTab({
           {bottleVolumeMl} mL bottle
         </span>
       </div>
+      <p className="mt-2 text-xs leading-relaxed text-slate-300">
+        Dissolve the salts, then top up with distilled or RO water to {bottleVolumeMl} mL total. Shake before use.
+      </p>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         {ingredients.map(ingredient => (
@@ -466,9 +467,16 @@ export default function ApaxLabConcentrateTab({
             className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-slate-600/50 bg-slate-950/35 px-3 py-2.5"
           >
             <span className="min-w-0">
-              <span className="block truncate text-sm font-medium text-slate-100">{ingredient.name}</span>
+              <span className="block truncate text-sm font-medium text-slate-100">
+                {ingredient.name}{ingredient.rulePicked ? <span aria-label="picked by rules">†</span> : null}
+              </span>
               {ingredient.formLabel && (
                 <span className="block text-xs text-slate-400">{ingredient.formLabel}</span>
+              )}
+              {ingredient.labScaleAnhydrousMgPerL !== undefined && (
+                <span className="block text-[10px] text-slate-500">
+                  [{Math.round(ingredient.labScaleAnhydrousMgPerL).toLocaleString()} mg/L anhydrous cross-check]
+                </span>
               )}
             </span>
             <strong className="shrink-0 text-sm tabular-nums text-cyan-200">
@@ -477,6 +485,9 @@ export default function ApaxLabConcentrateTab({
           </div>
         ))}
       </div>
+      <p data-testid="apax-rule-picked-legend" className="mt-2 text-[11px] text-slate-400">
+        † picked by rules, not fixed by the lab.
+      </p>
 
     </section>
 
@@ -502,11 +513,23 @@ export default function ApaxLabConcentrateTab({
           <span className="text-[10px] text-slate-400">mg/L as CaCO₃</span>
         </div>
         <div data-testid="apax-strength-tds" className="rounded-xl border border-cyan-300/20 bg-slate-950/30 p-3">
-          <span className="block text-xs text-cyan-200">TDS · concentrate</span>
+          <span className="block text-xs text-cyan-200">TDS · ions only · concentrate</span>
           <strong className="mt-1 block text-lg tabular-nums text-cyan-100">{Math.round(strength.tdsPpm).toLocaleString()}</strong>
           <span className="text-[10px] text-slate-400">mg/L in concentrate</span>
         </div>
       </div>
+      {strength.tdsIncludingSilicaPpm > strength.ionTdsPpm && (
+        <p
+          data-testid="apax-strength-tds-including-silica"
+          className="mt-2 text-xs text-slate-300"
+        >
+          TDS including silica · concentrate: {Math.round(strength.tdsIncludingSilicaPpm).toLocaleString()} mg/L
+        </p>
+      )}
+      <p data-testid="apax-reference-dose" className="mt-2 text-xs text-slate-300">
+        3 g/L reference dose: {displayNumber(referenceDose.volumeMl)} mL · {displayNumber(referenceDose.drops)} drops
+        {' '}at {displayNumber(dropsPerMl)} drops/mL ({displayNumber(referenceDose.densityGPerMl)} g/mL).
+      </p>
     </section>
 
     <section className="rounded-2xl border border-cyan-300/20 bg-slate-900/55 p-4 shadow-lg sm:p-5" data-testid="apax-per-drop-results">
@@ -528,20 +551,6 @@ export default function ApaxLabConcentrateTab({
         </div>
       </details>
     </section>
-
-    {waterMassG > 0 && canPrepareWithSelectedRate && (
-      <section className="rounded-2xl border border-slate-700/70 bg-slate-900/55 p-4 shadow-lg sm:p-5">
-        <h3 className="mb-2 text-sm font-semibold text-slate-100">Prepare the bottle</h3>
-        <p className="mb-3 text-xs text-slate-400">
-          Bottle size is finished concentrate volume. This water-based estimate uses 1 mL ≈ 1 g.
-        </p>
-        <ConcentratePreparationSteps
-          totalStockMassG={bottleVolumeMl}
-          waterMassG={waterMassG}
-          saltLabel="the listed salt ingredients"
-        />
-      </section>
-    )}
 
     <section className="space-y-3 rounded-2xl border border-violet-300/20 bg-violet-400/[0.06] p-4 shadow-lg sm:p-5" data-testid="apax-concentrate-mixer">
       <div className="flex flex-wrap items-center justify-between gap-2">
