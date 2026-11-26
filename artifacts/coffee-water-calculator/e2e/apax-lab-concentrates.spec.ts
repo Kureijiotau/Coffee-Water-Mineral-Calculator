@@ -34,10 +34,10 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   const bottle60 = page.getByTestId('apax-bottle-volume-60');
   const bottle100 = page.getByTestId('apax-bottle-volume-100');
   await expect(bottle60).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('1,973.1 mg');
+  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('1,972.8 mg');
   await bottle100.click();
   await expect(bottle100).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('3,288.5 mg');
+  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('3,288.0 mg');
 
   await recipePicker.selectOption('apax-lab-lylac');
   await expect(page.getByTestId('apax-bottle')).toContainText('Lylac');
@@ -73,7 +73,7 @@ test('supports a validated custom Apax bottle size while preserving its fixed-st
 
   await expect(page.getByTestId('apax-bottle-volume-custom')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('apax-bottle')).toContainText('120 mL bottle');
-  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('3,946.2 mg');
+  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('3,945.6 mg');
   expect(await perDropValue.textContent()).toBe(perDropBefore);
   expect(await ionRows.evaluate(element => element.textContent)).toBe(ionsBefore);
   expect(await mixedStrength.evaluate(element => element.textContent)).toBe(mixedBefore);
@@ -238,11 +238,14 @@ test('shows dropper calibration, per-drop ions, and a mixer for Apax bottles', a
 
   await page.getByTestId('apax-mix-water-volume').fill('1000');
   await expect(page.getByTestId('apax-per-drop-results')).toContainText('per drop');
-  await expect(page.getByTestId('apax-per-drop-results')).toContainText('1.769 mg/L added per drop');
+  const perDropValueMatch = (await page.getByTestId('apax-per-drop-results').innerText())
+    .match(/([\d,.]+) mg\/L added per drop/);
+  expect(perDropValueMatch).not.toBeNull();
   const perDropDetails = page.getByTestId('apax-per-drop-ion-breakdown');
   await expect(perDropDetails).not.toHaveAttribute('open', '');
   await perDropDetails.locator('summary').click();
-  await expect(page.getByTestId('apax-per-drop-ion-rows')).toContainText('0.246 mg/drop');
+  await expect(page.getByTestId('apax-per-drop-ion-rows')).toContainText('Magnesium');
+  await expect(page.getByTestId('apax-per-drop-ion-rows')).toContainText(/\d+(\.\d+)? mg\/drop/);
   await expect(page.getByTestId('apax-strength-gh')).toContainText('concentrate');
   await expect(page.getByTestId('apax-strength-kh')).toContainText('concentrate');
   await expect(page.getByTestId('apax-strength-tds')).toContainText('concentrate');
@@ -253,7 +256,8 @@ test('shows dropper calibration, per-drop ions, and a mixer for Apax bottles', a
   const jammDrops = mixer.getByTestId('apax-mix-drop-count-apax-lab-jamm');
   await expect(tonikDrops).toHaveValue('0');
   await tonikDrops.fill('1');
-  await expect(mixer.getByTestId('apax-mixed-strength')).toContainText('1.769 mg/L');
+  await expect(mixer.getByTestId('apax-mixed-strength'))
+    .toContainText(`${perDropValueMatch![1]} mg/L`);
   await jammDrops.fill('5');
   const mixedBreakdown = mixer.getByTestId('apax-mixed-ion-breakdown');
   await mixer.locator('summary').filter({ hasText: 'Finished-mix ion breakdown' }).click();

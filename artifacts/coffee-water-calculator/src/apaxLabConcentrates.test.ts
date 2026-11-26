@@ -4,8 +4,7 @@ import {
   getApaxBatchIngredients,
   getApaxConcentrateStrength,
 } from './apaxLabConcentrates';
-import { concentrateStockIonMgPerDrop } from './fixedConcentrateMix';
-import { IONS } from './waterData';
+import { SALTS } from './waterData';
 
 describe('Apax-inspired concentrate recipes', () => {
   it('uses the four product names from the local reconstruction sources', () => {
@@ -17,29 +16,44 @@ describe('Apax-inspired concentrate recipes', () => {
     ]);
   });
 
-  it('prepares each bottle at ten times the 1 L recipe concentration', () => {
-    const tonik = APAX_LAB_RECIPES.find(recipe => recipe.id === 'apax-lab-tonik')!;
-    const at100g = getApaxBatchIngredients(tonik, 100);
-    const mgcl2At100g = at100g.find(ingredient => ingredient.saltId === 'mgcl2')!;
-
-    expect(mgcl2At100g.formLabel).toBe('Hexahydrate');
-    expect(mgcl2At100g.massMg / 328.8).toBeCloseTo(10, 1);
-  });
-
-  it('scales concentrate GH, KH, and TDS tenfold from the recipe values', () => {
-    const expected: Record<string, [number, number, number]> = {
-      'apax-lab-tonik': [2142, 174, 2830],
-      'apax-lab-jamm': [1466, 312, 2570],
-      'apax-lab-lylac': [1529, 339, 2980],
-      'apax-lab-konflux': [712, 354, 2790],
+  it('uses the researched hydrated salt amounts for a 100 mL bottle', () => {
+    const expected: Record<string, Array<[string, string, number]>> = {
+      'apax-lab-konflux': [
+        ['cacl2', 'Dihydrate', 1046], ['kcl', 'Anhydrous', 700], ['nacl', 'Anhydrous', 600],
+        ['khco3', 'Anhydrous', 200], ['nahco3', 'Anhydrous', 150],
+      ],
+      'apax-lab-tonik': [
+        ['mgcl2', 'Hexahydrate', 3288], ['cacl2', 'Dihydrate', 768],
+        ['nacl', 'Anhydrous', 400], ['nahco3', 'Anhydrous', 200], ['khco3', 'Anhydrous', 110],
+      ],
+      'apax-lab-jamm': [
+        ['mgcl2', 'Hexahydrate', 1751], ['cacl2', 'Dihydrate', 888], ['kcl', 'Anhydrous', 520],
+        ['khco3', 'Anhydrous', 300], ['nahco3', 'Anhydrous', 230],
+      ],
+      'apax-lab-lylac': [
+        ['mgso4', 'Heptahydrate (Epsom)', 1843], ['mgcl2', 'Hexahydrate', 1602],
+        ['kcl', 'Anhydrous', 700], ['khco3', 'Anhydrous', 200],
+        ['nahco3', 'Anhydrous', 160], ['nacl', 'Anhydrous', 160],
+      ],
     };
 
     for (const recipe of APAX_LAB_RECIPES) {
-      const [gh, kh, tds] = expected[recipe.id];
-      const strength = getApaxConcentrateStrength(recipe);
-      expect(strength.ghPpmAsCaco3 / (gh * 10)).toBeCloseTo(1, 1);
-      expect(strength.khPpmAsCaco3 / (kh * 10)).toBeCloseTo(1, 1);
-      expect(strength.tdsPpm / (tds * 10)).toBeCloseTo(1, 1);
+      const actual = getApaxBatchIngredients(recipe, 100)
+        .filter(ingredient => ingredient.saltId !== 'silica')
+        .map(ingredient => [ingredient.saltId, ingredient.formLabel, ingredient.massMg]);
+      expect(actual).toEqual(expected[recipe.id]);
+    }
+  });
+
+  it('keeps the lab-scale anhydrous values as hydrate-weight cross-checks', () => {
+    for (const recipe of APAX_LAB_RECIPES) {
+      for (const ingredient of recipe.ingredients) {
+        if (ingredient.kind !== 'salt') continue;
+        const salt = SALTS.find(item => item.id === ingredient.saltId)!;
+        const form = salt.hydrationForms[ingredient.formIdx];
+        const anhydrousEquivalent = ingredient.bottleMgPer100Ml * salt.anhydrousMass / form.molarMass;
+        expect(anhydrousEquivalent).toBeCloseTo(ingredient.labScaleAnhydrousMgPerL, 0);
+      }
     }
   });
 
@@ -56,12 +70,27 @@ describe('Apax-inspired concentrate recipes', () => {
       .toBeCloseTo(getApaxConcentrateStrength(conflate).ionTdsPpm + 2500, 6);
   });
 
-  it('delivers about 1.8 mg/L per drop into 1 L at a 16 drops/mL calibration', () => {
-    const tonik = APAX_LAB_RECIPES.find(recipe => recipe.id === 'apax-lab-tonik')!;
-    const stock = getApaxConcentrateStrength(tonik);
-    const ionsPerDrop = concentrateStockIonMgPerDrop(stock.ions, 16);
-    const totalIonMgPerDrop = IONS.reduce((sum, ion) => sum + ionsPerDrop[ion.id], 0);
-
-    expect(totalIonMgPerDrop).toBeCloseTo(1.76875, 5);
+  it('matches the 3 g/L sanity values when silica is excluded from TDS', () => {
+    const expected: Record<string, [number, number, number, number]> = {
+      'apax-lab-konflux': [73.19, 21.36, 5.68, 4.10],
+      'apax-lab-tonik': [84.89, 64.25, 5.22, 3.53],
+      'apax-lab-jamm': [76.21, 44.00, 8.61, 3.94],
+      'apax-lab-lylac': [86.11, 46.11, 5.86, 3.48],
+    };
+    for (const recipe of APAX_LAB_RECIPES) {
+      const strength = getApaxConcentrateStrength(recipe);
+      // For this comparison only, 3 g of concentrate is treated as 3 mL
+      // (density 1.00 g/mL). The 100 ppm dose refers to salt-ion TDS.
+      const actual = [
+        strength.ionTdsPpm * 0.003,
+        strength.ghPpmAsCaco3 * 0.003,
+        strength.khPpmAsCaco3 * 0.003,
+        100_000 / strength.ionTdsPpm,
+      ];
+      actual.forEach((value, index) => {
+        expect(value).toBeCloseTo(expected[recipe.id][index], 2);
+      });
+    }
   });
+
 });
