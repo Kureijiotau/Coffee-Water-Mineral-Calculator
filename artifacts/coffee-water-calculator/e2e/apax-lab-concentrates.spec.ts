@@ -169,6 +169,29 @@ test('collapses Apax dropper setup while keeping its active rate visible', async
   await expect(tipStyle).toBeVisible();
 });
 
+test('keeps Konflux silica out of per-drop and blended-mix TDS', async ({ page }) => {
+  await openAppWithoutFirstRunTours(page);
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-goal-apax').click();
+  await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('50');
+  await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('2');
+  await page.getByLabel('Apax-style concentrate recipe').selectOption('apax-lab-konflux');
+  await page.getByTestId('apax-mix-water-volume').fill('1000');
+  await page.getByTestId('apax-mix-drop-count-apax-lab-konflux').fill('74');
+  await expect(page.getByTestId('apax-per-drop-results')).toContainText('1.016 mg/L added per drop');
+  const results = page.getByTestId('apax-mixed-strength').locator(':scope > div');
+  await expect(results.nth(0)).toContainText('21.1');
+  await expect(results.nth(1)).toContainText('11.2');
+  await expect(results.nth(2)).toContainText('75.2');
+  await page.getByTestId('apax-per-drop-ion-breakdown').locator('summary').click();
+  await expect(page.getByTestId('apax-per-drop-silica')).toContainText('0.175 mg/drop · not counted in TDS');
+  await page.getByText('Finished-mix ion breakdown', { exact: true }).click();
+  await expect(page.getByTestId('apax-mixed-silica')).toContainText('13.0 mg/L · not counted in TDS');
+  await page.getByTestId('apax-mix-drop-count-apax-lab-tonik').fill('10');
+  await expect(results.nth(2)).toContainText('86.5');
+  await expect(page.getByTestId('apax-mixed-silica')).toContainText('13.0 mg/L');
+});
+
 test('adjusts each Apax mixer dose with bounded plus and minus controls', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('tab-concentrates').click();

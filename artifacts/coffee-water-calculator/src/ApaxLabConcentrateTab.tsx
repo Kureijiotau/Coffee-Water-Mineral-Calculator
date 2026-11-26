@@ -193,7 +193,7 @@ export default function ApaxLabConcentrateTab({
   );
   const nonIonTdsPpm = Math.max(0, strength.tdsIncludingSilicaPpm - strength.ionTdsPpm);
   const nonIonTdsMgPerDrop = dropsPerMl > 0 ? nonIonTdsPpm / (1000 * dropsPerMl) : 0;
-  const totalTdsMgPerDrop = ionProfileTds(ionsMgPerDrop) + nonIonTdsMgPerDrop;
+  const totalTdsMgPerDrop = ionProfileTds(ionsMgPerDrop);
   const positiveBrewVolume = Number.isFinite(brewVolumeMl) && brewVolumeMl > 0;
   const perDropPpmInBrewWater = positiveBrewVolume
     ? totalTdsMgPerDrop / (brewVolumeMl / 1000)
@@ -214,9 +214,14 @@ export default function ApaxLabConcentrateTab({
       id: item.recipe.id,
       drops: Number(mixDropInputs[item.recipe.id] ?? 0),
       ionsMgPerDrop: item.ionsMgPerDrop,
-      otherTdsMgPerDrop: item.otherTdsMgPerDrop,
     })),
   });
+  const mixedSilicaPpm = positiveBrewVolume
+    ? apaxBottleMetrics.reduce((sum, item) => {
+      const drops = Number(mixDropInputs[item.recipe.id] ?? 0);
+      return sum + (Number.isFinite(drops) && drops > 0 ? drops * item.otherTdsMgPerDrop : 0);
+    }, 0) / (brewVolumeMl / 1000)
+    : 0;
 
   return <div className="space-y-4" data-testid="apax-concentrate-workspace">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -544,8 +549,8 @@ export default function ApaxLabConcentrateTab({
         <div className="mt-2">
           <ConcentrateIonRows values={ionsMgPerDrop} unit="mg/drop" testId="apax-per-drop-ion-rows" />
           {nonIonTdsMgPerDrop > 0 && (
-            <div className="mt-1.5 rounded-lg border border-slate-500/40 bg-slate-500/10 px-2.5 py-2 text-xs text-slate-200">
-              Silica · {displayNumber(nonIonTdsMgPerDrop)} mg/drop
+            <div data-testid="apax-per-drop-silica" className="mt-1.5 rounded-lg border border-slate-500/40 bg-slate-500/10 px-2.5 py-2 text-xs text-slate-200">
+              Silica · {displayNumber(nonIonTdsMgPerDrop)} mg/drop · not counted in TDS
             </div>
           )}
         </div>
@@ -625,6 +630,9 @@ export default function ApaxLabConcentrateTab({
         <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Finished-mix ion breakdown</summary>
         <div className="mt-2">
           <ConcentrateIonRows values={mixResult.ions} unit="mg/L" testId="apax-mixed-ion-breakdown" />
+          {mixedSilicaPpm > 0 && <p data-testid="apax-mixed-silica" className="mt-1.5 rounded-lg border border-slate-500/40 bg-slate-500/10 px-2.5 py-2 text-xs text-slate-200">
+            Silica · {displayNumber(mixedSilicaPpm)} mg/L · not counted in TDS
+          </p>}
         </div>
       </details>
     </section>
