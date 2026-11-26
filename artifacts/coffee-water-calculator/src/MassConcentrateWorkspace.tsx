@@ -928,6 +928,7 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
           </p>
           <p className="mt-2 text-xs font-semibold text-cyan-100" data-testid="diy-recipe-dose-summary">
             Dose all bottles together: {n(totalDoseGPerLiter, 2)} g total stock per 1 L of brewing water.
+            {' '}{plan.groups.map(group => `${groups.find(item => item.id === group.id)?.name ?? group.id}: ${n(group.doseGPerLiter, 2)} g`).join(' + ')}.
           </p>
           <p
             className="mt-2 rounded-lg border border-amber-300/20 bg-amber-400/[0.06] px-2.5 py-2 text-[10px] leading-relaxed text-amber-100"

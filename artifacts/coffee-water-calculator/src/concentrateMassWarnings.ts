@@ -214,13 +214,13 @@ export function buildDiyRecipeDilutionPlan(input: {
       kh: computeKH(ions),
       tds: IONS.reduce((sum, ion) => sum + ions[ion.id], 0),
     },
-    groups: plannedGroups.map(({ id, strength, effectiveStrength, totalStockMassG, salts }) => ({
-      id,
-      strength,
-      effectiveStrength,
-      totalStockMassG,
-      doseGPerLiter: doseGPerLiterFor(plannedGroups.find(group => group.id === id)!),
-      salts,
+    groups: plannedGroups.map(group => ({
+      id: group.id,
+      strength: group.strength,
+      effectiveStrength: group.effectiveStrength,
+      totalStockMassG: group.totalStockMassG,
+      doseGPerLiter: doseGPerLiterFor(group),
+      salts: group.salts,
     })),
     totalDoseGPerLiter: plannedGroups.reduce((sum, group) => sum + doseGPerLiterFor(group), 0),
   };

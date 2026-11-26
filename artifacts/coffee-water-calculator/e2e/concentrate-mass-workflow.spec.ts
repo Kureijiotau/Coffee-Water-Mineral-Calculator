@@ -231,6 +231,17 @@ test('shows the per-liter dose for every separate recipe bottle', async ({ page 
   await page.getByRole('button', { name: 'Open concentrate recipe steps' }).click();
   await expect(magnesiumBottle).toContainText(/For 1 L of brewing water, add 8\.71\d? g of this bottle\./);
   await expect(potassiumBottle).toContainText('For 1 L of brewing water, add 1.288 g of this bottle.');
+  await page.getByLabel('Stock arrangement').selectOption('gh-kh');
+  await expect(page.getByTestId('diy-recipe-bottle-dose-hardness')).toContainText('8.71 g');
+  await expect(page.getByTestId('diy-recipe-bottle-dose-alkalinity')).toContainText('1.29 g');
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download plan image' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('mass-concentrate-plan.jpg');
+  expect(await download.failure()).toBeNull();
+  await page.getByLabel('Stock arrangement').selectOption('all-in-one');
+  await expect(page.getByTestId('diy-recipe-bottle-dose-all-in-one')).toContainText('47.62 g');
+  await expect(page.getByTestId('diy-recipe-dilution-control')).toHaveValue('21');
 });
 
 test('keeps recipe dilution and advanced details simple across phone and reload', async ({ page }) => {
