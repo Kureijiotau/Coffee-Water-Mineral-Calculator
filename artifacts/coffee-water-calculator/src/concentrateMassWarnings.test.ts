@@ -49,7 +49,9 @@ it('scales a preparation batch until every salt reaches the scale minimum', () =
   if (!plan) return;
   expect(plan.batchScale).toBeGreaterThan(1);
   expect(plan.groups[0].salts.every(salt => salt.physicalMassMg >= 100 - 1e-8)).toBe(true);
-  expect(plan.groups[0].totalStockMassG).toBeCloseTo(100 * plan.batchScale, 8);
+  expect(plan.groups[0].totalStockMassG * 10).toBeCloseTo(Math.round(plan.groups[0].totalStockMassG * 10), 8);
+  expect(plan.groups[0].doseGPerLiter * 10).toBeCloseTo(Math.round(plan.groups[0].doseGPerLiter * 10), 8);
+  expect(plan.maxConcentrationDifferencePercent).toBeLessThanOrEqual(2);
 });
 
 it('proportions each recipe bottle dose to its salt target for both multi-bottle layouts', () => {
@@ -123,7 +125,7 @@ it('separates current slow-dissolving cautions from hard bottle safety limits', 
   expect(caution.limitingReason).not.toMatch(/dissolve slowly|require heat/i);
 });
 
-it('rounds 0.1 g scale preparation weights without changing the selected dilution or requiring 1 g salts', () => {
+it('rounds 0.1 g scale doses, salts and stock totals and keeps rounded water safe', () => {
   const input = {
     saltTargets: { mgso4: 152, khco3: 46 },
     formIdxBySaltId: { mgso4: 1, khco3: 0 },
@@ -135,12 +137,13 @@ it('rounds 0.1 g scale preparation weights without changing the selected dilutio
   const plan = buildDiyRecipeDilutionPlan(input)!;
   expect(plan.safe).toBe(true);
   expect(plan.dilutionParts).toBe(21);
-  expect(plan.groups[0].totalStockMassG).toBe(103.5);
   expect(plan.groups[0].salts.map(salt => salt.physicalMassMg)).toEqual([700, 100]);
-  expect(plan.maxRoundingDifferenceG).toBeCloseTo(0.023, 3);
-  expect(plan.groups[0].doseGPerLiter).toBeCloseTo(1000 / 21, 8);
-  expect(plan.drinkingWater.kh).toBeCloseTo(23, 1);
-  expect(plan.drinkingWater.gh).toBeGreaterThan(126);
+  expect(plan.groups[0].totalStockMassG).toBe(105.3);
+  expect(plan.groups[0].doseGPerLiter).toBe(47.6);
+  expect(plan.maxConcentrationDifferencePercent).toBeLessThanOrEqual(2);
+  expect(plan.drinkingWater.kh).toBeCloseTo(23, 0);
+  expect(Math.abs(plan.drinkingWater.gh / 126.4 - 1)).toBeLessThanOrEqual(0.02);
+  expect(Math.abs(plan.drinkingWater.tds / 198 - 1)).toBeLessThanOrEqual(0.02);
   for (const group of plan.groups) {
     const roundedTargets = Object.fromEntries(group.salts.map(salt => {
       const definition = SALTS.find(item => item.id === salt.saltId)!;
@@ -163,7 +166,7 @@ it('matches the recipe at 0.1 g scale resolution in Holy Water multi-bottle plan
   for (const [layout, parts, expectedDoses, expectedSalts, expectedStocks] of [
     ['individual', 100, [8.7, 1.3], [3.6, 3.6], [100.6, 101.7]],
     ['gh-kh', 100, [8.7, 1.3], [3.6, 3.6], [100.6, 101.7]],
-    ['individual', 21, [41.5, 6.1], [0.8, 0.8], [106.7, 106.0]],
+    ['individual', 21, [41.5, 6.1], [0.8, 0.8], [106.7, 106.1]],
   ] as const) {
     const plan = buildDiyRecipeDilutionPlan({
       saltTargets, formIdxBySaltId, groups: groupsForLayout(saltTargets, layout), dilutionParts: parts,
@@ -173,9 +176,9 @@ it('matches the recipe at 0.1 g scale resolution in Holy Water multi-bottle plan
     expect(plan.groups.map(group => group.doseGPerLiter)).toEqual(expectedDoses);
     expect(plan.groups.map(group => group.salts[0].physicalMassMg / 1000)).toEqual(expectedSalts);
     expect(plan.groups.map(group => group.totalStockMassG)).toEqual(expectedStocks);
-    expect(plan.drinkingWater.gh).toBeCloseTo(126.4, 1);
-    expect(plan.drinkingWater.kh).toBeCloseTo(23, 1);
-    expect(plan.drinkingWater.tds).toBeCloseTo(198, 1);
+    expect(Math.abs(plan.drinkingWater.gh / 126.4 - 1)).toBeLessThanOrEqual(0.02);
+    expect(Math.abs(plan.drinkingWater.kh / 23 - 1)).toBeLessThanOrEqual(0.02);
+    expect(Math.abs(plan.drinkingWater.tds / 198 - 1)).toBeLessThanOrEqual(0.02);
   }
 });
 
@@ -188,22 +191,23 @@ it('balances 0.1 g salt weights and stock sizes for Holy Water all-in-one at 1:2
   expect(plan.dilutionParts).toBe(21);
   expect(plan.groups[0].doseGPerLiter).toBe(47.6);
   expect(plan.groups[0].salts.map(salt => salt.physicalMassMg / 1000)).toEqual([0.7, 0.1]);
-  expect(plan.groups[0].totalStockMassG).toBe(105.2);
+  expect(plan.groups[0].totalStockMassG).toBe(105.3);
   expect(plan.maxConcentrationDifferencePercent).toBeLessThanOrEqual(2);
-  expect(plan.drinkingWater.gh).toBeCloseTo(126.4, 1);
-  expect(plan.drinkingWater.kh).toBeCloseTo(23, 1);
-  expect(plan.drinkingWater.tds).toBeCloseTo(198, 1);
+  expect(Math.abs(plan.drinkingWater.gh / 126.4 - 1)).toBeLessThanOrEqual(0.02);
+  expect(Math.abs(plan.drinkingWater.kh / 23 - 1)).toBeLessThanOrEqual(0.02);
+  expect(Math.abs(plan.drinkingWater.tds / 198 - 1)).toBeLessThanOrEqual(0.02);
 });
 
 it('keeps Kimoi GH/KH and ion TDS targets within 2% at 1:40 for every bottle layout', () => {
   const { saltTargets, formIdxBySaltId } = targetsForRecipe('kimoi');
+  const withinTwoPercent = (actual: number, target: number) => expect(Math.abs(actual / target - 1)).toBeLessThanOrEqual(0.02);
   const ghKh = buildDiyRecipeDilutionPlan({
     saltTargets, formIdxBySaltId, groups: groupsForLayout(saltTargets, 'gh-kh'), dilutionParts: 40, scaleSmallSaltBatch: true,
   })!;
   expect(ghKh.groups.map(group => group.doseGPerLiter)).toEqual([19.3, 5.7]);
   expect(ghKh.groups.find(group => group.id === 'hardness')?.salts.map(salt => salt.physicalMassMg / 1000))
     .toEqual([0.5, 0.8, 0.6, 0.4]);
-  expect(ghKh.groups.find(group => group.id === 'hardness')?.totalStockMassG).toBeCloseTo(774.4, 1);
+  expect(ghKh.groups.find(group => group.id === 'hardness')?.totalStockMassG).toBeCloseTo(774.3, 8);
   expect(ghKh.groups.find(group => group.id === 'alkalinity')?.salts[0].physicalMassMg).toBe(300);
   expect(ghKh.groups.find(group => group.id === 'alkalinity')?.totalStockMassG).toBeCloseTo(101.8, 1);
 
@@ -214,16 +218,17 @@ it('keeps Kimoi GH/KH and ion TDS targets within 2% at 1:40 for every bottle lay
     expect(plan.safe).toBe(true);
     expect(plan.dilutionParts).toBe(40);
     expect(plan.maxConcentrationDifferencePercent).toBeLessThanOrEqual(2);
-    expect(plan.drinkingWater.gh).toBeCloseTo(25, 1);
-    expect(plan.drinkingWater.kh).toBeCloseTo(10, 1);
+    withinTwoPercent(plan.drinkingWater.gh, 25);
+    withinTwoPercent(plan.drinkingWater.kh, 10);
     if (layout === 'all-in-one') {
       expect(plan.groups[0].totalStockMassG).toBeGreaterThan(2000);
       expect(plan.groups[0].totalStockMassG).toBeCloseTo(2230, -1);
-      expect(plan.groups[0].salts.map(salt => salt.physicalMassMg / 1000)).toEqual([1.1, 1.8, 1.3, 0.9, 1.5]);
+      const saltWeights = Object.fromEntries(plan.groups[0].salts.map(salt => [salt.saltId, salt.physicalMassMg / 1000]));
+      expect(saltWeights).toEqual({ mgso4: 1.1, mgcl2: 1.8, cacl2: 1.3, nacl: 0.9, nahco3: 1.5 });
     }
     if (layout === 'individual') {
-      expect(plan.groups.every(group => group.totalStockMassG).toBeGreaterThanOrEqual(100));
-      expect(plan.groups.every(group => group.salts[0].physicalMassMg)).toBe(300);
+      expect(Math.min(...plan.groups.map(group => group.totalStockMassG))).toBeGreaterThanOrEqual(100);
+      expect(plan.groups.every(group => group.salts[0].physicalMassMg === 300)).toBe(true);
     }
   }
 });

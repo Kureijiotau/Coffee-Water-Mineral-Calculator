@@ -1,16 +1,16 @@
 export const WATER_MASS_NOTE = 'For plain water at room temperature, 1 mL ≈ 1 g, so you can weigh your water. This approximation does not apply to finished concentrate.';
-type PreparationInput = { totalStockMassG: number; waterMassG: number; saltLabel: string; doseGPerLiter?: number };
-const grams = (value: number) => Number(value.toFixed(3)).toString();
-export function buildConcentratePreparationSteps({ totalStockMassG, waterMassG, saltLabel, doseGPerLiter }: PreparationInput): string[] {
+type PreparationInput = { totalStockMassG: number; waterMassG: number; saltLabel: string; doseGPerLiter?: number; weightPrecision?: number };
+const grams = (value: number, precision: number) => Number(value.toFixed(precision)).toString();
+export function buildConcentratePreparationSteps({ totalStockMassG, waterMassG, saltLabel, doseGPerLiter, weightPrecision = 3 }: PreparationInput): string[] {
   if (![totalStockMassG, waterMassG].every(v => Number.isFinite(v) && v > 0) || waterMassG > totalStockMassG) return [];
   return [
     ...(Number.isFinite(doseGPerLiter) && doseGPerLiter! > 0
-      ? [`For 1 L of brewing water, add ${grams(doseGPerLiter!)} g of this bottle.`]
+      ? [`For 1 L of brewing water, add ${grams(doseGPerLiter!, weightPrecision)} g of this bottle.`]
       : []),
     'Place the bottle on the scale and tare it once.',
     `Add ${saltLabel} to the bottle.`,
     'If you weigh the salt on parchment, use a splash of your measured water to rinse any clinging crystals into the bottle.',
-    `Add water until the total contents weigh ${grams(totalStockMassG)} g (salt + water; bottle excluded).`,
+    `Add water until the total contents weigh ${grams(totalStockMassG, weightPrecision)} g (salt + water; bottle excluded).`,
     'Leave enough headspace for shaking.',
     'Cap the bottle and shake/mix until the salt dissolves.',
   ];

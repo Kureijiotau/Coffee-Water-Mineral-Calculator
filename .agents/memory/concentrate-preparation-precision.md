@@ -9,8 +9,8 @@ For DIY Recipe, “1 part concentrate to N parts water” means the combined mas
 
 **How to apply:** Keep per-bottle dosing tied to the recipe's physical hydrated-salt shares and check each bottle's actual composition independently.
 
-The owner replaced the proposed 1.0 g minimum: a minimum of 0.1 g per salt is fine. With “My scale reads 0.1 g” on, grow only to that minimum, round preparation salt and total-stock weights to 0.1 g, and expose rounding differences. Do not add the withdrawn over-1000-g note.
+With “My scale reads 0.1 g” on, round each dose, salt, and bottle total to 0.1 g. Grow each bottle's salt batch from 100 g upward only as needed, keep every salt's delivered amount within 2% of the recipe, and choose the total stock mass that minimizes the largest per-salt difference. Recompute drinking-water readings and precipitation checks from those final weights. Above 200 g for a multi-salt bottle, show its size and recommend Separate salts. Do not change the chemistry hard limit or cap the batch.
 
-**Why:** The owner explicitly retained the smaller minimum while requiring weights users can actually measure.
+**Why:** The owner replaced the earlier minimum with a stricter whole-recipe accuracy rule for a 0.1 g scale; the final drinking-water recipe matters more than preserving the exact concentrate strength.
 
-**How to apply:** Keep the selected dilution unchanged when safe, recalculate reported water readings and safety checks from the rounded preparation, and preserve the unrounded planning basis to avoid cumulative rounding on reload.
+**How to apply:** Keep scale-off behavior unchanged, persist the nominal preparation basis separately from optimized bottle totals, and display every weighable value with one decimal place in scale mode.

@@ -417,7 +417,7 @@ test('hard-stops the shared DIY Recipe dilution at its modeled safety limit', as
   await expect(page.getByTestId('diy-recipe-bottle-contents')).toBeVisible();
 });
 
-test('scales the DIY Recipe batch until every salt weighs at least 0.1 g', async ({ page }) => {
+test('uses 0.1 g weights and keeps salts measurable in scale mode', async ({ page }) => {
   await openDiyRecipe(page, {
     id: 'stage-3-scale-recipe',
     name: 'Stage 3 scale recipe',
@@ -433,14 +433,15 @@ test('scales the DIY Recipe batch until every salt weighs at least 0.1 g', async
   const scaleToggle = page.getByRole('checkbox', { name: 'My scale reads 0.1 g' });
   await expect(scaleToggle).not.toBeChecked();
   await scaleToggle.check();
-  await expect(batchSize).not.toContainText('1×');
   await expect(batchSize).toContainText('g total stock');
   const saltWeights = page.locator('[data-testid^="diy-recipe-salt-weight-"]');
   await expect(saltWeights).toHaveCount(2);
   for (const weight of await saltWeights.all()) {
     const grams = Number((await weight.innerText()).match(/[\d.]+/)?.[0]);
     expect(grams).toBeGreaterThanOrEqual(0.1);
+    expect(grams * 10).toBeCloseTo(Math.round(grams * 10), 8);
   }
+  await expect(page.getByTestId('diy-recipe-dose-summary')).not.toContainText(/\d+\.\d{2,}\s*g/);
   await expect(page.getByTestId('diy-recipe-dilution-limit')).toBeVisible();
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
@@ -448,7 +449,7 @@ test('scales the DIY Recipe batch until every salt weighs at least 0.1 g', async
   await expect(page.getByRole('checkbox', { name: 'My scale reads 0.1 g' })).toBeChecked();
 });
 
-test('shows rounded salt and stock weights, rounding difference, and stable scale mode for Holy Water', async ({ page }) => {
+test('shows 0.1 g salt, dose and stock weights and stable scale mode for Holy Water', async ({ page }) => {
   await openDiyRecipe(page, {
     id: 'holy-water-rounded-weights', name: 'Holy Water',
     salts: { mgso4: { target: '152', formIdx: 1 }, khco3: { target: '46', formIdx: 0 } },
@@ -458,16 +459,43 @@ test('shows rounded salt and stock weights, rounding difference, and stable scal
   await page.getByLabel('My scale reads 0.1 g').check();
   await expect(page.getByTestId('diy-recipe-salt-weight-mgso4')).toHaveText('0.7 g salt');
   await expect(page.getByTestId('diy-recipe-salt-weight-khco3')).toHaveText('0.1 g salt');
-  await expect(page.getByTestId('diy-recipe-bottle-all-in-one')).toContainText('103.5 g total stock');
-  await expect(page.getByTestId('diy-recipe-rounding-note')).toContainText('Largest rounding difference');
-  await expect(page.getByTestId('diy-recipe-rounding-note')).toContainText('0.023 g');
+  await expect(page.getByTestId('diy-recipe-bottle-all-in-one')).toContainText('105.3 g total stock');
+  await expect(page.getByTestId('diy-recipe-bottle-dose-all-in-one')).toContainText('Add 47.6 g');
+  await expect(page.getByTestId('diy-recipe-dose-summary')).toContainText('47.6 g total stock');
+  await expect(page.getByTestId('diy-recipe-rounding-note')).toContainText('Largest per-salt difference from the recipe');
+  await expect(page.getByTestId('diy-recipe-rounding-note')).not.toContainText('NaN');
   await page.getByRole('button', { name: 'Open concentrate recipe steps' }).click();
   const steps = page.getByTestId('mass-stock-preparation');
-  await expect(steps).toContainText('total contents weigh 103.5 g');
+  await expect(steps).toContainText('total contents weigh 105.3 g');
+  await expect(steps).toContainText('add 47.6 g');
   await expect(steps).toContainText('0.7 g Magnesium Sulfate + 0.1 g Potassium Bicarbonate');
+  await expect(steps).not.toContainText(/\d+\.\d{2,}\s*g/);
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-diy-mode-recipe').click();
   await expect(page.getByLabel('My scale reads 0.1 g')).toBeChecked();
-  await expect(page.getByTestId('diy-recipe-bottle-all-in-one')).toContainText('103.5 g total stock');
+  await expect(page.getByTestId('diy-recipe-bottle-all-in-one')).toContainText('105.3 g total stock');
+});
+
+test('explains when a multi-salt 0.1 g batch exceeds 200 g', async ({ page }) => {
+  await openDiyRecipe(page, {
+    id: 'kimoi-large-batch',
+    name: 'Kimoi Water',
+    salts: {
+      mgcl2: { target: '9.5', formIdx: 1 },
+      mgso4: { target: '6', formIdx: 1 },
+      cacl2: { target: '11.1', formIdx: 1 },
+      nacl: { target: '10', formIdx: 0 },
+      nahco3: { target: '16.8', formIdx: 0 },
+    },
+  });
+  await page.getByLabel('Stock arrangement').selectOption('all-in-one');
+  await page.getByTestId('diy-recipe-dilution-control').fill('40');
+  await page.getByLabel('My scale reads 0.1 g').check();
+
+  const largeBottleNote = page.getByTestId('diy-recipe-large-bottle-all-in-one');
+  await expect(largeBottleNote).toBeVisible();
+  await expect(largeBottleNote).toContainText('2230.2 g total stock');
+  await expect(largeBottleNote).toContainText('Choose Separate salts');
+  await expect(page.getByTestId('diy-recipe-salt-weight-mgso4')).toContainText('1.1 g salt');
 });

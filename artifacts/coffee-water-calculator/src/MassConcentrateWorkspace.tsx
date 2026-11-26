@@ -349,7 +349,7 @@ export function MassConcentrateWorkspace(props: Props) {
         return [planned.id, {
           ...current,
           strength: planned.strength,
-          batchScale: plan.batchScale,
+          batchScale: planned.batchScale,
           scaleReadsTenth: plan.scaleSmallSaltBatch,
           totalStockMassG: planned.unroundedTotalStockMassG,
           physicalSaltPpmPerDrop: undefined,
@@ -870,10 +870,11 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
 
   const maxSafeDilutionParts = Math.max(1, plan.maxSafeDilutionParts);
   const bottleCapacityLiters = plan.groups.length
-    ? Math.min(...plan.groups.map(group => group.effectiveStrength))
+    ? Math.min(...plan.groups.map(group => group.totalStockMassG / group.doseGPerLiter))
     : 0;
   const totalStockMassG = plan.groups.reduce((sum, group) => sum + group.totalStockMassG, 0);
   const totalDoseGPerLiter = plan.totalDoseGPerLiter;
+  const weighPrecision = scaleSmallSaltBatch ? 1 : 2;
   const saltRows = plan.groups.flatMap(group => {
     const groupInfo = groups.find(item => item.id === group.id);
     const stockPlan = buildMassStockPlan({ totalStockMassG: group.totalStockMassG, salts: group.salts });
@@ -936,8 +937,8 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
             The 1 part concentrate is the combined dose from all bottles; the other {plan.dilutionParts} parts are brewing water by mass.
           </p>
           <p className="mt-2 text-xs font-semibold text-cyan-100" data-testid="diy-recipe-dose-summary">
-            Dose all bottles together: {n(totalDoseGPerLiter, 2)} g total stock per 1 L of brewing water.
-            {' '}{plan.groups.map(group => `${groups.find(item => item.id === group.id)?.name ?? group.id}: ${n(group.doseGPerLiter, 2)} g`).join(' + ')}.
+            Dose all bottles together: {n(totalDoseGPerLiter, weighPrecision)} g total stock per 1 L of brewing water.
+            {' '}{plan.groups.map(group => `${groups.find(item => item.id === group.id)?.name ?? group.id}: ${n(group.doseGPerLiter, weighPrecision)} g`).join(' + ')}.
           </p>
           <p
             className="mt-2 rounded-lg border border-amber-300/20 bg-amber-400/[0.06] px-2.5 py-2 text-[10px] leading-relaxed text-amber-100"
@@ -982,7 +983,7 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
         <div className="min-w-0 rounded-xl border border-slate-700/60 bg-slate-950/30 px-3 py-2 text-right" data-testid="diy-recipe-batch-size">
           <div className="text-[9px] font-semibold uppercase tracking-wide text-slate-500">Preparation batch</div>
           <div className="mt-0.5 text-sm font-bold tabular-nums text-cyan-100">
-            {n(plan.batchScale, 2)}× batch · {n(totalStockMassG, 2)} g total stock
+            {n(plan.batchScale, 2)}× batch · {n(totalStockMassG, weighPrecision)} g total stock
           </div>
           {scaleSmallSaltBatch && <div className="mt-0.5 text-[10px] text-slate-400">
             Covers about {n(bottleCapacityLiters, 1)} L of this recipe
@@ -1002,8 +1003,7 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
         <span className="ml-auto text-right text-[10px] text-slate-500">Grow the batch until every salt is at least 0.1 g.</span>
       </label>
       {scaleSmallSaltBatch && <p className="mt-2 text-xs leading-relaxed text-slate-300" data-testid="diy-recipe-rounding-note">
-        Weights use 0.1 g steps. Largest rounding difference: {n(plan.maxRoundingDifferenceG, 3)} g;
-        {' '}largest salt-concentration change: {n(plan.maxConcentrationDifferencePercent, 2)}%.
+        All weighable amounts use 0.1 g steps. Largest per-salt difference from the recipe: {n(plan.maxConcentrationDifferencePercent, 2)}%.
         {' '}Drinking-water readings and safety checks use these rounded weights.
       </p>}
 
@@ -1019,15 +1019,22 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
             <div className="flex flex-wrap items-start justify-between gap-2">
               <h4 className="min-w-0 text-xs font-semibold text-fuchsia-100">{source?.name ?? group.id}</h4>
               <span className="shrink-0 rounded-full border border-slate-700/60 bg-slate-900/60 px-2 py-1 text-[10px] tabular-nums text-slate-300">
-                {n(group.totalStockMassG, 2)} g total stock
+                {n(group.totalStockMassG, weighPrecision)} g total stock
               </span>
-          <span
-            className="basis-full rounded-lg border border-cyan-200/15 bg-cyan-300/[0.06] px-2.5 py-1.5 text-[10px] font-semibold tabular-nums text-cyan-100 sm:basis-auto"
-            data-testid={`diy-recipe-bottle-dose-${group.id}`}
-          >
-            Add {n(group.doseGPerLiter, 2)} g of this bottle per 1 L brewing water
-          </span>
+              <span
+                className="basis-full rounded-lg border border-cyan-200/15 bg-cyan-300/[0.06] px-2.5 py-1.5 text-[10px] font-semibold tabular-nums text-cyan-100 sm:basis-auto"
+                data-testid={`diy-recipe-bottle-dose-${group.id}`}
+              >
+                Add {n(group.doseGPerLiter, weighPrecision)} g of this bottle per 1 L brewing water
+              </span>
             </div>
+            {scaleSmallSaltBatch && group.salts.length > 1 && group.totalStockMassG > 200 && <p
+              className="mt-2 rounded-lg border border-amber-300/25 bg-amber-400/[0.07] px-3 py-2 text-xs leading-relaxed text-amber-100"
+              role="note"
+              data-testid={`diy-recipe-large-bottle-${group.id}`}
+            >
+              This multi-salt bottle needs {n(group.totalStockMassG, 1)} g total stock. Choose Separate salts; that usually keeps each bottle near 100 g.
+            </p>}
             <div className="mt-2 space-y-2">
               {group.salts.map(saltMass => {
                 const salt = saltRows.find(row => row.groupId === group.id && row.saltId === saltMass.saltId);
@@ -1044,7 +1051,7 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
                     className="shrink-0 text-xs font-bold tabular-nums text-slate-100"
                     data-testid={`diy-recipe-salt-weight-${saltMass.saltId}`}
                   >
-                    {n(saltMass.physicalMassMg / 1000, 3)} g salt
+                    {n(saltMass.physicalMassMg / 1000, scaleSmallSaltBatch ? 1 : 3)} g salt
                   </strong>
                 </div>;
               })}
@@ -1054,8 +1061,9 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
                 totalStockMassG={stockPlan.totalStockMassG}
                 waterMassG={stockPlan.waterMassG}
                 doseGPerLiter={group.doseGPerLiter}
+                weightPrecision={scaleSmallSaltBatch ? 1 : 3}
                 saltLabel={group.salts.map(saltMass =>
-                  `${n(saltMass.physicalMassMg / 1000, 3)} g ${SALTS.find(item => item.id === saltMass.saltId)?.name ?? saltMass.saltId}`,
+                  `${n(saltMass.physicalMassMg / 1000, scaleSmallSaltBatch ? 1 : 3)} g ${SALTS.find(item => item.id === saltMass.saltId)?.name ?? saltMass.saltId}`,
                 ).join(' + ')}
               />
             </div>}

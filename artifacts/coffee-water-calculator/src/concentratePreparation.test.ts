@@ -19,3 +19,17 @@ it('shares the salt-first, one-tare preparation sequence and water-only density 
   expect(html).toContain(WATER_MASS_NOTE);
   expect(html).toContain('100 g');
 });
+
+it('uses only 0.1 g precision for scale-readable doses, salts and stock totals', () => {
+  const steps = buildConcentratePreparationSteps({
+    totalStockMassG: 105.3,
+    waterMassG: 104.5,
+    saltLabel: '0.7 g Magnesium Sulfate + 0.1 g Potassium Bicarbonate',
+    doseGPerLiter: 47.6,
+    weightPrecision: 1,
+  });
+  expect(steps[0]).toContain('add 47.6 g');
+  expect(steps[2]).toContain('0.7 g Magnesium Sulfate + 0.1 g Potassium Bicarbonate');
+  expect(steps[4]).toContain('weigh 105.3 g');
+  expect(steps.join(' ')).not.toMatch(/\d+\.\d{2,}\s*g/);
+});
