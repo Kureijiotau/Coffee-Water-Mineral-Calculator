@@ -75,8 +75,10 @@ export type DiyRecipeDilutionPlan = {
     strength: number;
     effectiveStrength: number;
     totalStockMassG: number;
+    doseGPerLiter: number;
     salts: Array<{ saltId: string; physicalMassMg: number }>;
   }>;
+  totalDoseGPerLiter: number;
 };
 
 /**
@@ -192,6 +194,12 @@ export function buildDiyRecipeDilutionPlan(input: {
     )))
     : 1;
   const plannedGroups = buildGroupsAt(dilutionParts, batchScale);
+  const doseGPerLiterFor = (group: (typeof plannedGroups)[number]) => {
+    const targetSaltMassMg = recipeStockSaltMasses(group.saltTargets, input.formIdxBySaltId, 1)
+      .reduce((sum, salt) => sum + salt.physicalMassMg, 0);
+    const stockSaltMassMg = group.salts.reduce((sum, salt) => sum + salt.physicalMassMg, 0);
+    return group.totalStockMassG * targetSaltMassMg / stockSaltMassMg;
+  };
   const ions = computeIonTotals(activeTargets, {}, 1);
   return {
     dilutionParts,
@@ -211,7 +219,9 @@ export function buildDiyRecipeDilutionPlan(input: {
       strength,
       effectiveStrength,
       totalStockMassG,
+      doseGPerLiter: doseGPerLiterFor(plannedGroups.find(group => group.id === id)!),
       salts,
     })),
+    totalDoseGPerLiter: plannedGroups.reduce((sum, group) => sum + doseGPerLiterFor(group), 0),
   };
 }

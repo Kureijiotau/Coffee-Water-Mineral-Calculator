@@ -864,6 +864,7 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
     ? Math.min(...plan.groups.map(group => group.effectiveStrength))
     : 0;
   const totalStockMassG = plan.groups.reduce((sum, group) => sum + group.totalStockMassG, 0);
+  const totalDoseGPerLiter = plan.totalDoseGPerLiter;
   const saltRows = plan.groups.flatMap(group => {
     const groupInfo = groups.find(item => item.id === group.id);
     const stockPlan = buildMassStockPlan({ totalStockMassG: group.totalStockMassG, salts: group.salts });
@@ -923,7 +924,10 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
             disabled={plan.maxSafeDilutionParts < 1}
           />
           <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
-            Parts are by mass: 1 g of stock for {plan.dilutionParts} g of brewing water. The bottle mix adjusts to keep your recipe targets.
+            The 1 part concentrate is the combined dose from all bottles; the other {plan.dilutionParts} parts are brewing water by mass.
+          </p>
+          <p className="mt-2 text-xs font-semibold text-cyan-100" data-testid="diy-recipe-dose-summary">
+            Dose all bottles together: {n(totalDoseGPerLiter, 2)} g total stock per 1 L of brewing water.
           </p>
           <p
             className="mt-2 rounded-lg border border-amber-300/20 bg-amber-400/[0.06] px-2.5 py-2 text-[10px] leading-relaxed text-amber-100"
@@ -999,6 +1003,12 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
               <span className="shrink-0 rounded-full border border-slate-700/60 bg-slate-900/60 px-2 py-1 text-[10px] tabular-nums text-slate-300">
                 {n(group.totalStockMassG, 2)} g total stock
               </span>
+          <span
+            className="basis-full rounded-lg border border-cyan-200/15 bg-cyan-300/[0.06] px-2.5 py-1.5 text-[10px] font-semibold tabular-nums text-cyan-100 sm:basis-auto"
+            data-testid={`diy-recipe-bottle-dose-${group.id}`}
+          >
+            Add {n(group.doseGPerLiter, 2)} g of this bottle per 1 L brewing water
+          </span>
             </div>
             <div className="mt-2 space-y-2">
               {group.salts.map(saltMass => {
@@ -1025,6 +1035,7 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
               <ConcentratePreparationSteps
                 totalStockMassG={stockPlan.totalStockMassG}
                 waterMassG={stockPlan.waterMassG}
+                doseGPerLiter={group.doseGPerLiter}
                 saltLabel={group.salts.map(saltMass =>
                   `${n(saltMass.physicalMassMg / 1000, 3)} g ${SALTS.find(item => item.id === saltMass.saltId)?.name ?? saltMass.saltId}`,
                 ).join(' + ')}

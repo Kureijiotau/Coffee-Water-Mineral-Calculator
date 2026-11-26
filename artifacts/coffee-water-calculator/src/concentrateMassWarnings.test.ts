@@ -34,6 +34,51 @@ it('scales a preparation batch until every salt reaches the scale minimum', () =
   expect(plan.groups[0].salts.every(salt => salt.physicalMassMg >= 100 - 1e-8)).toBe(true);
   expect(plan.groups[0].totalStockMassG).toBeCloseTo(100 * plan.batchScale, 8);
 });
+
+it('proportions each recipe bottle dose to its salt target for both multi-bottle layouts', () => {
+  const saltTargets = { mgso4: 152, khco3: 46 };
+  const formIdxBySaltId = { mgso4: 1, khco3: 0 };
+  const layouts = [
+    [
+      { id: 'magnesium', saltIds: ['mgso4'], totalStockMassG: 100 },
+      { id: 'potassium', saltIds: ['khco3'], totalStockMassG: 100 },
+    ],
+    [
+      { id: 'hardness', saltIds: ['mgso4'], totalStockMassG: 100 },
+      { id: 'alkalinity', saltIds: ['khco3'], totalStockMassG: 100 },
+    ],
+  ];
+
+  for (const groups of layouts) {
+    const plan = buildDiyRecipeDilutionPlan({
+      saltTargets,
+      formIdxBySaltId,
+      groups,
+      dilutionParts: 100,
+    });
+    expect(plan).not.toBeNull();
+    if (!plan) continue;
+    expect(plan.groups.find(group => group.id === groups[0].id)?.doseGPerLiter).toBeCloseTo(8.71, 2);
+    expect(plan.groups.find(group => group.id === groups[1].id)?.doseGPerLiter).toBeCloseTo(1.29, 2);
+    expect(plan.totalDoseGPerLiter).toBeCloseTo(10, 2);
+
+    const safePlan = buildDiyRecipeDilutionPlan({
+      saltTargets,
+      formIdxBySaltId,
+      groups,
+      dilutionParts: plan.maxSafeDilutionParts,
+    });
+    expect(safePlan?.safe).toBe(true);
+    const nextStrength = buildDiyRecipeDilutionPlan({
+      saltTargets,
+      formIdxBySaltId,
+      groups,
+      dilutionParts: plan.maxSafeDilutionParts + 1,
+    });
+    expect(nextStrength?.wasClamped).toBe(true);
+    expect(nextStrength?.dilutionParts).toBe(plan.maxSafeDilutionParts);
+  }
+});
 it('rejects waterless stocks and warns for solvent-relative solubility', () => {
   expect(checkMassConcentrate({ strength: 1000, saltTargets: { nacl: 100 }, formIdxBySaltId: {}, totalStockMassG: 100 })
     .some(w => w.severity === 'error')).toBe(true);

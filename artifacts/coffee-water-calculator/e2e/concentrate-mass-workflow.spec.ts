@@ -210,6 +210,29 @@ test('keeps recipe bottles proportioned by one shared strength control', async (
   await expect(combined.getByTestId('diy-recipe-salt-row-nahco3')).toBeVisible();
 });
 
+test('shows the per-liter dose for every separate recipe bottle', async ({ page }) => {
+  await openDiyRecipe(page, {
+    id: 'holy-water-bottle-dose-regression',
+    name: 'Holy Water',
+    salts: {
+      mgso4: { target: '152', formIdx: 1 },
+      khco3: { target: '46', formIdx: 0 },
+    },
+  });
+  await page.getByLabel('Stock arrangement').selectOption('individual');
+  await page.getByTestId('diy-recipe-dilution-control').fill('100');
+
+  const magnesiumBottle = page.getByTestId('diy-recipe-bottle-mgso4');
+  const potassiumBottle = page.getByTestId('diy-recipe-bottle-khco3');
+  await expect(magnesiumBottle).toContainText('Add 8.71 g of this bottle per 1 L brewing water');
+  await expect(potassiumBottle).toContainText('Add 1.29 g of this bottle per 1 L brewing water');
+  await expect(page.getByTestId('diy-recipe-dose-summary')).toContainText('10 g total stock per 1 L');
+
+  await page.getByRole('button', { name: 'Open concentrate recipe steps' }).click();
+  await expect(magnesiumBottle).toContainText(/For 1 L of brewing water, add 8\.71\d? g of this bottle\./);
+  await expect(potassiumBottle).toContainText('For 1 L of brewing water, add 1.288 g of this bottle.');
+});
+
 test('keeps recipe dilution and advanced details simple across phone and reload', async ({ page }) => {
   await openDiyRecipe(page, {
     id: 'stage-3-persisted-recipe',
