@@ -25,7 +25,7 @@ import {
 } from './lotusConcentrate';
 import { LOTUS_RECIPES } from './lotusRecipes';
 import { computeGH, computeKH, SALTS } from './waterData';
-import type { FixedBottleVolumeMl } from './concentrateWorkspaceState';
+import type { ConcentrateMixerState, FixedBottleVolumeMl } from './concentrateWorkspaceState';
 import {
   MAX_CONCENTRATE_BOTTLE_VOLUME_ML,
   MIN_CONCENTRATE_BOTTLE_VOLUME_ML,
@@ -50,7 +50,11 @@ export function LotusMassPreparationPanel({
   bottleVolumeMl,
   customBottleVolumeMl,
   onBottleVolumeChange,
+  initialMixer,
+  onMixerChange,
 }: {
+  initialMixer?: ConcentrateMixerState;
+  onMixerChange?: (mixer: ConcentrateMixerState) => void;
   dropper: typeof LOTUS_DROPPER_DEFINITIONS[number];
   style: LotusDropperStyle;
   fallbackStraightDropsPerMl?: number;
@@ -62,13 +66,20 @@ export function LotusMassPreparationPanel({
   customBottleVolumeMl: number;
   onBottleVolumeChange: (value: FixedBottleVolumeMl) => void;
 }) {
-  const [brewVolumeMl, setBrewVolumeMl] = useState(LOTUS_BREW_VOLUME_ML);
+  const [brewVolumeMl, setBrewVolumeMl] = useState(initialMixer?.brewVolumeMl ?? LOTUS_BREW_VOLUME_ML);
   const [customVolumeInput, setCustomVolumeInput] = useState(String(customBottleVolumeMl));
-  const [volumeUnit, setVolumeUnit] = useState<'mL' | 'L' | 'Gal'>('mL');
+  const [volumeUnit, setVolumeUnit] = useState<'mL' | 'L' | 'Gal'>(initialMixer?.volumeUnit ?? 'mL');
   const [selectedRecipeId, setSelectedRecipeId] = useState('');
   const [mixDropInputs, setMixDropInputs] = useState<Record<string, string>>(
-    () => Object.fromEntries(LOTUS_DROPPER_DEFINITIONS.map(item => [item.id, '0'])),
+    () => initialMixer?.mixDropInputs ?? Object.fromEntries(LOTUS_DROPPER_DEFINITIONS.map(item => [item.id, '0'])),
   );
+  const updateMixer = (patch: Partial<ConcentrateMixerState>) => {
+    const next = { brewVolumeMl, mixDropInputs, volumeUnit, ...patch };
+    setBrewVolumeMl(next.brewVolumeMl);
+    setMixDropInputs(next.mixDropInputs);
+    setVolumeUnit(next.volumeUnit);
+    onMixerChange?.(next);
+  };
   const [stockDropMeasurements, setStockDropMeasurements] = useState(
     () => loadDiyConcentrateInputs().lotusStockDropMeasurements ?? {},
   );
@@ -522,7 +533,7 @@ export function LotusMassPreparationPanel({
                 key={unit}
                 type="button"
                 aria-pressed={volumeUnit === unit}
-                onClick={() => setVolumeUnit(unit)}
+                onClick={() => updateMixer({ volumeUnit: unit })}
                 className={`min-h-10 rounded-md px-3 py-2 text-[10px] font-semibold transition ${
                   volumeUnit === unit
                     ? 'bg-cyan-300/20 text-cyan-100 ring-1 ring-cyan-200/30'
@@ -537,8 +548,7 @@ export function LotusMassPreparationPanel({
             type="button"
             aria-label="Reset brew volume"
             onClick={() => {
-              setBrewVolumeMl(LOTUS_BREW_VOLUME_ML);
-              setVolumeUnit('mL');
+              updateMixer({ brewVolumeMl: LOTUS_BREW_VOLUME_ML, volumeUnit: 'mL' });
             }}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-600/70 bg-slate-900/60 px-3 py-2 text-[10px] font-semibold text-slate-300 transition hover:border-cyan-200/40 hover:text-cyan-100"
           >
@@ -554,7 +564,7 @@ export function LotusMassPreparationPanel({
           max={2000 / displayedVolumeScale}
           step={10 / displayedVolumeScale}
           value={displayedVolume}
-          onChange={event => setBrewVolumeMl(Number(event.target.value) * displayedVolumeScale)}
+          onChange={event => updateMixer({ brewVolumeMl: Number(event.target.value) * displayedVolumeScale })}
           className="h-10 w-full cursor-pointer accent-cyan-300"
         />
         <div className="flex justify-between text-[9px] tabular-nums text-slate-500">
@@ -583,7 +593,7 @@ export function LotusMassPreparationPanel({
                   min="0"
                   step="1"
                   value={mixDropInputs[stock.id] ?? '0'}
-                  onChange={event => setMixDropInputs(previous => ({ ...previous, [stock.id]: event.target.value }))}
+                  onChange={event => updateMixer({ mixDropInputs: { ...mixDropInputs, [stock.id]: event.target.value } })}
                 />
                 <span className="text-[10px] text-slate-500">drops</span>
               </span>

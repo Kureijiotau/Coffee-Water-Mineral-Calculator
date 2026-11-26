@@ -23,7 +23,7 @@ import {
   type LotusDropperStyle,
   type LotusStyleCalibrationInputs,
 } from './lotusConcentrate';
-import type { FixedBottleVolumeMl } from './concentrateWorkspaceState';
+import type { ConcentrateMixerState, FixedBottleVolumeMl } from './concentrateWorkspaceState';
 import {
   MAX_CONCENTRATE_BOTTLE_VOLUME_ML,
   MIN_CONCENTRATE_BOTTLE_VOLUME_ML,
@@ -48,7 +48,11 @@ export default function ApaxLabConcentrateTab({
   dropperStyle: controlledDropperStyle,
   fallbackStraightDropsPerMl = 20,
   onStateChange,
+  initialMixer,
+  onMixerChange,
 }: {
+  initialMixer?: ConcentrateMixerState;
+  onMixerChange?: (mixer: ConcentrateMixerState) => void;
   recipeId?: string;
   bottleVolumeMl?: FixedBottleVolumeMl;
   customBottleVolumeMl?: number;
@@ -68,10 +72,16 @@ export default function ApaxLabConcentrateTab({
   const [customVolumeInput, setCustomVolumeInput] = useState('150');
   const [localDropperStyle, setLocalDropperStyle] = useState<LotusDropperStyle>('straight');
   const [dropperSetupOpen, setDropperSetupOpen] = useState(true);
-  const [brewVolumeMl, setBrewVolumeMl] = useState(450);
+  const [brewVolumeMl, setBrewVolumeMl] = useState(initialMixer?.brewVolumeMl ?? 450);
   const [mixDropInputs, setMixDropInputs] = useState<Record<string, string>>(
-    () => Object.fromEntries(APAX_LAB_RECIPES.map(item => [item.id, '0'])),
+    () => initialMixer?.mixDropInputs ?? Object.fromEntries(APAX_LAB_RECIPES.map(item => [item.id, '0'])),
   );
+  const updateMixer = (patch: Partial<ConcentrateMixerState>) => {
+    const next = { brewVolumeMl, mixDropInputs, volumeUnit: 'mL' as const, ...patch };
+    setBrewVolumeMl(next.brewVolumeMl);
+    setMixDropInputs(next.mixDropInputs);
+    onMixerChange?.(next);
+  };
   const [sharedCalibrations, setSharedCalibrations] = useState<LotusStyleCalibrationInputs>(
     () => loadDiyConcentrateInputs().lotusCalibrationInputs ?? {},
   );
@@ -166,11 +176,9 @@ export default function ApaxLabConcentrateTab({
     saveDiyConcentrateInputs(nextInputs);
   };
   const adjustMixDrops = (id: string, amount: number) => {
-    setMixDropInputs(previous => {
-      const current = Number(previous[id] ?? 0);
-      const base = Number.isFinite(current) ? current : 0;
-      return { ...previous, [id]: String(Math.max(0, base + amount)) };
-    });
+    const current = Number(mixDropInputs[id] ?? 0);
+    const base = Number.isFinite(current) ? current : 0;
+    updateMixer({ mixDropInputs: { ...mixDropInputs, [id]: String(Math.max(0, base + amount)) } });
   };
   const closeTour = (reason: ConcentrateTourCloseReason) => {
     if (reason === 'skip') rememberConcentrateTour();
@@ -573,7 +581,7 @@ export default function ApaxLabConcentrateTab({
             min="1"
             step="25"
             value={brewVolumeMl}
-            onChange={event => setBrewVolumeMl(Number(event.target.value))}
+            onChange={event => updateMixer({ brewVolumeMl: Number(event.target.value) })}
           />
         </label>
       </div>
@@ -601,7 +609,7 @@ export default function ApaxLabConcentrateTab({
                 min="0"
                 step="1"
                 value={mixDropInputs[item.id] ?? '0'}
-                onChange={event => setMixDropInputs(previous => ({ ...previous, [item.id]: event.target.value }))}
+                onChange={event => updateMixer({ mixDropInputs: { ...mixDropInputs, [item.id]: event.target.value } })}
               />
               <button
                 type="button"

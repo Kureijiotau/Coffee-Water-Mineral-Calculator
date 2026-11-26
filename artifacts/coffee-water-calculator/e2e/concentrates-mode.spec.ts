@@ -177,6 +177,40 @@ test('remembers custom bottle volumes independently for Lotus and Apax', async (
   await expect(apaxVolume).toHaveValue('185');
 });
 
+test('remembers each bottle mixer through goal switches, Calculator visits, and reload', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-goal-apax').click();
+  await page.getByTestId('apax-mix-water-volume').fill('300');
+  await page.getByTestId('apax-mix-drop-count-apax-lab-tonik').fill('9');
+  await page.getByTestId('concentrate-goal-diy').click();
+  await page.getByTestId('concentrate-goal-apax').click();
+  await expect(page.getByTestId('apax-mix-water-volume')).toHaveValue('300');
+  await expect(page.getByTestId('apax-mix-drop-count-apax-lab-tonik')).toHaveValue('9');
+
+  await page.getByTestId('concentrate-goal-lotus').click();
+  await page.getByTestId('lotus-brew-volume-slider').fill('650');
+  await page.getByTestId('lotus-mixer-drops-magnesium').fill('7');
+  await page.getByTestId('lotus-mixer-drops-sodium').fill('2');
+  await page.getByTestId('concentrate-goal-diy').click();
+  await page.getByTestId('concentrate-goal-lotus').click();
+  await expect(page.getByTestId('lotus-brew-volume-slider')).toHaveValue('650');
+  await expect(page.getByTestId('lotus-mixer-drops-magnesium')).toHaveValue('7');
+
+  for (const reload of [false, true]) {
+    await page.getByRole('tab', { name: 'Calculator', exact: true }).click();
+    if (reload) await page.reload();
+    await page.getByTestId('tab-concentrates').click();
+    await page.getByTestId('concentrate-goal-apax').click();
+    await expect(page.getByTestId('apax-mix-water-volume')).toHaveValue('300');
+    await expect(page.getByTestId('apax-mix-drop-count-apax-lab-tonik')).toHaveValue('9');
+    await page.getByTestId('concentrate-goal-lotus').click();
+    await expect(page.getByTestId('lotus-brew-volume-slider')).toHaveValue('650');
+    await expect(page.getByTestId('lotus-mixer-drops-magnesium')).toHaveValue('7');
+    await expect(page.getByTestId('lotus-mixer-drops-sodium')).toHaveValue('2');
+  }
+});
+
 test('stacks the three goal cards without horizontal overflow on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');

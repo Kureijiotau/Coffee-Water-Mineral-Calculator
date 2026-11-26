@@ -6,6 +6,19 @@ import {
 } from './concentrateWorkspaceState';
 
 describe('concentrate workspace Stage 2 state', () => {
+  it('preserves independent mixer water, drops, and units without resetting old workspace data', () => {
+    const state = readConcentrateWorkspaceState({
+      ...createDefaultConcentrateWorkspaceState(),
+      apaxMixer: { brewVolumeMl: 300, mixDropInputs: { 'apax-lab-tonik': '9' }, volumeUnit: 'mL' },
+      lotusMixer: { brewVolumeMl: 650, mixDropInputs: { magnesium: '7', sodium: '2' }, volumeUnit: 'mL' },
+    });
+    expect(state?.apaxMixer?.brewVolumeMl).toBe(300);
+    expect(state?.apaxMixer?.mixDropInputs['apax-lab-tonik']).toBe('9');
+    expect(state?.lotusMixer?.brewVolumeMl).toBe(650);
+    expect(state?.lotusMixer?.mixDropInputs.magnesium).toBe('7');
+    expect(state?.lotusMixer?.mixDropInputs.sodium).toBe('2');
+  });
+
   it('adds default bottle settings when reading the existing account-synced state', () => {
     const previous = {
       ...createDefaultConcentrateWorkspaceState(),

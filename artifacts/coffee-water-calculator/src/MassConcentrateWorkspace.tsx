@@ -24,7 +24,7 @@ import {
 } from './concentrateGuidedTour';
 import { LotusMassPreparationPanel } from './LotusMassPreparationPanel';
 import { LOTUS_DROPPER_DEFINITIONS, getDiyDropperRateForStyle, hasAnyDiyDropperCalibration, lotusMeasuredDropsPerMl, type LotusDropperCalibration, type LotusDropperId, type LotusDropperStyle, type LotusStyleCalibrationInputs } from './lotusConcentrate';
-import type { FixedBottleVolumeMl } from './concentrateWorkspaceState';
+import type { ConcentrateMixerState, FixedBottleVolumeMl } from './concentrateWorkspaceState';
 import type { WaterPlanConcentrateSnapshot } from './waterPlans';
 import {
   createVolumeInputValues,
@@ -45,6 +45,8 @@ type Props = {
   lotusBottleVolumeMl: FixedBottleVolumeMl;
   lotusCustomBottleVolumeMl: number;
   onLotusBottleVolumeChange: (volumeMl: FixedBottleVolumeMl) => void;
+  initialLotusMixer?: ConcentrateMixerState;
+  onLotusMixerChange?: (mixer: ConcentrateMixerState) => void;
   onWorkflowPlanChange: (plan: MassConcentratePlanSnapshot) => void;
   initialSnapshot: WaterPlanConcentrateSnapshot;
   restoreSnapshot: WaterPlanConcentrateSnapshot | null;
@@ -730,6 +732,8 @@ export function MassConcentrateWorkspace(props: Props) {
           bottleVolumeMl={props.lotusBottleVolumeMl}
           customBottleVolumeMl={props.lotusCustomBottleVolumeMl}
           onBottleVolumeChange={updateLotusBottleVolume}
+          initialMixer={props.initialLotusMixer}
+          onMixerChange={props.onLotusMixerChange}
         />
       ) : activeGroups.map(g => {
         const state = groupFor(g.id);

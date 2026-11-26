@@ -21,6 +21,25 @@ export type ConcentrateGoal = "diy" | "lotus" | "apax";
 export type DiyConcentrateMode = "recipe" | "stock-builder";
 export type FixedBottleVolumeMl = number;
 
+export type ConcentrateMixerState = {
+  brewVolumeMl: number;
+  mixDropInputs: Record<string, string>;
+  volumeUnit: 'mL' | 'L' | 'Gal';
+};
+
+function readMixerState(value: unknown): ConcentrateMixerState | undefined {
+  if (!isRecord(value) || typeof value.brewVolumeMl !== 'number'
+    || !Number.isFinite(value.brewVolumeMl) || value.brewVolumeMl <= 0
+    || !isRecord(value.mixDropInputs)) return undefined;
+  return {
+    brewVolumeMl: value.brewVolumeMl,
+    mixDropInputs: Object.fromEntries(Object.entries(value.mixDropInputs)
+      .filter((entry): entry is [string, string] => typeof entry[1] === 'string'
+        && Number.isFinite(Number(entry[1])) && Number(entry[1]) >= 0)),
+    volumeUnit: value.volumeUnit === 'L' || value.volumeUnit === 'Gal' ? value.volumeUnit : 'mL',
+  };
+}
+
 export type ConcentrateRecipeHandoff = {
   name: string;
   salts: Record<string, SaltRecipeEntry>;
@@ -39,6 +58,8 @@ export type ConcentrateWorkspaceStateV1 = {
   lotusDrops: MassConcentratePlanSnapshot | null;
   lotusBottleVolumeMl: FixedBottleVolumeMl;
   lotusCustomBottleVolumeMl: number;
+  lotusMixer?: ConcentrateMixerState;
+  apaxMixer?: ConcentrateMixerState;
   apaxLab: {
     recipeId: string;
     /** Kept for compatibility with the account-sync contract; mirrors bottleVolumeMl. */
@@ -184,6 +205,8 @@ export function readConcentrateWorkspaceState(value: unknown): ConcentrateWorksp
     lotusDrops: value.lotusDrops === null ? null : readPlan(value.lotusDrops),
     lotusBottleVolumeMl,
     lotusCustomBottleVolumeMl,
+    ...(readMixerState(value.lotusMixer) ? { lotusMixer: readMixerState(value.lotusMixer) } : {}),
+    ...(readMixerState(value.apaxMixer) ? { apaxMixer: readMixerState(value.apaxMixer) } : {}),
     apaxLab: {
       recipeId: value.apaxLab.recipeId,
       bottleVolumeMl: apaxBottleVolumeMl,
