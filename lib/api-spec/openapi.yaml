@@ -269,6 +269,22 @@ components:
           enum: [straight, round]
       required: [recipeId, batchMassG]
       additionalProperties: false
+    ConcentrateMixerState:
+      type: object
+      properties:
+        brewVolumeMl:
+          type: number
+          minimum: 0
+        mixDropInputs:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 100
+        volumeUnit:
+          type: string
+          enum: [mL, L, Gal]
+      required: [brewVolumeMl, mixDropInputs, volumeUnit]
+      additionalProperties: false
     ConcentrateWorkspaceState:
       type: object
       properties:
@@ -296,6 +312,10 @@ components:
           type: integer
           minimum: 10
           maximum: 500
+        lotusMixer:
+          $ref: "#/components/schemas/ConcentrateMixerState"
+        apaxMixer:
+          $ref: "#/components/schemas/ConcentrateMixerState"
         apaxLab:
           $ref: "#/components/schemas/ConcentrateApaxWorkspaceState"
       required: [selectedGoal, diyMode, diyRecipe, diyStockBuilder, lotusDrops, apaxLab]

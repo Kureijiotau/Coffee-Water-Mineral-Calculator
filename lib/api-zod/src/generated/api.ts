@@ -224,6 +224,14 @@ export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspa
 export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusCustomBottleVolumeMlMin = 10;
 export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusCustomBottleVolumeMlMax = 500;
 
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusMixerBrewVolumeMlMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusMixerMixDropInputsMaxOne = 100;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxMixerBrewVolumeMlMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxMixerMixDropInputsMaxOne = 100;
+
 export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax = 200;
 
 export const getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax = 100;
@@ -534,6 +542,16 @@ export const GetAccountSyncDataResponse = zod.object({
 }),zod.null()]),
   "lotusBottleVolumeMl": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusBottleVolumeMlMin).max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusBottleVolumeMlMax).optional(),
   "lotusCustomBottleVolumeMl": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusCustomBottleVolumeMlMin).max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusCustomBottleVolumeMlMax).optional(),
+  "lotusMixer": zod.object({
+  "brewVolumeMl": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusMixerBrewVolumeMlMin),
+  "mixDropInputs": zod.record(zod.string(), zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusMixerMixDropInputsMaxOne)),
+  "volumeUnit": zod.enum(['mL', 'L', 'Gal'])
+}).optional(),
+  "apaxMixer": zod.object({
+  "brewVolumeMl": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxMixerBrewVolumeMlMin),
+  "mixDropInputs": zod.record(zod.string(), zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxMixerMixDropInputsMaxOne)),
+  "volumeUnit": zod.enum(['mL', 'L', 'Gal'])
+}).optional(),
   "apaxLab": zod.object({
   "recipeId": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax),
   "batchMassG": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax),
@@ -833,6 +851,14 @@ export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceS
 
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusCustomBottleVolumeMlMin = 10;
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusCustomBottleVolumeMlMax = 500;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusMixerBrewVolumeMlMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusMixerMixDropInputsMaxOne = 100;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxMixerBrewVolumeMlMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxMixerMixDropInputsMaxOne = 100;
 
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax = 200;
 
@@ -1143,6 +1169,16 @@ export const SaveAccountSyncDataBody = zod.object({
 }),zod.null()]),
   "lotusBottleVolumeMl": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusBottleVolumeMlMin).max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusBottleVolumeMlMax).optional(),
   "lotusCustomBottleVolumeMl": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusCustomBottleVolumeMlMin).max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusCustomBottleVolumeMlMax).optional(),
+  "lotusMixer": zod.object({
+  "brewVolumeMl": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusMixerBrewVolumeMlMin),
+  "mixDropInputs": zod.record(zod.string(), zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateLotusMixerMixDropInputsMaxOne)),
+  "volumeUnit": zod.enum(['mL', 'L', 'Gal'])
+}).optional(),
+  "apaxMixer": zod.object({
+  "brewVolumeMl": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxMixerBrewVolumeMlMin),
+  "mixDropInputs": zod.record(zod.string(), zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxMixerMixDropInputsMaxOne)),
+  "volumeUnit": zod.enum(['mL', 'L', 'Gal'])
+}).optional(),
   "apaxLab": zod.object({
   "recipeId": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax),
   "batchMassG": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax),
@@ -1438,6 +1474,14 @@ export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorksp
 
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusCustomBottleVolumeMlMin = 10;
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusCustomBottleVolumeMlMax = 500;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusMixerBrewVolumeMlMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusMixerMixDropInputsMaxOne = 100;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxMixerBrewVolumeMlMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxMixerMixDropInputsMaxOne = 100;
 
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax = 200;
 
@@ -1749,6 +1793,16 @@ export const SaveAccountSyncDataResponse = zod.object({
 }),zod.null()]),
   "lotusBottleVolumeMl": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusBottleVolumeMlMin).max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusBottleVolumeMlMax).optional(),
   "lotusCustomBottleVolumeMl": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusCustomBottleVolumeMlMin).max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusCustomBottleVolumeMlMax).optional(),
+  "lotusMixer": zod.object({
+  "brewVolumeMl": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusMixerBrewVolumeMlMin),
+  "mixDropInputs": zod.record(zod.string(), zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateLotusMixerMixDropInputsMaxOne)),
+  "volumeUnit": zod.enum(['mL', 'L', 'Gal'])
+}).optional(),
+  "apaxMixer": zod.object({
+  "brewVolumeMl": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxMixerBrewVolumeMlMin),
+  "mixDropInputs": zod.record(zod.string(), zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxMixerMixDropInputsMaxOne)),
+  "volumeUnit": zod.enum(['mL', 'L', 'Gal'])
+}).optional(),
   "apaxLab": zod.object({
   "recipeId": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabRecipeIdMax),
   "batchMassG": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneConcentrateWorkspaceStateApaxLabBatchMassGMax),

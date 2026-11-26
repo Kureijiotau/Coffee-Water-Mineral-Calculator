@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ConcentrateApaxWorkspaceState } from './concentrateApaxWorkspaceState';
+import type { ConcentrateMixerState } from './concentrateMixerState';
 import type { ConcentrateRecipeWorkspaceState } from './concentrateRecipeWorkspaceState';
 import type { ConcentrateWorkspaceStateDiyMode } from './concentrateWorkspaceStateDiyMode';
 import type { ConcentrateWorkspaceStateSelectedGoal } from './concentrateWorkspaceStateSelectedGoal';
@@ -27,5 +28,7 @@ export interface ConcentrateWorkspaceState {
      * @maximum 500
      */
   lotusCustomBottleVolumeMl?: number;
+  lotusMixer?: ConcentrateMixerState;
+  apaxMixer?: ConcentrateMixerState;
   apaxLab: ConcentrateApaxWorkspaceState;
 }

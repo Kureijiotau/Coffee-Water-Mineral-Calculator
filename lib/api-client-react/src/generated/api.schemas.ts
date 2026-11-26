@@ -282,6 +282,24 @@ export interface ConcentrateRecipeWorkspaceState {
   plan: MassStockPlan | null;
 }
 
+export type ConcentrateMixerStateVolumeUnit = typeof ConcentrateMixerStateVolumeUnit[keyof typeof ConcentrateMixerStateVolumeUnit];
+
+
+export const ConcentrateMixerStateVolumeUnit = {
+  mL: 'mL',
+  L: 'L',
+  Gal: 'Gal',
+} as const;
+
+export type ConcentrateMixerStateMixDropInputs = {[key: string]: string};
+
+export interface ConcentrateMixerState {
+  /** @minimum 0 */
+  brewVolumeMl: number;
+  mixDropInputs: ConcentrateMixerStateMixDropInputs;
+  volumeUnit: ConcentrateMixerStateVolumeUnit;
+}
+
 export type ConcentrateApaxWorkspaceStateDropperStyle = typeof ConcentrateApaxWorkspaceStateDropperStyle[keyof typeof ConcentrateApaxWorkspaceStateDropperStyle];
 
 
@@ -324,6 +342,8 @@ export interface ConcentrateWorkspaceState {
      * @maximum 500
      */
   lotusCustomBottleVolumeMl?: number;
+  lotusMixer?: ConcentrateMixerState;
+  apaxMixer?: ConcentrateMixerState;
   apaxLab: ConcentrateApaxWorkspaceState;
 }
 

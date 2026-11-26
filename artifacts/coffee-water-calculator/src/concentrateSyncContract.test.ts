@@ -16,6 +16,8 @@ it('retains versioned mass stocks and water-calibration provenance through the a
     lotusDrops: massStockPlan,
     lotusBottleVolumeMl: 145,
     lotusCustomBottleVolumeMl: 225,
+    apaxMixer: { brewVolumeMl: 300, mixDropInputs: { 'apax-lab-tonik': '9' }, volumeUnit: 'mL' },
+    lotusMixer: { brewVolumeMl: 650, mixDropInputs: { magnesium: '7' }, volumeUnit: 'mL' },
     apaxLab: {
       recipeId: 'apax-lab-tonik',
       batchMassG: '185',
