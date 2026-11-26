@@ -65,6 +65,9 @@ export type DiyRecipeDilutionPlan = {
   wasClamped: boolean;
   safe: boolean;
   batchScale: number;
+  scaleSmallSaltBatch: boolean;
+  maxRoundingDifferenceG: number;
+  maxConcentrationDifferencePercent: number;
   drinkingWater: {
     ions: ReturnType<typeof computeIonTotals>;
     gh: number;
@@ -76,6 +79,7 @@ export type DiyRecipeDilutionPlan = {
     strength: number;
     effectiveStrength: number;
     totalStockMassG: number;
+    unroundedTotalStockMassG: number;
     doseGPerLiter: number;
     salts: Array<{ saltId: string; physicalMassMg: number }>;
   }>;
@@ -130,6 +134,7 @@ export function buildDiyRecipeDilutionPlan(input: {
       strength,
       effectiveStrength,
       totalStockMassG: baseStockMass * batchScale,
+      unroundedTotalStockMassG: baseStockMass * batchScale,
       salts: salts.map(salt => ({
         saltId: salt.saltId,
         physicalMassMg: salt.physicalMassMg,
@@ -142,15 +147,46 @@ export function buildDiyRecipeDilutionPlan(input: {
     warning.severity === 'warning' && warning.message.startsWith('Total dissolved solids at');
   const isHardConstraint = (warning: ConcentrateWarning) =>
     warning.severity !== 'info' && !isMixingCaution(warning);
-  const isSafeAt = (parts: number) => buildGroupsAt(parts).every(group => {
+  const minimumSaltMassMg = Number.isFinite(input.minimumSaltMassMg) && (input.minimumSaltMassMg ?? 0) > 0
+    ? input.minimumSaltMassMg! : 100;
+  const prepareAt = (parts: number) => {
+    const initial = buildGroupsAt(parts);
+    const batchScale = input.scaleSmallSaltBatch
+      ? Math.max(1, ...initial.flatMap(group => group.salts.map(salt => minimumSaltMassMg / salt.physicalMassMg)))
+      : 1;
+    let maxRoundingDifferenceG = 0;
+    let maxConcentrationDifferencePercent = 0;
+    const groups = buildGroupsAt(parts, batchScale).map(group => {
+      if (!input.scaleSmallSaltBatch) return group;
+      const totalStockMassG = Math.round(group.totalStockMassG * 10) / 10;
+      maxRoundingDifferenceG = Math.max(maxRoundingDifferenceG, Math.abs(totalStockMassG - group.totalStockMassG));
+      const salts = group.salts.map(salt => {
+        const physicalMassMg = Math.max(100, Math.round(salt.physicalMassMg / 100) * 100);
+        maxRoundingDifferenceG = Math.max(maxRoundingDifferenceG, Math.abs(physicalMassMg - salt.physicalMassMg) / 1000);
+        maxConcentrationDifferencePercent = Math.max(maxConcentrationDifferencePercent,
+          Math.abs((physicalMassMg / totalStockMassG) / (salt.physicalMassMg / group.totalStockMassG) - 1) * 100);
+        return { ...salt, physicalMassMg };
+      });
+      const saltTargets = Object.fromEntries(salts.map(salt => {
+        const definition = SALTS.find(item => item.id === salt.saltId)!;
+        const formIdx = input.formIdxBySaltId[salt.saltId] ?? definition.defaultFormIdx ?? 0;
+        return [salt.saltId, salt.physicalMassMg / group.effectiveStrength
+          * definition.anhydrousMass / definition.hydrationForms[formIdx].molarMass];
+      }));
+      return { ...group, totalStockMassG, salts, saltTargets };
+    });
+    return { groups, batchScale, maxRoundingDifferenceG, maxConcentrationDifferencePercent };
+  };
+  const warningsForGroup = (group: ReturnType<typeof buildGroupsAt>[number]) => checkMassConcentrate({
+    strength: group.strength,
+    saltTargets: group.saltTargets,
+    formIdxBySaltId: input.formIdxBySaltId,
+    totalStockMassG: group.totalStockMassG / (group.effectiveStrength / group.strength),
+  });
+  const isSafeAt = (parts: number) => prepareAt(parts).groups.every(group => {
     const stock = buildMassStockPlan({ totalStockMassG: group.totalStockMassG, salts: group.salts });
     if (!stock.valid || group.strength > ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH) return false;
-    return !checkMassConcentrate({
-      strength: group.strength,
-      saltTargets: group.saltTargets,
-      formIdxBySaltId: input.formIdxBySaltId,
-      totalStockMassG: group.totalStockMassG,
-    }).some(isHardConstraint);
+    return !warningsForGroup(group).some(isHardConstraint);
   });
 
   const maxByModelStrength = Math.min(...baseSaltMassByGroup.map(({ group, baseSaltMassMg }) =>
@@ -168,19 +204,17 @@ export function buildDiyRecipeDilutionPlan(input: {
   const requestedParts = Number.isFinite(input.dilutionParts) && input.dilutionParts > 0
     ? Math.round(input.dilutionParts)
     : 1;
-  const dilutionParts = maxSafeDilutionParts > 0
+  let dilutionParts = maxSafeDilutionParts > 0
     ? Math.min(Math.max(1, requestedParts), maxSafeDilutionParts)
     : 1;
+  // Rounding can make the safe curve uneven at a step boundary. Never expose
+  // an unsafe rounded preparation even if an earlier point in the search passed.
+  while (dilutionParts > 1 && !isSafeAt(dilutionParts)) dilutionParts--;
   const wasClamped = dilutionParts !== requestedParts;
   const safe = maxSafeDilutionParts > 0 && isSafeAt(dilutionParts);
   const nextUnsafeParts = maxSafeDilutionParts + 1;
-  const nextWarnings = buildGroupsAt(nextUnsafeParts).flatMap(group =>
-    checkMassConcentrate({
-      strength: group.strength,
-      saltTargets: group.saltTargets,
-      formIdxBySaltId: input.formIdxBySaltId,
-      totalStockMassG: group.totalStockMassG,
-    }).filter(isHardConstraint),
+  const nextWarnings = prepareAt(nextUnsafeParts).groups.flatMap(group =>
+    warningsForGroup(group).filter(isHardConstraint),
   );
   const firstWarning = nextWarnings[0];
   const limitingReason = firstWarning
@@ -193,33 +227,27 @@ export function buildDiyRecipeDilutionPlan(input: {
       ? 'The modeled stock-strength cap prevents a stronger bottle.'
       : 'This recipe has no safe dilution under the current precipitation checks.';
 
-  const initialGroups = buildGroupsAt(dilutionParts);
-  const minimumSaltMassMg = Number.isFinite(input.minimumSaltMassMg) && (input.minimumSaltMassMg ?? 0) > 0
-    ? input.minimumSaltMassMg!
-    : 100;
-  const batchScale = input.scaleSmallSaltBatch
-    ? Math.max(1, ...initialGroups.flatMap(group => group.salts.map(salt =>
-      minimumSaltMassMg / salt.physicalMassMg,
-    )))
-    : 1;
-  const plannedGroups = buildGroupsAt(dilutionParts, batchScale);
+  const prepared = prepareAt(dilutionParts);
+  const { groups: plannedGroups, batchScale, maxRoundingDifferenceG, maxConcentrationDifferencePercent } = prepared;
   const cautions = plannedGroups.flatMap(group =>
-    checkMassConcentrate({
-      strength: group.effectiveStrength,
-      saltTargets: group.saltTargets,
-      formIdxBySaltId: input.formIdxBySaltId,
-      totalStockMassG: group.totalStockMassG,
-    }).filter(isMixingCaution).map(() =>
+    warningsForGroup(group).filter(isMixingCaution).map(() =>
       `Caution at 1 part to ${dilutionParts} parts water: this bottle may dissolve slowly or require heat. A weaker stock will mix more readily.`,
     ),
   );
   const doseGPerLiterFor = (group: (typeof plannedGroups)[number]) => {
-    const targetSaltMassMg = recipeStockSaltMasses(group.saltTargets, input.formIdxBySaltId, 1)
-      .reduce((sum, salt) => sum + salt.physicalMassMg, 0);
-    const stockSaltMassMg = group.salts.reduce((sum, salt) => sum + salt.physicalMassMg, 0);
-    return group.totalStockMassG * targetSaltMassMg / stockSaltMassMg;
+    return group.unroundedTotalStockMassG / group.effectiveStrength;
   };
-  const ions = computeIonTotals(activeTargets, {}, 1);
+  const deliveredTargets: Record<string, number> = {};
+  for (const group of plannedGroups) {
+    const dose = doseGPerLiterFor(group);
+    for (const salt of group.salts) {
+      const definition = SALTS.find(item => item.id === salt.saltId)!;
+      const formIdx = input.formIdxBySaltId[salt.saltId] ?? definition.defaultFormIdx ?? 0;
+      deliveredTargets[salt.saltId] = salt.physicalMassMg / group.totalStockMassG * dose
+        * definition.anhydrousMass / definition.hydrationForms[formIdx].molarMass;
+    }
+  }
+  const ions = computeIonTotals(deliveredTargets, {}, 1);
   return {
     dilutionParts,
     maxSafeDilutionParts,
@@ -228,6 +256,9 @@ export function buildDiyRecipeDilutionPlan(input: {
     wasClamped,
     safe,
     batchScale,
+    scaleSmallSaltBatch: Boolean(input.scaleSmallSaltBatch),
+    maxRoundingDifferenceG,
+    maxConcentrationDifferencePercent,
     drinkingWater: {
       ions,
       gh: computeGH(ions),
@@ -239,6 +270,7 @@ export function buildDiyRecipeDilutionPlan(input: {
       strength: group.strength,
       effectiveStrength: group.effectiveStrength,
       totalStockMassG: group.totalStockMassG,
+      unroundedTotalStockMassG: group.unroundedTotalStockMassG,
       doseGPerLiter: doseGPerLiterFor(group),
       salts: group.salts,
     })),

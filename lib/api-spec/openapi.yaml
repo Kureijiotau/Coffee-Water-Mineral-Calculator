@@ -337,6 +337,7 @@ components:
         totalStockMassG: { type: number, exclusiveMinimum: 0 }
         strength: { type: number, exclusiveMinimum: 0 }
         batchScale: { type: number, exclusiveMinimum: 0 }
+        scaleReadsTenth: { type: boolean }
         desiredSaltMassMg: { type: number, exclusiveMinimum: 0 }
         physicalSaltPpmPerDrop: { type: number, exclusiveMinimum: 0 }
         caCo3PpmPerDrop: { type: number, exclusiveMinimum: 0 }

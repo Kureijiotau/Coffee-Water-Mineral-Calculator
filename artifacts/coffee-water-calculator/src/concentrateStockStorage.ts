@@ -9,7 +9,7 @@ export type MassConcentratePlanSnapshot = {
   percentWw?: number;
   recipe?: Record<string, { target: number; formIdx: number }>;
   legacyVolumePlan?: Record<string, unknown>;
-  groups: Array<{ id: string; totalStockMassG: number; strength: number; batchScale?: number; desiredSaltMassMg?: number; physicalSaltPpmPerDrop?: number; caCo3PpmPerDrop?: number; saltIds: string[]; calibration: StockDropCalibration | null }>;
+  groups: Array<{ id: string; totalStockMassG: number; strength: number; batchScale?: number; scaleReadsTenth?: boolean; desiredSaltMassMg?: number; physicalSaltPpmPerDrop?: number; caCo3PpmPerDrop?: number; saltIds: string[]; calibration: StockDropCalibration | null }>;
 };
 export const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -42,6 +42,7 @@ export function readConcentrateStockRecord(value: unknown):
       return { kind: 'invalid', reason: 'Invalid or conflicting CaCO3-equivalent drop target.' };
     groups.push({ id: g.id, totalStockMassG: g.totalStockMassG, strength: g.strength, saltIds: g.saltIds, calibration: g.calibration,
       ...(positive(g.batchScale) ? { batchScale: g.batchScale } : {}),
+      ...(typeof g.scaleReadsTenth === 'boolean' ? { scaleReadsTenth: g.scaleReadsTenth } : {}),
       ...(positive(g.desiredSaltMassMg) ? { desiredSaltMassMg: g.desiredSaltMassMg } : {}),
       ...(positive(g.physicalSaltPpmPerDrop) ? { physicalSaltPpmPerDrop: g.physicalSaltPpmPerDrop } : {}),
       ...(positive(g.caCo3PpmPerDrop) ? { caCo3PpmPerDrop: g.caCo3PpmPerDrop } : {}) });

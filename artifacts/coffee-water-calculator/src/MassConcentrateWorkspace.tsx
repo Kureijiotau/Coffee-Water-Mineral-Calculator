@@ -350,7 +350,8 @@ export function MassConcentrateWorkspace(props: Props) {
           ...current,
           strength: planned.strength,
           batchScale: plan.batchScale,
-          totalStockMassG: planned.totalStockMassG,
+          scaleReadsTenth: plan.scaleSmallSaltBatch,
+          totalStockMassG: planned.unroundedTotalStockMassG,
           physicalSaltPpmPerDrop: undefined,
           caCo3PpmPerDrop: undefined,
         }];
@@ -714,6 +715,7 @@ export function MassConcentrateWorkspace(props: Props) {
               totalStockMassG: state.totalStockMassG,
               strength: state.strength,
               batchScale: state.batchScale ?? 1,
+              scaleReadsTenth: state.scaleReadsTenth,
               hasPinnedTarget: Boolean(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop),
             };
           })}
@@ -791,6 +793,7 @@ type DiyRecipeGroupSetting = {
   totalStockMassG: number;
   strength: number;
   batchScale: number;
+  scaleReadsTenth?: boolean;
   hasPinnedTarget?: boolean;
 };
 
@@ -810,7 +813,7 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
     }, 0);
     return stockDosePerLiter > 0 ? Math.max(1, Math.round(1000 / stockDosePerLiter)) : 100;
   });
-  const [scaleSmallSaltBatch, setScaleSmallSaltBatch] = useState(() => groups.some(group => group.batchScale > 1));
+  const [scaleSmallSaltBatch, setScaleSmallSaltBatch] = useState(() => groups.some(group => group.scaleReadsTenth ?? group.batchScale > 1));
   const plan = buildDiyRecipeDilutionPlan({
     saltTargets,
     formIdxBySaltId: forms,
@@ -833,6 +836,7 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
     group.totalStockMassG,
     group.strength,
     group.batchScale,
+    group.scaleReadsTenth,
   ]));
 
   useEffect(() => {
@@ -845,8 +849,9 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
       const current = groups.find(group => group.id === planned.id);
       return !current
         || Math.abs(current.strength - planned.strength) > 1e-8
-        || Math.abs(current.totalStockMassG - planned.totalStockMassG) > 1e-8
+        || Math.abs(current.totalStockMassG - planned.unroundedTotalStockMassG) > 1e-8
         || Math.abs(current.batchScale - plan.batchScale) > 1e-8
+        || current.scaleReadsTenth !== plan.scaleSmallSaltBatch
         || current.hasPinnedTarget === true;
     });
     if (needsSync) onPlanChange(plan);
@@ -996,6 +1001,11 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
         <span>My scale reads 0.1 g</span>
         <span className="ml-auto text-right text-[10px] text-slate-500">Grow the batch until every salt is at least 0.1 g.</span>
       </label>
+      {scaleSmallSaltBatch && <p className="mt-2 text-xs leading-relaxed text-slate-300" data-testid="diy-recipe-rounding-note">
+        Weights use 0.1 g steps. Largest rounding difference: {n(plan.maxRoundingDifferenceG, 3)} g;
+        {' '}largest salt-concentration change: {n(plan.maxConcentrationDifferencePercent, 2)}%.
+        {' '}Drinking-water readings and safety checks use these rounded weights.
+      </p>}
 
       <div className="mt-3 grid min-w-0 gap-3" data-testid="diy-recipe-bottle-contents">
         {plan.groups.map(group => {

@@ -111,4 +111,5 @@
 - [SodaStream bicarbonate salt model](watermancer-carbonated-salt-model.md) — model Mg(OH)₂ and CaCO₃ powder doses as full CO₂-reacted bicarbonate ions in final water.
 - [Watermancer GH-only strength](watermancer-gh-only-strength.md) — keep GH-only scaling paused until the user revisits its ion-balance behavior
 - [Concentrate mass workflow](concentrate-mass-workflow.md) — retain mass-based DIY; Lotus/Apax alone use requested bottle-volume presets with explicit density estimates
+- [Concentrate preparation precision](concentrate-preparation-precision.md) — DIY dilution is the combined bottle dose; 0.1 g scale mode retains a 0.1 g minimum and checks rounded weights
 - [Live unused-code validation](live-unused-code-check.md) — scope import/CSS checks to active workflows while preserving archive-only selectors without hiding neighboring dead styles

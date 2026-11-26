@@ -447,3 +447,27 @@ test('scales the DIY Recipe batch until every salt weighs at least 0.1 g', async
   await page.getByTestId('concentrate-diy-mode-recipe').click();
   await expect(page.getByRole('checkbox', { name: 'My scale reads 0.1 g' })).toBeChecked();
 });
+
+test('shows rounded salt and stock weights, rounding difference, and stable scale mode for Holy Water', async ({ page }) => {
+  await openDiyRecipe(page, {
+    id: 'holy-water-rounded-weights', name: 'Holy Water',
+    salts: { mgso4: { target: '152', formIdx: 1 }, khco3: { target: '46', formIdx: 0 } },
+  });
+  await page.getByLabel('Stock arrangement').selectOption('all-in-one');
+  await page.getByTestId('diy-recipe-dilution-control').fill('21');
+  await page.getByLabel('My scale reads 0.1 g').check();
+  await expect(page.getByTestId('diy-recipe-salt-weight-mgso4')).toHaveText('0.7 g salt');
+  await expect(page.getByTestId('diy-recipe-salt-weight-khco3')).toHaveText('0.1 g salt');
+  await expect(page.getByTestId('diy-recipe-bottle-all-in-one')).toContainText('103.5 g total stock');
+  await expect(page.getByTestId('diy-recipe-rounding-note')).toContainText('Largest rounding difference');
+  await expect(page.getByTestId('diy-recipe-rounding-note')).toContainText('0.023 g');
+  await page.getByRole('button', { name: 'Open concentrate recipe steps' }).click();
+  const steps = page.getByTestId('mass-stock-preparation');
+  await expect(steps).toContainText('total contents weigh 103.5 g');
+  await expect(steps).toContainText('0.7 g Magnesium Sulfate + 0.1 g Potassium Bicarbonate');
+  await page.reload();
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+  await expect(page.getByLabel('My scale reads 0.1 g')).toBeChecked();
+  await expect(page.getByTestId('diy-recipe-bottle-all-in-one')).toContainText('103.5 g total stock');
+});

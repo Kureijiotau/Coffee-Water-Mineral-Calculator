@@ -180,6 +180,7 @@ export interface MassStockGroup {
   strength: number;
   /** @exclusiveMinimum 0 */
   batchScale?: number;
+  scaleReadsTenth?: boolean;
   /** @exclusiveMinimum 0 */
   desiredSaltMassMg?: number;
   /** @exclusiveMinimum 0 */
