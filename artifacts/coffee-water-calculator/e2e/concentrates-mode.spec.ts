@@ -131,7 +131,7 @@ test('offers keyboard-selectable DIY bottle layouts with bottle counts and safe 
   await expect(page.getByLabel('Stock arrangement')).toHaveCount(0);
   const separate = page.getByTestId('diy-layout-separate-salts');
   await expect(separate).toContainText('3 bottles');
-  await expect(separate).toContainText(/strongest 1:\d+/);
+  await expect(separate).toContainText(/Strongest 1:\d+/);
   await separate.focus();
   await page.keyboard.press('Enter');
   await expect(separate).toHaveAttribute('aria-pressed', 'true');
@@ -169,7 +169,11 @@ test('shows accurate separate-bottle counts for one, four, and six-salt recipes'
     const count = Object.keys(recipe.salts).length;
     await expect(separate).toContainText(`${count} ${count === 1 ? 'bottle' : 'bottles'}`);
   }
-  await expect(separate).toContainText('+3');
+  // Every bottle is drawn, labelled with its formula (no "+3" overflow count).
+  for (const formula of ['CaCl₂', 'MgSO₄', 'NaHCO₃', 'KHCO₃', 'NaCl', 'MgCl₂']) {
+    await expect(separate).toContainText(formula);
+  }
+  await expect(separate).not.toContainText('+3');
   await separate.click();
   await page.setViewportSize({ width: 375, height: 812 });
   await expect.poll(() => page.evaluate(

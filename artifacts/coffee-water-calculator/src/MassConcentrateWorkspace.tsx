@@ -108,6 +108,19 @@ const inputClass = 'mt-1 w-full rounded-lg border border-slate-600/70 bg-slate-9
 const buttonClass = 'rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-2 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-500/20 disabled:opacity-40';
 const tourButtonClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-cyan-200/25 bg-cyan-300/[0.07] px-3 py-2 text-xs font-semibold text-cyan-100 shadow-sm shadow-cyan-950/20 transition-colors hover:border-cyan-200/45 hover:bg-cyan-300/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/70';
 const emptyGroup = (id: string): Group => ({ id, totalStockMassG: 100, strength: 20, saltIds: [], calibration: null });
+
+/** Short names where the formula is too long to print under a bottle. */
+const BOTTLE_CAPTIONS: Record<string, string> = {
+  mgcit: 'Mg cit.', cacit: 'Ca cit.', calact: 'Ca lact.', mggly: 'Mg gly.', mgmalate: 'Mg mal.',
+};
+
+/** Metal on the bottle, readable formula under it, so MgSO₄ and MgCl₂ read apart. */
+function saltBottle(saltId: string): { badge: string; caption: string } {
+  const salt = SALTS.find(item => item.id === saltId);
+  if (!salt) return { badge: 'Salt', caption: saltId };
+  const metal = salt.formula.match(/^[A-Z][a-z]?/)?.[0] ?? 'Salt';
+  return { badge: metal, caption: BOTTLE_CAPTIONS[saltId] ?? salt.formula };
+}
 type RecipeStockLayout = MassConcentratePlanSnapshot['strategy'];
 function recipeStockGroups(saltTargets: Record<string, number>, layout: RecipeStockLayout) {
   const activeSaltIds = Object.keys(saltTargets).filter(id => saltTargets[id] > 0);
@@ -780,11 +793,12 @@ export function MassConcentrateWorkspace(props: Props) {
     </section>}
     {isRecipe ? <section className="rounded-2xl border border-slate-700/60 bg-slate-900/60 p-4 shadow-xl sm:p-5" data-testid="concentrate-recipe-overview" data-concentrate-section="choose">
       <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Choose</div>
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] sm:items-start">
+      {/* Layout tiles get the full width below the picker, so every bottle and label fits on one row. */}
+      <div className="grid gap-4">
         <div className="min-w-0">
           <div className="text-sm font-semibold text-fuchsia-100">{recipeHandoff?.name}</div>
           <p className="mt-1 text-xs text-slate-400">Choose a recipe, then choose how its salts are grouped.</p>
-          <div className="mt-3">{renderRecipePicker()}</div>
+          <div className="mt-3 max-w-md">{renderRecipePicker()}</div>
         </div>
         <div className="min-w-0">
           <div className="mb-2 text-xs font-semibold text-slate-300">Bottle layout</div>
@@ -799,14 +813,16 @@ export function MassConcentrateWorkspace(props: Props) {
                     : group.id === 'citrate'
                       ? ION_MAP.citrates.color
                       : ION_MAP[SALTS.find(item => item.id === group.saltIds[0])?.ions[0]?.ionId ?? 'magnesium'].color;
-                const badge = group.id === 'hardness'
-                  ? 'GH'
+                const label = group.id === 'hardness'
+                  ? { badge: 'GH' }
                   : group.id === 'alkalinity'
-                    ? 'KH'
+                    ? { badge: 'KH' }
                     : group.id === 'citrate'
-                      ? 'Cit'
-                      : (SALTS.find(item => item.id === group.saltIds[0])?.formula ?? 'Salt').replace(/[₀-₉]/g, '').slice(0, 3);
-                return { badge, accent: token };
+                      ? { badge: 'Cit' }
+                      : group.saltIds.length > 1
+                        ? { badge: 'All' }
+                        : saltBottle(group.saltIds[0]);
+                return { ...label, accent: token };
               });
               const title = choice.layout === 'all-in-one'
                 ? 'All-in-one'
@@ -815,7 +831,11 @@ export function MassConcentrateWorkspace(props: Props) {
                 key={choice.layout}
                 testId={`diy-layout-${choice.layout === 'individual' ? 'separate-salts' : choice.layout}`}
                 title={title}
-                description={`${choice.bottles} ${choice.bottles === 1 ? 'bottle' : 'bottles'} · strongest 1:${choice.strongestParts.toLocaleString()}`}
+                details={[
+                  `${choice.bottles} ${choice.bottles === 1 ? 'bottle' : 'bottles'}`,
+                  `Strongest 1:${choice.strongestParts.toLocaleString()}`,
+                ]}
+                stacked
                 badge={bottleAccents[0]?.badge ?? 'Salt'}
                 accent={bottleAccents[0]?.accent ?? ION_MAP.magnesium.color}
                 bottles={bottleAccents}

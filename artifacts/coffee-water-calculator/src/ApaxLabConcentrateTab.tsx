@@ -34,7 +34,6 @@ import {
   type LotusStyleCalibrationInputs,
 } from './lotusConcentrate';
 import type { ConcentrateMixerState, FixedBottleVolumeMl } from './concentrateWorkspaceState';
-import { ION_MAP } from './waterData';
 import {
   MAX_CONCENTRATE_BOTTLE_VOLUME_ML,
   MIN_CONCENTRATE_BOTTLE_VOLUME_ML,
@@ -50,6 +49,12 @@ import prayingFrog from './assets/frog-pray.png';
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-300';
 const tourButtonClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-200/20 bg-cyan-300/[0.06] px-3 py-1.5 text-[11px] font-semibold text-cyan-100 transition hover:border-cyan-200/40 hover:bg-cyan-300/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200';
 const APAX_TOUR_STEPS = getConcentrateTourSteps('apax', true);
+/** One neutral colour for the Apax bottles: each is a mixed concentrate, not one mineral. */
+const APAX_TILE_ACCENT = {
+  foreground: 'rgb(165 243 252)',
+  soft: 'rgba(34, 211, 238, 0.10)',
+  border: 'rgba(103, 232, 249, 0.45)',
+};
 const displayNumber = (value: number) => new Intl.NumberFormat('en', {
   maximumFractionDigits: value < 10 ? 3 : 1,
   minimumFractionDigits: value < 10 ? 3 : 1,
@@ -373,12 +378,9 @@ export default function ApaxLabConcentrateTab({
               testId={`apax-recipe-choice-${choice.recipe.id.replace('apax-lab-', '')}`}
               title={choice.recipe.name}
               description={`GH ${choice.gh} · KH ${choice.kh} at 3 g/L`}
-              badge="GH"
-              accent={ION_MAP.calcium.color}
-              bottles={[
-                { badge: 'GH', accent: ION_MAP.calcium.color },
-                { badge: 'KH', accent: ION_MAP.bicarbonate.color },
-              ]}
+              // Each Apax product is one all-in-one bottle; GH and KH are in the text.
+              badge={choice.recipe.name.charAt(0)}
+              accent={APAX_TILE_ACCENT}
               selected={recipe.id === choice.recipe.id}
               onClick={() => updateRecipeId(choice.recipe.id)}
             />)}
