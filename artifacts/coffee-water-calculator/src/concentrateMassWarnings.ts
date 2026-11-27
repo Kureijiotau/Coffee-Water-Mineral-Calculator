@@ -244,7 +244,8 @@ export const DISSOLVING_SAFETY_FACTOR = 0.85;
 export const SLOW_DISSOLVE_THRESHOLD_FACTOR = 0.5;
 
 export function isSolidFormingPairWarning(warning: ConcentrateWarning): boolean {
-  return /gypsum|calcium citrate|calcium and carbonate|calcite|magnesium and carbonate|magnesium and bicarbonate|magnesium hydroxide|Mg\(OH\)₂/i
+  // Matches both the raw checkConcentrate messages and the rewritten copy from solidFormingPairCopy.
+  return /gypsum|calcium citrate|calcium and carbonate|calcium carbonate|calcite|magnesium and carbonate|magnesium carbonate|magnesium and bicarbonate|magnesium hydroxide|Mg\(OH\)₂/i
     .test(warning.message);
 }
 

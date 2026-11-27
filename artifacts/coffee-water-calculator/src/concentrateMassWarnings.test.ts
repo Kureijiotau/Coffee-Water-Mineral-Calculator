@@ -417,6 +417,9 @@ it('reports every solid-forming pair as a non-blocking warning without a max-saf
   for (const message of [
     'Calcium and carbonate may form CaCO₃ (calcite).',
     'Magnesium and carbonate may form MgCO₃.',
+    // The rewritten, user-facing copy must still count as a pair warning (safe cap, warning cards).
+    'Calcium carbonate can form over time, taking calcium and alkalinity out of solution.',
+    'Magnesium carbonate can form over time, taking magnesium and alkalinity out of solution.',
   ]) {
     expect(isSolidFormingPairWarning({ severity: 'error', saltNames: [], message })).toBe(true);
   }

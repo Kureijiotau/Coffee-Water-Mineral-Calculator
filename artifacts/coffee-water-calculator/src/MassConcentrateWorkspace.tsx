@@ -1633,7 +1633,8 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     saltTargets,
     formIdxBySaltId: forms,
     totalStockMassG: resultStockMassG,
-    fixedConcentration: diySingleSalt && Boolean(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop),
+    // A per-drop target fixes the salt share of the bottle, so a bigger bottle never helps.
+    fixedConcentration: diySingleSalt && !percentMode,
     enforceModelCap: !(diySingleSalt && !percentMode),
   });
   const targetError = diySingleSalt && targetPlan?.valid === false
@@ -1644,8 +1645,6 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
   const preparedMass = result.valid && !targetError ? result : null;
   const saltMassG = salts.reduce((total, item) => total + item.physicalMassMg / 1000, 0);
   const minWaterAndBottle = computeMinimumWaterAndBottleG({ salts, formIdxBySaltId: forms });
-  const minBottleG = minWaterAndBottle.minStockMassG > 0 ? Math.ceil(minWaterAndBottle.minStockMassG) : null;
-  const minWaterG = minWaterAndBottle.minWaterMassG > 0 ? Math.ceil(minWaterAndBottle.minWaterMassG * 10) / 10 : null;
   const exceedsDissolvingLimit = minWaterAndBottle.minWaterMassG > 0
     && (!result.valid || result.waterMassG + 1e-9 < minWaterAndBottle.minWaterMassG);
   const saltGPer100MlWater = result.valid && result.waterMassG > 0
@@ -1957,27 +1956,9 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
           totalStockMassG={preparedMass.totalStockMassG}
           waterMassG={preparedMass.waterMassG}
           saltLabel={saltLabel}
-          doseGPerLiter={resultStockMassG / resultStrength}
           weightPrecision={scaleReadsTenth ? 1 : 3}
         />
       </div>}
-      {exceedsDissolvingLimit && !state.physicalSaltPpmPerDrop && !state.caCo3PpmPerDrop && minWaterG !== null && minBottleG !== null && (
-        <div className="mt-3 rounded-xl border border-rose-300/30 bg-rose-400/[0.08] p-3 text-xs text-rose-100" role="alert" data-testid="mass-min-bottle-notice">
-          <p>
-            This combination cannot dissolve within the 85% limit at 20 °C — needs at least <strong>{n(minWaterG, 1)} g</strong> of water (smallest bottle for this: <strong>{minBottleG} g</strong>).
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setMassInput(String(minBottleG));
-              onUpdate({ totalStockMassG: minBottleG, batchScale: 1 });
-            }}
-            className="mt-2 rounded-lg border border-rose-200/40 bg-rose-400/15 px-3 py-1.5 text-xs font-semibold text-rose-50 hover:bg-rose-400/25"
-          >
-            Use {minBottleG} g bottle
-          </button>
-        </div>
-      )}
       {showDropperPrecisionTip && !blocked && (
         <p className="mt-2 rounded-lg border border-sky-300/20 bg-sky-400/[0.06] px-3 py-2 text-xs text-sky-100" data-testid="mass-dropper-precision-tip">
           A weaker bottle is easier to dose precisely.
