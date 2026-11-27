@@ -118,6 +118,58 @@ export function planSingleSaltDropTarget(input: {
   };
 }
 
+export const DISSOLVING_SAFETY_FACTOR = 0.85;
+export const SLOW_DISSOLVE_THRESHOLD_FACTOR = 0.5;
+
+export function computeMinimumWaterAndBottleG(input: {
+  salts: Array<{ saltId: string; physicalMassMg: number }>;
+  formIdxBySaltId: Record<string, number>;
+}): {
+  minWaterMassG: number;
+  minStockMassG: number;
+  limitingSaltName: string | null;
+} {
+  let totalSaltMassG = 0;
+  let minWaterMassG = 0;
+  let limitingSaltName: string | null = null;
+
+  for (const row of input.salts) {
+    if (!Number.isFinite(row.physicalMassMg) || row.physicalMassMg <= 0) continue;
+    const salt = SALTS.find(s => s.id === row.saltId);
+    const physicalMassG = row.physicalMassMg / 1000;
+    totalSaltMassG += physicalMassG;
+    if (!salt) continue;
+    const formIdx = input.formIdxBySaltId[row.saltId] ?? salt.defaultFormIdx ?? 0;
+    const limit = getSaltSolubilityLimitGPer100Ml(row.saltId, formIdx);
+    if (limit !== null && limit > 0) {
+      const safeLimit = limit * DISSOLVING_SAFETY_FACTOR;
+      const neededWaterG = (physicalMassG * 100) / safeLimit;
+      if (neededWaterG > minWaterMassG) {
+        minWaterMassG = neededWaterG;
+        limitingSaltName = salt.name;
+      }
+    }
+  }
+
+  return {
+    minWaterMassG,
+    minStockMassG: totalSaltMassG + minWaterMassG,
+    limitingSaltName,
+  };
+}
+
+export function shouldShowDropperPrecisionTip(input: {
+  totalStockMassG: number;
+  strength: number;
+  gramsPerDrop: number | null;
+}): boolean {
+  if (!Number.isFinite(input.totalStockMassG) || input.totalStockMassG <= 0) return false;
+  if (!Number.isFinite(input.strength) || input.strength <= 0) return false;
+  if (input.gramsPerDrop === null || !Number.isFinite(input.gramsPerDrop) || input.gramsPerDrop <= 0) return false;
+  const doseFor100MlG = (input.totalStockMassG * 0.1) / input.strength;
+  return doseFor100MlG < input.gramsPerDrop;
+}
+
 export function checkMassConcentrate(input: {
   strength: number; saltTargets: Record<string, number>; formIdxBySaltId: Record<string, number>; totalStockMassG: number;
 }): ConcentrateWarning[] {
@@ -125,36 +177,87 @@ export function checkMassConcentrate(input: {
     return [{ severity: 'error', saltNames: [], message: 'SodaStream bicarbonate salts require the separate carbonation workflow; do not prepare them as ordinary dropper stocks.' }];
   const salts = recipeStockSaltMasses(input.saltTargets, input.formIdxBySaltId, input.strength);
   const plan = buildMassStockPlan({ totalStockMassG: input.totalStockMassG, salts });
-  if (!plan.valid) return [{ severity: 'error', saltNames: [], message: plan.reason }];
+  const minReq = computeMinimumWaterAndBottleG({ salts, formIdxBySaltId: input.formIdxBySaltId });
+  if (!plan.valid) {
+    const detail = minReq.minWaterMassG > 0
+      ? ` Needs at least ${(Math.ceil(minReq.minWaterMassG * 10) / 10).toFixed(1)} g of water (smallest bottle for this: ${Math.ceil(minReq.minStockMassG)} g).`
+      : '';
+    return [{ severity: 'error', saltNames: minReq.limitingSaltName ? [minReq.limitingSaltName] : [], message: `${plan.reason}${detail}` }];
+  }
   // This is solvent-water volume only, NOT stock volume. Reactive-pair tests
   // conservatively use this as their disclosed approximate volume denominator.
+  // Exclude checkConcentrate's per-salt solubility check (which compares crystal
+  // mass against anhydrous table values), its bottle-size-independent TDS note,
+  // its measurement precision note, and its stock-separation info note.
   const estimatedSolventWaterMl = plan.waterMassG;
   const warnings = checkConcentrate(Math.max(input.strength, 1.000001), input.saltTargets, input.formIdxBySaltId, estimatedSolventWaterMl)
-    .filter(w => !/Measurement|precision|mL.*dose|dosing/i.test(w.message));
+    .filter(w =>
+      !/exceeds its solubility limit/i.test(w.message)
+      && !/^Total dissolved solids at/i.test(w.message)
+      && !/Measurement|precision|mL.*dose|dosing/i.test(w.message)
+      && !/For safety, prepare at least 2 separate stocks/i.test(w.message),
+    );
   for (const row of salts) {
-    const salt = SALTS.find(s => s.id === row.saltId)!;
+    if (!Number.isFinite(row.physicalMassMg) || row.physicalMassMg <= 0) continue;
+    const salt = SALTS.find(s => s.id === row.saltId);
+    if (!salt) continue;
     const formIdx = input.formIdxBySaltId[row.saltId] ?? salt.defaultFormIdx ?? 0;
     const limit = getSaltSolubilityLimitGPer100Ml(row.saltId, formIdx);
-    if (limit !== null && row.physicalMassMg / 1000 / plan.waterMassG * 100 > limit)
-      warnings.push({ severity: 'error', saltNames: [salt.name], message: `${salt.name} exceeds its estimated solubility per 100 g water. Reduce strength or increase target stock weight.` });
+    if (limit === null || limit <= 0) continue;
+    const physicalMassG = row.physicalMassMg / 1000;
+    const gPer100GWater = (physicalMassG / plan.waterMassG) * 100;
+    const safeLimit = limit * DISSOLVING_SAFETY_FACTOR;
+    if (gPer100GWater > safeLimit) {
+      const neededWaterG = Math.ceil(((physicalMassG * 100) / safeLimit) * 10) / 10;
+      const minBottleG = Math.ceil(plan.totalSaltMassMg / 1000 + neededWaterG);
+      warnings.push({
+        severity: 'error',
+        saltNames: [salt.name],
+        message: `${salt.name} exceeds 85% of its dissolving limit at 20 °C (${gPer100GWater.toFixed(1)} vs ${safeLimit.toFixed(1)} g per 100 g water) — needs at least ${neededWaterG.toFixed(1)} g of water (smallest bottle: ${minBottleG} g).`,
+      });
+    } else if (gPer100GWater > limit * SLOW_DISSOLVE_THRESHOLD_FACTOR) {
+      warnings.push({
+        severity: 'warning',
+        saltNames: [salt.name],
+        message: `${salt.name} is above 50% of its dissolving limit in this bottle's water (${gPer100GWater.toFixed(1)} of ${limit.toFixed(1)} g per 100 g water) — may dissolve slowly or require gentle warming.`,
+      });
+    }
   }
-  warnings.push({ severity: 'info', saltNames: [], message: 'Solubility uses calculated water mass (plain water ≈ 1 g/mL). Reactive-pair/precipitation checks use that solvent volume as a conservative estimate; finished-stock density is not measured.' });
+  warnings.push({ severity: 'info', saltNames: [], message: 'Solubility uses calculated water mass (plain water ≈ 1 g/mL) at ~20 °C; a cold bottle can form crystals. Reactive-pair checks use that solvent volume as a conservative estimate.' });
+  const order = { error: 0, warning: 1, info: 2 };
+  warnings.sort((a, b) => order[a.severity] - order[b.severity]);
   return warnings;
 }
 export function recommendMassConcentrateStrength(input: {
   saltTargets: Record<string, number>; formIdxBySaltId: Record<string, number>; totalStockMassG: number; gramsPerDrop: number;
 }): number | null {
   if (![input.totalStockMassG, input.gramsPerDrop].every(v => Number.isFinite(v) && v > 0)) return null;
-  const concern = (strength: number) => checkMassConcentrate({ ...input, strength }).some(w => w.severity !== 'info');
-  if (concern(1)) return null;
+  const isSlowDissolveOnly = (w: ConcentrateWarning) =>
+    w.severity === 'warning' && /above 50% of its dissolving limit/i.test(w.message);
+  const hasBlockingError = (strength: number) =>
+    checkMassConcentrate({ ...input, strength }).some(w => w.severity === 'error');
+  const hasPairConcern = (strength: number) =>
+    checkMassConcentrate({ ...input, strength }).some(w => w.severity !== 'info' && !isSlowDissolveOnly(w));
+  if (hasBlockingError(1)) return null;
+  // Rule C: the dropper rule ("at least one drop per 0.1 L") is advice only and never lowers the safe cap.
   let low = 1;
-  let high = Math.min(ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH, Math.floor(input.totalStockMassG * 0.1 / input.gramsPerDrop));
-  if (high < 1) return null;
+  let high = ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH;
   while (low < high) {
     const mid = Math.ceil((low + high) / 2);
-    if (concern(mid)) high = mid - 1; else low = mid;
+    if (hasBlockingError(mid)) high = mid - 1; else low = mid;
   }
-  return Math.max(1, Math.floor(low * ALL_IN_ONE_CONCENTRATE_SAFETY_FACTOR));
+  // Rule B already includes the 15% safety margin (85% of dissolving limit).
+  // Apply the 15% margin only to non-solubility reactive-pair concerns.
+  let pairLow = 1;
+  let pairHigh = low;
+  if (hasPairConcern(low)) {
+    while (pairLow < pairHigh) {
+      const mid = Math.ceil((pairLow + pairHigh) / 2);
+      if (hasPairConcern(mid)) pairHigh = mid - 1; else pairLow = mid;
+    }
+    return Math.max(1, Math.floor(pairLow * ALL_IN_ONE_CONCENTRATE_SAFETY_FACTOR));
+  }
+  return Math.max(1, low);
 }
 
 export type DiyRecipeDilutionGroup = {
@@ -253,7 +356,7 @@ export function buildDiyRecipeDilutionPlan(input: {
   });
 
   const isMixingCaution = (warning: ConcentrateWarning) =>
-    warning.severity === 'warning' && warning.message.startsWith('Total dissolved solids at');
+    warning.severity === 'warning' && /above 50% of its dissolving limit/i.test(warning.message);
   const isHardConstraint = (warning: ConcentrateWarning) =>
     warning.severity !== 'info' && !isMixingCaution(warning);
   const minimumSaltMassMg = 100;
@@ -412,9 +515,7 @@ export function buildDiyRecipeDilutionPlan(input: {
   const prepared = prepareAt(dilutionParts);
   const { groups: plannedGroups, batchScale, maxConcentrationDifferencePercent } = prepared;
   const cautions = plannedGroups.flatMap(group =>
-    warningsForGroup(group).filter(isMixingCaution).map(() =>
-      `Caution at 1 part to ${dilutionParts} parts water: this bottle may dissolve slowly or require heat. A weaker stock will mix more readily.`,
-    ),
+    warningsForGroup(group).filter(isMixingCaution).map(warning => warning.message),
   );
   const doseGPerLiterFor = (group: (typeof plannedGroups)[number]) => group.doseGPerLiter;
   const deliveredTargets: Record<string, number> = {};

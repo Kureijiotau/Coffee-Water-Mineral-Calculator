@@ -7,8 +7,11 @@ import { buildMassStockPlan, computeRecipeMassDropEquivalents, recipeStockSaltMa
 import {
   buildDiyRecipeDilutionPlan,
   checkMassConcentrate,
+  computeMinimumWaterAndBottleG,
+  DISSOLVING_SAFETY_FACTOR,
   planSingleSaltDropTarget,
   recommendMassConcentrateStrength,
+  shouldShowDropperPrecisionTip,
   type DiyRecipeDilutionPlan,
 } from './concentrateMassWarnings';
 import { ConcentratePreparationSteps, buildConcentratePreparationSteps, CONCENTRATE_WEIGHT_NOTE } from './concentratePreparation';
@@ -1561,13 +1564,28 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
       : '';
   const preparedMass = result.valid && !targetError ? result : null;
   const saltMassG = salts.reduce((total, item) => total + item.physicalMassMg / 1000, 0);
+  const minWaterAndBottle = computeMinimumWaterAndBottleG({ salts, formIdxBySaltId: forms });
+  const minBottleG = minWaterAndBottle.minStockMassG > 0 ? Math.ceil(minWaterAndBottle.minStockMassG) : null;
+  const minWaterG = minWaterAndBottle.minWaterMassG > 0 ? Math.ceil(minWaterAndBottle.minWaterMassG * 10) / 10 : null;
+  const exceedsDissolvingLimit = minWaterAndBottle.minWaterMassG > 0
+    && (!result.valid || result.waterMassG + 1e-9 < minWaterAndBottle.minWaterMassG);
   const saltGPer100MlWater = preparedMass && preparedMass.waterMassG > 0 ? saltMassG / preparedMass.waterMassG * 100 : 0;
   const solubilityLimitGPer100Ml = salts.length === 1
     ? getSaltSolubilityLimitGPer100Ml(salts[0].saltId, forms[salts[0].saltId] ?? 0) : null;
-  const willDissolve = solubilityLimitGPer100Ml == null || saltGPer100MlWater <= solubilityLimitGPer100Ml;
+  const safeDissolvingLimitGPer100Ml = solubilityLimitGPer100Ml == null
+    ? null
+    : solubilityLimitGPer100Ml * DISSOLVING_SAFETY_FACTOR;
+  const willDissolve = !exceedsDissolvingLimit
+    && (safeDissolvingLimitGPer100Ml == null || saltGPer100MlWater <= safeDissolvingLimitGPer100Ml);
+  const activeGramsPerDrop = measured.gramsPerDrop ?? waterEstimate.massG / waterEstimate.drops;
+  const showDropperPrecisionTip = !percentMode && shouldShowDropperPrecisionTip({
+    totalStockMassG: resultStockMassG,
+    strength: resultStrength,
+    gramsPerDrop: activeGramsPerDrop,
+  });
   const recommendedStrength = percentMode ? null : recommendMassConcentrateStrength({
     saltTargets, formIdxBySaltId: forms, totalStockMassG: resultStockMassG,
-    gramsPerDrop: measured.gramsPerDrop ?? waterEstimate.massG / waterEstimate.drops,
+    gramsPerDrop: activeGramsPerDrop,
   });
   const parsedDoseMassG = doseMassInput.trim() === '' ? Number.NaN : Number(doseMassInput);
   const parsedDoseGramsPerLiter = Number.isFinite(finalWaterMassKg) && finalWaterMassKg > 0
@@ -1824,12 +1842,34 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
           weightPrecision={scaleReadsTenth ? 1 : 3}
         />
       </div>}
+      {exceedsDissolvingLimit && minWaterG !== null && minBottleG !== null && (
+        <div className="mt-3 rounded-xl border border-rose-300/30 bg-rose-400/[0.08] p-3 text-xs text-rose-100" role="alert" data-testid="mass-min-bottle-notice">
+          <p>
+            This combination cannot dissolve within the 85% limit at 20 °C — needs at least <strong>{n(minWaterG, 1)} g</strong> of water (smallest bottle for this: <strong>{minBottleG} g</strong>).
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setMassInput(String(minBottleG));
+              onUpdate({ totalStockMassG: minBottleG, batchScale: 1 });
+            }}
+            className="mt-2 rounded-lg border border-rose-200/40 bg-rose-400/15 px-3 py-1.5 text-xs font-semibold text-rose-50 hover:bg-rose-400/25"
+          >
+            Use {minBottleG} g bottle
+          </button>
+        </div>
+      )}
+      {showDropperPrecisionTip && !blocked && (
+        <p className="mt-2 rounded-lg border border-sky-300/20 bg-sky-400/[0.06] px-3 py-2 text-xs text-sky-100" data-testid="mass-dropper-precision-tip">
+          A weaker bottle is easier to dose precisely.
+        </p>
+      )}
       <div className={`mt-3 flex items-center justify-between gap-3 rounded-xl border px-3 py-3 ${willDissolve ? 'border-emerald-300/25 bg-emerald-400/[0.08] text-emerald-50' : 'border-rose-300/30 bg-rose-400/[0.08] text-rose-50'}`}>
         <span className="flex items-center gap-2">
           {willDissolve ? <Check className="h-4 w-4 text-emerald-300" aria-hidden="true" /> : <AlertTriangle className="h-4 w-4 text-rose-300" aria-hidden="true" />}
-          {willDissolve ? 'Dissolves at this concentration' : 'May not fully dissolve'}
+          {willDissolve ? 'Dissolves at this concentration' : 'Exceeds 85% dissolving limit'}
         </span>
-        <strong className="text-right text-[10px] tabular-nums">{saltGPer100MlWater.toFixed(2)} / {solubilityLimitGPer100Ml == null ? '—' : solubilityLimitGPer100Ml.toFixed(2)} g per 100 mL</strong>
+        <strong className="text-right text-[10px] tabular-nums">{saltGPer100MlWater.toFixed(2)} / {safeDissolvingLimitGPer100Ml == null ? '—' : safeDissolvingLimitGPer100Ml.toFixed(2)} g per 100 g water</strong>
       </div>
       {warnings.map((warning, i) => <p key={i} role={warning.severity === 'error' ? 'alert' : undefined}
         className={`mt-2 text-xs ${warning.severity === 'error' ? 'text-red-200' : warning.severity === 'warning' ? 'text-amber-200' : 'text-slate-400'}`}>{warning.message}</p>)}
@@ -1920,7 +1960,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
           <button className={buttonClass} disabled={recommendedStrength === null} onClick={() => onUpdate({ strength: recommendedStrength!, batchScale: 1, physicalSaltPpmPerDrop: undefined, caCo3PpmPerDrop: undefined })}>
             {recommendedStrength === null ? 'No concern-free recommendation at this weight' : `Use conservative recommendation ×${recommendedStrength}`}
           </button>
-          <p className="text-xs text-slate-400">Uses the existing safety margin and ×500 model cap, plus at least one planning drop for 0.1 L. This is an estimate, not a stability guarantee.</p>
+          <p className="text-xs text-slate-400">Uses the 85% dissolving limit at ~20 °C, reactive-pair checks, and the ×500 model cap. A cold bottle can form crystals.</p>
         </div>}
       </div>
     </details>
@@ -2152,7 +2192,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
               <button className={buttonClass} disabled={recommendedStrength === null} onClick={() => onUpdate({ strength: recommendedStrength!, batchScale: 1, physicalSaltPpmPerDrop: undefined, caCo3PpmPerDrop: undefined })}>
                 {recommendedStrength === null ? 'No concern-free recommendation at this weight' : `Use conservative recommendation ×${recommendedStrength}`}
               </button>
-              <p className="text-xs text-slate-400">Uses the existing safety margin and ×500 model cap, plus at least one planning drop for 0.1 L. This is an estimate, not a stability guarantee.</p>
+              <p className="text-xs text-slate-400">Uses the 85% dissolving limit at ~20 °C, reactive-pair checks, and the ×500 model cap. A cold bottle can form crystals.</p>
             </div>}
           </div>
         </details>

@@ -125,7 +125,7 @@ it('separates current slow-dissolving cautions from hard bottle safety limits', 
   expect(low.limitingReason).not.toMatch(/[×x]\d|\d+\.\d{3}|dissolve slowly|require heat/i);
   const caution = buildDiyRecipeDilutionPlan({ ...input, dilutionParts: 420 })!;
   expect(caution.dilutionParts).toBe(420);
-  expect(caution.cautions.join(' ')).toMatch(/Caution.*1 part to 420 parts water.*dissolve slowly/i);
+  expect(caution.cautions.join(' ')).toMatch(/above 50% of its dissolving limit.*dissolve slowly/i);
   expect(caution.cautions.join(' ')).not.toMatch(/[×x]\d|\d+\.\d{3}/);
   expect(caution.maxSafeDilutionParts).toBeGreaterThan(420);
   expect(caution.limitingReason).not.toMatch(/dissolve slowly|require heat/i);
@@ -268,12 +268,71 @@ it('grows only to 0.1 g and rechecks rounded salt loads at the safety boundary',
       || (warning.severity === 'warning' && !warning.message.startsWith('Total dissolved solids')))).toEqual([]);
   }
 });
-it('recommends a conservative concern-free mass stock, not a volume-based limit', () => {
+it('recommends a conservative concern-free mass stock without lowering for the dropper rule', () => {
   const input = { saltTargets: { nacl: 30 }, formIdxBySaltId: {}, totalStockMassG: 100, gramsPerDrop: 0.05 };
   const recommended = recommendMassConcentrateStrength(input);
   expect(recommended).not.toBeNull();
-  expect(checkMassConcentrate({ ...input, strength: recommended! }).some(w => w.severity !== 'info')).toBe(false);
-  expect(recommended!).toBeLessThanOrEqual(200);
+  expect(checkMassConcentrate({ ...input, strength: recommended! }).some(w => w.severity === 'error')).toBe(false);
+  expect(recommended!).toBe(500);
+});
+
+it('matches Part F target: MgSO4.7H2O 5 mg/L as CaCO3 per drop is allowed without slow-dissolve note and safe cap is ~7.7', () => {
+  const calibration: StockDropCalibration = {
+    basis: 'water-estimate', drops: 20, massG: 1, compositionKey: '', tipKey: 'straight',
+  };
+  const plan5 = planSingleSaltDropTarget({
+    saltTargets: { mgso4: 152 },
+    formIdxBySaltId: { mgso4: 1 },
+    targetValue: 5,
+    targetBasis: 'caco3',
+    totalStockMassG: 100,
+    finalWaterMassKg: 1,
+    calibration,
+    compositionKey: '',
+    tipKey: 'straight',
+  });
+  expect(plan5.valid).toBe(true);
+  if (plan5.valid) {
+    expect(plan5.targetValue).toBe(5);
+    const warnings = checkMassConcentrate({
+      strength: plan5.strength,
+      saltTargets: { mgso4: 152 },
+      formIdxBySaltId: { mgso4: 1 },
+      totalStockMassG: 100,
+    });
+    expect(warnings.some(w => w.severity === 'error')).toBe(false);
+    expect(warnings.some(w => w.severity === 'warning')).toBe(false);
+  }
+  const over = planSingleSaltDropTarget({
+    saltTargets: { mgso4: 152 },
+    formIdxBySaltId: { mgso4: 1 },
+    targetValue: 10,
+    targetBasis: 'caco3',
+    totalStockMassG: 100,
+    finalWaterMassKg: 1,
+    calibration,
+    compositionKey: '',
+    tipKey: 'straight',
+  });
+  expect(over.valid).toBe(false);
+  expect(over.maxSafeTarget).not.toBeNull();
+  expect(over.maxSafeTarget!).toBeGreaterThanOrEqual(7.6);
+  expect(over.maxSafeTarget!).toBeLessThanOrEqual(7.8);
+});
+
+it('matches Part F target: Holy Water Separate salts hard stop is limited by KHCO3 (~1:613)', () => {
+  const plan = buildDiyRecipeDilutionPlan({
+    saltTargets: { mgso4: 152, khco3: 46 },
+    formIdxBySaltId: { mgso4: 1, khco3: 0 },
+    groups: [
+      { id: 'mgso4', saltIds: ['mgso4'], totalStockMassG: 100 },
+      { id: 'khco3', saltIds: ['khco3'], totalStockMassG: 100 },
+    ],
+    dilutionParts: 1000,
+  })!;
+  expect(plan.maxSafeDilutionParts).toBeGreaterThanOrEqual(605);
+  expect(plan.maxSafeDilutionParts).toBeLessThanOrEqual(620);
+  expect(plan.limitingReason).toMatch(/Potassium Bicarbonate/i);
 });
 
 it('plans the first-open Epsom per-drop target with the existing hard checks only', () => {
