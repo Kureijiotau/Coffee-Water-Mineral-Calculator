@@ -1,8 +1,6 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DependencyList, type ReactNode, type SVGProps } from 'react';
 import { createPortal } from 'react-dom';
-import { MassConcentrateWorkspace } from './MassConcentrateWorkspace';
 import { ConcentrateGoalCards } from './ConcentrateGoalCards';
-import ApaxLabConcentrateTab from './ApaxLabConcentrateTab';
 import pepeImage from '@assets/ez_1785735003821.png';
 import roundedDropperImage from '@assets/rounded_1786763676557.jpg';
 import straightDropperImage from '@assets/straight_1786763676557.jpg';
@@ -323,6 +321,11 @@ const IonRatioTable = lazy(() => import('./IonRatioTable').then(module => ({
   default: module.IonRatioTable,
 })));
 const LabelScanner = lazy(() => import('./LabelScanner'));
+// Concentrates load only when that tab is opened, keeping them out of the first download.
+const MassConcentrateWorkspace = lazy(() => import('./MassConcentrateWorkspace').then(module => ({
+  default: module.MassConcentrateWorkspace,
+})));
+const ApaxLabConcentrateTab = lazy(() => import('./ApaxLabConcentrateTab'));
 const WATER_RECIPE_IMAGE_SIZE = 256;
 
 async function createWaterRecipePreviewPng(sourceUrl: string, title: string): Promise<Uint8Array<ArrayBuffer>> {
@@ -6782,6 +6785,8 @@ function App() {
             selectedGoal={concentrateWorkspaceState.selectedGoal}
             onSelectGoal={goal => updateConcentrateWorkspaceState(previous => ({ ...previous, selectedGoal: goal }))}
           />
+          <DeferredPanelBoundary label="Concentrates">
+          <Suspense fallback={<DeferredPanelFallback label="Concentrates" />}>
           {concentrateWorkspaceState.selectedGoal === 'apax' ? (
             <ApaxLabConcentrateTab
               recipeId={concentrateWorkspaceState.apaxLab.recipeId}
@@ -6848,6 +6853,8 @@ function App() {
               }}
             />
           )}
+          </Suspense>
+          </DeferredPanelBoundary>
         </div>
         </div>
       </div>
