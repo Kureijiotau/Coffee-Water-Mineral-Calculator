@@ -70,12 +70,12 @@ test('shows the simplified DIY flow in salt-to-preparation order', async ({ page
 
   const ordered = await page.evaluate(() => {
     const selectors = document.querySelector('[aria-label="DIY concentrate salt"]')?.closest('section');
-    const calibration = document.querySelector('[data-testid="mass-shared-calibration"]');
-    const tip = document.querySelector('[data-testid="mass-dosing-tip-selection"]');
     const stock = document.querySelector('[data-testid="mass-stock-setup"]');
     const dose = document.querySelector('[data-testid="mass-stock-dose"]');
     const preparation = document.querySelector('[data-testid="mass-stock-preparation-card"]');
-    const elements = [selectors, calibration, tip, stock, dose, preparation];
+    const calibration = document.querySelector('[data-testid="mass-shared-calibration"]');
+    const tip = document.querySelector('[data-testid="mass-dosing-tip-selection"]');
+    const elements = [selectors, stock, dose, preparation, calibration, tip];
     return elements.every(Boolean) && elements.slice(0, -1).every((element, index) =>
       Boolean(element!.compareDocumentPosition(elements[index + 1]!) & Node.DOCUMENT_POSITION_FOLLOWING));
   });

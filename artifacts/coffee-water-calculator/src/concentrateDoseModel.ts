@@ -1,0 +1,247 @@
+import {
+  IONS,
+  SALTS,
+  computeGH,
+  computeIonTotals,
+  computeKH,
+  computeSaltTargetPpm,
+  type IonId,
+} from './waterData';
+import type { LotusStockDropMeasurement } from './lotusConcentrate';
+
+export const OVER_FIFTY_DROPS_THRESHOLD = 50;
+
+export function parsePositiveDropMeasurement(
+  measurement?: LotusStockDropMeasurement | null,
+): { drops: number; weightG: number; gramsPerDrop: number } | null {
+  if (!measurement) return null;
+  const drops = Number(measurement.dropsInput);
+  const weightG = Number(measurement.weightInput);
+  if (!Number.isFinite(drops) || drops <= 0 || !Number.isFinite(weightG) || weightG <= 0) {
+    return null;
+  }
+  return { drops, weightG, gramsPerDrop: weightG / drops };
+}
+
+export function resolveBottleDropMassG({
+  dropsPerMl,
+  densityGPerMl = 1,
+  measurement,
+}: {
+  dropsPerMl: number;
+  densityGPerMl?: number;
+  measurement?: LotusStockDropMeasurement | null;
+}): { gramsPerDrop: number; measured: boolean } {
+  const parsed = parsePositiveDropMeasurement(measurement);
+  if (parsed) {
+    return { gramsPerDrop: parsed.gramsPerDrop, measured: true };
+  }
+  const safeDropsPerMl = Number.isFinite(dropsPerMl) && dropsPerMl > 0 ? dropsPerMl : 20;
+  const safeDensity = Number.isFinite(densityGPerMl) && densityGPerMl > 0 ? densityGPerMl : 1;
+  return {
+    gramsPerDrop: safeDensity / safeDropsPerMl,
+    measured: false,
+  };
+}
+
+export function roundDoseGrams(grams: number, scaleReadsTenth = false): number {
+  if (!Number.isFinite(grams) || grams <= 0) return 0;
+  if (scaleReadsTenth) return Math.round(grams * 10) / 10;
+  return Math.round(grams * 10) / 10;
+}
+
+export function formatDropCountWithOptionalGrams({
+  drops,
+  gramsPerDrop,
+  exactGrams,
+  scaleReadsTenth = false,
+}: {
+  drops: number;
+  gramsPerDrop: number;
+  exactGrams?: number;
+  scaleReadsTenth?: boolean;
+}): string {
+  const safeDrops = Number.isFinite(drops) && drops > 0 ? Math.round(drops) : 0;
+  const unit = safeDrops === 1 ? 'drop' : 'drops';
+  if (safeDrops <= OVER_FIFTY_DROPS_THRESHOLD) {
+    return `${safeDrops} ${unit}`;
+  }
+  const rawGrams = exactGrams !== undefined && Number.isFinite(exactGrams)
+    ? exactGrams
+    : safeDrops * gramsPerDrop;
+  const displayGrams = roundDoseGrams(rawGrams, scaleReadsTenth);
+  return `${safeDrops} ${unit} (${displayGrams.toFixed(1)} g)`;
+}
+
+export function buildDiyRecipeRecommendedDoseLine({
+  brewVolumeMl,
+  bottles,
+  scaleReadsTenth = false,
+}: {
+  brewVolumeMl: number;
+  bottles: Array<{
+    id: string;
+    name: string;
+    doseGPerLiter: number;
+    gramsPerDrop: number;
+  }>;
+  scaleReadsTenth?: boolean;
+}): string {
+  const liters = Number.isFinite(brewVolumeMl) && brewVolumeMl > 0 ? brewVolumeMl / 1000 : 0;
+  return bottles
+    .filter(bottle => Number.isFinite(bottle.doseGPerLiter) && bottle.doseGPerLiter > 0 && bottle.gramsPerDrop > 0)
+    .map(bottle => {
+      const massG = bottle.doseGPerLiter * liters;
+      const drops = Math.round(massG / bottle.gramsPerDrop);
+      return `${bottle.name} ${formatDropCountWithOptionalGrams({
+        drops,
+        gramsPerDrop: bottle.gramsPerDrop,
+        exactGrams: massG,
+        scaleReadsTenth,
+      })}`;
+    })
+    .join(', ');
+}
+
+export function buildApaxRecommendedDoseLine({
+  bottleName,
+  brewVolumeMl,
+  dropsPerMl,
+  densityGPerMl,
+  measuredGramsPerDrop,
+}: {
+  bottleName: string;
+  brewVolumeMl: number;
+  dropsPerMl: number;
+  densityGPerMl: number;
+  measuredGramsPerDrop?: number | null;
+}): string {
+  const liters = Number.isFinite(brewVolumeMl) && brewVolumeMl > 0 ? brewVolumeMl / 1000 : 0;
+  const massG = 3 * liters;
+  const gramsPerDrop = measuredGramsPerDrop && measuredGramsPerDrop > 0
+    ? measuredGramsPerDrop
+    : densityGPerMl / (dropsPerMl > 0 ? dropsPerMl : 20);
+  const drops = gramsPerDrop > 0 ? Math.round(massG / gramsPerDrop) : 0;
+  return `${bottleName} ${formatDropCountWithOptionalGrams({
+    drops,
+    gramsPerDrop,
+    exactGrams: massG,
+  })}`;
+}
+
+export interface ConcentrateMixerFinishedWater {
+  ghPpmAsCaco3: number;
+  khPpmAsCaco3: number;
+  tdsPpm: number;
+  ions: Partial<Record<IonId, number>>;
+}
+
+const EMPTY_IONS: Partial<Record<IonId, number>> = {
+  calcium: 0,
+  magnesium: 0,
+  sodium: 0,
+  potassium: 0,
+  bicarbonate: 0,
+  chloride: 0,
+  sulfate: 0,
+  citrates: 0,
+};
+
+export function calculateDiyRecipeMixerResult({
+  brewVolumeMl,
+  bottles,
+}: {
+  brewVolumeMl: number;
+  bottles: Array<{
+    id: string;
+    totalStockMassG: number;
+    gramsPerDrop: number;
+    drops: number;
+    salts: Array<{ saltId: string; formIdx: number; physicalMassMg: number }>;
+  }>;
+}): ConcentrateMixerFinishedWater {
+  const liters = Number.isFinite(brewVolumeMl) && brewVolumeMl > 0 ? brewVolumeMl / 1000 : 0;
+  if (liters <= 0) {
+    return { ghPpmAsCaco3: 0, khPpmAsCaco3: 0, tdsPpm: 0, ions: { ...EMPTY_IONS } };
+  }
+
+  const anhydrousTargets: Record<string, number> = {};
+  for (const bottle of bottles) {
+    const drops = Number.isFinite(bottle.drops) && bottle.drops > 0 ? bottle.drops : 0;
+    if (drops <= 0 || bottle.totalStockMassG <= 0 || bottle.gramsPerDrop <= 0) continue;
+    const doseMassG = drops * bottle.gramsPerDrop;
+    const stockFraction = doseMassG / bottle.totalStockMassG;
+    for (const salt of bottle.salts) {
+      if (!Number.isFinite(salt.physicalMassMg) || salt.physicalMassMg <= 0) continue;
+      const saltInfo = SALTS.find(item => item.id === salt.saltId);
+      if (!saltInfo) continue;
+      const form = saltInfo.hydrationForms[salt.formIdx]
+        ?? saltInfo.hydrationForms[saltInfo.defaultFormIdx ?? 0]
+        ?? saltInfo.hydrationForms[0];
+      const physicalDeliveredMg = salt.physicalMassMg * stockFraction;
+      const anhydrousMgPerL = computeSaltTargetPpm(
+        physicalDeliveredMg,
+        liters,
+        form.molarMass,
+        saltInfo.anhydrousMass,
+      );
+      anhydrousTargets[salt.saltId] = (anhydrousTargets[salt.saltId] ?? 0) + anhydrousMgPerL;
+    }
+  }
+
+  if (Object.keys(anhydrousTargets).length === 0) {
+    return { ghPpmAsCaco3: 0, khPpmAsCaco3: 0, tdsPpm: 0, ions: { ...EMPTY_IONS } };
+  }
+
+  const totals = computeIonTotals(anhydrousTargets, {}, 1);
+  const gh = computeGH(totals);
+  const kh = computeKH(totals);
+  const tds = IONS.reduce((sum, ion) => sum + (totals[ion.id] ?? 0), 0);
+  const ions: Partial<Record<IonId, number>> = {
+    calcium: totals.calcium ?? 0,
+    magnesium: totals.magnesium ?? 0,
+    sodium: totals.sodium ?? 0,
+    potassium: totals.potassium ?? 0,
+    bicarbonate: totals.bicarbonate ?? 0,
+    chloride: totals.chloride ?? 0,
+    sulfate: totals.sulfate ?? 0,
+    citrates: totals.citrates ?? 0,
+  };
+  return {
+    ghPpmAsCaco3: gh,
+    khPpmAsCaco3: kh,
+    tdsPpm: tds,
+    ions,
+  };
+}
+
+export function calculateSingleSaltMixerResult({
+  brewVolumeMl,
+  totalStockMassG,
+  gramsPerDrop,
+  drops,
+  saltId,
+  formIdx,
+  physicalMassMg,
+}: {
+  brewVolumeMl: number;
+  totalStockMassG: number;
+  gramsPerDrop: number;
+  drops: number;
+  saltId: string;
+  formIdx: number;
+  physicalMassMg: number;
+}): ConcentrateMixerFinishedWater {
+  return calculateDiyRecipeMixerResult({
+    brewVolumeMl,
+    bottles: [
+      {
+        id: saltId,
+        totalStockMassG,
+        gramsPerDrop,
+        drops,
+        salts: [{ saltId, formIdx, physicalMassMg }],
+      },
+    ],
+  });
+}

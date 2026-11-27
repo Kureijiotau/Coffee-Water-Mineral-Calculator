@@ -3062,6 +3062,12 @@ function App() {
   const updateLotusMixer = useCallback((lotusMixer: NonNullable<ConcentrateWorkspaceStateV1['lotusMixer']>) => {
     updateConcentrateWorkspaceState(previous => ({ ...previous, lotusMixer }));
   }, [updateConcentrateWorkspaceState]);
+  const updateDiyRecipeMixer = useCallback((diyRecipeMixer: NonNullable<ConcentrateWorkspaceStateV1['diyRecipeMixer']>) => {
+    updateConcentrateWorkspaceState(previous => ({ ...previous, diyRecipeMixer }));
+  }, [updateConcentrateWorkspaceState]);
+  const updateDiySingleSaltMixer = useCallback((diySingleSaltMixer: NonNullable<ConcentrateWorkspaceStateV1['diySingleSaltMixer']>) => {
+    updateConcentrateWorkspaceState(previous => ({ ...previous, diySingleSaltMixer }));
+  }, [updateConcentrateWorkspaceState]);
   const updateLotusBottleVolume = useCallback((lotusBottleVolumeMl: FixedBottleVolumeMl) => {
     updateConcentrateWorkspaceState(previous => ({
       ...previous,
@@ -6815,6 +6821,10 @@ function App() {
               onLotusBottleVolumeChange={updateLotusBottleVolume}
               initialLotusMixer={concentrateWorkspaceState.lotusMixer}
               onLotusMixerChange={updateLotusMixer}
+              initialDiyRecipeMixer={concentrateWorkspaceState.diyRecipeMixer}
+              onDiyRecipeMixerChange={updateDiyRecipeMixer}
+              initialDiySingleSaltMixer={concentrateWorkspaceState.diySingleSaltMixer}
+              onDiySingleSaltMixerChange={updateDiySingleSaltMixer}
               onWorkflowPlanChange={concentrateWorkspaceState.selectedGoal === 'lotus'
                 ? saveLotusDropsPlan
                 : concentrateWorkspaceState.diyMode === 'recipe'

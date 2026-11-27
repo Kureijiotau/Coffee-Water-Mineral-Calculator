@@ -15,6 +15,13 @@ import { ConcentratePreparationSteps, buildConcentratePreparationSteps, CONCENTR
 import { readConcentrateStockRecord, readStandaloneMassSnapshot, isRecord, type MassConcentratePlanSnapshot } from './concentrateStockStorage';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
 import { ConcentrateChoiceTile } from './ConcentrateChoiceTile';
+import { ConcentrateDoseSection, DEFAULT_MIXER_BREW_VOLUME_ML } from './ConcentrateDoseSection';
+import {
+  buildDiyRecipeRecommendedDoseLine,
+  calculateDiyRecipeMixerResult,
+  calculateSingleSaltMixerResult,
+  resolveBottleDropMassG,
+} from './concentrateDoseModel';
 import { planSingleSaltTenthGramBatch } from './singleSaltScalePlan';
 import { calculateSingleSaltTargetExplanation } from './singleSaltTargetExplanation';
 import {
@@ -33,7 +40,7 @@ import {
   rememberConcentrateTour,
 } from './concentrateGuidedTour';
 import { LotusMassPreparationPanel } from './LotusMassPreparationPanel';
-import { LOTUS_DROPPER_DEFINITIONS, getDiyDropperRateForStyle, hasAnyDiyDropperCalibration, lotusMeasuredDropsPerMl, type LotusDropperCalibration, type LotusDropperId, type LotusDropperStyle, type LotusStyleCalibrationInputs } from './lotusConcentrate';
+import { LOTUS_DROPPER_DEFINITIONS, getDiyDropperRateForStyle, hasAnyDiyDropperCalibration, lotusMeasuredDropsPerMl, type LotusDropperCalibration, type LotusDropperId, type LotusDropperStyle, type LotusStockDropMeasurement, type LotusStyleCalibrationInputs } from './lotusConcentrate';
 import type { ConcentrateMixerState, FixedBottleVolumeMl } from './concentrateWorkspaceState';
 import type { WaterPlanConcentrateSnapshot } from './waterPlans';
 import {
@@ -59,6 +66,10 @@ type Props = {
   onLotusScaleReadsTenthChange: (enabled: boolean) => void;
   initialLotusMixer?: ConcentrateMixerState;
   onLotusMixerChange?: (mixer: ConcentrateMixerState) => void;
+  initialDiyRecipeMixer?: ConcentrateMixerState;
+  onDiyRecipeMixerChange?: (mixer: ConcentrateMixerState) => void;
+  initialDiySingleSaltMixer?: ConcentrateMixerState;
+  onDiySingleSaltMixerChange?: (mixer: ConcentrateMixerState) => void;
   onWorkflowPlanChange: (plan: MassConcentratePlanSnapshot) => void;
   initialSnapshot: WaterPlanConcentrateSnapshot;
   restoreSnapshot: WaterPlanConcentrateSnapshot | null;
@@ -502,6 +513,33 @@ export function MassConcentrateWorkspace(props: Props) {
       .map(g => ({ ...groupFor(g.id), saltIds: g.saltIds })),
     ...(legacyOriginal ? { legacyVolumePlan: legacyOriginal } : {}) };
   const dataKey = JSON.stringify(data);
+  const sharedDropperPanel = (
+    <SharedDropperCalibrationPanel
+      dropperRates={dropperRates}
+      sharedCalibrations={shared}
+      selectedStyle={tipKey}
+      defaultAcknowledgedStyles={defaultAcknowledgedStyles}
+      onCalibrationChange={updateSharedCalibration}
+      onUseDefault={acknowledgeDefaultRate}
+      allowDefaultAcknowledgement
+      footer={
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-300/15 bg-slate-950/35 px-3 py-2.5" data-testid="mass-dosing-tip-selection">
+          <label className="min-w-40 text-xs font-semibold text-sky-100">
+            Stock dropper tip
+            <select aria-label="Stock dropper tip" className={inputClass} value={tipKey}
+              onChange={event => setTipKey(event.target.value as LotusDropperStyle)}>
+              <option value="straight">Straight tip</option>
+              <option value="round">Round tip</option>
+            </select>
+          </label>
+          <p className="text-xs text-slate-400" data-testid="mass-selected-dropper-rate">
+            {dropperRates[tipKey].toFixed(1)} drops/mL · {lotusMeasuredDropsPerMl(shared[tipKey]) !== null ? 'Calibrated' : 'Estimated'}
+          </p>
+        </div>
+      }
+    />
+  );
+
   const diyControls = !isRecipe && toolMode !== 'lotus' ? <>
     <section className="rounded-2xl border border-sky-300/20 bg-slate-900/65 p-4 shadow-xl sm:p-5" data-testid="mass-stock-composition">
       <div className="flex items-start justify-between gap-3">
@@ -528,29 +566,6 @@ export function MassConcentrateWorkspace(props: Props) {
         </label>
       </div>
     </section>
-    <SharedDropperCalibrationPanel
-      dropperRates={dropperRates}
-      sharedCalibrations={shared}
-      selectedStyle={tipKey}
-      defaultAcknowledgedStyles={defaultAcknowledgedStyles}
-      onCalibrationChange={updateSharedCalibration}
-      onUseDefault={acknowledgeDefaultRate}
-      footer={
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-300/15 bg-slate-950/35 px-3 py-2.5" data-testid="mass-dosing-tip-selection">
-          <label className="min-w-40 text-xs font-semibold text-sky-100">
-            Stock dropper tip
-            <select aria-label="Stock dropper tip" className={inputClass} value={tipKey}
-              onChange={event => setTipKey(event.target.value as LotusDropperStyle)}>
-              <option value="straight">Straight tip</option>
-              <option value="round">Round tip</option>
-            </select>
-          </label>
-          <p className="text-xs text-slate-400" data-testid="mass-selected-dropper-rate">
-            {dropperRates[tipKey].toFixed(1)} drops/mL · {lotusMeasuredDropsPerMl(shared[tipKey]) !== null ? 'Calibrated' : 'Estimated'}
-          </p>
-        </div>
-      }
-    />
   </> : null;
 
   const applyPlan = (plan: MassConcentratePlanSnapshot) => {
@@ -743,30 +758,9 @@ export function MassConcentrateWorkspace(props: Props) {
                 </span>
               )}
             </div>
-            <div className="grid shrink-0 grid-cols-2 gap-1 rounded-lg border border-slate-700/70 bg-slate-900/70 p-1" role="group" aria-label="Lotus dropper tip style">
-              {(['straight', 'round'] as const).map(style => (
-                <button key={style} type="button" aria-pressed={tipKey === style} onClick={() => setTipKey(style)}
-                  className={`min-h-10 rounded-md px-3 py-2 text-xs font-semibold capitalize transition ${
-                    tipKey === style
-                      ? 'bg-cyan-400/10 text-cyan-100 shadow-sm ring-1 ring-cyan-200/20'
-                      : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
-                  }`}>
-                  {style === 'straight' ? 'Straight' : 'Round'}
-                </button>
-              ))}
-            </div>
           </div>
         </div>
       </div>
-      <SharedDropperCalibrationPanel
-        dropperRates={dropperRates}
-        sharedCalibrations={shared}
-        selectedStyle={tipKey}
-        defaultAcknowledgedStyles={defaultAcknowledgedStyles}
-        onCalibrationChange={updateSharedCalibration}
-        onUseDefault={acknowledgeDefaultRate}
-        allowDefaultAcknowledgement
-      />
     </section>}
     {isRecipe ? <section className="rounded-2xl border border-slate-700/60 bg-slate-900/60 p-4 shadow-xl sm:p-5" data-testid="concentrate-recipe-overview" data-concentrate-section="choose">
       <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Choose</div>
@@ -846,6 +840,10 @@ export function MassConcentrateWorkspace(props: Props) {
           layout={strategy}
           saltTargets={recipeTargets}
           forms={recipeForms}
+          dropsPerMl={dropperRates[tipKey]}
+          dropperSetup={sharedDropperPanel}
+          initialMixer={props.initialDiyRecipeMixer}
+          onMixerChange={props.onDiyRecipeMixerChange}
           groups={activeGroups.map(group => {
             const state = groupFor(group.id);
             return {
@@ -875,6 +873,34 @@ export function MassConcentrateWorkspace(props: Props) {
           onScaleReadsTenthChange={props.onLotusScaleReadsTenthChange}
           initialMixer={props.initialLotusMixer}
           onMixerChange={props.onLotusMixerChange}
+          dropperSetup={
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2.5">
+                <span className="text-xs font-semibold text-slate-200">Dropper tip style</span>
+                <div className="grid shrink-0 grid-cols-2 gap-1 rounded-lg border border-slate-700/70 bg-slate-900/70 p-1" role="group" aria-label="Lotus dropper tip style">
+                  {(['straight', 'round'] as const).map(style => (
+                    <button key={style} type="button" aria-pressed={tipKey === style} onClick={() => setTipKey(style)}
+                      className={`min-h-10 rounded-md px-3 py-2 text-xs font-semibold capitalize transition ${
+                        tipKey === style
+                          ? 'bg-cyan-400/10 text-cyan-100 shadow-sm ring-1 ring-cyan-200/20'
+                          : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
+                      }`}>
+                      {style === 'straight' ? 'Straight' : 'Round'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <SharedDropperCalibrationPanel
+                dropperRates={dropperRates}
+                sharedCalibrations={shared}
+                selectedStyle={tipKey}
+                defaultAcknowledgedStyles={defaultAcknowledgedStyles}
+                onCalibrationChange={updateSharedCalibration}
+                onUseDefault={acknowledgeDefaultRate}
+                allowDefaultAcknowledgement
+              />
+            </div>
+          }
         />
       ) : activeGroups.map(g => {
         const state = groupFor(g.id);
@@ -896,7 +922,10 @@ export function MassConcentrateWorkspace(props: Props) {
           finalLiters={finalLiters} finalWaterMassKg={finalWaterMassKg} finalLitersInput={finalLitersInput} volumeUnit={props.volumeUnit}
           onFinalLitersChange={updateFinalLitersInput}
           onToggleVolumeUnit={toggleMassVolumeUnit} tipKey={tipKey} waterEstimate={waterEstimate} percentMode={false} editableRecipeDose={false}
-          onUpdate={patch => update(g.id, patch)} allowSaltMassEdit={false} diySingleSalt diyControls={diyControls} />;
+          onUpdate={patch => update(g.id, patch)} allowSaltMassEdit={false} diySingleSalt diyControls={diyControls}
+          dropperSetup={sharedDropperPanel}
+          initialMixer={props.initialDiySingleSaltMixer}
+          onMixerChange={props.onDiySingleSaltMixerChange} />;
       })}
       {(isRecipe || toolMode === 'lotus') && <button className={`${buttonClass} ml-2`} onClick={async () => {
         setExportError('');
@@ -934,13 +963,38 @@ type DiyRecipeGroupSetting = {
   hasPinnedTarget?: boolean;
 };
 
-function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlanChange }: {
+function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlanChange, dropsPerMl, dropperSetup, initialMixer, onMixerChange }: {
   layout: RecipeStockLayout;
   saltTargets: Record<string, number>;
   forms: Record<string, number>;
   groups: DiyRecipeGroupSetting[];
   onPlanChange: (plan: DiyRecipeDilutionPlan) => void;
+  dropsPerMl: number;
+  dropperSetup: ReactNode;
+  initialMixer?: ConcentrateMixerState;
+  onMixerChange?: (mixer: ConcentrateMixerState) => void;
 }) {
+  const [brewVolumeMl, setBrewVolumeMl] = useState(initialMixer?.brewVolumeMl ?? DEFAULT_MIXER_BREW_VOLUME_ML);
+  const [volumeUnit, setVolumeUnit] = useState<'mL' | 'L' | 'Gal'>(initialMixer?.volumeUnit ?? 'mL');
+  const [mixDropInputs, setMixDropInputs] = useState<Record<string, string>>(() => initialMixer?.mixDropInputs ?? {});
+  const [stockDropMeasurements, setStockDropMeasurements] = useState<Record<string, LotusStockDropMeasurement>>(
+    () => loadDiyConcentrateInputs().lotusStockDropMeasurements ?? {},
+  );
+  const updateMixer = (patch: Partial<ConcentrateMixerState>) => {
+    const next = { brewVolumeMl, mixDropInputs, volumeUnit, ...patch };
+    setBrewVolumeMl(next.brewVolumeMl);
+    setVolumeUnit(next.volumeUnit);
+    setMixDropInputs(next.mixDropInputs);
+    onMixerChange?.(next);
+  };
+  const updateStockDropMeasurement = (key: string, nextMeasurement: LotusStockDropMeasurement) => {
+    const nextMeasurements = { ...stockDropMeasurements, [key]: nextMeasurement };
+    setStockDropMeasurements(nextMeasurements);
+    saveDiyConcentrateInputs({
+      ...loadDiyConcentrateInputs(),
+      lotusStockDropMeasurements: nextMeasurements,
+    });
+  };
   const [initialDilutionParts] = useState(() => {
     const stockDosePerLiter = groups.reduce((sum, group) => {
       const effectiveStrength = group.strength * (group.batchScale || 1);
@@ -1213,6 +1267,95 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
         })}
       </div>
 
+      <div className="mt-4">
+        <ConcentrateDoseSection
+          sectionTestId="diy-recipe-dose-section"
+          mixerTestId="diy-recipe-mixer"
+          brewVolumeSectionTestId="diy-recipe-brew-volume-section"
+          brewVolumeValueTestId="diy-recipe-brew-volume-value"
+          brewVolumeSliderTestId="diy-recipe-brew-volume-slider"
+          volumeUnitsAriaLabel="DIY recipe brew volume units"
+          subtitle="Enter drops from your recipe bottles. Starts at zero."
+          dropperSetup={dropperSetup}
+          finishedStockItems={plan.groups.map(group => {
+            const source = groups.find(item => item.id === group.id);
+            const storageKey = `diy-recipe:${group.id}`;
+            return {
+              id: group.id,
+              label: source?.name ?? group.id,
+              measurement: stockDropMeasurements[storageKey],
+              onChange: next => updateStockDropMeasurement(storageKey, next),
+            };
+          })}
+          recommendedDoseLine={buildDiyRecipeRecommendedDoseLine({
+            brewVolumeMl,
+            scaleReadsTenth: scaleSmallSaltBatch,
+            bottles: plan.groups.map(group => {
+              const source = groups.find(item => item.id === group.id);
+              const resolved = resolveBottleDropMassG({
+                dropsPerMl,
+                densityGPerMl: 1,
+                measurement: stockDropMeasurements[`diy-recipe:${group.id}`],
+              });
+              return {
+                id: group.id,
+                name: source?.name ?? group.id,
+                doseGPerLiter: group.doseGPerLiter,
+                gramsPerDrop: resolved.gramsPerDrop,
+              };
+            }),
+          })}
+          recommendedDoseTestId="diy-recipe-recommended-dose-line"
+          brewVolumeMl={brewVolumeMl}
+          volumeUnit={volumeUnit}
+          onChangeBrewVolumeMl={nextMl => updateMixer({ brewVolumeMl: nextMl })}
+          onChangeVolumeUnit={nextUnit => updateMixer({ volumeUnit: nextUnit })}
+          onResetBrewVolume={() => updateMixer({ brewVolumeMl: DEFAULT_MIXER_BREW_VOLUME_ML, volumeUnit: 'mL' })}
+          bottles={plan.groups.map(group => {
+            const source = groups.find(item => item.id === group.id);
+            const resolved = resolveBottleDropMassG({
+              dropsPerMl,
+              densityGPerMl: 1,
+              measurement: stockDropMeasurements[`diy-recipe:${group.id}`],
+            });
+            return {
+              id: group.id,
+              label: source?.name ?? group.id,
+              gramsPerDrop: resolved.gramsPerDrop,
+              measured: resolved.measured,
+              rowTestId: `diy-recipe-mixer-bottle-${group.id}`,
+              inputTestId: `diy-recipe-mixer-drops-${group.id}`,
+            };
+          })}
+          dropInputs={mixDropInputs}
+          onChangeDropInput={(bottleId, nextValue) => updateMixer({ mixDropInputs: { ...mixDropInputs, [bottleId]: nextValue } })}
+          scaleReadsTenth={scaleSmallSaltBatch}
+          finishedWater={calculateDiyRecipeMixerResult({
+            brewVolumeMl,
+            bottles: plan.groups.map(group => {
+              const resolved = resolveBottleDropMassG({
+                dropsPerMl,
+                densityGPerMl: 1,
+                measurement: stockDropMeasurements[`diy-recipe:${group.id}`],
+              });
+              return {
+                id: group.id,
+                totalStockMassG: group.totalStockMassG,
+                gramsPerDrop: resolved.gramsPerDrop,
+                drops: Number(mixDropInputs[group.id] ?? 0),
+                salts: group.salts.map(saltMass => ({
+                  saltId: saltMass.saltId,
+                  formIdx: forms[saltMass.saltId] ?? SALTS.find(item => item.id === saltMass.saltId)?.defaultFormIdx ?? 0,
+                  physicalMassMg: saltMass.physicalMassMg,
+                })),
+              };
+            }),
+          })}
+          finishedStrengthTestId="diy-recipe-mixed-strength"
+          finishedIonsTestId="diy-recipe-mixed-ion-breakdown"
+        />
+      </div>
+
       <details className="mt-3 rounded-xl border border-slate-700/60 bg-slate-950/25 p-3" data-testid="diy-recipe-advanced">
         <summary className="min-h-10 cursor-pointer list-none text-xs font-semibold text-slate-200 marker:hidden">
           Advanced recipe details
@@ -1239,12 +1382,36 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
   </main>;
 }
 
-function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters, finalWaterMassKg, finalLitersInput, volumeUnit, onFinalLitersChange, onToggleVolumeUnit, tipKey, waterEstimate, onUpdate, percentMode, editableRecipeDose, allowSaltMassEdit, diySingleSalt, diyControls }: {
+function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters, finalWaterMassKg, finalLitersInput, volumeUnit, onFinalLitersChange, onToggleVolumeUnit, tipKey, waterEstimate, onUpdate, percentMode, editableRecipeDose, allowSaltMassEdit, diySingleSalt, diyControls, dropperSetup, initialMixer, onMixerChange }: {
   name: string; state: Group; saltTargets: Record<string, number>; forms: Record<string, number>; strength: number; finalLiters: number; finalWaterMassKg: number;
   finalLitersInput: string; volumeUnit: 'liters' | 'gallons'; onFinalLitersChange: (value: string) => void; onToggleVolumeUnit: () => void;
   tipKey: 'straight' | 'round';
   waterEstimate: StockDropCalibration; onUpdate: (patch: Partial<Group>) => void; percentMode: boolean; editableRecipeDose: boolean; allowSaltMassEdit: boolean; diySingleSalt: boolean; diyControls: ReactNode;
+  dropperSetup?: ReactNode;
+  initialMixer?: ConcentrateMixerState;
+  onMixerChange?: (mixer: ConcentrateMixerState) => void;
 }) {
+  const [singleBrewVolumeMl, setSingleBrewVolumeMl] = useState(
+    initialMixer?.brewVolumeMl ?? (Number.isFinite(finalLiters) && finalLiters > 0 ? Math.round(finalLiters * 1000) : DEFAULT_MIXER_BREW_VOLUME_ML),
+  );
+  const [singleMixerUnit, setSingleMixerUnit] = useState<'mL' | 'L' | 'Gal'>(initialMixer?.volumeUnit ?? 'mL');
+  const [singleMixDropInputs, setSingleMixDropInputs] = useState<Record<string, string>>(() => initialMixer?.mixDropInputs ?? {});
+  const updateSingleMixer = (patch: Partial<ConcentrateMixerState>) => {
+    const next = {
+      brewVolumeMl: singleBrewVolumeMl,
+      mixDropInputs: singleMixDropInputs,
+      volumeUnit: singleMixerUnit,
+      ...patch,
+    };
+    setSingleBrewVolumeMl(next.brewVolumeMl);
+    setSingleMixerUnit(next.volumeUnit);
+    setSingleMixDropInputs(next.mixDropInputs);
+    onMixerChange?.(next);
+    if (patch.brewVolumeMl !== undefined && Number.isFinite(patch.brewVolumeMl) && patch.brewVolumeMl > 0) {
+      const nextLiters = patch.brewVolumeMl / 1000;
+      onFinalLitersChange(String(volumeUnit === 'gallons' ? Number((nextLiters / 3.785411784).toFixed(4)) : Number(nextLiters.toFixed(4))));
+    }
+  };
   const [massInput, setMassInput] = useState(String(state.totalStockMassG));
   const [strengthInput, setStrengthInput] = useState(String(state.strength));
   const initialDoseMassG = state.totalStockMassG / strength * finalWaterMassKg;
@@ -1508,36 +1675,22 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
       <div className="flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-[0.18em] text-cyan-200/70">
         <span className="flex items-center gap-2">
           <FlaskConical className="h-4 w-4 text-cyan-300/80" aria-hidden="true" />
-          <span>Concentrate weight and batch volume</span>
+          <span>Concentrate weight</span>
         </span>
         <HelpTip
           testId={`mass-water-volume-help-${state.id}`}
           label="Water weighing explanation"
-          text="The batch volume is the finished brewing-water amount used to calculate this recipe's dose."
+          text="Use the brew water slider in Dose below to change the finished brewing-water amount."
           align="right"
         />
       </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="rounded-xl border border-slate-700/60 bg-slate-950/25 px-3 py-2.5">
+      <div className="mt-3">
+        <label className="block rounded-xl border border-slate-700/60 bg-slate-950/25 px-3 py-2.5">
           <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Concentrate weight</span>
           <span className="mt-1 flex items-center gap-2">
             <input aria-label={`${name} target stock weight in grams`} className="w-full bg-transparent text-xl font-semibold tabular-nums text-white outline-none" inputMode="decimal"
               value={massInput} onChange={e => { setMassInput(e.target.value); onUpdate({ totalStockMassG: e.target.value.trim() ? Number(e.target.value) : NaN, batchScale: 1 }); }} />
             <span className="text-sm text-slate-400">g</span>
-          </span>
-        </label>
-        <label className="rounded-xl border border-slate-700/60 bg-slate-950/25 px-3 py-2.5">
-          <span className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-            <span>Batch volume</span>
-            <button type="button" aria-label="Toggle brewing water units" onClick={onToggleVolumeUnit} className="text-cyan-300 hover:text-cyan-100">
-              {volumeUnit === 'gallons' ? 'gallons' : 'liters'}
-            </button>
-          </span>
-          <span className="mt-1 flex items-center gap-2">
-            <input aria-label="Final brewing water" className="w-full bg-transparent text-xl font-semibold tabular-nums text-white outline-none" inputMode="decimal"
-              value={finalLitersInput}
-              onChange={e => onFinalLitersChange(e.target.value)} />
-            <span className="text-sm text-slate-400">{volumeUnit === 'gallons' ? 'US gal' : 'L'}</span>
           </span>
         </label>
       </div>
@@ -1663,24 +1816,73 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
         className={`mt-2 text-xs ${warning.severity === 'error' ? 'text-red-200' : warning.severity === 'warning' ? 'text-amber-200' : 'text-slate-400'}`}>{warning.message}</p>)}
     </section>
 
-    {state.calibration && measured.basis === 'unavailable' && <p className="rounded-xl border border-amber-300/25 bg-amber-300/5 p-3 text-xs text-amber-200">The stock composition or tip changed. Recalibrate this finished stock before using measured drops.</p>}
-    <details className="rounded-xl border border-sky-300/20 bg-slate-900/55 p-4" data-testid="mass-stock-calibration">
-      <summary className="cursor-pointer text-sm font-semibold text-sky-100">
-        Calibrate this finished stock by weight
-        <span className="mt-1 block text-xs font-normal text-slate-400">Separate from water-tip calibration</span>
-      </summary>
-      <p className="mt-3 text-xs text-slate-400">Tare a receiving cup. Hold the dropper vertically and weigh counted drops of this actual finished stock. Use the same tip. This calibration is saved to this stock separately from the shared water calibration.</p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="text-xs">Counted stock drops<input aria-label={`${name} counted stock drops`} className={inputClass} value={dropsInput} onChange={event => setDropsInput(event.target.value)} /></label>
-        <label className="text-xs">Measured stock weight (g)<input aria-label={`${name} measured stock weight`} className={inputClass} value={weighedInput} onChange={event => setWeighedInput(event.target.value)} /></label>
-      </div>
-      <button type="button" className={`${buttonClass} mt-3`} onClick={() => {
-        if (![Number(dropsInput), Number(weighedInput)].every(value => Number.isFinite(value) && value > 0)) { setCalibrationError('Enter a positive drop count and actual stock weight.'); return; }
-        onUpdate({ calibration: { basis: 'stock', drops: Number(dropsInput), massG: Number(weighedInput), compositionKey, tipKey } });
-        setCalibrationError('');
-      }}>Use measured stock calibration</button>
-      {calibrationError && <p role="status" className="mt-2 text-xs text-amber-200">{calibrationError}</p>}
-    </details>
+    <ConcentrateDoseSection
+      sectionTestId="diy-single-dose-section"
+      mixerTestId="diy-single-mixer"
+      brewVolumeSectionTestId="diy-single-brew-volume-section"
+      brewVolumeValueTestId="diy-single-brew-volume-value"
+      brewVolumeSliderTestId="diy-single-brew-volume-slider"
+      volumeUnitsAriaLabel="DIY single salt brew volume units"
+      subtitle="Enter drops from this concentrate bottle. Starts at zero."
+      dropperSetup={dropperSetup}
+      beforeMixer={
+        <div className="space-y-2">
+          {state.calibration && measured.basis === 'unavailable' && (
+            <p className="rounded-xl border border-amber-300/25 bg-amber-300/5 p-3 text-xs text-amber-200">
+              The stock composition or tip changed. Recalibrate this finished stock before using measured drops.
+            </p>
+          )}
+          <details className="rounded-xl border border-sky-300/20 bg-slate-950/35 p-3" data-testid="mass-stock-calibration">
+            <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-sky-100 marker:hidden">
+              <span>Weigh drops from this bottle (optional)</span>
+              <span className="text-[10px] font-normal text-slate-400">
+                {measured.basis === 'stock' ? 'Measured' : 'Drop figures are estimates'}
+              </span>
+            </summary>
+            <p className="mt-2 text-xs text-slate-400">
+              Tare a receiving cup, hold the dropper vertically, and weigh counted drops of this finished concentrate. Separate from water-tip calibration.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="text-xs">Counted stock drops<input aria-label={`${name} counted stock drops`} className={inputClass} value={dropsInput} onChange={event => setDropsInput(event.target.value)} /></label>
+              <label className="text-xs">Measured stock weight (g)<input aria-label={`${name} measured stock weight`} className={inputClass} value={weighedInput} onChange={event => setWeighedInput(event.target.value)} /></label>
+            </div>
+            <button type="button" className={`${buttonClass} mt-3`} onClick={() => {
+              if (![Number(dropsInput), Number(weighedInput)].every(value => Number.isFinite(value) && value > 0)) { setCalibrationError('Enter a positive drop count and actual stock weight.'); return; }
+              onUpdate({ calibration: { basis: 'stock', drops: Number(dropsInput), massG: Number(weighedInput), compositionKey, tipKey } });
+              setCalibrationError('');
+            }}>Use measured stock calibration</button>
+            {calibrationError && <p role="status" className="mt-2 text-xs text-amber-200">{calibrationError}</p>}
+          </details>
+        </div>
+      }
+      brewVolumeMl={singleBrewVolumeMl}
+      volumeUnit={singleMixerUnit}
+      onChangeBrewVolumeMl={nextMl => updateSingleMixer({ brewVolumeMl: nextMl })}
+      onChangeVolumeUnit={nextUnit => updateSingleMixer({ volumeUnit: nextUnit })}
+      onResetBrewVolume={() => updateSingleMixer({ brewVolumeMl: DEFAULT_MIXER_BREW_VOLUME_ML, volumeUnit: 'mL' })}
+      bottles={[{
+        id: activeSingleSaltId || 'single',
+        label: SALTS.find(item => item.id === activeSingleSaltId)?.name ?? name,
+        gramsPerDrop: dropMass ?? (waterEstimate.massG / waterEstimate.drops),
+        measured: measured.basis === 'stock',
+        rowTestId: 'diy-single-mixer-bottle',
+        inputTestId: 'diy-single-mixer-drops',
+      }]}
+      dropInputs={singleMixDropInputs}
+      onChangeDropInput={(bottleId, nextValue) => updateSingleMixer({ mixDropInputs: { ...singleMixDropInputs, [bottleId]: nextValue } })}
+      scaleReadsTenth={scaleReadsTenth}
+      finishedWater={calculateSingleSaltMixerResult({
+        brewVolumeMl: singleBrewVolumeMl,
+        saltId: activeSingleSaltId,
+        formIdx: activeSingleSaltFormIdx,
+        totalStockMassG: resultStockMassG,
+        physicalMassMg: salts[0]?.physicalMassMg ?? 0,
+        gramsPerDrop: dropMass ?? (waterEstimate.massG / waterEstimate.drops),
+        drops: Number(singleMixDropInputs[activeSingleSaltId || 'single'] ?? 0),
+      })}
+      finishedStrengthTestId="diy-single-mixed-strength"
+      finishedIonsTestId="diy-single-mixed-ion-breakdown"
+    />
 
     <details className="rounded-2xl border border-slate-700/60 bg-slate-900/45 p-4" data-testid="mass-stock-advanced-strength">
       <summary className="cursor-pointer text-sm font-semibold text-slate-200">Advanced stock strength and safety</summary>

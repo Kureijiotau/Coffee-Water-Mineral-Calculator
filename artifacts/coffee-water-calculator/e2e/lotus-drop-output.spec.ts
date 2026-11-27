@@ -32,13 +32,13 @@ async function selectLotusDropper(page: Page, id: 'magnesium' | 'calcium' | 'pot
   return choice;
 }
 
-test('uses a consistent card hierarchy across Lotus setup, volume, and preparation', async ({ page }) => {
+test('uses a consistent card hierarchy across Lotus setup, preparation, and dose', async ({ page }) => {
   await openLotusDropsWithoutSavedCalibration(page);
 
   const cards = [
     page.getByTestId('lotus-selected-dropper'),
-    page.getByTestId('lotus-brew-volume-section'),
     page.getByTestId('lotus-stock-preparation-section'),
+    page.getByTestId('lotus-concentrate-mixer'),
   ];
   for (const card of cards) {
     await expect(card).toHaveClass(/rounded-2xl/);
@@ -47,15 +47,16 @@ test('uses a consistent card hierarchy across Lotus setup, volume, and preparati
   await expect(page.getByTestId('mass-shared-calibration')).toHaveClass(/rounded-xl/);
 });
 
-test('groups Lotus dropper selection, tip style, and calibration into one setup card', async ({ page }) => {
+test('places Lotus stock picker in Choose and tip style plus calibration at the top of Dose', async ({ page }) => {
   await openLotusDropsWithoutSavedCalibration(page);
 
   const setup = page.getByTestId('lotus-selected-dropper');
   await expect(setup).toContainText('Choose your stock');
-  await expect(setup.getByRole('group', { name: 'Lotus dropper tip style' })).toBeVisible();
-  await expect(setup.getByTestId('mass-shared-calibration')).toBeVisible();
-  await expect(setup.getByTestId('lotus-selected-calibration-status')).toContainText('default');
-  await expect(setup.getByTestId('mass-shared-calibration').locator('summary')).not.toContainText('Not calibrated');
+  const dose = page.getByTestId('lotus-dose-section');
+  await expect(dose.getByRole('group', { name: 'Lotus dropper tip style' })).toBeVisible();
+  await expect(dose.getByTestId('mass-shared-calibration')).toBeVisible();
+  await expect(page.getByTestId('lotus-selected-calibration-status')).toContainText('default');
+  await expect(dose.getByTestId('mass-shared-calibration').locator('summary')).not.toContainText('Not calibrated');
   await expect(page.getByRole('button', { name: 'Open concentrate recipe steps' })).toHaveCount(0);
 });
 

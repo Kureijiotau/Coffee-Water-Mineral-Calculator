@@ -61,6 +61,8 @@ export type ConcentrateWorkspaceStateV1 = {
   lotusScaleReadsTenth: boolean;
   lotusMixer?: ConcentrateMixerState;
   apaxMixer?: ConcentrateMixerState;
+  diyRecipeMixer?: ConcentrateMixerState;
+  diySingleSaltMixer?: ConcentrateMixerState;
   apaxLab: {
     recipeId: string;
     /** Kept for compatibility with the account-sync contract; mirrors bottleVolumeMl. */
@@ -214,6 +216,8 @@ export function readConcentrateWorkspaceState(value: unknown): ConcentrateWorksp
     lotusScaleReadsTenth: value.lotusScaleReadsTenth === true,
     ...(readMixerState(value.lotusMixer) ? { lotusMixer: readMixerState(value.lotusMixer) } : {}),
     ...(readMixerState(value.apaxMixer) ? { apaxMixer: readMixerState(value.apaxMixer) } : {}),
+    ...(readMixerState(value.diyRecipeMixer) ? { diyRecipeMixer: readMixerState(value.diyRecipeMixer) } : {}),
+    ...(readMixerState(value.diySingleSaltMixer) ? { diySingleSaltMixer: readMixerState(value.diySingleSaltMixer) } : {}),
     apaxLab: {
       recipeId: value.apaxLab.recipeId,
       bottleVolumeMl: apaxBottleVolumeMl,

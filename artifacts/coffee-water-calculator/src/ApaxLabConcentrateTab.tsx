@@ -9,7 +9,12 @@ import {
 } from './accountSyncStorage';
 import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
 import { ConcentrateChoiceTile } from './ConcentrateChoiceTile';
+import { ConcentrateDoseSection, DEFAULT_MIXER_BREW_VOLUME_ML } from './ConcentrateDoseSection';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
+import {
+  buildApaxRecommendedDoseLine,
+  resolveBottleDropMassG,
+} from './concentrateDoseModel';
 import { calculateConcentrateMix, concentrateStockIonMgPerDrop } from './fixedConcentrateMix';
 import {
   APAX_CONCENTRATE_DENSITY_G_PER_ML,
@@ -24,6 +29,7 @@ import {
   lotusMeasuredDropsPerMl,
   type LotusDropperCalibration,
   type LotusDropperStyle,
+  type LotusStockDropMeasurement,
   type LotusStyleCalibrationInputs,
 } from './lotusConcentrate';
 import type { ConcentrateMixerState, FixedBottleVolumeMl } from './concentrateWorkspaceState';
@@ -83,18 +89,23 @@ export default function ApaxLabConcentrateTab({
   const [localDropperStyle, setLocalDropperStyle] = useState<LotusDropperStyle>('straight');
   const [localSilicaMgPerDrop, setLocalSilicaMgPerDrop] = useState('12.5');
   const [dropperSetupOpen, setDropperSetupOpen] = useState(true);
-  const [brewVolumeMl, setBrewVolumeMl] = useState(initialMixer?.brewVolumeMl ?? 450);
+  const [brewVolumeMl, setBrewVolumeMl] = useState(initialMixer?.brewVolumeMl ?? DEFAULT_MIXER_BREW_VOLUME_ML);
+  const [volumeUnit, setVolumeUnit] = useState<'mL' | 'L' | 'Gal'>(initialMixer?.volumeUnit ?? 'mL');
   const [mixDropInputs, setMixDropInputs] = useState<Record<string, string>>(
     () => initialMixer?.mixDropInputs ?? Object.fromEntries(APAX_LAB_RECIPES.map(item => [item.id, '0'])),
   );
   const updateMixer = (patch: Partial<ConcentrateMixerState>) => {
-    const next = { brewVolumeMl, mixDropInputs, volumeUnit: 'mL' as const, ...patch };
+    const next = { brewVolumeMl, mixDropInputs, volumeUnit, ...patch };
     setBrewVolumeMl(next.brewVolumeMl);
+    setVolumeUnit(next.volumeUnit);
     setMixDropInputs(next.mixDropInputs);
     onMixerChange?.(next);
   };
   const [sharedCalibrations, setSharedCalibrations] = useState<LotusStyleCalibrationInputs>(
     () => loadDiyConcentrateInputs().lotusCalibrationInputs ?? {},
+  );
+  const [stockDropMeasurements, setStockDropMeasurements] = useState<Record<string, LotusStockDropMeasurement>>(
+    () => loadDiyConcentrateInputs().lotusStockDropMeasurements ?? {},
   );
   const [defaultAcknowledgedStyles, setDefaultAcknowledgedStyles] = useState<LotusDropperStyle[]>(
     () => loadDiyConcentrateInputs().lotusDefaultCalibrationAcknowledgedStyles ?? [],
@@ -126,6 +137,7 @@ export default function ApaxLabConcentrateTab({
     const sync = () => {
       const inputs = loadDiyConcentrateInputs();
       setSharedCalibrations(inputs.lotusCalibrationInputs ?? {});
+      setStockDropMeasurements(inputs.lotusStockDropMeasurements ?? {});
       setDefaultAcknowledgedStyles(inputs.lotusDefaultCalibrationAcknowledgedStyles ?? []);
     };
     window.addEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
@@ -197,10 +209,16 @@ export default function ApaxLabConcentrateTab({
     setDefaultAcknowledgedStyles(nextInputs.lotusDefaultCalibrationAcknowledgedStyles ?? []);
     saveDiyConcentrateInputs(nextInputs);
   };
-  const adjustMixDrops = (id: string, amount: number) => {
-    const current = Number(mixDropInputs[id] ?? 0);
-    const base = Number.isFinite(current) ? current : 0;
-    updateMixer({ mixDropInputs: { ...mixDropInputs, [id]: String(Math.max(0, base + amount)) } });
+  const updateStockDropMeasurement = (bottleId: string, nextMeasurement: LotusStockDropMeasurement) => {
+    const nextMeasurements = {
+      ...stockDropMeasurements,
+      [bottleId]: nextMeasurement,
+    };
+    setStockDropMeasurements(nextMeasurements);
+    saveDiyConcentrateInputs({
+      ...loadDiyConcentrateInputs(),
+      lotusStockDropMeasurements: nextMeasurements,
+    });
   };
   const closeTour = (reason: ConcentrateTourCloseReason) => {
     if (reason === 'skip') rememberConcentrateTour();
@@ -230,13 +248,25 @@ export default function ApaxLabConcentrateTab({
       kh: Math.round(itemStrength.khPpmAsCaco3 * reference.volumeMl / 1000),
     };
   }), [dropsPerMl]);
-  const referenceDose = useMemo(() => getApaxReferenceDose(recipe, dropsPerMl), [dropsPerMl, recipe]);
+  const selectedBottleDensity = APAX_CONCENTRATE_DENSITY_G_PER_ML[recipe.id] ?? 1;
+  const selectedBottleDropMass = resolveBottleDropMassG({
+    dropsPerMl,
+    densityGPerMl: selectedBottleDensity,
+    measurement: stockDropMeasurements[recipe.id],
+  });
+  const selectedEffectiveDropsPerMl = selectedBottleDropMass.measured
+    ? selectedBottleDensity / selectedBottleDropMass.gramsPerDrop
+    : dropsPerMl;
+  const referenceDose = useMemo(
+    () => getApaxReferenceDose(recipe, selectedEffectiveDropsPerMl),
+    [selectedEffectiveDropsPerMl, recipe],
+  );
   const ionsMgPerDrop = useMemo(
-    () => concentrateStockIonMgPerDrop(strength.ions, dropsPerMl),
-    [dropsPerMl, strength],
+    () => concentrateStockIonMgPerDrop(strength.ions, selectedEffectiveDropsPerMl),
+    [selectedEffectiveDropsPerMl, strength],
   );
   const nonIonTdsPpm = Math.max(0, strength.tdsIncludingSilicaPpm - strength.ionTdsPpm);
-  const nonIonTdsMgPerDrop = dropsPerMl > 0 ? nonIonTdsPpm / (1000 * dropsPerMl) : 0;
+  const nonIonTdsMgPerDrop = selectedEffectiveDropsPerMl > 0 ? nonIonTdsPpm / (1000 * selectedEffectiveDropsPerMl) : 0;
   const totalTdsMgPerDrop = ionProfileTds(ionsMgPerDrop);
   const positiveBrewVolume = Number.isFinite(brewVolumeMl) && brewVolumeMl > 0;
   const perDropPpmInBrewWater = positiveBrewVolume
@@ -246,11 +276,31 @@ export default function ApaxLabConcentrateTab({
   const hasAcknowledgedDefault = defaultAcknowledgedStyles.length > 0;
   const apaxBottleMetrics = APAX_LAB_RECIPES.map(item => {
     const itemStrength = getApaxConcentrateStrength(item);
-    const itemIonsMgPerDrop = concentrateStockIonMgPerDrop(itemStrength.ions, dropsPerMl);
-    const itemNonIonTdsMgPerDrop = dropsPerMl > 0
-      ? Math.max(0, itemStrength.tdsIncludingSilicaPpm - itemStrength.ionTdsPpm) / (1000 * dropsPerMl)
+    const itemDensity = APAX_CONCENTRATE_DENSITY_G_PER_ML[item.id] ?? 1;
+    const itemDropMass = resolveBottleDropMassG({
+      dropsPerMl,
+      densityGPerMl: itemDensity,
+      measurement: stockDropMeasurements[item.id],
+    });
+    const itemDropsPerMl = itemDropMass.measured ? itemDensity / itemDropMass.gramsPerDrop : dropsPerMl;
+    const itemIonsMgPerDrop = concentrateStockIonMgPerDrop(itemStrength.ions, itemDropsPerMl);
+    const itemNonIonTdsMgPerDrop = itemDropsPerMl > 0
+      ? Math.max(0, itemStrength.tdsIncludingSilicaPpm - itemStrength.ionTdsPpm) / (1000 * itemDropsPerMl)
       : 0;
-    return { recipe: item, ionsMgPerDrop: itemIonsMgPerDrop, otherTdsMgPerDrop: itemNonIonTdsMgPerDrop };
+    return {
+      recipe: item,
+      gramsPerDrop: itemDropMass.gramsPerDrop,
+      measured: itemDropMass.measured,
+      ionsMgPerDrop: itemIonsMgPerDrop,
+      otherTdsMgPerDrop: itemNonIonTdsMgPerDrop,
+    };
+  });
+  const apaxRecommendedDoseLine = buildApaxRecommendedDoseLine({
+    bottleName: recipe.name,
+    brewVolumeMl,
+    dropsPerMl,
+    densityGPerMl: selectedBottleDensity,
+    measuredGramsPerDrop: selectedBottleDropMass.measured ? selectedBottleDropMass.gramsPerDrop : null,
   });
   const mixResult = calculateConcentrateMix({
     waterVolumeMl: brewVolumeMl,
@@ -389,130 +439,6 @@ export default function ApaxLabConcentrateTab({
         </div>
       </div>
     </section>
-
-    {!hasSavedCalibration && !hasAcknowledgedDefault && <section
-      className="rounded-xl border border-amber-300/40 bg-amber-300/[0.12] px-4 py-3 shadow-lg"
-      data-testid="apax-calibration-warning"
-      role="note"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex min-w-0 items-start gap-2 text-sm font-semibold text-amber-100">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Calibrate your dropper. Default values are assumptions based on dropper style (straight or round tip).</span>
-        </p>
-        <span className="shrink-0 rounded-full border border-amber-200/25 bg-slate-950/30 px-2.5 py-1 text-xs font-semibold text-amber-100" data-testid="apax-calibration-rate">
-          {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
-        </span>
-      </div>
-    </section>}
-
-    <details
-      className="rounded-xl border border-sky-300/20 bg-slate-900/45 p-3"
-      data-testid="apax-dropper-setup"
-      open={dropperSetupOpen}
-      onToggle={event => setDropperSetupOpen(event.currentTarget.open)}
-    >
-      <summary className="group flex min-h-9 cursor-pointer list-none flex-wrap items-center justify-between gap-2 marker:hidden">
-        <span className="text-xs font-semibold text-sky-100">Dropper tip</span>
-        <span
-          className="rounded-full border border-sky-200/20 bg-slate-950/35 px-2.5 py-1 text-[10px] font-semibold text-sky-100"
-          data-testid="apax-selected-calibration-status"
-        >
-          {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
-        </span>
-        <ChevronDown className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
-      </summary>
-      <div className="mt-3">
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/45 p-1" role="group" aria-label="Apax dropper tip style">
-            {(['straight', 'round'] as const).map(style => (
-              <button
-                key={style}
-                type="button"
-                aria-pressed={dropperStyle === style}
-                className={`min-h-9 rounded-md px-3 text-xs font-semibold capitalize ${
-                  dropperStyle === style ? 'bg-sky-300/20 text-sky-100' : 'text-slate-400 hover:bg-slate-800'
-                }`}
-                onClick={() => updateDropperStyle(style)}
-              >
-                {style}
-              </button>
-            ))}
-          </div>
-        </div>
-        <details
-          className="mt-2 rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2"
-          data-testid="apax-dropper-calibration"
-          open={!isCalibrated && !hasSavedCalibration && !selectedDefaultAcknowledged}
-        >
-          <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-slate-200 marker:hidden">
-            <span className="flex items-center gap-2"><Pipette className="h-3.5 w-3.5 text-sky-200" aria-hidden="true" /> Dropper calibration</span>
-            <span className="text-[10px] text-slate-400">
-              {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
-            </span>
-          </summary>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            {(['straight', 'round'] as const).map(style => {
-              const saved = sharedCalibrations[style];
-              const rate = dropperRates[style];
-              const savedDrops = Number(saved?.dropsInput ?? 0);
-              const savedWeight = Number(saved?.weightInput ?? 0);
-              const savedRate = lotusMeasuredDropsPerMl(saved);
-              return (
-                <fieldset key={style} className="min-w-0 rounded-lg border border-slate-700/60 p-2.5">
-                  <legend className="px-1 text-xs font-semibold capitalize text-slate-200">{style} tip</legend>
-                  <label className="block text-[10px] font-semibold text-slate-400">
-                    {style === 'straight' ? 'Straight' : 'Round'} tip measured drops
-                    <input
-                      aria-label={`${style === 'straight' ? 'Straight' : 'Round'} tip measured drops`}
-                      className={`${inputClass} min-h-10`}
-                      inputMode="decimal"
-                      placeholder="e.g. 100"
-                      value={saved?.dropsInput ?? ''}
-                      onChange={event => updateCalibration(style, 'dropsInput', event.target.value)}
-                    />
-                  </label>
-                  <label className="mt-2 block text-[10px] font-semibold text-slate-400">
-                    {style === 'straight' ? 'Straight' : 'Round'} tip water weight in grams
-                    <span className="flex items-center gap-2">
-                      <input
-                        aria-label={`${style === 'straight' ? 'Straight' : 'Round'} tip water weight in grams`}
-                        className={`${inputClass} min-h-10`}
-                        inputMode="decimal"
-                        placeholder="e.g. 4"
-                        value={saved?.weightInput ?? ''}
-                        onChange={event => updateCalibration(style, 'weightInput', event.target.value)}
-                      />
-                      <span>g</span>
-                    </span>
-                  </label>
-                  <p className="mt-1 text-[10px] text-slate-500">
-                    {savedRate !== null && savedDrops > 0 && savedWeight > 0
-                      ? `${rate.toFixed(1)} drops/mL measured`
-                      : `${rate.toFixed(1)} drops/mL default`}
-                  </p>
-                  {style === dropperStyle && savedRate === null && (
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                      {defaultAcknowledgedStyles.includes(style) && (
-                        <span className="text-[10px] font-medium text-emerald-200">Using the default for this tip.</span>
-                      )}
-                      <button
-                        type="button"
-                        data-testid="apax-use-default"
-                        onClick={() => useDefaultCalibration(style)}
-                        className="min-h-9 rounded-lg border border-amber-200/25 bg-amber-300/[0.08] px-3 text-xs font-semibold text-amber-100 hover:bg-amber-300/[0.15] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200"
-                      >
-                        Use default
-                      </button>
-                    </div>
-                  )}
-                </fieldset>
-              );
-            })}
-          </div>
-        </details>
-      </div>
-    </details>
     </div>
 
     <section
@@ -612,6 +538,174 @@ export default function ApaxLabConcentrateTab({
       </div>
     </section>
 
+    <ConcentrateDoseSection
+      sectionTestId="apax-dose-section"
+      mixerTestId="apax-concentrate-mixer"
+      brewVolumeSectionTestId="apax-brew-volume-section"
+      brewVolumeValueTestId="apax-brew-volume-value"
+      brewVolumeSliderTestId="apax-brew-volume-slider"
+      brewVolumeInputTestId="apax-mix-water-volume"
+      brewVolumeInputAriaLabel="Apax mixer brewing water in mL"
+      volumeUnitsAriaLabel="Apax brew volume units"
+      recommendedDoseLine={apaxRecommendedDoseLine}
+      recommendedDoseTestId="apax-recommended-dose-line"
+      subtitle="Add drops from Apax bottles only; leave unused bottles at zero."
+      dropperSetup={<>
+        {!hasSavedCalibration && !hasAcknowledgedDefault && <section
+          className="rounded-xl border border-amber-300/40 bg-amber-300/[0.12] px-4 py-3 shadow-lg"
+          data-testid="apax-calibration-warning"
+          role="note"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex min-w-0 items-start gap-2 text-sm font-semibold text-amber-100">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Calibrate your dropper. Default values are assumptions based on dropper style (straight or round tip).</span>
+            </p>
+            <span className="shrink-0 rounded-full border border-amber-200/25 bg-slate-950/30 px-2.5 py-1 text-xs font-semibold text-amber-100" data-testid="apax-calibration-rate">
+              {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
+            </span>
+          </div>
+        </section>}
+
+        <details
+          className="rounded-xl border border-sky-300/20 bg-slate-900/45 p-3"
+          data-testid="apax-dropper-setup"
+          open={dropperSetupOpen}
+          onToggle={event => setDropperSetupOpen(event.currentTarget.open)}
+        >
+          <summary className="group flex min-h-9 cursor-pointer list-none flex-wrap items-center justify-between gap-2 marker:hidden">
+            <span className="text-xs font-semibold text-sky-100">Dropper tip</span>
+            <span
+              className="rounded-full border border-sky-200/20 bg-slate-950/35 px-2.5 py-1 text-[10px] font-semibold text-sky-100"
+              data-testid="apax-selected-calibration-status"
+            >
+              {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
+            </span>
+            <ChevronDown className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="mt-3">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/45 p-1" role="group" aria-label="Apax dropper tip style">
+                {(['straight', 'round'] as const).map(style => (
+                  <button
+                    key={style}
+                    type="button"
+                    aria-pressed={dropperStyle === style}
+                    className={`min-h-9 rounded-md px-3 text-xs font-semibold capitalize ${
+                      dropperStyle === style ? 'bg-sky-300/20 text-sky-100' : 'text-slate-400 hover:bg-slate-800'
+                    }`}
+                    onClick={() => updateDropperStyle(style)}
+                  >
+                    {style}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <details
+              className="mt-2 rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2"
+              data-testid="apax-dropper-calibration"
+              open={!isCalibrated && !hasSavedCalibration && !selectedDefaultAcknowledged}
+            >
+              <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-slate-200 marker:hidden">
+                <span className="flex items-center gap-2"><Pipette className="h-3.5 w-3.5 text-sky-200" aria-hidden="true" /> Dropper calibration</span>
+                <span className="text-[10px] text-slate-400">
+                  {dropperStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
+                </span>
+              </summary>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {(['straight', 'round'] as const).map(style => {
+                  const saved = sharedCalibrations[style];
+                  const rate = dropperRates[style];
+                  const savedDrops = Number(saved?.dropsInput ?? 0);
+                  const savedWeight = Number(saved?.weightInput ?? 0);
+                  const savedRate = lotusMeasuredDropsPerMl(saved);
+                  return (
+                    <fieldset key={style} className="min-w-0 rounded-lg border border-slate-700/60 p-2.5">
+                      <legend className="px-1 text-xs font-semibold capitalize text-slate-200">{style} tip</legend>
+                      <label className="block text-[10px] font-semibold text-slate-400">
+                        {style === 'straight' ? 'Straight' : 'Round'} tip measured drops
+                        <input
+                          aria-label={`${style === 'straight' ? 'Straight' : 'Round'} tip measured drops`}
+                          className={`${inputClass} min-h-10`}
+                          inputMode="decimal"
+                          placeholder="e.g. 100"
+                          value={saved?.dropsInput ?? ''}
+                          onChange={event => updateCalibration(style, 'dropsInput', event.target.value)}
+                        />
+                      </label>
+                      <label className="mt-2 block text-[10px] font-semibold text-slate-400">
+                        {style === 'straight' ? 'Straight' : 'Round'} tip water weight in grams
+                        <span className="flex items-center gap-2">
+                          <input
+                            aria-label={`${style === 'straight' ? 'Straight' : 'Round'} tip water weight in grams`}
+                            className={`${inputClass} min-h-10`}
+                            inputMode="decimal"
+                            placeholder="e.g. 4"
+                            value={saved?.weightInput ?? ''}
+                            onChange={event => updateCalibration(style, 'weightInput', event.target.value)}
+                          />
+                          <span>g</span>
+                        </span>
+                      </label>
+                      <p className="mt-1 text-[10px] text-slate-500">
+                        {savedRate !== null && savedDrops > 0 && savedWeight > 0
+                          ? `${rate.toFixed(1)} drops/mL measured`
+                          : `${rate.toFixed(1)} drops/mL default`}
+                      </p>
+                      {style === dropperStyle && savedRate === null && (
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                          {defaultAcknowledgedStyles.includes(style) && (
+                            <span className="text-[10px] font-medium text-emerald-200">Using the default for this tip.</span>
+                          )}
+                          <button
+                            type="button"
+                            data-testid="apax-use-default"
+                            onClick={() => useDefaultCalibration(style)}
+                            className="min-h-9 rounded-lg border border-amber-200/25 bg-amber-300/[0.08] px-3 text-xs font-semibold text-amber-100 hover:bg-amber-300/[0.15] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200"
+                          >
+                            Use default
+                          </button>
+                        </div>
+                      )}
+                    </fieldset>
+                  );
+                })}
+              </div>
+            </details>
+          </div>
+        </details>
+      </>}
+      finishedStockItems={[{
+        id: recipe.id,
+        label: `${recipe.name} bottle`,
+        measurement: stockDropMeasurements[recipe.id],
+        onChange: next => updateStockDropMeasurement(recipe.id, next),
+      }]}
+      brewVolumeMl={brewVolumeMl}
+      volumeUnit={volumeUnit}
+      onChangeBrewVolumeMl={nextMl => updateMixer({ brewVolumeMl: nextMl })}
+      onChangeVolumeUnit={nextUnit => updateMixer({ volumeUnit: nextUnit })}
+      onResetBrewVolume={() => updateMixer({ brewVolumeMl: DEFAULT_MIXER_BREW_VOLUME_ML, volumeUnit: 'mL' })}
+      bottles={apaxBottleMetrics.map(item => ({
+        id: item.recipe.id,
+        label: item.recipe.name,
+        gramsPerDrop: item.gramsPerDrop,
+        measured: item.measured,
+        inputTestId: `apax-mix-drop-count-${item.recipe.id}`,
+      }))}
+      dropInputs={mixDropInputs}
+      onChangeDropInput={(bottleId, nextValue) => updateMixer({ mixDropInputs: { ...mixDropInputs, [bottleId]: nextValue } })}
+      finishedWater={mixResult}
+      finishedStrengthTestId="apax-mixed-strength"
+      finishedIonsTestId="apax-mixed-ion-breakdown"
+      formatFinishedValue={displayNumber}
+      extraIonRow={mixedSilicaPpm > 0 ? (
+        <p data-testid="apax-mixed-silica" className="mt-1.5 rounded-lg border border-slate-500/40 bg-slate-500/10 px-2.5 py-2 text-xs text-slate-200">
+          Silica · {displayNumber(mixedSilicaPpm)} mg/L · not counted in TDS
+        </p>
+      ) : null}
+    />
+
     <section
       className="rounded-2xl border border-emerald-300/20 bg-emerald-400/[0.06] p-4 shadow-xl sm:p-5"
       data-testid="apax-strength"
@@ -646,7 +740,7 @@ export default function ApaxLabConcentrateTab({
       )}
       <p data-testid="apax-reference-dose" className="mt-2 text-xs text-slate-300">
         3 g/L reference dose: {displayNumber(referenceDose.volumeMl)} mL · {displayNumber(referenceDose.drops)} drops
-        {' '}at {displayNumber(dropsPerMl)} drops/mL ({displayNumber(referenceDose.densityGPerMl)} g/mL).
+        {' '}at {displayNumber(selectedEffectiveDropsPerMl)} drops/mL ({displayNumber(referenceDose.densityGPerMl)} g/mL).
       </p>
     </section>
 
@@ -666,86 +760,6 @@ export default function ApaxLabConcentrateTab({
               Silica · {displayNumber(nonIonTdsMgPerDrop)} mg/drop · not counted in TDS
             </div>
           )}
-        </div>
-      </details>
-    </section>
-
-    <section className="space-y-3 rounded-2xl border border-violet-300/20 bg-violet-400/[0.06] p-4 shadow-lg sm:p-5" data-testid="apax-concentrate-mixer">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-semibold text-violet-100">Mix this concentrate</h3>
-          <p className="mt-0.5 text-xs text-slate-400">Add drops from Apax bottles only; leave unused bottles at zero.</p>
-        </div>
-        <label className="w-full text-xs text-slate-300 sm:w-44">
-          Brewing water (mL)
-          <input
-            aria-label="Apax mixer brewing water in mL"
-            data-testid="apax-mix-water-volume"
-            className={inputClass}
-            type="number"
-            min="1"
-            step="25"
-            value={brewVolumeMl}
-            onChange={event => updateMixer({ brewVolumeMl: Number(event.target.value) })}
-          />
-        </label>
-      </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {APAX_LAB_RECIPES.map(item => (
-          <label
-            key={item.id}
-            className="grid min-w-0 grid-cols-1 items-center gap-2 rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2 text-sm text-slate-200 sm:grid-cols-[minmax(0,1fr)_150px] sm:gap-3"
-          >
-            <span className="truncate">{item.name}</span>
-            <span className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-1" role="group" aria-label={`Dose of ${item.name}`}>
-              <button
-                type="button"
-                aria-label={`Decrease drops of ${item.name}`}
-                className="h-11 rounded-lg border border-slate-600/70 bg-slate-900/70 text-lg font-semibold text-slate-200 hover:border-violet-300/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-                onClick={() => adjustMixDrops(item.id, -1)}
-              >
-                −
-              </button>
-              <input
-                aria-label={`Drops of ${item.name}`}
-                data-testid={`apax-mix-drop-count-${item.id}`}
-                className={`${inputClass} !mt-0 h-11 min-w-0 px-2 text-center tabular-nums`}
-                type="number"
-                min="0"
-                step="1"
-                value={mixDropInputs[item.id] ?? '0'}
-                onChange={event => updateMixer({ mixDropInputs: { ...mixDropInputs, [item.id]: event.target.value } })}
-              />
-              <button
-                type="button"
-                aria-label={`Increase drops of ${item.name}`}
-                className="h-11 rounded-lg border border-slate-600/70 bg-slate-900/70 text-lg font-semibold text-slate-200 hover:border-violet-300/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-                onClick={() => adjustMixDrops(item.id, 1)}
-              >
-                +
-              </button>
-            </span>
-          </label>
-        ))}
-      </div>
-      <div className="grid gap-2 sm:grid-cols-3" data-testid="apax-mixed-strength">
-        <div className="rounded-lg border border-orange-300/20 bg-slate-950/30 p-2.5 text-xs text-orange-100">
-          GH · finished mix <strong className="block text-sm">{displayNumber(mixResult.ghPpmAsCaco3)} mg/L as CaCO₃</strong>
-        </div>
-        <div className="rounded-lg border border-teal-300/20 bg-slate-950/30 p-2.5 text-xs text-teal-100">
-          KH · finished mix <strong className="block text-sm">{displayNumber(mixResult.khPpmAsCaco3)} mg/L as CaCO₃</strong>
-        </div>
-        <div className="rounded-lg border border-cyan-300/20 bg-slate-950/30 p-2.5 text-xs text-cyan-100">
-          TDS · finished mix <strong className="block text-sm">{displayNumber(mixResult.tdsPpm)} mg/L</strong>
-        </div>
-      </div>
-      <details className="rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2">
-        <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Finished-mix ion breakdown</summary>
-        <div className="mt-2">
-          <ConcentrateIonRows values={mixResult.ions} unit="mg/L" testId="apax-mixed-ion-breakdown" />
-          {mixedSilicaPpm > 0 && <p data-testid="apax-mixed-silica" className="mt-1.5 rounded-lg border border-slate-500/40 bg-slate-500/10 px-2.5 py-2 text-xs text-slate-200">
-            Silica · {displayNumber(mixedSilicaPpm)} mg/L · not counted in TDS
-          </p>}
         </div>
       </details>
     </section>
