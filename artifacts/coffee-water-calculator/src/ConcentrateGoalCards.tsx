@@ -27,7 +27,7 @@ const GOALS: Array<{
   },
   {
     id: "apax",
-    title: "Inspired by Apax Lab",
+    title: "Apax Lab",
     description: "Reconstructed concentrate recipes",
     icon: Beaker,
     activeClass: "border-cyan-300/45 bg-cyan-400/[0.11] shadow-cyan-950/20",

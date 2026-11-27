@@ -42,13 +42,20 @@ import {
 import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour.tsx';
 import { GuidedTourIllustration } from './GuidedTourIllustration';
 import { getConcentrateTourSteps, hasSeenConcentrateTour, rememberConcentrateTour } from './concentrateGuidedTour';
-import { buildApaxPreparationPlan } from './apaxLabPreparation';
+import { APAX_PRAY_STEP, buildApaxPreparationPlan } from './apaxLabPreparation';
 import { CONCENTRATE_WEIGHT_NOTE } from './concentratePreparation';
 import prayingFrog from './assets/frog-pray.png';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-300';
 const tourButtonClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-200/20 bg-cyan-300/[0.06] px-3 py-1.5 text-[11px] font-semibold text-cyan-100 transition hover:border-cyan-200/40 hover:bg-cyan-300/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200';
 const APAX_TOUR_STEPS = getConcentrateTourSteps('apax', true);
+/** Label colours of each real bottle, top to bottom (amber glass, black dropper). */
+const APAX_LABEL_COLORS: Record<string, string[]> = {
+  'apax-lab-tonik': ['#f6d6dc', '#a9dccb', '#ece8a8'],
+  'apax-lab-jamm': ['#f7d9e0', '#e86d8c', '#f4a3ad'],
+  'apax-lab-konflux': ['#fae9e8', '#f9c1c1', '#8a7378'],
+  'apax-lab-lylac': ['#f3d6de', '#bcaee0', '#d9bfd0'],
+};
 /** One neutral colour for the Apax bottles: each is a mixed concentrate, not one mineral. */
 const APAX_TILE_ACCENT = {
   foreground: 'rgb(165 243 252)',
@@ -347,7 +354,7 @@ export default function ApaxLabConcentrateTab({
 
   return <div className="space-y-4" data-testid="apax-concentrate-workspace">
     <ConcentrateWorkspaceHeader
-      title="Inspired by Apax Lab"
+      title="Apax Lab"
       subtitle="Tonik · Jamm · Konflux · Lylac"
       actions={<>
       <button
@@ -366,10 +373,7 @@ export default function ApaxLabConcentrateTab({
     <div className="space-y-4" data-testid="apax-concentrate-setup">
     <section className="rounded-2xl border border-cyan-300/20 bg-slate-900/65 p-4 shadow-xl sm:p-5">
       <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Choose</div>
-      <p className="mb-3 text-sm text-slate-300" data-testid="apax-reconstruction-note">
-        Inspired by popular commercial concentrates; these recipes are reconstructions, not official formulas.
-      </p>
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_250px] sm:items-end">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_250px] sm:items-start">
         <div className="min-w-0" role="group" aria-label="Apax concentrate recipes" data-testid="apax-recipe-choices">
           <div className="mb-2 text-xs font-semibold text-slate-300">Choose a recipe</div>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -381,18 +385,19 @@ export default function ApaxLabConcentrateTab({
               // Each Apax product is one all-in-one bottle; GH and KH are in the text.
               badge={choice.recipe.name.charAt(0)}
               accent={APAX_TILE_ACCENT}
+              bottles={[{ badge: choice.recipe.name.charAt(0), accent: APAX_TILE_ACCENT, labelColors: APAX_LABEL_COLORS[choice.recipe.id] }]}
               selected={recipe.id === choice.recipe.id}
               onClick={() => updateRecipeId(choice.recipe.id)}
             />)}
           </div>
         </div>
 
-        <div className="rounded-xl border border-emerald-300/20 bg-slate-950/35 px-3 py-2.5 text-xs text-slate-300">
-          <span className="flex items-center gap-2 font-semibold uppercase tracking-wider text-emerald-200">
-            <Scale className="h-4 w-4" aria-hidden="true" />
+        <div className="min-w-0 text-xs text-slate-300" data-testid="apax-bottle-size">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+            <Scale className="h-3.5 w-3.5 text-emerald-200" aria-hidden="true" />
             Finished bottle size
-          </span>
-          <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/50 p-1" role="group" aria-label="Apax concentrate bottle volume">
+          </div>
+          <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-700/70 bg-slate-950/35 p-1" role="group" aria-label="Apax concentrate bottle volume">
             {([60, 100] as const).map(volume => (
               <button
                 key={volume}
@@ -494,7 +499,7 @@ export default function ApaxLabConcentrateTab({
           >
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium text-slate-100">
-                {ingredient.name}{ingredient.rulePicked ? <span aria-label="picked by rules">†</span> : null}
+                {ingredient.name}
               </span>
               {ingredient.formLabel && (
                 <span className="block text-xs text-slate-400">{ingredient.formLabel}</span>
@@ -506,9 +511,6 @@ export default function ApaxLabConcentrateTab({
           </div>
         ))}
       </div>
-      <p data-testid="apax-rule-picked-legend" className="mt-2 text-[11px] text-slate-400">
-        † picked by rules, not fixed by the lab.
-      </p>
       {recipe.id === 'apax-lab-konflux' && <label className="mt-3 grid gap-1 rounded-xl border border-slate-600/60 bg-slate-950/30 p-3 text-xs text-slate-200 sm:grid-cols-[minmax(0,1fr)_150px] sm:items-center">
         <span>
           <span className="block font-semibold text-slate-100">Eidon Ionic Minerals Silica, liquid concentrate</span>
@@ -536,9 +538,11 @@ export default function ApaxLabConcentrateTab({
         <p className="mt-2 text-xs leading-relaxed text-slate-300">{CONCENTRATE_WEIGHT_NOTE}</p>
         {preparationPlan.valid ? <>
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-slate-200" data-testid="apax-preparation-steps">
-            {preparationPlan.steps.map((step, index) => <li key={`${index}-${step}`}>{step}</li>)}
+            {preparationPlan.steps.map((step, index) => <li key={`${index}-${step}`}>
+              {step}
+              {step === APAX_PRAY_STEP && <img src={prayingFrog} width={28} height={28} alt="Praying frog" className="ml-1.5 inline-block h-7 w-7 align-middle" />}
+            </li>)}
           </ol>
-          <img src={prayingFrog} width={120} height={120} alt="Praying frog" className="mt-2 h-auto w-[120px] rounded-lg" />
           {(() => {
             const saltEntries = recipe.ingredients
               .filter((ingredient): ingredient is Extract<typeof ingredient, { kind: 'salt' }> => ingredient.kind === 'salt')

@@ -21,7 +21,7 @@ describe('Apax preparation plan', () => {
     expect(plan.steps[5]).toContain('Sodium Bicarbonate');
     expect(plan.steps[6]).toContain('Potassium Bicarbonate');
     expect(plan.steps.at(-2)).toContain('101.9 g');
-    expect(plan.steps.at(-1)).toBe('Pray it all dissolves 🙏');
+    expect(plan.steps.at(-1)).toBe('Pray it all dissolves');
   });
 
   it('uses the editable silica dose and keeps the fractional drop amount in the steps', () => {

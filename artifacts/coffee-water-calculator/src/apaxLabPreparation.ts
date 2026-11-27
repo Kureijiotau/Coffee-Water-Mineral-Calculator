@@ -14,6 +14,9 @@ export type ApaxPreparationPlan = {
   steps: string[];
 };
 
+/** Last Apax step; the app shows the praying-frog emote right after it. */
+export const APAX_PRAY_STEP = 'Pray it all dissolves';
+
 export function buildApaxPreparationPlan(
   recipe: ApaxLabRecipe,
   bottleVolumeMl: number,
@@ -48,7 +51,7 @@ export function buildApaxPreparationPlan(
     ),
     ...silica.map(item => `Add ${item.formLabel!.split(' drops')[0]} drops of Eidon Ionic Minerals Silica, liquid concentrate (${grams(item.massMg, 1)} mg SiO₂).`),
     `Add water until the total contents weigh ${grams(targetBottleMassG, 1)} g.`,
-    'Pray it all dissolves 🙏',
+    APAX_PRAY_STEP,
   ];
   return { valid, targetBottleMassG, waterMassG, firstWaterPortionG, steps };
 }

@@ -327,7 +327,7 @@ test('shows a Lotus calibration warning, ion details, and a manual bottle mixer'
   await mixer.getByTestId('lotus-mixer-drops-magnesium').fill('3');
   await mixer.getByTestId('lotus-mixer-drops-sodium').fill('2');
   const mixedBreakdown = page.getByTestId('lotus-mixed-ion-breakdown');
-  await mixer.locator('summary').filter({ hasText: 'Finished-mix ion breakdown' }).click();
+  await expect(page.getByTestId('concentrate-ion-breakdown')).toHaveAttribute('open', ''); // opens by itself once drops are added
   await expect(mixedBreakdown).toContainText('Magnesium');
   await expect(page.getByTestId('lotus-mixed-strength')).toContainText('finished mix');
   await expect(mixer).not.toContainText('Tonik');

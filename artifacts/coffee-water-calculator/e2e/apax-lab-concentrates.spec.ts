@@ -24,9 +24,9 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(apaxCard).toBeVisible();
   await apaxCard.click();
 
-  await expect(page.getByTestId('concentrate-shared-title-row')).toContainText('Inspired by Apax Lab');
-  await expect(page.getByTestId('apax-reconstruction-note')).toContainText('not official formulas');
-  await expect(page.getByText('Inspired by popular commercial concentrates', { exact: false })).toBeVisible();
+  await expect(page.getByTestId('concentrate-shared-title-row')).toContainText('Apax Lab');
+  await expect(page.getByTestId('apax-reconstruction-note')).toHaveCount(0);
+  await expect(page.getByText('Inspired by popular commercial concentrates', { exact: false })).toHaveCount(0);
   await expect(page.getByTestId('apax-recipe-choice-tonik')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('apax-bottle')).toContainText('Tonik');
   await expect(page.getByTestId('apax-bottle')).toContainText('Magnesium Chloride');
@@ -35,7 +35,7 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(page.getByTestId('apax-strength')).toContainText('Concentrate strength');
   await expect(page.getByTestId('apax-strength')).toContainText('GH · concentrate');
   await expect(page.getByTestId('apax-strength')).not.toContainText('10× the recipe concentration');
-  await expect(page.getByTestId('apax-rule-picked-legend')).toContainText('† picked by rules, not fixed by the lab');
+  await expect(page.getByTestId('apax-rule-picked-legend')).toHaveCount(0);
   const chalkWarning = page.getByTestId('apax-chalk-warning');
   await expect(chalkWarning).toContainText('Chalk can form in this bottle');
   await expect(chalkWarning).toContainText('These copies are expected to settle some chalk');
@@ -119,7 +119,8 @@ test('shows density-based Apax weigh steps and saves the editable Konflux silica
   await expect(steps.nth(7)).toContainText('17.5 drops of Eidon Ionic Minerals Silica');
   await expect(steps.nth(8)).toContainText('101.5 g');
   await expect(steps.nth(9)).toContainText('Pray it all dissolves');
-  await expect(preparation.getByRole('img', { name: 'Praying frog' })).toBeVisible();
+  // The frog is a small inline emote at the end of the prayer step.
+  await expect(steps.nth(9).getByRole('img', { name: 'Praying frog' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save Apax preparation as JPG' })).toBeVisible();
 
   await page.reload();
@@ -246,7 +247,7 @@ test('keeps Konflux silica out of per-drop and blended-mix TDS', async ({ page }
   await expect(results.nth(2)).toContainText('75.2');
   await page.getByTestId('apax-per-drop-ion-breakdown').locator('summary').click();
   await expect(page.getByTestId('apax-per-drop-silica')).toContainText('0.175 mg/drop · not counted in TDS');
-  await page.getByText('Finished-mix ion breakdown', { exact: true }).click();
+  await expect(page.getByTestId('concentrate-ion-breakdown')).toHaveAttribute('open', ''); // opens by itself once drops are added
   await expect(page.getByTestId('apax-mixed-silica')).toContainText('13.0 mg/L · not counted in TDS');
   await page.getByTestId('apax-mix-drop-count-apax-lab-tonik').fill('10');
   await expect(results.nth(2)).toContainText('86.5');
@@ -380,7 +381,7 @@ test('shows dropper calibration, per-drop ions, and a mixer for Apax bottles', a
     .toContainText(`${perDropValueMatch![1]} mg/L`);
   await jammDrops.fill('5');
   const mixedBreakdown = mixer.getByTestId('apax-mixed-ion-breakdown');
-  await mixer.locator('summary').filter({ hasText: 'Finished-mix ion breakdown' }).click();
+  await expect(page.getByTestId('concentrate-ion-breakdown')).toHaveAttribute('open', ''); // opens by itself once drops are added
   await expect(mixedBreakdown).toContainText('Magnesium');
   await expect(mixer.getByTestId('apax-mixed-strength')).toContainText('finished mix');
   await page.setViewportSize({ width: 375, height: 812 });

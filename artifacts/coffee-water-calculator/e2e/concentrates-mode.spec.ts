@@ -96,7 +96,7 @@ test('keeps the three goal screens in the same width frame without phone overflo
   for (const [goal, heading] of [
     ['diy', 'DIY'],
     ['lotus', 'Lotus drops'],
-    ['apax', 'Inspired by Apax Lab'],
+    ['apax', 'Apax Lab'],
   ] as const) {
     await page.getByTestId(`concentrate-goal-${goal}`).click();
     await expect(titleRow).toBeVisible();

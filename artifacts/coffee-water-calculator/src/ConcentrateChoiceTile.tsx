@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useId, type CSSProperties } from 'react';
 
 type Accent = {
   foreground: string;
@@ -12,23 +12,50 @@ type Bottle = {
   /** Optional readable label under the bottle, such as "MgSO₄". */
   caption?: string;
   accent: Accent;
+  /** Draw a real-style amber dropper bottle whose label fades through these colours, top to bottom. */
+  labelColors?: string[];
 };
 
-function BottleGlyph({ badge, caption, accent }: Bottle) {
+function AmberLabelledBottle({ badge, labelColors }: { badge: string; labelColors: string[] }) {
+  const gradientId = `bottle-label-${useId().replace(/:/g, '')}`;
+  return (
+    <svg viewBox="0 0 30 44" className="h-14 w-10" fill="none">
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          {labelColors.map((color, index) => (
+            <stop key={index} offset={labelColors.length === 1 ? 0 : index / (labelColors.length - 1)} stopColor={color} />
+          ))}
+        </linearGradient>
+      </defs>
+      {/* Black dropper bulb and collar */}
+      <path d="M12.5 1.5h5v6h-5z" fill="#1f2124" />
+      <path d="M11 7h8v4h-8z" fill="#2b2d31" />
+      {/* Amber glass */}
+      <path d="M11 11h8l3 4v23a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 8 38V15l3-4Z" fill="#6b3410" stroke="#a65a1c" strokeWidth="1" />
+      {/* Label */}
+      <path d="M8.6 19h12.8v15H8.6z" fill={`url(#${gradientId})`} />
+      <text x="15" y="29.4" textAnchor="middle" fill="#2a2326" fontSize="7" fontWeight="700">{badge}</text>
+    </svg>
+  );
+}
+
+function BottleGlyph({ badge, caption, accent, labelColors }: Bottle) {
   const fontSize = badge.length > 2 ? 6.5 : 8.5;
   return (
     <span className="flex min-w-[34px] shrink-0 flex-col items-center gap-1" aria-hidden="true">
       <span
-        className="grid h-12 w-8 place-items-center rounded-lg border bg-slate-950/70"
+        className={`grid place-items-center rounded-lg border bg-slate-950/70 ${labelColors ? 'h-16 w-12' : 'h-12 w-8'}`}
         style={{ borderColor: accent.border, color: accent.foreground }}
       >
-        <svg viewBox="0 0 30 44" className="h-10 w-7" fill="none">
-          <path d="M11 3h8v7l3 4v24a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 8 38V14l3-4V3Z" fill="currentColor" opacity=".18" />
-          <path d="M11 3h8v7l3 4v24a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 8 38V14l3-4V3Z" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M9 21h12v15H9z" fill="currentColor" opacity=".28" />
-          <path d="M9 14h12M9 21h12" stroke="currentColor" strokeWidth="1.2" opacity=".8" />
-          <text x="15" y={fontSize > 7 ? 31.6 : 31} textAnchor="middle" fill="currentColor" fontSize={fontSize} fontWeight="700">{badge}</text>
-        </svg>
+        {labelColors ? <AmberLabelledBottle badge={badge} labelColors={labelColors} /> : (
+          <svg viewBox="0 0 30 44" className="h-10 w-7" fill="none">
+            <path d="M11 3h8v7l3 4v24a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 8 38V14l3-4V3Z" fill="currentColor" opacity=".18" />
+            <path d="M11 3h8v7l3 4v24a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 8 38V14l3-4V3Z" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M9 21h12v15H9z" fill="currentColor" opacity=".28" />
+            <path d="M9 14h12M9 21h12" stroke="currentColor" strokeWidth="1.2" opacity=".8" />
+            <text x="15" y={fontSize > 7 ? 31.6 : 31} textAnchor="middle" fill="currentColor" fontSize={fontSize} fontWeight="700">{badge}</text>
+          </svg>
+        )}
       </span>
       {caption && (
         <span className="whitespace-nowrap text-[9px] font-semibold leading-none" style={{ color: accent.foreground }}>

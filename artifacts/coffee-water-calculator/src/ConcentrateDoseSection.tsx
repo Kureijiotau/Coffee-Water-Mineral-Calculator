@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Droplet, RotateCcw, Scale } from 'lucide-react';
 import { ConcentrateIonRows } from './ConcentrateIonRows';
 import {
@@ -101,6 +101,14 @@ export function ConcentrateDoseSection({
   const displayedVolume = safeBrewVolumeMl / displayedVolumeScale;
   const volumeText = formatMixerBrewVolume(safeBrewVolumeMl, volumeUnit);
   const clampedSliderMl = Math.min(2000, Math.max(50, safeBrewVolumeMl));
+  // Open the ion breakdown by itself once the first drop goes in; the user can still close it.
+  const hasDrops = bottles.some(bottle => Number(dropInputs[bottle.id]) > 0);
+  const [breakdownOpen, setBreakdownOpen] = useState(hasDrops);
+  const hadDrops = useRef(hasDrops);
+  useEffect(() => {
+    if (hasDrops && !hadDrops.current) setBreakdownOpen(true);
+    hadDrops.current = hasDrops;
+  }, [hasDrops]);
 
   const formatMetric = (value: number) => {
     if (formatFinishedValue) return formatFinishedValue(value);
@@ -379,7 +387,12 @@ export function ConcentrateDoseSection({
           </div>
         </div>
 
-        <details className="rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2">
+        <details
+          className="rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2"
+          data-testid="concentrate-ion-breakdown"
+          open={breakdownOpen}
+          onToggle={event => setBreakdownOpen(event.currentTarget.open)}
+        >
           <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Finished-mix ion breakdown</summary>
           <div className="mt-2">
             <ConcentrateIonRows values={finishedWater.ions} unit="mg/L" testId={finishedIonsTestId} />
