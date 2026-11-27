@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DependencyList, } from 'react';
 import { ConcentrateGoalCards } from './ConcentrateGoalCards';
+import { DropperCalibrationDialog } from './DropperCalibrationDialog';
 import pepeImage from '@assets/ez_1785735003821.png';
 import watermancerMarkImage from '@assets/image_1787373159788.png';
 import watermancerHeaderImage from '@assets/watermancer-header-256.webp';
@@ -5270,6 +5271,8 @@ function App() {
         <div className="flex min-h-screen items-start justify-center p-4 sm:p-6">
         <div className="app-page-stack flex w-full max-w-5xl flex-col">
           {appHeader}
+          {/* One dropper calibration window for DIY, Lotus and Apax; opens by itself on the first visit. */}
+          <DropperCalibrationDialog fallbackStraightDropsPerMl={brewerDropsPerMl} />
           <ConcentrateGoalCards
             selectedGoal={concentrateWorkspaceState.selectedGoal}
             onSelectGoal={goal => updateConcentrateWorkspaceState(previous => ({ ...previous, selectedGoal: goal }))}

@@ -1,5 +1,6 @@
+import { openDropperCalibration } from './dropperCalibration';
 import { useEffect, useState, type ReactNode } from 'react';
-import { AlertTriangle, Droplet, Scale } from 'lucide-react';
+import { Droplet, Scale } from 'lucide-react';
 import { ConcentratePreparationSteps } from './concentratePreparation';
 import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
 import { ConcentrateDoseSection } from './ConcentrateDoseSection';
@@ -323,7 +324,10 @@ export function LotusMassPreparationPanel({
           )}
         </div>
         {!canPrepareWithSelectedRate && (
-          <p className="text-[10px] text-amber-100/80">Calibrate this tip to show the preparation amounts.</p>
+          <p className="text-[11px] text-amber-100/90" data-testid="lotus-tip-needs-setup">
+            Calibrate this tip or accept its default to show the amounts.{' '}
+            <button type="button" onClick={openDropperCalibration} className="font-semibold text-amber-50 underline underline-offset-2">Open dropper calibration</button>
+          </p>
         )}
         {scaleReadsTenth && canPrepareWithSelectedRate && !scaleStockPlan && <p role="alert" className="text-xs text-amber-200" data-testid="lotus-scale-plan-error">
           Could not build this bottle accurately with 0.1 g steps. Turn off the scale option or choose a different bottle volume.
@@ -358,21 +362,6 @@ export function LotusMassPreparationPanel({
         volumeUnitsAriaLabel="Lotus brew volume units"
         subtitle="Enter drops from Lotus bottles only. Each bottle is calculated from its own stock."
         dropperSetup={<>
-          {!hasAnyMeasuredCalibration && !defaultAcknowledged && <section
-            className="rounded-xl border border-amber-300/40 bg-amber-300/[0.12] px-4 py-3 shadow-lg"
-            data-testid="lotus-calibration-warning"
-            role="note"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="flex min-w-0 items-start gap-2 text-sm font-semibold text-amber-100">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Calibrate your dropper. Default values are assumptions based on dropper style (straight or round tip).</span>
-              </p>
-              <span className="shrink-0 rounded-full border border-amber-200/25 bg-slate-950/30 px-2.5 py-1 text-xs font-semibold text-amber-100">
-                {style === 'straight' ? 'Straight' : 'Round'} tip · {calibratedPlan.dropsPerMl.toFixed(1)} drops/mL · {isCalibrated ? 'measured' : 'default'}
-              </span>
-            </div>
-          </section>}
           {dropperSetup}
           <details className="rounded-xl border border-cyan-300/20 bg-cyan-400/[0.04] p-3" data-testid="lotus-stock-drop-measurement">
             <summary className="flex min-h-9 cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-semibold text-cyan-100/90 marker:hidden">

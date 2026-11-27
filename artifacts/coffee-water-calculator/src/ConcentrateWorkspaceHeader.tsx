@@ -4,11 +4,14 @@ export function ConcentrateWorkspaceHeader({
   title,
   subtitle,
   actions,
+  modeSwitch,
   headingRef,
 }: {
   title: string;
   subtitle: string;
   actions?: ReactNode;
+  /** Big, obvious choice between this card's modes (DIY: From a recipe / Single salt). */
+  modeSwitch?: ReactNode;
   headingRef?: RefObject<HTMLHeadingElement | null>;
 }) {
   return (
@@ -30,6 +33,7 @@ export function ConcentrateWorkspaceHeader({
         </div>
         {actions && <div data-testid="concentrate-header-actions" className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">{actions}</div>}
       </div>
+      {modeSwitch && <div className="mt-3">{modeSwitch}</div>}
     </section>
   );
 }

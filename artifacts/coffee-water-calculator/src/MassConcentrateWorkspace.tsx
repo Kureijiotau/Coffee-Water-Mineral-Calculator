@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, Beaker, Check, ChevronDown, CircleHelp, Droplet, FlaskConical, ListChecks, Pipette } from 'lucide-react';
+import { AlertTriangle, Beaker, BookOpen, Check, CircleHelp, Droplet, FlaskConical, ListChecks, Pipette } from 'lucide-react';
 import { ION_MAP, SALTS, computeGH, computeIonTotals, computeKH, getMassStockDissolvingLimit, getSaltColorTokens, splitIntoStockGroups, type SaltRecipe, type SaltRecipeEntry } from './waterData';
 import { buildMassStockPlan, computeRecipeMassDropEquivalents, recipeStockSaltMasses, stockCompositionKey,
   waterLitersToEquivalentMassKg,
@@ -19,6 +19,8 @@ import { buildCalciteWarning } from './calciteSaturation';
 import { ConcentratePreparationSteps, buildConcentratePreparationSteps, CONCENTRATE_WEIGHT_NOTE } from './concentratePreparation';
 import { readConcentrateStockRecord, readStandaloneMassSnapshot, isRecord, type MassConcentratePlanSnapshot } from './concentrateStockStorage';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
+import { DropperTipChip } from './DropperCalibrationDialog';
+import { useDropperCalibrationOpen, useSharedDropperCalibration } from './dropperCalibration';
 import { ConcentrateChoiceTile } from './ConcentrateChoiceTile';
 import { ConcentrateDoseSection, DEFAULT_MIXER_BREW_VOLUME_ML } from './ConcentrateDoseSection';
 import {
@@ -30,11 +32,9 @@ import {
 import { planSingleSaltTenthGramBatch } from './singleSaltScalePlan';
 import { calculateSingleSaltTargetExplanation } from './singleSaltTargetExplanation';
 import {
-  ACCOUNT_SYNC_REMOTE_CHANGE_EVENT,
   loadDiyConcentrateInputs,
   archiveDiyConcentrateInputsForRecovery,
   saveDiyConcentrateInputs,
-  withDiyLotusDefaultCalibrationAcknowledgement,
 } from './accountSyncStorage';
 import { HelpTip } from './HelpTip';
 import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour.tsx';
@@ -45,7 +45,7 @@ import {
   rememberConcentrateTour,
 } from './concentrateGuidedTour';
 import { LotusMassPreparationPanel } from './LotusMassPreparationPanel';
-import { LOTUS_DROPPER_DEFINITIONS, getDiyDropperRateForStyle, hasAnyDiyDropperCalibration, lotusMeasuredDropsPerMl, type LotusDropperCalibration, type LotusDropperId, type LotusDropperStyle, type LotusStockDropMeasurement, type LotusStyleCalibrationInputs } from './lotusConcentrate';
+import { LOTUS_DROPPER_DEFINITIONS, getDiyDropperRateForStyle, hasAnyDiyDropperCalibration, type LotusDropperId, type LotusStockDropMeasurement, } from './lotusConcentrate';
 import type { ConcentrateMixerState, FixedBottleVolumeMl } from './concentrateWorkspaceState';
 import type { WaterPlanConcentrateSnapshot } from './waterPlans';
 import {
@@ -106,7 +106,7 @@ function SolidFormingPairWarningCard({ message, testId }: { message: string; tes
 }
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-600/70 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-fuchsia-300';
 const buttonClass = 'rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-2 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-500/20 disabled:opacity-40';
-const tourButtonClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-cyan-200/25 bg-cyan-300/[0.07] px-3 py-2 text-xs font-semibold text-cyan-100 shadow-sm shadow-cyan-950/20 transition-colors hover:border-cyan-200/45 hover:bg-cyan-300/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/70';
+const tourButtonClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-200/20 bg-cyan-300/[0.06] px-3 py-1.5 text-[11px] font-semibold text-cyan-100 transition hover:border-cyan-200/40 hover:bg-cyan-300/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200';
 const emptyGroup = (id: string): Group => ({ id, totalStockMassG: 100, strength: 20, saltIds: [], calibration: null });
 
 /** Short names where the formula is too long to print under a bottle. */
@@ -211,118 +211,6 @@ function SingleSaltTargetIllustration({
       Hardness is shown as CaCO3. For bicarbonate salts, the same yardstick measures KH.
     </p>
   </div>;
-}
-
-function SharedDropperCalibrationPanel({
-  dropperRates,
-  sharedCalibrations,
-  selectedStyle,
-  defaultAcknowledgedStyles,
-  onCalibrationChange,
-  onUseDefault,
-  allowDefaultAcknowledgement = false,
-  footer,
-}: {
-  dropperRates: Record<LotusDropperStyle, number>;
-  sharedCalibrations: LotusStyleCalibrationInputs;
-  selectedStyle: LotusDropperStyle;
-  defaultAcknowledgedStyles: LotusDropperStyle[];
-  onCalibrationChange: (style: LotusDropperStyle, field: 'dropsInput' | 'weightInput', value: string) => void;
-  onUseDefault: (style: LotusDropperStyle) => void;
-  allowDefaultAcknowledgement?: boolean;
-  footer?: ReactNode;
-}) {
-  const hasSavedCalibration = hasAnyDiyDropperCalibration(sharedCalibrations);
-  const [open, setOpen] = useState(() => !hasSavedCalibration);
-  useEffect(() => {
-    if (!hasSavedCalibration) setOpen(true);
-  }, [hasSavedCalibration]);
-
-  return <details
-    className="current-water-details mt-3 rounded-xl border border-sky-300/20 bg-sky-400/[0.045] px-3 py-2.5"
-    data-testid="mass-shared-calibration"
-    open={open}
-    onToggle={event => setOpen(event.currentTarget.open)}
-  >
-    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs font-semibold text-sky-100 marker:hidden">
-      <span className="flex items-center gap-2">
-        <Pipette className="h-3.5 w-3.5 text-sky-200" aria-hidden="true" />
-        Dropper calibration
-      </span>
-      <span className="flex items-center gap-2 text-[10px] text-slate-400">
-        {selectedStyle === 'straight' ? 'Straight' : 'Round'} tip · {dropperRates[selectedStyle].toFixed(1)} drops/mL
-        {allowDefaultAcknowledgement && ` · ${lotusMeasuredDropsPerMl(sharedCalibrations[selectedStyle]) === null ? 'default' : 'measured'}`}
-        <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-      </span>
-    </summary>
-    <div className="mt-3">
-      <div className="flex items-center gap-2">
-        <HelpTip
-          testId="mass-shared-calibration-help"
-          label="Dropper calibration explanation"
-          text="Weigh plain-water drops while holding the dropper vertically. Record both values for each tip; a tip is calibrated only when both are valid. Finished concentrate can drop differently, so calibrate the prepared stock separately when needed."
-        />
-        <p className="text-xs text-slate-400">Measure each tip separately.</p>
-      </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        {(['straight', 'round'] as const).map(style => {
-          const calibration = sharedCalibrations[style];
-          const measuredRate = lotusMeasuredDropsPerMl(calibration);
-          const drops = Number(calibration?.dropsInput ?? 0);
-          const weightG = Number(calibration?.weightInput ?? 0);
-          const rate = dropperRates[style];
-          return <fieldset
-            key={style}
-            data-testid={style === selectedStyle ? 'mass-shared-calibration-fields' : undefined}
-            className="rounded-xl border border-slate-700/60 bg-slate-950/25 px-3 py-2.5"
-          >
-            <legend className="px-1 text-xs font-semibold capitalize text-slate-200">{style} tip</legend>
-            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              {style === 'straight' ? 'Straight' : 'Round'} tip measured drops
-              <input aria-label={`${style === 'straight' ? 'Straight' : 'Round'} tip measured drops`}
-                className="mt-1 min-h-11 w-full bg-transparent text-lg font-semibold tabular-nums text-white outline-none"
-                inputMode="decimal" placeholder="e.g. 100" value={calibration?.dropsInput ?? ''}
-                onChange={event => onCalibrationChange(style, 'dropsInput', event.target.value)} />
-            </label>
-            <label className="mt-2 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              {style === 'straight' ? 'Straight' : 'Round'} tip water weight in grams
-              <span className="mt-1 flex items-center gap-2">
-                <input aria-label={`${style === 'straight' ? 'Straight' : 'Round'} tip water weight in grams`}
-                  className="min-h-11 w-full bg-transparent text-lg font-semibold tabular-nums text-white outline-none"
-                  inputMode="decimal" placeholder="e.g. 5" value={calibration?.weightInput ?? ''}
-                  onChange={event => onCalibrationChange(style, 'weightInput', event.target.value)} />
-                <span className="text-sm text-slate-400">g</span>
-              </span>
-            </label>
-            <p className="mt-2 text-xs text-slate-400">
-              {measuredRate !== null
-                ? `${rate.toFixed(1)} drops/mL measured · ${(weightG / drops).toFixed(4)} g/drop`
-                : `${rate.toFixed(1)} drops/mL estimated`}
-            </p>
-            {allowDefaultAcknowledgement && style === selectedStyle && measuredRate === null && (
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                {defaultAcknowledgedStyles.includes(style) && (
-                  <span className="text-[10px] font-medium text-emerald-200">Using the default for this tip.</span>
-                )}
-                <button
-                  type="button"
-                  data-testid="lotus-use-default"
-                  onClick={() => {
-                    onUseDefault(style);
-                    setOpen(false);
-                  }}
-                  className="min-h-9 rounded-lg border border-amber-200/25 bg-amber-300/[0.08] px-3 text-xs font-semibold text-amber-100 hover:bg-amber-300/[0.15] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200"
-                >
-                  Use default
-                </button>
-              </div>
-            )}
-          </fieldset>;
-        })}
-      </div>
-      {footer}
-    </div>
-  </details>;
 }
 
 function downloadText(name: string, text: string) {
@@ -454,26 +342,10 @@ export function MassConcentrateWorkspace(props: Props) {
     : !isRecipe
       ? [{ id: `diy-${salt.id}`, name: 'DIY single-salt concentrate', saltIds: [salt.id] }]
       : recipeStockGroups(recipeTargets, strategy);
-  const [sharedCalibrations, setSharedCalibrations] = useState<Record<string, LotusDropperCalibration>>(
-    () => loadDiyConcentrateInputs().lotusCalibrationInputs ?? {},
-  );
-  const [defaultAcknowledgedStyles, setDefaultAcknowledgedStyles] = useState<LotusDropperStyle[]>(
-    () => loadDiyConcentrateInputs().lotusDefaultCalibrationAcknowledgedStyles ?? [],
-  );
-  const shared = sharedCalibrations;
-  const selectedLotusCalibrated = lotusMeasuredDropsPerMl(shared[tipKey]) !== null;
-  const updateSharedCalibration = (style: LotusDropperStyle, field: 'dropsInput' | 'weightInput', value: string) => {
-    const current = shared[style] ?? { dropsInput: '', weightInput: '', style };
-    const next = { ...current, [field]: value, style };
-    const calibrations = { ...shared, [style]: next };
-    setSharedCalibrations(calibrations);
-    saveDiyConcentrateInputs({ ...loadDiyConcentrateInputs(), lotusCalibrationInputs: calibrations });
-  };
-  const acknowledgeDefaultRate = (style: LotusDropperStyle) => {
-    const nextInputs = withDiyLotusDefaultCalibrationAcknowledgement(loadDiyConcentrateInputs(), style);
-    setDefaultAcknowledgedStyles(nextInputs.lotusDefaultCalibrationAcknowledgedStyles ?? []);
-    saveDiyConcentrateInputs(nextInputs);
-  };
+  // One dropper calibration for every Concentrates sub-tab, edited in the dropper window.
+  const sharedDropper = useSharedDropperCalibration(props.dropsPerMl);
+  const shared = sharedDropper.calibrations;
+  const defaultAcknowledgedStyles = sharedDropper.acknowledgedStyles;
   const waterRate = getDiyDropperRateForStyle(tipKey, props.dropsPerMl, shared);
   const dropperRates = {
     straight: getDiyDropperRateForStyle('straight', props.dropsPerMl, shared),
@@ -545,32 +417,6 @@ export function MassConcentrateWorkspace(props: Props) {
       .map(g => ({ ...groupFor(g.id), saltIds: g.saltIds })),
     ...(legacyOriginal ? { legacyVolumePlan: legacyOriginal } : {}) };
   const dataKey = JSON.stringify(data);
-  const sharedDropperPanel = (
-    <SharedDropperCalibrationPanel
-      dropperRates={dropperRates}
-      sharedCalibrations={shared}
-      selectedStyle={tipKey}
-      defaultAcknowledgedStyles={defaultAcknowledgedStyles}
-      onCalibrationChange={updateSharedCalibration}
-      onUseDefault={acknowledgeDefaultRate}
-      allowDefaultAcknowledgement
-      footer={
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-300/15 bg-slate-950/35 px-3 py-2.5" data-testid="mass-dosing-tip-selection">
-          <label className="min-w-40 text-xs font-semibold text-sky-100">
-            Stock dropper tip
-            <select aria-label="Stock dropper tip" className={inputClass} value={tipKey}
-              onChange={event => setTipKey(event.target.value as LotusDropperStyle)}>
-              <option value="straight">Straight tip</option>
-              <option value="round">Round tip</option>
-            </select>
-          </label>
-          <p className="text-xs text-slate-400" data-testid="mass-selected-dropper-rate">
-            {dropperRates[tipKey].toFixed(1)} drops/mL · {lotusMeasuredDropsPerMl(shared[tipKey]) !== null ? 'Calibrated' : 'Estimated'}
-          </p>
-        </div>
-      }
-    />
-  );
 
   const diyControls = !isRecipe && toolMode !== 'lotus' ? <>
     <section className="rounded-2xl border border-sky-300/20 bg-slate-900/65 p-4 shadow-xl sm:p-5" data-testid="mass-stock-composition">
@@ -632,44 +478,47 @@ export function MassConcentrateWorkspace(props: Props) {
     props.onSnapshotChange(snapshot);
     props.onWorkflowPlanChange(data);
   }, [dataKey, tipKey, legacy, restoreError, props.onSnapshotChange, props.onWorkflowPlanChange]);
+  // The first-visit tour waits until the dropper window is closed.
+  const dropperWindowOpen = useDropperCalibrationOpen();
   useEffect(() => {
-    const sync = () => {
-      if (isRecipe) return;
-      const inputs = loadDiyConcentrateInputs();
-      setSharedCalibrations(inputs.lotusCalibrationInputs ?? {});
-      setDefaultAcknowledgedStyles(inputs.lotusDefaultCalibrationAcknowledgedStyles ?? []);
-    };
-    window.addEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
-    return () => window.removeEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
-  }, [isRecipe]);
-  useEffect(() => {
-    if (hasSeenConcentrateTour(tourCard)) return;
+    if (dropperWindowOpen || hasSeenConcentrateTour(tourCard)) return;
     tourReturnFocusRef.current = 'heading';
     setTourOpen(true);
-  }, [tourCard]);
+  }, [tourCard, dropperWindowOpen]);
 
-  const renderDiyModeControls = () => <div role="tablist" aria-label="DIY workflow mode" className="grid grid-cols-2 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1">
-    <button
-      type="button"
-      role="tab"
-      data-testid="concentrate-diy-mode-recipe"
-      aria-selected={props.diyMode === 'recipe'}
-      onClick={() => props.onDiyModeChange('recipe')}
-      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${props.diyMode === 'recipe' ? 'border border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200 shadow-sm' : 'border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'}`}
-    >
-      From a recipe
-    </button>
-    <button
-      type="button"
-      role="tab"
-      data-testid="concentrate-diy-mode-stock-builder"
-      aria-selected={props.diyMode === 'stock-builder'}
-      onClick={() => props.onDiyModeChange('stock-builder')}
-      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${props.diyMode === 'stock-builder' ? 'border border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200 shadow-sm' : 'border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'}`}
-    >
-      Single salt
-    </button>
+  const renderDiyModeControls = () => <div role="tablist" aria-label="DIY workflow mode" className="grid grid-cols-2 gap-2">
+    {([
+      { mode: 'recipe' as const, testId: 'concentrate-diy-mode-recipe', label: 'From a recipe', hint: 'Bottles for a saved water recipe', Icon: BookOpen },
+      { mode: 'stock-builder' as const, testId: 'concentrate-diy-mode-stock-builder', label: 'Single salt', hint: 'One salt, one bottle', Icon: FlaskConical },
+    ]).map(({ mode, testId, label, hint, Icon }) => {
+      const selected = props.diyMode === mode;
+      return <button
+        key={mode}
+        type="button"
+        role="tab"
+        data-testid={testId}
+        aria-selected={selected}
+        onClick={() => props.onDiyModeChange(mode)}
+        className={`flex min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${selected
+          ? 'border-fuchsia-300/55 bg-fuchsia-500/[0.14] shadow-lg shadow-fuchsia-950/20 ring-1 ring-fuchsia-300/25'
+          : 'border-slate-700/70 bg-slate-950/30 hover:border-slate-500/80 hover:bg-slate-800/60'}`}
+      >
+        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg border ${selected ? 'border-fuchsia-300/40 bg-fuchsia-400/15 text-fuchsia-100' : 'border-slate-700/70 text-slate-400'}`} aria-hidden="true">
+          <Icon className="h-4 w-4" />
+        </span>
+        <span className="min-w-0">
+          <span className={`block text-sm font-semibold ${selected ? 'text-white' : 'text-slate-300'}`}>{label}</span>
+          <span className="block truncate text-[11px] text-slate-400">{hint}</span>
+        </span>
+      </button>;
+    })}
   </div>;
+  const renderDropperChip = () => <DropperTipChip
+    style={tipKey}
+    onStyleChange={setTipKey}
+    fallbackStraightDropsPerMl={props.dropsPerMl}
+    label={toolMode === 'lotus' && !isRecipe ? 'Lotus dropper tip style' : 'Dropper tip style'}
+  />;
   const renderTourButton = () => <button
     ref={tourTriggerRef}
     type="button"
@@ -703,7 +552,8 @@ export function MassConcentrateWorkspace(props: Props) {
         headingRef={workspaceHeadingRef}
         title="DIY"
         subtitle="Start from a saved recipe or begin with a blank one."
-        actions={<>{renderTourButton()}{renderDiyModeControls()}</>}
+        actions={<>{renderDropperChip()}{renderTourButton()}</>}
+        modeSwitch={renderDiyModeControls()}
       />
       <section className="rounded-2xl border border-slate-700/60 bg-slate-900/60 p-4 shadow-xl sm:p-5" data-testid="concentrate-empty-state" data-concentrate-section="choose">
         <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Choose</div>
@@ -729,26 +579,17 @@ export function MassConcentrateWorkspace(props: Props) {
         ? 'Prepare fixed-strength dropper stocks.'
         : 'Make a concentrate from a saved recipe or one salt.'}
       actions={<>
-        {props.workflow !== 'lotus' && renderDiyModeControls()}
+        {renderDropperChip()}
         {isRecipe && <button className={buttonClass} onClick={props.onClearRecipeHandoff}>Clear recipe</button>}
         {renderTourButton()}
       </>}
+      modeSwitch={props.workflow !== 'lotus' ? renderDiyModeControls() : undefined}
     />
     {!isRecipe && toolMode === 'lotus' && <section className="rounded-2xl border border-rose-300/20 bg-gradient-to-br from-rose-400/[0.08] via-slate-800/75 to-amber-400/[0.045] p-4 shadow-xl sm:p-5" data-testid="lotus-selected-dropper" data-concentrate-section="choose">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
           <Pipette className="h-4 w-4 text-rose-200" aria-hidden="true" /> Choose your stock
         </h2>
-        <span
-          data-testid="lotus-selected-calibration-status"
-          className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
-            selectedLotusCalibrated
-              ? 'border-emerald-300/25 bg-emerald-400/10 text-emerald-200'
-              : 'border-amber-300/25 bg-amber-400/10 text-amber-200'
-          }`}
-        >
-          {`${tipKey === 'straight' ? 'Straight' : 'Round'} tip · ${dropperRates[tipKey].toFixed(1)} drops/mL · ${selectedLotusCalibrated ? 'measured' : 'default'}`}
-        </span>
       </div>
       <div className="mt-3 space-y-3">
         <div data-testid="lotus-dropper-field">
@@ -878,7 +719,6 @@ export function MassConcentrateWorkspace(props: Props) {
           saltTargets={recipeTargets}
           forms={recipeForms}
           dropsPerMl={dropperRates[tipKey]}
-          dropperSetup={sharedDropperPanel}
           initialMixer={props.initialDiyRecipeMixer}
           onMixerChange={props.onDiyRecipeMixerChange}
           groups={activeGroups.map(group => {
@@ -910,34 +750,6 @@ export function MassConcentrateWorkspace(props: Props) {
           onScaleReadsTenthChange={props.onLotusScaleReadsTenthChange}
           initialMixer={props.initialLotusMixer}
           onMixerChange={props.onLotusMixerChange}
-          dropperSetup={
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2.5">
-                <span className="text-xs font-semibold text-slate-200">Dropper tip style</span>
-                <div className="grid shrink-0 grid-cols-2 gap-1 rounded-lg border border-slate-700/70 bg-slate-900/70 p-1" role="group" aria-label="Lotus dropper tip style">
-                  {(['straight', 'round'] as const).map(style => (
-                    <button key={style} type="button" aria-pressed={tipKey === style} onClick={() => setTipKey(style)}
-                      className={`min-h-10 rounded-md px-3 py-2 text-xs font-semibold capitalize transition ${
-                        tipKey === style
-                          ? 'bg-cyan-400/10 text-cyan-100 shadow-sm ring-1 ring-cyan-200/20'
-                          : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
-                      }`}>
-                      {style === 'straight' ? 'Straight' : 'Round'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <SharedDropperCalibrationPanel
-                dropperRates={dropperRates}
-                sharedCalibrations={shared}
-                selectedStyle={tipKey}
-                defaultAcknowledgedStyles={defaultAcknowledgedStyles}
-                onCalibrationChange={updateSharedCalibration}
-                onUseDefault={acknowledgeDefaultRate}
-                allowDefaultAcknowledgement
-              />
-            </div>
-          }
         />
       ) : activeGroups.map(g => {
         const state = groupFor(g.id);
@@ -960,7 +772,6 @@ export function MassConcentrateWorkspace(props: Props) {
           onFinalLitersChange={updateFinalLitersInput}
           onToggleVolumeUnit={toggleMassVolumeUnit} tipKey={tipKey} waterEstimate={waterEstimate} percentMode={false} editableRecipeDose={false}
           onUpdate={patch => update(g.id, patch)} allowSaltMassEdit={false} diySingleSalt diyControls={diyControls}
-          dropperSetup={sharedDropperPanel}
           initialMixer={props.initialDiySingleSaltMixer}
           onMixerChange={props.onDiySingleSaltMixerChange} />;
       })}
@@ -1007,7 +818,7 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
   groups: DiyRecipeGroupSetting[];
   onPlanChange: (plan: DiyRecipeDilutionPlan) => void;
   dropsPerMl: number;
-  dropperSetup: ReactNode;
+  dropperSetup?: ReactNode;
   initialMixer?: ConcentrateMixerState;
   onMixerChange?: (mixer: ConcentrateMixerState) => void;
 }) {
