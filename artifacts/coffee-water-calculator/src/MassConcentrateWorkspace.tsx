@@ -156,20 +156,21 @@ function SingleSaltTargetIllustration({
   const crystalsColor = getSaltColorTokens(salt).primary;
   const hardnessColor = ION_MAP[saltBasis.hardnessKind === 'GH' ? 'calcium' : 'bicarbonate'].color.foreground;
   const maximum = Math.max(saltBasis.saltMassMg, saltBasis.hardnessCaCo3Mg, caco3Basis.saltMassMg, caco3Basis.hardnessCaCo3Mg, 0.1);
+  // Same order as the basis toggle above: CaCO3 on the left, salt on the right.
   const panels = [
-    {
-      basis: 'salt-mg' as const,
-      title: 'Salt per drop',
-      description: 'Salt per drop: counts the crystals you weigh.',
-      saltMassMg: saltBasis.saltMassMg,
-      hardnessMg: saltBasis.hardnessCaCo3Mg,
-    },
     {
       basis: 'caco3' as const,
       title: 'CaCO3 per drop',
       description: 'CaCO3 per drop: counts the hardness each drop adds.',
       saltMassMg: caco3Basis.saltMassMg,
       hardnessMg: caco3Basis.hardnessCaCo3Mg,
+    },
+    {
+      basis: 'salt-mg' as const,
+      title: 'Salt per drop',
+      description: 'Salt per drop: counts the crystals you weigh.',
+      saltMassMg: saltBasis.saltMassMg,
+      hardnessMg: saltBasis.hardnessCaCo3Mg,
     },
   ];
   return <div className="mt-3" data-testid="single-salt-target-explainer">
@@ -189,7 +190,7 @@ function SingleSaltTargetIllustration({
             key={row.label}
             data-testid={`single-salt-target-bar-${panel.basis}-${row.isTypedTarget ? 'typed' : 'derived'}`}
             data-typed-target={row.isTypedTarget}
-            className={row.isTypedTarget ? 'rounded-md ring-1 ring-cyan-200/35' : 'opacity-70'}
+            className={`rounded-md px-1.5 py-1 ${row.isTypedTarget ? 'ring-1 ring-cyan-200/35' : 'opacity-70'}`}
           >
             <div className="flex items-center justify-between gap-2 text-[10px]">
               <span className="text-slate-400">{row.label}</span>
