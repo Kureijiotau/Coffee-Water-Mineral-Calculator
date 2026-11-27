@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { APAX_CONCENTRATE_DENSITY_G_PER_ML, APAX_LAB_RECIPES } from './apaxLabConcentrates';
-import { computeCalciteSaturation, findMaxChalkFreeCalciumSaltMg } from './calciteSaturation';
+import { buildCalciteWarning, computeCalciteSaturation, findMaxChalkFreeCalciumSaltMg } from './calciteSaturation';
 import { recipeStockSaltMasses } from './concentrateMass';
 
 describe('computeCalciteSaturation', () => {
@@ -87,5 +87,32 @@ describe('computeCalciteSaturation', () => {
     expect(result.chalkCanForm).toBe(true);
     expect(result.si).toBeGreaterThan(3.5);
     expect(result.si).toBeLessThan(4.5);
+  });
+
+  it('builds the shared DIY and Apax warning details from the bottle water mass', () => {
+    const salts = [
+      { saltId: 'cacl2', formIdx: 1, physicalMassMg: 768.3 },
+      { saltId: 'nahco3', formIdx: 0, physicalMassMg: 200 },
+      { saltId: 'khco3', formIdx: 0, physicalMassMg: 110 },
+    ];
+    const warning = buildCalciteWarning({
+      salts,
+      addedWaterMassG: 96.9,
+      mode: 'apax',
+    });
+    expect(warning).not.toBeNull();
+    expect(warning?.body).toMatch(/^Chalk can form in this bottle\./);
+    expect(warning?.detail).toContain('These copies are expected to settle some chalk.');
+    expect(warning?.detail).toContain('only about');
+    expect(warning?.detail).toContain('g of water');
+    expect(warning?.detail).not.toContain('Chalk-free up to');
+    const diyWarning = buildCalciteWarning({
+      salts,
+      addedWaterMassG: 96.9,
+      mode: 'diy',
+      chalkFreeUpToParts: 7.1,
+    });
+    expect(diyWarning?.detail).toContain('Chalk-free up to about 1 part to 7.1.');
+    expect(diyWarning?.detail).toContain('Use separate calcium and bicarbonate bottles');
   });
 });

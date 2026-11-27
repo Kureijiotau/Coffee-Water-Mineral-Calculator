@@ -4,10 +4,11 @@ import {
   checkMassConcentrate,
   computeMinimumWaterAndBottleG,
   computeSingleSaltSafeCap,
+  isSolidFormingPairWarning,
   planSingleSaltDropTarget,
   recommendMassConcentrateStrength,
 } from './concentrateMassWarnings';
-import { getSaltSolubilityLimitGPer100Ml, RECIPES, SALTS, splitIntoStockGroups } from './waterData';
+import { getMassStockDissolvingLimit, RECIPES, SALTS, splitIntoStockGroups } from './waterData';
 import type { StockDropCalibration } from './concentrateMass';
 
 const targetsForRecipe = (id: string) => {
@@ -266,8 +267,7 @@ it('grows only to 0.1 g and rechecks rounded salt loads at the safety boundary',
     }));
     expect(checkMassConcentrate({
       strength, saltTargets: targets, formIdxBySaltId: input.formIdxBySaltId, totalStockMassG: group.totalStockMassG,
-    }).filter(warning => warning.severity === 'error'
-      || (warning.severity === 'warning' && !warning.message.startsWith('Total dissolved solids')))).toEqual([]);
+    }).filter(warning => warning.severity === 'error')).toEqual([]);
   }
 });
 it('recommends a conservative concern-free mass stock without lowering for the dropper rule', () => {
@@ -394,14 +394,6 @@ it('reports every solid-forming pair as a non-blocking warning without a max-saf
       pair: /calcium citrate/i,
     },
     {
-      saltTargets: { cacl2: 20, caco3: 20 },
-      pair: /calcite|calcium and carbonate/i,
-    },
-    {
-      saltTargets: { mgcl2: 20, caco3: 20 },
-      pair: /magnesium and carbonate/i,
-    },
-    {
       saltTargets: { mgcl2: 20, nahco3: 20 },
       pair: /magnesium and bicarbonate|magnesium hydroxide/i,
     },
@@ -412,36 +404,43 @@ it('reports every solid-forming pair as a non-blocking warning without a max-saf
       strength: 500,
       saltTargets,
       formIdxBySaltId: { cacl2: 1, mgso4: 1 },
-      totalStockMassG: 1000,
+      totalStockMassG: 100,
     });
     const pairWarnings = warnings.filter(w => pair.test(w.message));
-    expect(pairWarnings.length).toBeGreaterThan(0);
+    expect(pairWarnings.length, JSON.stringify(saltTargets)).toBeGreaterThan(0);
     expect(pairWarnings.every(w => w.severity === 'warning')).toBe(true);
-    expect(pairWarnings.join(' ')).not.toMatch(/max safe/i);
-    expect(pairWarnings.join(' ')).toMatch(/shake before each dose/i);
-    expect(pairWarnings.join(' ')).toMatch(/redissolve/i);
+    const pairMessages = pairWarnings.map(w => w.message).join(' ');
+    expect(pairMessages).not.toMatch(/max safe/i);
+    expect(pairMessages).toMatch(/shake before each dose/i);
+    expect(pairMessages).toMatch(/redissolve/i);
+  }
+  for (const message of [
+    'Calcium and carbonate may form CaCO₃ (calcite).',
+    'Magnesium and carbonate may form MgCO₃.',
+  ]) {
+    expect(isSolidFormingPairWarning({ severity: 'error', saltNames: [], message })).toBe(true);
   }
 });
 
 it('provides form-specific limits for calcium sulfate and calcium lactate', () => {
-  expect(getSaltSolubilityLimitGPer100Ml('caso4', 0)).toBeCloseTo(0.17, 6);
-  expect(getSaltSolubilityLimitGPer100Ml('caso4', 1)).toBeCloseTo(0.215, 2);
-  expect(getSaltSolubilityLimitGPer100Ml('calact', 0)).toBeCloseTo(4.6, 6);
-  expect(getSaltSolubilityLimitGPer100Ml('calact', 1)).toBeCloseTo(6.5, 1);
+  expect(getMassStockDissolvingLimit('caso4', 0)?.limitGPer100MlWater).toBeCloseTo(0.17, 6);
+  expect(getMassStockDissolvingLimit('caso4', 1)?.limitGPer100MlWater).toBeCloseTo(0.215, 2);
+  expect(getMassStockDissolvingLimit('calact', 0)?.limitGPer100MlWater).toBeCloseTo(4.6, 6);
+  expect(getMassStockDissolvingLimit('calact', 1)?.limitGPer100MlWater).toBeCloseTo(6.5, 1);
 });
 
 it('uses conservative unsupported-solubility ceilings and excludes these salts from safe-cap plans', () => {
-  for (const [saltId, ceiling, totalStockMassG] of [
-    ['mggly', 10, 100],
-    ['mgmalate', 1, 10],
+  for (const [saltId, ceiling] of [
+    ['mggly', 10],
+    ['mgmalate', 1],
   ] as const) {
-    const safeMassMg = ceiling * 0.9 * 1000;
+    const safeMassMg = ceiling * 0.9 * 100 / (100 + ceiling * 0.9) * 1000;
     const forms = { [saltId]: 0 };
     const justBelow = checkMassConcentrate({
       strength: 1.000001,
       saltTargets: { [saltId]: safeMassMg / 1.000001 },
       formIdxBySaltId: forms,
-      totalStockMassG,
+      totalStockMassG: 100,
     });
     expect(justBelow.some(w => /No reliable dissolving limit/i.test(w.message))).toBe(true);
     expect(justBelow.some(w => w.severity === 'error')).toBe(false);
@@ -449,14 +448,14 @@ it('uses conservative unsupported-solubility ceilings and excludes these salts f
       strength: 1.000001,
       saltTargets: { [saltId]: ceiling * 1.1 * 1000 / 1.000001 },
       formIdxBySaltId: forms,
-      totalStockMassG,
+      totalStockMassG: 100,
     });
     expect(above.some(w => w.severity === 'error' && /above the unsupported ceiling/i.test(w.message))).toBe(true);
     expect(computeSingleSaltSafeCap({
       saltTargets: { [saltId]: 1 },
       formIdxBySaltId: forms,
       targetBasis: 'salt-mg',
-      totalStockMassG,
+      totalStockMassG: 100,
       finalWaterMassKg: 1,
       calibration: { basis: 'water-estimate', drops: 20, massG: 1, compositionKey: '', tipKey: 'straight' },
       compositionKey: '',
@@ -467,14 +466,73 @@ it('uses conservative unsupported-solubility ceilings and excludes these salts f
   }
 });
 
+it('offers only a valid larger bottle when salt mass is fixed, never for a pinned concentration', () => {
+  const saltTargets = { mgso4: 152 };
+  const formIdxBySaltId = { mgso4: 1 };
+  const strength = 192.7;
+  const fixedMassWarnings = checkMassConcentrate({
+    strength,
+    saltTargets,
+    formIdxBySaltId,
+    totalStockMassG: 100,
+  });
+  const hardStop = fixedMassWarnings.find(w => w.severity === 'error' && /needs at least .*smallest bottle/i.test(w.message));
+  expect(hardStop).toBeDefined();
+  const suggestedBottleG = Number(hardStop!.message.match(/smallest bottle: (\d+) g/)?.[1]);
+  expect(Number.isFinite(suggestedBottleG)).toBe(true);
+  expect(checkMassConcentrate({
+    strength,
+    saltTargets,
+    formIdxBySaltId,
+    totalStockMassG: suggestedBottleG,
+  }).some(w => w.severity === 'error')).toBe(false);
+
+  const pinnedTarget = planSingleSaltDropTarget({
+    saltTargets,
+    formIdxBySaltId,
+    targetValue: 15,
+    targetBasis: 'salt-mg',
+    totalStockMassG: 100,
+    finalWaterMassKg: 1,
+    calibration: { basis: 'water-estimate', drops: 160, massG: 4, compositionKey: '', tipKey: 'straight' },
+    compositionKey: '',
+    tipKey: 'straight',
+  });
+  expect(pinnedTarget.valid).toBe(false);
+  expect(pinnedTarget.requestedStrength).not.toBeNull();
+  const pinnedWarnings = checkMassConcentrate({
+    strength: pinnedTarget.requestedStrength!,
+    saltTargets,
+    formIdxBySaltId,
+    totalStockMassG: 100,
+    fixedConcentration: true,
+  });
+  const pinnedError = pinnedWarnings.find(w => w.severity === 'error');
+  expect(pinnedError?.message).toMatch(/\(150\.0 vs 60\.9 g per 100 g water\)/);
+  expect(pinnedError?.message).not.toMatch(/needs at least|smallest bottle/i);
+});
+
 it('keeps the Single salt cap at the dissolving boundary, not the x500 model cap', () => {
+  expect(checkMassConcentrate({
+    strength: 501,
+    saltTargets: { nacl: 20 },
+    formIdxBySaltId: { nacl: 0 },
+    totalStockMassG: 100,
+    enforceModelCap: true,
+  }).some(w => w.severity === 'error' && /model cap/i.test(w.message))).toBe(true);
+  expect(checkMassConcentrate({
+    strength: 501,
+    saltTargets: { nacl: 20 },
+    formIdxBySaltId: { nacl: 0 },
+    totalStockMassG: 100,
+  }).some(w => w.severity === 'error' && /model cap/i.test(w.message))).toBe(false);
   const calibration: StockDropCalibration = {
-    basis: 'water-estimate', drops: 40, massG: 1, compositionKey: '', tipKey: 'straight',
+    basis: 'water-estimate', drops: 20, massG: 1, compositionKey: '', tipKey: 'straight',
   };
   const safeCap = computeSingleSaltSafeCap({
-    saltTargets: { mgso4: 152 },
-    formIdxBySaltId: { mgso4: 1 },
-    targetBasis: 'caco3',
+    saltTargets: { nacl: 20 },
+    formIdxBySaltId: { nacl: 0 },
+    targetBasis: 'salt-mg',
     totalStockMassG: 100,
     finalWaterMassKg: 1,
     calibration,
@@ -483,12 +541,12 @@ it('keeps the Single salt cap at the dissolving boundary, not the x500 model cap
   });
   expect(safeCap).not.toBeNull();
   expect(safeCap?.limitingReason).not.toMatch(/×500|model cap/i);
-  expect(safeCap?.safeCapTarget).toBeGreaterThan(7.7);
+  expect(safeCap?.safeCapStrength).toBeGreaterThan(500);
   const atCap = planSingleSaltDropTarget({
-    saltTargets: { mgso4: 152 },
-    formIdxBySaltId: { mgso4: 1 },
+    saltTargets: { nacl: 20 },
+    formIdxBySaltId: { nacl: 0 },
     targetValue: safeCap!.safeCapTarget,
-    targetBasis: 'caco3',
+    targetBasis: 'salt-mg',
     totalStockMassG: 100,
     finalWaterMassKg: 1,
     calibration,
@@ -496,4 +554,16 @@ it('keeps the Single salt cap at the dissolving boundary, not the x500 model cap
     tipKey: 'straight',
   });
   expect(atCap.valid).toBe(true);
+  const aboveCap = planSingleSaltDropTarget({
+    saltTargets: { nacl: 20 },
+    formIdxBySaltId: { nacl: 0 },
+    targetValue: safeCap!.safeCapTarget + 0.1,
+    targetBasis: 'salt-mg',
+    totalStockMassG: 100,
+    finalWaterMassKg: 1,
+    calibration,
+    compositionKey: '',
+    tipKey: 'straight',
+  });
+  expect(aboveCap.valid).toBe(false);
 });

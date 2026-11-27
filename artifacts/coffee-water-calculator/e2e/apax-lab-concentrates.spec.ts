@@ -36,7 +36,11 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(page.getByTestId('apax-strength')).toContainText('GH · concentrate');
   await expect(page.getByTestId('apax-strength')).not.toContainText('10× the recipe concentration');
   await expect(page.getByTestId('apax-rule-picked-legend')).toContainText('† picked by rules, not fixed by the lab');
-  await expect(page.getByTestId('apax-bottle')).toContainText('Shake before every use');
+  const chalkWarning = page.getByTestId('apax-chalk-warning');
+  await expect(chalkWarning).toContainText('Chalk can form in this bottle');
+  await expect(chalkWarning).toContainText('These copies are expected to settle some chalk');
+  await expect(chalkWarning).toContainText('only about');
+  await expect(page.getByTestId('apax-bottle')).not.toContainText('A little chalk may settle');
   await expect(page.getByTestId('apax-strength-gh')).toContainText('GH');
   await expect(page.getByTestId('apax-strength-kh')).toContainText('KH');
   await expect(page.getByTestId('apax-strength-tds')).toContainText('TDS');
@@ -74,6 +78,20 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await page.getByTestId('apax-custom-bottle-volume-input').fill('75');
   await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('328.1 mg');
   await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('26.25 drops');
+});
+
+test('shows the chalk warning on Apax Tonik, Jamm, and Konflux bottles', async ({ page }) => {
+  await openAppWithoutFirstRunTours(page);
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-goal-apax').click();
+
+  for (const recipe of ['tonik', 'jamm', 'konflux']) {
+    await chooseApaxRecipe(page, `apax-lab-${recipe}`);
+    const warning = page.getByTestId('apax-chalk-warning');
+    await expect(warning).toContainText('Chalk can form in this bottle');
+    await expect(warning).toContainText('These copies are expected to settle some chalk');
+    await expect(warning).toContainText('Shake before each dose');
+  }
 });
 
 test('shows density-based Apax weigh steps and saves the editable Konflux silica drop amount', async ({ page }) => {
@@ -162,7 +180,7 @@ test('accepts a default Apax rate without saving it as a measured calibration', 
   await expect(page.getByTestId('apax-selected-calibration-status'))
     .toContainText('Straight tip · 20.0 drops/mL · default');
   await expect(page.getByTestId('apax-bottle')).toContainText('Weigh each ingredient, then add water');
-  await expect(page.getByTestId('apax-bottle')).toContainText('Shake before every use');
+  await expect(page.getByTestId('apax-chalk-warning')).toContainText('Shake before each dose');
   await calibrationCard.locator('summary').click();
   await expect(calibrationCard).toHaveAttribute('open', '');
   await expect(page.getByRole('textbox', { name: 'Straight tip measured drops' })).toHaveValue('');

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, Beaker, Check, ChevronDown, CircleHelp, Droplet, FlaskConical, ListChecks, Pipette } from 'lucide-react';
-import { ION_MAP, SALTS, computeGH, computeIonTotals, computeKH, getSaltColorTokens, getSaltSolubilityLimitGPer100Ml, splitIntoStockGroups, type SaltRecipe, type SaltRecipeEntry } from './waterData';
+import { ION_MAP, SALTS, computeGH, computeIonTotals, computeKH, getMassStockDissolvingLimit, getSaltColorTokens, splitIntoStockGroups, type SaltRecipe, type SaltRecipeEntry } from './waterData';
 import { buildMassStockPlan, computeRecipeMassDropEquivalents, recipeStockSaltMasses, stockCompositionKey,
   waterLitersToEquivalentMassKg,
   resolveStockDropCalibration, computeRecipeMassStrengthForDose, computeRecipeMassStrengthForPhysicalSaltPpm, scaleMassStockForSaltEdit, physicalSaltCaCo3EquivalentFactor, type StockDropCalibration } from './concentrateMass';
@@ -9,7 +9,7 @@ import {
   checkMassConcentrate,
   computeMinimumWaterAndBottleG,
   computeSingleSaltSafeCap,
-  DISSOLVING_SAFETY_FACTOR,
+  isSolidFormingPairWarning,
   planSingleSaltDropTarget,
   recommendMassConcentrateStrength,
   shouldShowDropperPrecisionTip,
@@ -92,6 +92,18 @@ type Props = {
 };
 type Group = MassConcentratePlanSnapshot['groups'][number];
 const n = (value: number, digits = 3) => Number(value.toFixed(digits)).toString();
+
+function SolidFormingPairWarningCard({ message, testId }: { message: string; testId: string }) {
+  return (
+    <div
+      className="mt-3 rounded-xl border border-amber-300/30 bg-amber-400/[0.08] p-3 text-xs leading-relaxed text-amber-100"
+      role="status"
+      data-testid={testId}
+    >
+      {message}
+    </div>
+  );
+}
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-600/70 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-fuchsia-300';
 const buttonClass = 'rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-2 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-500/20 disabled:opacity-40';
 const tourButtonClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-cyan-200/25 bg-cyan-300/[0.07] px-3 py-2 text-xs font-semibold text-cyan-100 shadow-sm shadow-cyan-950/20 transition-colors hover:border-cyan-200/45 hover:bg-cyan-300/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/70';
@@ -1079,6 +1091,9 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
   </section>;
 
   const maxSafeDilutionParts = Math.max(1, plan.maxSafeDilutionParts);
+  const hasUnknownSolubilityLimit = plan.groups.some(group => group.salts.some(salt =>
+    getMassStockDissolvingLimit(salt.saltId, forms[salt.saltId] ?? 0)?.reliable === false,
+  ));
   const bottleCapacityLiters = plan.groups.length
     ? Math.min(...plan.groups.map(group => group.totalStockMassG / group.doseGPerLiter))
     : 0;
@@ -1094,7 +1109,8 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
       const formIdx = forms[saltMass.saltId] ?? salt?.defaultFormIdx ?? 0;
       const form = salt?.hydrationForms[formIdx];
       const ionTotals = computeIonTotals({ [saltMass.saltId]: target }, {}, 1);
-      const solubilityLimit = getSaltSolubilityLimitGPer100Ml(saltMass.saltId, formIdx);
+      const solubilityInfo = getMassStockDissolvingLimit(saltMass.saltId, formIdx);
+      const solubilityLimit = solubilityInfo?.reliable ? solubilityInfo.limitGPer100MlWater : null;
       const actualSolubility = stockPlan.valid && stockPlan.waterMassG > 0
         ? saltMass.physicalMassMg / 1000 / stockPlan.waterMassG * 100
         : Number.NaN;
@@ -1131,7 +1147,7 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
               <strong className="text-2xl font-bold tabular-nums text-cyan-100">{plan.dilutionParts}</strong>
               <span className="text-sm text-slate-300">parts water</span>
             </div>
-            <button
+            {!hasUnknownSolubilityLimit && <button
               type="button"
               data-testid="diy-recipe-use-safe-cap"
               onClick={() => setRequestedDilution(previous => ({
@@ -1141,11 +1157,11 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
               className="rounded-lg border border-cyan-300/35 bg-cyan-400/15 px-3 py-1.5 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-400/25"
             >
               Use safe cap 1:{plan.safeCapDilutionParts}
-            </button>
+            </button>}
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-300" data-testid="diy-recipe-safe-cap-reason">
+          {!hasUnknownSolubilityLimit && <p className="mt-1.5 text-[11px] text-slate-300" data-testid="diy-recipe-safe-cap-reason">
             Safe cap 1:{plan.safeCapDilutionParts} — {plan.safeCapLimitingReason}. Limits assume ~20 °C; a cold bottle can form crystals.
-          </p>
+          </p>}
           <input
             id="diy-recipe-dilution-control"
             type="range"
@@ -1299,6 +1315,11 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
                 ).join(' + ')}
               />
             </div>}
+            {group.salts.some(salt => getMassStockDissolvingLimit(salt.saltId, forms[salt.saltId] ?? 0)?.reliable === false) && (
+              <p className="mt-2 rounded-xl border border-amber-300/30 bg-amber-400/[0.08] p-3 text-xs leading-relaxed text-amber-100" role="status">
+                No reliable dissolving limit for this salt. Check that it dissolves completely.
+              </p>
+            )}
             {(() => {
               if (!stockPlan.valid) return null;
               const calciteWarning = buildCalciteWarning({
@@ -1309,9 +1330,7 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
                 })),
                 addedWaterMassG: stockPlan.waterMassG,
                 mode: 'diy',
-                chalkFreeUpToParts: plan.safeCapLimitingReason === 'limited by chalk'
-                  ? plan.safeCapDilutionParts / 0.85
-                  : null,
+                chalkFreeUpToParts: plan.chalkOnsetDilutionParts,
               });
               if (!calciteWarning) return null;
               return (
@@ -1325,6 +1344,13 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
                 </div>
               );
             })()}
+            {group.solidWarnings.map((message, index) => (
+              <SolidFormingPairWarningCard
+                key={`${group.id}-${index}`}
+                message={message}
+                testId={`diy-recipe-solid-warning-${group.id}-${index}`}
+              />
+            ))}
           </section>;
         })}
       </div>
@@ -1562,7 +1588,9 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
       lowerUnsafeDefault: isUneditedDefaultTarget,
     })
     : null;
-  const effectiveStrength = targetPlan?.valid ? targetPlan.strength : strength;
+  const effectiveStrength = targetPlan?.valid
+    ? targetPlan.strength
+    : targetPlan?.requestedStrength ?? strength;
   useEffect(() => {
     if (targetPlan?.valid && targetPlan.lowered && isUneditedDefaultTarget) {
       setDropTargetInput(n(targetPlan.targetValue, 2));
@@ -1600,7 +1628,14 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
   const measured = resolveStockDropCalibration(state.calibration, compositionKey, tipKey);
   const calibration = measured.basis === 'stock' ? state.calibration : waterEstimate;
   const result = computeRecipeMassDropEquivalents({ saltTargets, formIdxBySaltId: forms, strength: resultStrength, totalStockMassG: resultStockMassG, calibration, finalWaterMassKg, compositionKey, tipKey });
-  const warnings = checkMassConcentrate({ strength: resultStrength, saltTargets, formIdxBySaltId: forms, totalStockMassG: resultStockMassG });
+  const warnings = checkMassConcentrate({
+    strength: resultStrength,
+    saltTargets,
+    formIdxBySaltId: forms,
+    totalStockMassG: resultStockMassG,
+    fixedConcentration: diySingleSalt && Boolean(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop),
+    enforceModelCap: !(diySingleSalt && !percentMode),
+  });
   const targetError = diySingleSalt && targetPlan?.valid === false
     ? targetPlan.reason
     : scaleReadsTenth && !singleSaltScalePlan
@@ -1613,13 +1648,22 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
   const minWaterG = minWaterAndBottle.minWaterMassG > 0 ? Math.ceil(minWaterAndBottle.minWaterMassG * 10) / 10 : null;
   const exceedsDissolvingLimit = minWaterAndBottle.minWaterMassG > 0
     && (!result.valid || result.waterMassG + 1e-9 < minWaterAndBottle.minWaterMassG);
-  const saltGPer100MlWater = preparedMass && preparedMass.waterMassG > 0 ? saltMassG / preparedMass.waterMassG * 100 : 0;
-  const solubilityLimitGPer100Ml = salts.length === 1
-    ? getSaltSolubilityLimitGPer100Ml(salts[0].saltId, forms[salts[0].saltId] ?? 0) : null;
-  const safeDissolvingLimitGPer100Ml = solubilityLimitGPer100Ml == null
-    ? null
-    : solubilityLimitGPer100Ml * DISSOLVING_SAFETY_FACTOR;
-  const willDissolve = !exceedsDissolvingLimit
+  const saltGPer100MlWater = result.valid && result.waterMassG > 0
+    ? saltMassG / result.waterMassG * 100
+    : Number.NaN;
+  const unsupportedSolubilitySalt = salts.find(salt =>
+    getMassStockDissolvingLimit(salt.saltId, forms[salt.saltId] ?? 0)?.reliable === false,
+  );
+  const solubilityInfo = salts.length === 1
+    ? getMassStockDissolvingLimit(salts[0].saltId, forms[salts[0].saltId] ?? 0)
+    : unsupportedSolubilitySalt
+      ? getMassStockDissolvingLimit(unsupportedSolubilitySalt.saltId, forms[unsupportedSolubilitySalt.saltId] ?? 0)
+      : null;
+  const safeDissolvingLimitGPer100Ml = solubilityInfo
+    ? solubilityInfo.limitGPer100MlWater * solubilityInfo.safetyFactor
+    : null;
+  const isSolubilityUnknown = Boolean(unsupportedSolubilitySalt) || solubilityInfo?.reliable === false;
+  const willDissolve = !unsupportedSolubilitySalt && solubilityInfo?.reliable !== false && !exceedsDissolvingLimit
     && (safeDissolvingLimitGPer100Ml == null || saltGPer100MlWater <= safeDissolvingLimitGPer100Ml);
   const activeGramsPerDrop = measured.gramsPerDrop ?? waterEstimate.massG / waterEstimate.drops;
   const showDropperPrecisionTip = !percentMode && shouldShowDropperPrecisionTip({
@@ -1639,7 +1683,9 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
       tipKey,
     })
     : null;
-  const recommendedStrength = percentMode ? null : recommendMassConcentrateStrength({
+  const recommendedStrength = percentMode || salts.some(salt =>
+    getMassStockDissolvingLimit(salt.saltId, forms[salt.saltId] ?? 0)?.reliable === false,
+  ) ? null : recommendMassConcentrateStrength({
     saltTargets, formIdxBySaltId: forms, totalStockMassG: resultStockMassG,
     gramsPerDrop: activeGramsPerDrop,
   });
@@ -1855,8 +1901,10 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
       </p>}
       {(!Number.isFinite(doseMassG) || doseMassG <= 0) && <p role="alert" className="mt-3 text-xs text-red-200">Enter a positive, finite salt dose and brewing-water amount.</p>}
       {!blocked && Number.isFinite(doseMassG) && doseMassG > 0 && <div className="mt-3 rounded-xl border border-emerald-300/20 bg-emerald-400/[0.07] p-3 text-sm text-emerald-50">
-        <p>Dose <strong className="text-lg text-emerald-200">{n(doseMassG, weighPrecision)} g stock</strong> for {n(finalLiters)} L brewing water.</p>
-        <p className="mt-1 text-xs text-emerald-100">Per 1 L brewing water: {n(resultStockMassG / resultStrength, weighPrecision)} g of this bottle.</p>
+        {!diySingleSalt && <>
+          <p>Dose <strong className="text-lg text-emerald-200">{n(doseMassG, weighPrecision)} g stock</strong> for {n(finalLiters)} L brewing water.</p>
+          <p className="mt-1 text-xs text-emerald-100">Per 1 L brewing water: {n(resultStockMassG / resultStrength, weighPrecision)} g of this bottle.</p>
+        </>}
         {doseMassG > resultStockMassG && <p className="mt-2 text-xs text-amber-200">This dose needs more than one prepared bottle. Prepare enough stock at the same mass fraction.</p>}
         <p className="mt-2 text-xs">{measured.basis === 'stock' ? 'Measured finished-stock calibration' : 'Water-based planning estimate — not measured finished stock'}.</p>
         {diyPpmCaCo3PerDrop !== null && <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-emerald-200/15 bg-slate-950/25 px-3 py-2" data-testid="mass-diy-per-drop-equivalent">
@@ -1913,7 +1961,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
           weightPrecision={scaleReadsTenth ? 1 : 3}
         />
       </div>}
-      {exceedsDissolvingLimit && minWaterG !== null && minBottleG !== null && (
+      {exceedsDissolvingLimit && !state.physicalSaltPpmPerDrop && !state.caCo3PpmPerDrop && minWaterG !== null && minBottleG !== null && (
         <div className="mt-3 rounded-xl border border-rose-300/30 bg-rose-400/[0.08] p-3 text-xs text-rose-100" role="alert" data-testid="mass-min-bottle-notice">
           <p>
             This combination cannot dissolve within the 85% limit at 20 °C — needs at least <strong>{n(minWaterG, 1)} g</strong> of water (smallest bottle for this: <strong>{minBottleG} g</strong>).
@@ -1935,15 +1983,25 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
           A weaker bottle is easier to dose precisely.
         </p>
       )}
-      <div className={`mt-3 flex items-center justify-between gap-3 rounded-xl border px-3 py-3 ${willDissolve ? 'border-emerald-300/25 bg-emerald-400/[0.08] text-emerald-50' : 'border-rose-300/30 bg-rose-400/[0.08] text-rose-50'}`}>
+      <div data-testid="mass-stock-dissolving-status" className={`mt-3 flex items-center justify-between gap-3 rounded-xl border px-3 py-3 ${isSolubilityUnknown ? 'border-amber-300/25 bg-amber-400/[0.08] text-amber-50' : willDissolve ? 'border-emerald-300/25 bg-emerald-400/[0.08] text-emerald-50' : 'border-rose-300/30 bg-rose-400/[0.08] text-rose-50'}`}>
         <span className="flex items-center gap-2">
-          {willDissolve ? <Check className="h-4 w-4 text-emerald-300" aria-hidden="true" /> : <AlertTriangle className="h-4 w-4 text-rose-300" aria-hidden="true" />}
-          {willDissolve ? 'Dissolves at this concentration' : 'Exceeds 85% dissolving limit'}
+          {willDissolve
+            ? <Check className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+            : <AlertTriangle className={`h-4 w-4 ${isSolubilityUnknown ? 'text-amber-300' : 'text-rose-300'}`} aria-hidden="true" />}
+          {unsupportedSolubilitySalt || solubilityInfo?.reliable === false
+            ? 'No reliable dissolving limit. Check that it dissolves completely.'
+            : willDissolve ? 'Dissolves at this concentration' : 'Exceeds 85% dissolving limit'}
         </span>
-        <strong className="text-right text-[10px] tabular-nums">{saltGPer100MlWater.toFixed(2)} / {safeDissolvingLimitGPer100Ml == null ? '—' : safeDissolvingLimitGPer100Ml.toFixed(2)} g per 100 g water</strong>
+        <strong className="text-right text-[10px] tabular-nums">
+          {solubilityInfo?.reliable === false
+            ? `Precautionary ceiling ${solubilityInfo.limitGPer100MlWater} g per 100 g water`
+            : `${Number.isFinite(saltGPer100MlWater) ? saltGPer100MlWater.toFixed(2) : '—'} / ${safeDissolvingLimitGPer100Ml == null ? '—' : safeDissolvingLimitGPer100Ml.toFixed(2)} g per 100 g water`}
+        </strong>
       </div>
-      {warnings.map((warning, i) => <p key={i} role={warning.severity === 'error' ? 'alert' : undefined}
-        className={`mt-2 text-xs ${warning.severity === 'error' ? 'text-red-200' : warning.severity === 'warning' ? 'text-amber-200' : 'text-slate-400'}`}>{warning.message}</p>)}
+      {warnings.map((warning, i) => isSolidFormingPairWarning(warning)
+        ? <SolidFormingPairWarningCard key={i} message={warning.message} testId={`mass-solid-warning-${state.id}-${i}`} />
+        : <p key={i} role={warning.severity === 'error' ? 'alert' : undefined}
+          className={`mt-2 text-xs ${warning.severity === 'error' ? 'text-red-200' : warning.severity === 'warning' ? 'text-amber-200' : 'text-slate-400'}`}>{warning.message}</p>)}
     </section>
 
     <ConcentrateDoseSection
@@ -2224,12 +2282,20 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
           {preparedMass && <div className={`mt-3 flex items-center justify-between gap-3 rounded-xl border px-3 py-3 ${willDissolve ? 'border-emerald-300/25 bg-emerald-400/[0.08] text-emerald-50' : 'border-rose-300/30 bg-rose-400/[0.08] text-rose-50'}`}>
             <span className="flex items-center gap-2">
               {willDissolve ? <Check className="h-4 w-4 text-emerald-300" aria-hidden="true" /> : <AlertTriangle className="h-4 w-4 text-rose-300" aria-hidden="true" />}
-              {willDissolve ? 'Dissolves at this concentration' : 'May not fully dissolve'}
+              {solubilityInfo?.reliable === false
+                ? 'No reliable dissolving limit. Check that it dissolves completely.'
+                : willDissolve ? 'Dissolves at this concentration' : 'May not fully dissolve'}
             </span>
-            <strong className="text-right text-[10px] tabular-nums">{saltGPer100MlWater.toFixed(2)} / {solubilityLimitGPer100Ml == null ? '—' : solubilityLimitGPer100Ml.toFixed(2)} g per 100 mL</strong>
+            <strong className="text-right text-[10px] tabular-nums">
+              {solubilityInfo?.reliable === false
+                ? `Precautionary ceiling ${solubilityInfo.limitGPer100MlWater} g per 100 g water`
+                : `${Number.isFinite(saltGPer100MlWater) ? saltGPer100MlWater.toFixed(2) : '—'} / ${solubilityInfo ? (solubilityInfo.limitGPer100MlWater * solubilityInfo.safetyFactor).toFixed(2) : '—'} g per 100 g water`}
+            </strong>
           </div>}
-          {warnings.map((warning, i) => <p key={i} role={warning.severity === 'error' ? 'alert' : undefined}
-            className={`mt-2 text-xs ${warning.severity === 'error' ? 'text-red-200' : warning.severity === 'warning' ? 'text-amber-200' : 'text-slate-400'}`}>{warning.message}</p>)}
+          {warnings.map((warning, i) => isSolidFormingPairWarning(warning)
+            ? <SolidFormingPairWarningCard key={i} message={warning.message} testId={`mass-solid-warning-${state.id}-${i}`} />
+            : <p key={i} role={warning.severity === 'error' ? 'alert' : undefined}
+              className={`mt-2 text-xs ${warning.severity === 'error' ? 'text-red-200' : warning.severity === 'warning' ? 'text-amber-200' : 'text-slate-400'}`}>{warning.message}</p>)}
           {preparedMass && <button className="mt-3 rounded-lg border border-emerald-200/25 bg-slate-950/25 px-3 py-2 text-xs font-semibold text-emerald-100 hover:border-emerald-200/55 hover:bg-emerald-400/10"
             disabled={blocked || !Number.isFinite(doseMassG) || doseMassG <= 0} onClick={() => downloadText(`${state.id}-stock-preparation.txt`,
               [name, `${n(preparedMass.strengthPercentWw)}% w/w; total stock ${n(preparedMass.totalStockMassG)} g`,

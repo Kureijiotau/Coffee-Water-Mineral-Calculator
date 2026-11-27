@@ -888,6 +888,35 @@ export function getSaltSolubilityLimitGPer100Ml(saltId: string, formIdx = 0): nu
     : anhydrousLimit;
 }
 
+export function getMassStockDissolvingLimit(saltId: string, formIdx = 0): {
+  limitGPer100MlWater: number;
+  safetyFactor: number;
+  reliable: boolean;
+} | null {
+  const salt = SALTS.find(item => item.id === saltId);
+  if (!salt) return null;
+  const reliableAnhydrousLimits: Partial<Record<string, number>> = {
+    caso4: 0.17,
+    calact: 4.6,
+  };
+  const reliableLimit = reliableAnhydrousLimits[saltId] ?? SALT_SOLUBILITY_G_PER_100ML[saltId];
+  if (reliableLimit != null) {
+    const form = salt.hydrationForms[formIdx] ?? salt.hydrationForms[salt.defaultFormIdx ?? 0];
+    return {
+      limitGPer100MlWater: form ? reliableLimit * form.molarMass / salt.anhydrousMass : reliableLimit,
+      safetyFactor: 0.85,
+      reliable: true,
+    };
+  }
+  if (saltId === 'mggly') {
+    return { limitGPer100MlWater: 10, safetyFactor: 1, reliable: false };
+  }
+  if (saltId === 'mgmalate') {
+    return { limitGPer100MlWater: 1, safetyFactor: 1, reliable: false };
+  }
+  return null;
+}
+
 export interface ConcentrateWarning {
   severity: 'error' | 'warning' | 'info';
   /** Display names of the salts involved (so the warning is specific). */

@@ -96,7 +96,8 @@ test('shows the shared scale note and keeps DIY single-salt preparation on 0.1 g
   await expect(page.getByTestId('mass-single-scale-summary')).toBeVisible();
   const preparation = preparationCard.getByTestId('mass-stock-preparation');
   await expect(preparation).toContainText('A scale is more precise than bottle markings.');
-  await expect(preparation).toContainText('For 1 L of brewing water, add');
+  await expect(preparation).not.toContainText('For 1 L of brewing water, add');
+  await expect(preparationCard).not.toContainText(/Dose .* g stock for .* L brewing water/);
   const displayedWeights = await preparation.locator('li').allTextContents();
   for (const weight of displayedWeights.join(' ').match(/\d+(?:\.\d+)? g/g) ?? []) {
     expect(weight).toMatch(/^\d+(?:\.\d)? g$/);
@@ -429,6 +430,61 @@ test('explains salt mass and CaCO3 hardness for the selected Single salt target'
 
   await page.getByLabel('DIY concentrate salt').selectOption('nacl');
   await expect(page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true })).toHaveCount(0);
+});
+
+test('shows the real water-based dissolving ratio and never offers a bigger bottle for a pinned target', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
+  await page.getByLabel('DIY concentrate salt').selectOption('mgso4');
+  await page.getByLabel('DIY single-salt concentrate target stock weight in grams').fill('100');
+  await page.getByLabel('Stock dropper tip').selectOption('straight');
+  await page.getByLabel('Straight tip measured drops').fill('160');
+  await page.getByLabel('Straight tip water weight in grams').fill('4');
+  await page.getByRole('button', { name: 'mg/L of salt per drop', exact: true }).click();
+  await page.getByLabel('DIY mg/L of salt per drop').fill('15');
+
+  const status = page.getByTestId('mass-stock-dissolving-status');
+  await expect(status).toContainText('150.00 / 60.92 g per 100 g water');
+  await expect(status).toContainText('Exceeds 85% dissolving limit');
+  await expect(page.getByTestId('mass-min-bottle-notice')).toHaveCount(0);
+  await expect(page.getByTestId('diy-single-use-safe-cap')).toBeVisible();
+});
+
+test('labels an unsupported dissolving estimate without showing a pass or safe-cap control', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
+  await page.getByLabel('DIY concentrate salt').selectOption('mggly');
+
+  const status = page.getByTestId('mass-stock-dissolving-status');
+  await expect(status).toContainText('No reliable dissolving limit');
+  await expect(status).toContainText('Precautionary ceiling 10 g per 100 g water');
+  await expect(status).not.toContainText('Dissolves at this concentration');
+  await expect(page.getByTestId('diy-single-use-safe-cap')).toHaveCount(0);
+});
+
+test('shows a non-blocking DIY chalk warning and the calculated chalk-free dilution', async ({ page }) => {
+  await openDiyRecipe(page, {
+    id: 'kimoi-chalk-ui-check',
+    name: 'Kimoi Water',
+    salts: {
+      mgcl2: { target: '9.5', formIdx: 1 },
+      mgso4: { target: '6', formIdx: 1 },
+      cacl2: { target: '11.1', formIdx: 1 },
+      nacl: { target: '10', formIdx: 0 },
+      nahco3: { target: '16.8', formIdx: 0 },
+    },
+  });
+  await chooseRecipeLayout(page, 'all-in-one');
+  const slider = page.getByTestId('diy-recipe-dilution-control');
+  await slider.fill('20');
+  const warning = page.getByTestId('diy-recipe-chalk-warning-all-in-one');
+  await expect(warning).toContainText('Chalk can form in this bottle');
+  await expect(warning).toContainText('Chalk-free up to about 1 part to 7.');
+  await expect(warning).toContainText('Use separate calcium and bicarbonate bottles');
+  await expect(slider).toHaveValue('20');
+  await expect(page.getByTestId('diy-recipe-use-safe-cap')).toContainText('Use safe cap 1:');
 });
 
 test('shows live DIY CaCO3-equivalent mg/L per drop using finished-stock calibration when available', async ({ page }) => {

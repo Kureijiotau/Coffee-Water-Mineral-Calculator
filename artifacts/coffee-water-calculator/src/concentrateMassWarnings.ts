@@ -3,7 +3,7 @@ import {
   computeGH,
   computeIonTotals,
   computeKH,
-  getSaltSolubilityLimitGPer100Ml,
+  getMassStockDissolvingLimit,
   IONS,
   SALTS,
   ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH,
@@ -35,7 +35,7 @@ export function planSingleSaltDropTarget(input: {
     .filter(([, target]) => Number.isFinite(target) && target > 0)
     .map(([saltId]) => saltId);
   if (activeSaltIds.length !== 1 || !Number.isFinite(input.targetValue) || input.targetValue <= 0) {
-    return { valid: false as const, reason: 'Enter a positive target for one active salt.', maxSafeTarget: null, lowered: false };
+    return { valid: false as const, reason: 'Enter a positive target for one active salt.', maxSafeTarget: null, lowered: false, requestedStrength: null };
   }
 
   const saltId = activeSaltIds[0];
@@ -43,7 +43,7 @@ export function planSingleSaltDropTarget(input: {
     ? physicalSaltCaCo3EquivalentFactor(saltId, input.formIdxBySaltId[saltId] ?? 0)
     : 1;
   if (!Number.isFinite(equivalentFactor) || equivalentFactor <= 0) {
-    return { valid: false as const, reason: 'This salt has no supported CaCO₃-equivalent conversion.', maxSafeTarget: null, lowered: false };
+    return { valid: false as const, reason: 'This salt has no supported CaCO₃-equivalent conversion.', maxSafeTarget: null, lowered: false, requestedStrength: null };
   }
 
   const buildAt = (targetValue: number) => {
@@ -64,6 +64,7 @@ export function planSingleSaltDropTarget(input: {
       saltTargets: input.saltTargets,
       formIdxBySaltId: input.formIdxBySaltId,
       totalStockMassG: input.totalStockMassG,
+      fixedConcentration: true,
     }).filter(warning => warning.severity === 'error');
     return errors.length
       ? { valid: false as const, reason: errors[0].message, strength: strength.strength }
@@ -79,6 +80,7 @@ export function planSingleSaltDropTarget(input: {
       maxSafeTarget: input.targetValue,
       lowered: false,
       reason: '',
+      requestedStrength: requested.strength,
     };
   }
 
@@ -94,7 +96,7 @@ export function planSingleSaltDropTarget(input: {
     maxSafeTarget = Math.round((maxSafeTarget - 0.01) * 100) / 100;
   }
   if (maxSafeTarget <= 0) {
-    return { valid: false as const, reason: requested.reason, maxSafeTarget: null, lowered: false };
+    return { valid: false as const, reason: requested.reason, maxSafeTarget: null, lowered: false, requestedStrength: requested.strength };
   }
   if (!input.lowerUnsafeDefault) {
     return {
@@ -102,12 +104,13 @@ export function planSingleSaltDropTarget(input: {
       reason: `This target exceeds the existing hard safety check. The highest target it allows is ${maxSafeTarget}.`,
       maxSafeTarget,
       lowered: false,
+      requestedStrength: requested.strength,
     };
   }
 
   const lowered = buildAt(maxSafeTarget);
   if (!lowered.valid || lowered.strength === null) {
-    return { valid: false as const, reason: lowered.reason, maxSafeTarget, lowered: false };
+    return { valid: false as const, reason: lowered.reason, maxSafeTarget, lowered: false, requestedStrength: requested.strength };
   }
   return {
     valid: true as const,
@@ -116,6 +119,7 @@ export function planSingleSaltDropTarget(input: {
     maxSafeTarget,
     lowered: true,
     reason: requested.reason,
+    requestedStrength: requested.strength,
   };
 }
 
@@ -140,6 +144,9 @@ export function computeSingleSaltSafeCap(input: {
   const saltId = activeSaltIds[0];
   const salt = SALTS.find(item => item.id === saltId);
   if (!salt) return null;
+  if (getMassStockDissolvingLimit(saltId, input.formIdxBySaltId[saltId] ?? salt.defaultFormIdx ?? 0)?.reliable === false) {
+    return null;
+  }
   const equivalentFactor = input.targetBasis === 'caco3'
     ? physicalSaltCaCo3EquivalentFactor(saltId, input.formIdxBySaltId[saltId] ?? salt.defaultFormIdx ?? 0)
     : 1;
@@ -158,23 +165,24 @@ export function computeSingleSaltSafeCap(input: {
       physicalSaltPpmPerDrop: physicalTarget,
     });
     if (!strength.valid) return { ok: false, reason: 'dissolving' as const, strength: 0 };
-    if (strength.strength > ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH) {
-      return { ok: false, reason: 'model-cap' as const, strength: strength.strength };
-    }
-    const hasError = checkMassConcentrate({
+    const warnings = checkMassConcentrate({
       strength: strength.strength,
       saltTargets: input.saltTargets,
       formIdxBySaltId: input.formIdxBySaltId,
       totalStockMassG: input.totalStockMassG,
-    }).some(warning => warning.severity === 'error');
-    return hasError
-      ? { ok: false, reason: 'dissolving' as const, strength: strength.strength }
+    });
+    if (warnings.some(warning => warning.severity === 'error')) {
+      return { ok: false, reason: 'dissolving' as const, strength: strength.strength };
+    }
+    const pairWarning = warnings.find(isSolidFormingPairWarning);
+    return pairWarning
+      ? { ok: false, reason: 'pair' as const, strength: strength.strength }
       : { ok: true, reason: null, strength: strength.strength };
   };
 
   let low = 0;
   let high = 1;
-  while (high < 10_000 && evalAt(high).ok) {
+  while (high < 100_000_000 && evalAt(high).ok) {
     low = high;
     high *= 2;
   }
@@ -192,10 +200,39 @@ export function computeSingleSaltSafeCap(input: {
   }
   if (safeCapTarget <= 0) return null;
   const okEval = evalAt(safeCapTarget);
-  const nextFail = evalAt(safeCapTarget + 0.1);
-  const limitingReason = nextFail.reason === 'model-cap'
-    ? 'limited by ×500 model cap'
-    : `limited by ${salt.name.toLowerCase()}`;
+  let limitingReason = `limited by ${salt.name.toLowerCase()}`;
+  if (evalAt(safeCapTarget + 0.1).reason === 'pair') {
+    let pairLow = 0;
+    let pairHigh = safeCapTarget + 0.1;
+    for (let i = 0; i < 48; i += 1) {
+      const mid = (pairLow + pairHigh) / 2;
+      const target = input.targetBasis === 'caco3' ? mid / equivalentFactor : mid;
+      const strength = computeRecipeMassStrengthForPhysicalSaltPpm({
+        saltTargets: input.saltTargets,
+        formIdxBySaltId: input.formIdxBySaltId,
+        totalStockMassG: input.totalStockMassG,
+        calibration: input.calibration,
+        finalWaterMassKg: input.finalWaterMassKg,
+        compositionKey: input.compositionKey,
+        tipKey: input.tipKey,
+        physicalSaltPpmPerDrop: target,
+      });
+      if (!strength.valid) {
+        pairHigh = mid;
+        continue;
+      }
+      const pairAppears = checkMassConcentrate({
+        strength: strength.strength,
+        saltTargets: input.saltTargets,
+        formIdxBySaltId: input.formIdxBySaltId,
+        totalStockMassG: input.totalStockMassG,
+      }).some(isSolidFormingPairWarning);
+      if (pairAppears) pairHigh = mid;
+      else pairLow = mid;
+    }
+    safeCapTarget = Math.min(safeCapTarget, Math.floor(pairLow * ALL_IN_ONE_CONCENTRATE_SAFETY_FACTOR * 10) / 10);
+    limitingReason = `limited by ${salt.name.toLowerCase()} solid-forming pair`;
+  }
   return {
     safeCapTarget,
     safeCapStrength: okEval.strength,
@@ -205,6 +242,28 @@ export function computeSingleSaltSafeCap(input: {
 
 export const DISSOLVING_SAFETY_FACTOR = 0.85;
 export const SLOW_DISSOLVE_THRESHOLD_FACTOR = 0.5;
+
+export function isSolidFormingPairWarning(warning: ConcentrateWarning): boolean {
+  return /gypsum|calcium citrate|calcium and carbonate|calcite|magnesium and carbonate|magnesium and bicarbonate|magnesium hydroxide|Mg\(OH\)₂/i
+    .test(warning.message);
+}
+
+function solidFormingPairCopy(warning: ConcentrateWarning): string {
+  const source = warning.message;
+  if (/gypsum|calcium and sulfate/i.test(source)) {
+    return 'Gypsum can form over time, taking calcium and sulfate out of solution. Shake before each dose; settled gypsum may be slow to redissolve.';
+  }
+  if (/calcium citrate/i.test(source)) {
+    return 'Calcium citrate can form over time, taking calcium and citrate out of solution. Shake before each dose; settled solids may be slow to redissolve.';
+  }
+  if (/magnesium and carbonate|MgCO₃/i.test(source)) {
+    return 'Magnesium carbonate can form over time, taking magnesium and alkalinity out of solution. Shake before each dose; settled solids may be slow to redissolve.';
+  }
+  if (/magnesium and bicarbonate|magnesium hydroxide|Mg\(OH\)₂/i.test(source)) {
+    return 'Magnesium hydroxide can form over time, taking magnesium and alkalinity out of solution. Shake before each dose; settled solids may be slow to redissolve.';
+  }
+  return 'Calcium carbonate can form over time, taking calcium and alkalinity out of solution. Shake before each dose; settled chalk may be slow to redissolve.';
+}
 
 export function computeMinimumWaterAndBottleG(input: {
   salts: Array<{ saltId: string; physicalMassMg: number }>;
@@ -225,9 +284,9 @@ export function computeMinimumWaterAndBottleG(input: {
     totalSaltMassG += physicalMassG;
     if (!salt) continue;
     const formIdx = input.formIdxBySaltId[row.saltId] ?? salt.defaultFormIdx ?? 0;
-    const limit = getSaltSolubilityLimitGPer100Ml(row.saltId, formIdx);
-    if (limit !== null && limit > 0) {
-      const safeLimit = limit * DISSOLVING_SAFETY_FACTOR;
+    const limit = getMassStockDissolvingLimit(row.saltId, formIdx);
+    if (limit !== null && limit.limitGPer100MlWater > 0) {
+      const safeLimit = limit.limitGPer100MlWater * limit.safetyFactor;
       const neededWaterG = (physicalMassG * 100) / safeLimit;
       if (neededWaterG > minWaterMassG) {
         minWaterMassG = neededWaterG;
@@ -257,14 +316,23 @@ export function shouldShowDropperPrecisionTip(input: {
 
 export function checkMassConcentrate(input: {
   strength: number; saltTargets: Record<string, number>; formIdxBySaltId: Record<string, number>; totalStockMassG: number;
+  fixedConcentration?: boolean;
+  enforceModelCap?: boolean;
 }): ConcentrateWarning[] {
   if (Object.entries(input.saltTargets).some(([id, target]) => target > 0 && ['mgoh2', 'caco3'].includes(id)))
     return [{ severity: 'error', saltNames: [], message: 'SodaStream bicarbonate salts require the separate carbonation workflow; do not prepare them as ordinary dropper stocks.' }];
+  if (input.enforceModelCap && input.strength > ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH) {
+    return [{
+      severity: 'error',
+      saltNames: [],
+      message: `Recipe strength exceeds the ×${ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH} model cap.`,
+    }];
+  }
   const salts = recipeStockSaltMasses(input.saltTargets, input.formIdxBySaltId, input.strength);
   const plan = buildMassStockPlan({ totalStockMassG: input.totalStockMassG, salts });
   const minReq = computeMinimumWaterAndBottleG({ salts, formIdxBySaltId: input.formIdxBySaltId });
   if (!plan.valid) {
-    const detail = minReq.minWaterMassG > 0
+    const detail = !input.fixedConcentration && minReq.minWaterMassG > 0
       ? ` Needs at least ${(Math.ceil(minReq.minWaterMassG * 10) / 10).toFixed(1)} g of water (smallest bottle for this: ${Math.ceil(minReq.minStockMassG)} g).`
       : '';
     return [{ severity: 'error', saltNames: minReq.limitingSaltName ? [minReq.limitingSaltName] : [], message: `${plan.reason}${detail}` }];
@@ -280,31 +348,43 @@ export function checkMassConcentrate(input: {
       !/exceeds its solubility limit/i.test(w.message)
       && !/^Total dissolved solids at/i.test(w.message)
       && !/Measurement|precision|mL.*dose|dosing/i.test(w.message)
-      && !/For safety, prepare at least 2 separate stocks/i.test(w.message),
-    );
+       && !/For safety, prepare at least 2 separate stocks/i.test(w.message),
+    )
+    .map(warning => isSolidFormingPairWarning(warning)
+      ? { ...warning, severity: 'warning' as const, message: solidFormingPairCopy(warning) }
+      : warning);
   for (const row of salts) {
     if (!Number.isFinite(row.physicalMassMg) || row.physicalMassMg <= 0) continue;
     const salt = SALTS.find(s => s.id === row.saltId);
     if (!salt) continue;
     const formIdx = input.formIdxBySaltId[row.saltId] ?? salt.defaultFormIdx ?? 0;
-    const limit = getSaltSolubilityLimitGPer100Ml(row.saltId, formIdx);
-    if (limit === null || limit <= 0) continue;
+    const limit = getMassStockDissolvingLimit(row.saltId, formIdx);
+    if (!limit || limit.limitGPer100MlWater <= 0) continue;
     const physicalMassG = row.physicalMassMg / 1000;
     const gPer100GWater = (physicalMassG / plan.waterMassG) * 100;
-    const safeLimit = limit * DISSOLVING_SAFETY_FACTOR;
+    const safeLimit = limit.limitGPer100MlWater * limit.safetyFactor;
     if (gPer100GWater > safeLimit) {
       const neededWaterG = Math.ceil(((physicalMassG * 100) / safeLimit) * 10) / 10;
       const minBottleG = Math.ceil(plan.totalSaltMassMg / 1000 + neededWaterG);
       warnings.push({
         severity: 'error',
         saltNames: [salt.name],
-        message: `${salt.name} exceeds 85% of its dissolving limit at 20 °C (${gPer100GWater.toFixed(1)} vs ${safeLimit.toFixed(1)} g per 100 g water) — needs at least ${neededWaterG.toFixed(1)} g of water (smallest bottle: ${minBottleG} g).`,
+        message: limit.reliable
+          ? `${salt.name} exceeds 85% of its dissolving limit at 20 °C (${gPer100GWater.toFixed(1)} vs ${safeLimit.toFixed(1)} g per 100 g water)${input.fixedConcentration ? '' : ` — needs at least ${neededWaterG.toFixed(1)} g of water (smallest bottle: ${minBottleG} g)`}.`
+          : `${salt.name} is above the unsupported ceiling of ${safeLimit.toFixed(1)} g per 100 g water (${gPer100GWater.toFixed(1)} g per 100 g water). Reduce the salt amount.`,
       });
-    } else if (gPer100GWater > limit * SLOW_DISSOLVE_THRESHOLD_FACTOR) {
+    } else if (limit.reliable && gPer100GWater > limit.limitGPer100MlWater * SLOW_DISSOLVE_THRESHOLD_FACTOR) {
       warnings.push({
         severity: 'warning',
         saltNames: [salt.name],
-        message: `${salt.name} is above 50% of its dissolving limit in this bottle's water (${gPer100GWater.toFixed(1)} of ${limit.toFixed(1)} g per 100 g water) — may dissolve slowly or require gentle warming.`,
+        message: `${salt.name} is above 50% of its dissolving limit in this bottle's water (${gPer100GWater.toFixed(1)} of ${limit.limitGPer100MlWater.toFixed(1)} g per 100 g water) — may dissolve slowly or require gentle warming.`,
+      });
+    }
+    if (!limit.reliable) {
+      warnings.push({
+        severity: 'warning',
+        saltNames: [salt.name],
+        message: 'No reliable dissolving limit for this salt. Check that it dissolves completely.',
       });
     }
   }
@@ -322,7 +402,7 @@ export function recommendMassConcentrateStrength(input: {
   const hasBlockingError = (strength: number) =>
     checkMassConcentrate({ ...input, strength }).some(w => w.severity === 'error');
   const hasPairConcern = (strength: number) =>
-    checkMassConcentrate({ ...input, strength }).some(w => w.severity !== 'info' && !isSlowDissolveOnly(w));
+    checkMassConcentrate({ ...input, strength }).some(isSolidFormingPairWarning);
   if (hasBlockingError(1)) return null;
   // Rule C: the dropper rule ("at least one drop per 0.1 L") is advice only and never lowers the safe cap.
   let low = 1;
@@ -357,6 +437,7 @@ export type DiyRecipeDilutionPlan = {
   safeCapDilutionParts: number;
   safeCapLimitingReason: string;
   limitingReason: string;
+  chalkOnsetDilutionParts: number | null;
   cautions: string[];
   wasClamped: boolean;
   safe: boolean;
@@ -378,6 +459,7 @@ export type DiyRecipeDilutionPlan = {
     unroundedTotalStockMassG: number;
     doseGPerLiter: number;
     salts: Array<{ saltId: string; physicalMassMg: number }>;
+    solidWarnings: string[];
   }>;
   totalDoseGPerLiter: number;
 };
@@ -444,8 +526,7 @@ export function buildDiyRecipeDilutionPlan(input: {
 
   const isMixingCaution = (warning: ConcentrateWarning) =>
     warning.severity === 'warning' && /above 50% of its dissolving limit/i.test(warning.message);
-  const isHardConstraint = (warning: ConcentrateWarning) =>
-    warning.severity !== 'info' && !isMixingCaution(warning);
+  const isHardConstraint = (warning: ConcentrateWarning) => warning.severity === 'error';
   const minimumSaltMassMg = 100;
   const prepareAt = (parts: number) => {
     const initial = buildGroupsAt(parts);
@@ -602,10 +683,8 @@ export function buildDiyRecipeDilutionPlan(input: {
 
   // Rule D: Safe cap = strongest setting where Rule B, no chalk (15% margin),
   // other solid-forming pair checks (15% margin), and ×500 model cap all hold.
-  const isSolubilityError = (warning: ConcentrateWarning) =>
-    warning.severity === 'error' && /exceeds 85% of its dissolving limit/i.test(warning.message);
   const isOtherPairCheck = (warning: ConcentrateWarning) =>
-    warning.severity !== 'info' && !isMixingCaution(warning) && !isSolubilityError(warning);
+    isSolidFormingPairWarning(warning) && warning.severity !== 'info';
 
   let safeCapDilutionParts = maxSafeDilutionParts;
   let safeCapLimitingReason = firstWarning?.saltNames.length
@@ -613,6 +692,7 @@ export function buildDiyRecipeDilutionPlan(input: {
     : nextUnsafeGroups.some(group => group.strength > ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH)
       ? 'limited by ×500 model cap'
       : 'limited by dissolving limit';
+  let chalkOnsetDilutionParts: number | null = null;
 
   if (maxSafeDilutionParts > 0) {
     // 1. Other solid-forming pair checks with 15% margin
@@ -660,6 +740,7 @@ export function buildDiyRecipeDilutionPlan(input: {
         if (mid > 0 && !hasChalkAt(mid)) cLow = mid;
         else cHigh = mid;
       }
+      chalkOnsetDilutionParts = (cLow + cHigh) / 2;
       const chalkCap = Math.max(1, Math.floor(cLow * ALL_IN_ONE_CONCENTRATE_SAFETY_FACTOR));
       if (chalkCap < safeCapDilutionParts) {
         safeCapDilutionParts = chalkCap;
@@ -691,6 +772,7 @@ export function buildDiyRecipeDilutionPlan(input: {
     safeCapDilutionParts,
     safeCapLimitingReason,
     limitingReason,
+    chalkOnsetDilutionParts,
     cautions: [...new Set(cautions)],
     wasClamped,
     safe,
@@ -712,6 +794,9 @@ export function buildDiyRecipeDilutionPlan(input: {
       unroundedTotalStockMassG: group.unroundedTotalStockMassG,
       doseGPerLiter: doseGPerLiterFor(group),
       salts: group.salts,
+      solidWarnings: warningsForGroup(group)
+        .filter(isSolidFormingPairWarning)
+        .map(warning => warning.message),
     })),
     totalDoseGPerLiter: plannedGroups.reduce((sum, group) => sum + doseGPerLiterFor(group), 0),
   };
