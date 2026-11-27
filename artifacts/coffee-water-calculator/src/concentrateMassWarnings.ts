@@ -10,7 +10,113 @@ import {
   ALL_IN_ONE_CONCENTRATE_SAFETY_FACTOR,
   type ConcentrateWarning,
 } from './waterData';
-import { buildMassStockPlan, recipeStockSaltMasses } from './concentrateMass';
+import {
+  buildMassStockPlan,
+  computeRecipeMassStrengthForPhysicalSaltPpm,
+  physicalSaltCaCo3EquivalentFactor,
+  recipeStockSaltMasses,
+  type StockDropCalibration,
+} from './concentrateMass';
+
+export function planSingleSaltDropTarget(input: {
+  saltTargets: Record<string, number>;
+  formIdxBySaltId: Record<string, number>;
+  targetValue: number;
+  targetBasis: 'salt-mg' | 'caco3';
+  totalStockMassG: number;
+  finalWaterMassKg: number;
+  calibration: StockDropCalibration;
+  compositionKey: string;
+  tipKey: string;
+  lowerUnsafeDefault?: boolean;
+}) {
+  const activeSaltIds = Object.entries(input.saltTargets)
+    .filter(([, target]) => Number.isFinite(target) && target > 0)
+    .map(([saltId]) => saltId);
+  if (activeSaltIds.length !== 1 || !Number.isFinite(input.targetValue) || input.targetValue <= 0) {
+    return { valid: false as const, reason: 'Enter a positive target for one active salt.', maxSafeTarget: null, lowered: false };
+  }
+
+  const saltId = activeSaltIds[0];
+  const equivalentFactor = input.targetBasis === 'caco3'
+    ? physicalSaltCaCo3EquivalentFactor(saltId, input.formIdxBySaltId[saltId] ?? 0)
+    : 1;
+  if (!Number.isFinite(equivalentFactor) || equivalentFactor <= 0) {
+    return { valid: false as const, reason: 'This salt has no supported CaCO₃-equivalent conversion.', maxSafeTarget: null, lowered: false };
+  }
+
+  const buildAt = (targetValue: number) => {
+    const physicalTarget = input.targetBasis === 'caco3' ? targetValue / equivalentFactor : targetValue;
+    const strength = computeRecipeMassStrengthForPhysicalSaltPpm({
+      saltTargets: input.saltTargets,
+      formIdxBySaltId: input.formIdxBySaltId,
+      totalStockMassG: input.totalStockMassG,
+      calibration: input.calibration,
+      finalWaterMassKg: input.finalWaterMassKg,
+      compositionKey: input.compositionKey,
+      tipKey: input.tipKey,
+      physicalSaltPpmPerDrop: physicalTarget,
+    });
+    if (!strength.valid) return { valid: false as const, reason: strength.reason, strength: null };
+    const errors = checkMassConcentrate({
+      strength: strength.strength,
+      saltTargets: input.saltTargets,
+      formIdxBySaltId: input.formIdxBySaltId,
+      totalStockMassG: input.totalStockMassG,
+    }).filter(warning => warning.severity === 'error');
+    return errors.length
+      ? { valid: false as const, reason: errors[0].message, strength: strength.strength }
+      : { valid: true as const, reason: '', strength: strength.strength };
+  };
+
+  const requested = buildAt(input.targetValue);
+  if (requested.valid) {
+    return {
+      valid: true as const,
+      targetValue: input.targetValue,
+      strength: requested.strength,
+      maxSafeTarget: input.targetValue,
+      lowered: false,
+      reason: '',
+    };
+  }
+
+  let low = 0;
+  let high = input.targetValue;
+  for (let index = 0; index < 48; index += 1) {
+    const middle = (low + high) / 2;
+    if (middle > 0 && buildAt(middle).valid) low = middle;
+    else high = middle;
+  }
+  let maxSafeTarget = Math.floor((low + Number.EPSILON) * 100) / 100;
+  while (maxSafeTarget > 0 && !buildAt(maxSafeTarget).valid) {
+    maxSafeTarget = Math.round((maxSafeTarget - 0.01) * 100) / 100;
+  }
+  if (maxSafeTarget <= 0) {
+    return { valid: false as const, reason: requested.reason, maxSafeTarget: null, lowered: false };
+  }
+  if (!input.lowerUnsafeDefault) {
+    return {
+      valid: false as const,
+      reason: `This target exceeds the existing hard safety check. The highest target it allows is ${maxSafeTarget}.`,
+      maxSafeTarget,
+      lowered: false,
+    };
+  }
+
+  const lowered = buildAt(maxSafeTarget);
+  if (!lowered.valid || lowered.strength === null) {
+    return { valid: false as const, reason: lowered.reason, maxSafeTarget, lowered: false };
+  }
+  return {
+    valid: true as const,
+    targetValue: maxSafeTarget,
+    strength: lowered.strength,
+    maxSafeTarget,
+    lowered: true,
+    reason: requested.reason,
+  };
+}
 
 export function checkMassConcentrate(input: {
   strength: number; saltTargets: Record<string, number>; formIdxBySaltId: Record<string, number>; totalStockMassG: number;

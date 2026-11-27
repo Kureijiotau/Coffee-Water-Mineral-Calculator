@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
-import { buildDiyRecipeDilutionPlan, checkMassConcentrate, recommendMassConcentrateStrength } from './concentrateMassWarnings';
+import {
+  buildDiyRecipeDilutionPlan,
+  checkMassConcentrate,
+  planSingleSaltDropTarget,
+  recommendMassConcentrateStrength,
+} from './concentrateMassWarnings';
 import { RECIPES, SALTS, splitIntoStockGroups } from './waterData';
+import type { StockDropCalibration } from './concentrateMass';
 
 const targetsForRecipe = (id: string) => {
   const recipe = RECIPES.find(item => item.id === id)!;
@@ -269,6 +275,30 @@ it('recommends a conservative concern-free mass stock, not a volume-based limit'
   expect(checkMassConcentrate({ ...input, strength: recommended! }).some(w => w.severity !== 'info')).toBe(false);
   expect(recommended!).toBeLessThanOrEqual(200);
 });
+
+it('plans the first-open Epsom per-drop target with the existing hard checks only', () => {
+  const calibration: StockDropCalibration = {
+    basis: 'water-estimate', drops: 20, massG: 1, compositionKey: '', tipKey: 'straight',
+  };
+  const plan = planSingleSaltDropTarget({
+    saltTargets: { mgso4: 152 },
+    formIdxBySaltId: { mgso4: 1 },
+    targetValue: 5,
+    targetBasis: 'caco3',
+    totalStockMassG: 100,
+    finalWaterMassKg: 1,
+    calibration,
+    compositionKey: '',
+    tipKey: 'straight',
+  });
+
+  expect(plan.valid).toBe(true);
+  if (plan.valid) {
+    expect(plan.targetValue).toBe(5);
+    expect(plan.strength).toBeGreaterThan(0);
+  }
+});
+
 it('retains reactive pair checks with disclosed volume approximation', () => {
   const warnings = checkMassConcentrate({ strength: 500, saltTargets: { cacl2: 40, mgso4: 40 }, formIdxBySaltId: {}, totalStockMassG: 100 });
   expect(warnings.some(w => /calcium|gypsum/i.test(w.message))).toBe(true);

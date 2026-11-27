@@ -273,6 +273,17 @@ test('hides the desired-dose editor for sodium chloride and potassium chloride',
   await expect(doseEditor).toBeVisible();
 });
 
+test('matches the first-open Single salt preparation to its displayed per-drop target', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+
+  const target = page.getByRole('textbox', { name: 'DIY mg/L as CaCO3 per drop' });
+  await expect(target).toHaveValue('5');
+  const perDrop = page.getByTestId('mass-diy-per-drop-equivalent');
+  await expect(perDrop).toBeVisible();
+  await expect(perDrop).toContainText('+5 mg/L as CaCO₃');
+});
+
 test('selects each goal card with Enter and Space', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();

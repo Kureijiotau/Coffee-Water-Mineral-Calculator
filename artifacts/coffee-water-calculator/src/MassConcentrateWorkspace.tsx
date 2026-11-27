@@ -4,7 +4,13 @@ import { SALTS, computeGH, computeIonTotals, computeKH, getSaltColorTokens, getS
 import { buildMassStockPlan, computeRecipeMassDropEquivalents, recipeStockSaltMasses, stockCompositionKey,
   waterLitersToEquivalentMassKg,
   resolveStockDropCalibration, computeRecipeMassStrengthForDose, computeRecipeMassStrengthForPhysicalSaltPpm, scaleMassStockForSaltEdit, physicalSaltCaCo3EquivalentFactor, type StockDropCalibration } from './concentrateMass';
-import { buildDiyRecipeDilutionPlan, checkMassConcentrate, recommendMassConcentrateStrength, type DiyRecipeDilutionPlan } from './concentrateMassWarnings';
+import {
+  buildDiyRecipeDilutionPlan,
+  checkMassConcentrate,
+  planSingleSaltDropTarget,
+  recommendMassConcentrateStrength,
+  type DiyRecipeDilutionPlan,
+} from './concentrateMassWarnings';
 import { ConcentratePreparationSteps, buildConcentratePreparationSteps, WATER_MASS_NOTE } from './concentratePreparation';
 import { readConcentrateStockRecord, readStandaloneMassSnapshot, isRecord, type MassConcentratePlanSnapshot } from './concentrateStockStorage';
 import {
@@ -1117,6 +1123,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     && physicalSaltCaCo3EquivalentFactor(initialSaltId, forms[initialSaltId] ?? 0) > 0;
   const [dropTargetInput, setDropTargetInput] = useState(String(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop ?? (canUseCaCo3Target ? 5 : 1)));
   const [dropBasis, setDropBasis] = useState<'salt-mg' | 'caco3'>(state.caCo3PpmPerDrop ? 'caco3' : state.physicalSaltPpmPerDrop ? 'salt-mg' : canUseCaCo3Target ? 'caco3' : 'salt-mg');
+  const dropTargetEditedRef = useRef(Boolean(state.caCo3PpmPerDrop || state.physicalSaltPpmPerDrop));
   const [calibrationError, setCalibrationError] = useState('');
   const [dropTargetError, setDropTargetError] = useState('');
   const [jpgStatus, setJpgStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -1155,6 +1162,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
       ?? state.physicalSaltPpmPerDrop
       ?? (canUseCaCo3Target ? 5 : 1),
     ));
+    dropTargetEditedRef.current = Boolean(state.caCo3PpmPerDrop || state.physicalSaltPpmPerDrop);
     setDropBasis(
       state.caCo3PpmPerDrop
         ? 'caco3'
@@ -1166,14 +1174,52 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     setDropTargetError('');
     setJpgStatus('idle');
   }, [state.id]);
-  const salts = recipeStockSaltMasses(saltTargets, forms, strength);
+  const requestedTargetValue = dropTargetInput.trim() ? Number(dropTargetInput) : Number.NaN;
+  const isUneditedDefaultTarget = diySingleSalt
+    && !dropTargetEditedRef.current
+    && !state.caCo3PpmPerDrop
+    && !state.physicalSaltPpmPerDrop;
+  const targetPlan = diySingleSalt && !percentMode
+    ? planSingleSaltDropTarget({
+      saltTargets,
+      formIdxBySaltId: forms,
+      targetValue: requestedTargetValue,
+      targetBasis: dropBasis,
+      totalStockMassG: state.totalStockMassG,
+      finalWaterMassKg,
+      calibration: waterEstimate,
+      compositionKey: '',
+      tipKey,
+      lowerUnsafeDefault: isUneditedDefaultTarget,
+    })
+    : null;
+  const effectiveStrength = targetPlan?.valid ? targetPlan.strength : strength;
+  useEffect(() => {
+    if (targetPlan?.valid && targetPlan.lowered && isUneditedDefaultTarget) {
+      setDropTargetInput(n(targetPlan.targetValue, 2));
+    }
+  }, [targetPlan, isUneditedDefaultTarget]);
+  useEffect(() => {
+    if (!diySingleSalt || targetPlan?.valid !== true
+      || Math.abs(state.strength - targetPlan.strength) < 1e-10) return;
+    onUpdate({
+      strength: targetPlan.strength,
+      batchScale: 1,
+      ...(isUneditedDefaultTarget ? {
+        physicalSaltPpmPerDrop: undefined,
+        caCo3PpmPerDrop: undefined,
+      } : {}),
+    });
+  }, [diySingleSalt, isUneditedDefaultTarget, onUpdate, state.strength, targetPlan]);
+  const salts = recipeStockSaltMasses(saltTargets, forms, effectiveStrength);
   const equivalentFactor = salts.length === 1 ? physicalSaltCaCo3EquivalentFactor(salts[0].saltId, forms[salts[0].saltId] ?? 0) : 0;
   const compositionKey = stockCompositionKey(salts, state.totalStockMassG, forms);
   const measured = resolveStockDropCalibration(state.calibration, compositionKey, tipKey);
   const calibration = measured.basis === 'stock' ? state.calibration : waterEstimate;
-  const result = computeRecipeMassDropEquivalents({ saltTargets, formIdxBySaltId: forms, strength, totalStockMassG: state.totalStockMassG, calibration, finalWaterMassKg, compositionKey, tipKey });
-  const warnings = checkMassConcentrate({ strength, saltTargets, formIdxBySaltId: forms, totalStockMassG: state.totalStockMassG });
-  const preparedMass = result.valid ? result : null;
+  const result = computeRecipeMassDropEquivalents({ saltTargets, formIdxBySaltId: forms, strength: effectiveStrength, totalStockMassG: state.totalStockMassG, calibration, finalWaterMassKg, compositionKey, tipKey });
+  const warnings = checkMassConcentrate({ strength: effectiveStrength, saltTargets, formIdxBySaltId: forms, totalStockMassG: state.totalStockMassG });
+  const targetError = diySingleSalt && targetPlan?.valid === false ? targetPlan.reason : '';
+  const preparedMass = result.valid && !targetError ? result : null;
   const saltMassG = salts.reduce((total, item) => total + item.physicalMassMg / 1000, 0);
   const saltGPer100MlWater = preparedMass && preparedMass.waterMassG > 0 ? saltMassG / preparedMass.waterMassG * 100 : 0;
   const solubilityLimitGPer100Ml = salts.length === 1
@@ -1196,7 +1242,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
   const safeDoseGramsPerLiter = recommendedStrength && recommendedStrength > 0
     ? state.totalStockMassG / recommendedStrength
     : null;
-  const blocked = !result.valid || warnings.some(w => w.severity === 'error');
+  const blocked = !result.valid || warnings.some(w => w.severity === 'error') || Boolean(targetError);
   const saltLabel = salts.map(s => `${n(s.physicalMassMg / 1000)} g ${SALTS.find(item => item.id === s.saltId)?.name ?? s.saltId}`).join(' + ');
   const doseMassG = result.valid ? percentMode ? Number(targetMgInput) / result.totalSaltMgPerStockG : result.doseMassG : NaN;
   const diyPpmCaCo3PerDrop = preparedMass && equivalentFactor > 0 && preparedMass.totalSaltMgPerDrop !== null
@@ -1211,6 +1257,31 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     && (Object.hasOwn(saltTargets, 'nacl') || Object.hasOwn(saltTargets, 'kcl'));
   const updateDropTarget = (value: string, basis: 'salt-mg' | 'caco3' = dropBasis) => {
     setDropTargetInput(value);
+    if (diySingleSalt) {
+      dropTargetEditedRef.current = true;
+      const targetValue = value.trim() ? Number(value) : Number.NaN;
+      const next = planSingleSaltDropTarget({
+        saltTargets,
+        formIdxBySaltId: forms,
+        targetValue,
+        targetBasis: basis,
+        totalStockMassG: state.totalStockMassG,
+        finalWaterMassKg,
+        calibration: waterEstimate,
+        compositionKey: '',
+        tipKey,
+      });
+      setDropTargetError(next.valid ? '' : next.reason);
+      if (next.valid) {
+        onUpdate({
+          strength: next.strength,
+          batchScale: 1,
+          physicalSaltPpmPerDrop: basis === 'salt-mg' ? targetValue : undefined,
+          caCo3PpmPerDrop: basis === 'caco3' ? targetValue : undefined,
+        });
+      }
+      return;
+    }
     const targetValue = value.trim() ? Number(value) : Number.NaN;
     if (!Number.isFinite(targetValue) || targetValue <= 0) {
       setDropTargetError('Enter a positive target per drop.');
@@ -1348,12 +1419,15 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
               ? diySingleSalt ? 'DIY mg/L as CaCO3 per drop' : `${name} mg/L as CaCO3 per drop`
               : diySingleSalt ? 'DIY mg/L of salt per drop' : `${name} mg/L of salt per drop`}
               className="w-full bg-transparent text-xl font-semibold tabular-nums text-white outline-none" inputMode="decimal"
-              value={dropTargetInput} onChange={e => updateDropTarget(e.target.value)} />
+              value={targetPlan?.valid && targetPlan.lowered ? n(targetPlan.targetValue, 2) : dropTargetInput} onChange={e => updateDropTarget(e.target.value)} />
             <span className="shrink-0 text-[10px] text-slate-400">{dropBasis === 'caco3' ? 'mg/L as CaCO₃' : 'mg/L of salt'}</span>
           </span>
         </label>
         <p className="mt-2 text-xs text-cyan-100/65">Stock strength and preparation update automatically.</p>
-        {dropTargetError && <p role="alert" className="mt-2 text-xs text-amber-200">{dropTargetError}</p>}
+        {targetPlan?.valid && targetPlan.lowered && <p role="status" className="mt-2 text-xs text-amber-200">
+          Default adjusted only as far as the existing hard safety check requires.
+        </p>}
+        {(diySingleSalt ? targetError : dropTargetError) && <p role="alert" className="mt-2 text-xs text-amber-200">{diySingleSalt ? targetError : dropTargetError}</p>}
       </>}
       {(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop) && <p className="mt-2 text-xs text-amber-100">
         Pinned target: {n(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop!)} {state.caCo3PpmPerDrop ? 'mg/L as CaCO₃' : 'mg/L of salt'} per drop.
