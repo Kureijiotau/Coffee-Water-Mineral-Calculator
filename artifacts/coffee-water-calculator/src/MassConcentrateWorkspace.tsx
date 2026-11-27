@@ -1003,11 +1003,11 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
     }, 0);
     return stockDosePerLiter > 0 ? Math.max(1, Math.round(1000 / stockDosePerLiter)) : 100;
   });
-  const [requestedPartsByLayout, setRequestedPartsByLayout] = useState<Partial<Record<RecipeStockLayout, number>>>(
-    () => ({ [layout]: initialDilutionParts }),
-  );
-  const [lastRequestedParts, setLastRequestedParts] = useState(initialDilutionParts);
-  const dilutionParts = requestedPartsByLayout[layout] ?? lastRequestedParts;
+  const [requestedDilution, setRequestedDilution] = useState<{
+    byLayout: Partial<Record<RecipeStockLayout, number>>;
+    last: number;
+  }>(() => ({ byLayout: { [layout]: initialDilutionParts }, last: initialDilutionParts }));
+  const dilutionParts = requestedDilution.byLayout[layout] ?? requestedDilution.last;
   const [scaleSmallSaltBatch, setScaleSmallSaltBatch] = useState(() => groups.some(group => group.scaleReadsTenth ?? group.batchScale > 1));
   const plan = buildDiyRecipeDilutionPlan({
     saltTargets,
@@ -1023,7 +1023,7 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
   });
   const planSignature = plan
     ? JSON.stringify(plan.groups.map(group => [
-      group.id, group.strength, group.totalStockMassG, plan.batchScale,
+      group.id, group.strength, group.totalStockMassG, plan.batchScale, plan.scaleSmallSaltBatch,
     ]))
     : '';
   const groupSignature = JSON.stringify(groups.map(group => [
@@ -1033,20 +1033,34 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
     group.batchScale,
     group.scaleReadsTenth,
   ]));
+  const latestPlanRef = useRef(plan);
+  latestPlanRef.current = plan;
+  const latestGroupsRef = useRef(groups);
+  latestGroupsRef.current = groups;
+  const latestOnPlanChangeRef = useRef(onPlanChange);
+  latestOnPlanChangeRef.current = onPlanChange;
+  const lastSyncedPlanSignatureRef = useRef('');
 
   useEffect(() => {
-    if (!plan?.safe) return;
-    const needsSync = plan.groups.some(planned => {
-      const current = groups.find(group => group.id === planned.id);
-      return !current
-        || Math.abs(current.strength - planned.strength) > 1e-8
-        || Math.abs(current.totalStockMassG - planned.unroundedTotalStockMassG) > 1e-8
-        || Math.abs(current.batchScale - plan.batchScale) > 1e-8
-        || current.scaleReadsTenth !== plan.scaleSmallSaltBatch
-        || current.hasPinnedTarget === true;
-    });
-    if (needsSync) onPlanChange(plan);
-  }, [dilutionParts, groupSignature, onPlanChange, plan, planSignature, scaleSmallSaltBatch, groups]);
+    if (!planSignature || planSignature === lastSyncedPlanSignatureRef.current) return;
+    const timer = window.setTimeout(() => {
+      const currentPlan = latestPlanRef.current;
+      if (!currentPlan?.safe) return;
+      const currentGroups = latestGroupsRef.current;
+      const needsSync = currentPlan.groups.some(planned => {
+        const current = currentGroups.find(group => group.id === planned.id);
+        return !current
+          || Math.abs(current.strength - planned.strength) > 1e-8
+          || Math.abs(current.totalStockMassG - planned.unroundedTotalStockMassG) > 1e-8
+          || Math.abs(current.batchScale - currentPlan.batchScale) > 1e-8
+          || current.scaleReadsTenth !== currentPlan.scaleSmallSaltBatch
+          || current.hasPinnedTarget === true;
+      });
+      lastSyncedPlanSignatureRef.current = planSignature;
+      if (needsSync) latestOnPlanChangeRef.current(currentPlan);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [groupSignature, planSignature]);
 
   if (!plan) return <section className="rounded-2xl border border-amber-300/25 bg-amber-400/[0.06] p-4 text-sm text-amber-100" data-testid="diy-recipe-dilution-empty">
     Add at least one positive salt amount to build this recipe concentrate.
@@ -1120,8 +1134,10 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
             value={plan.dilutionParts}
             onChange={event => {
               const next = Number(event.target.value);
-              setRequestedPartsByLayout(previous => ({ ...previous, [layout]: next }));
-              setLastRequestedParts(next);
+              setRequestedDilution(previous => ({
+                byLayout: { ...previous.byLayout, [layout]: next },
+                last: next,
+              }));
             }}
             aria-label="Water parts per concentrate part"
             data-testid="diy-recipe-dilution-control"
@@ -1414,11 +1430,11 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
       onFinalLitersChange(String(volumeUnit === 'gallons' ? Number((nextLiters / 3.785411784).toFixed(4)) : Number(nextLiters.toFixed(4))));
     }
   };
-  const [massInput, setMassInput] = useState(String(state.totalStockMassG));
-  const [strengthInput, setStrengthInput] = useState(String(state.strength));
+  const [massInput, setMassInput] = useState(Number.isFinite(state.totalStockMassG) ? n(state.totalStockMassG, 2) : '');
+  const [strengthInput, setStrengthInput] = useState(Number.isFinite(state.strength) ? n(state.strength, 2) : '');
   const initialDoseMassG = state.totalStockMassG / strength * finalWaterMassKg;
   const [doseMassInput, setDoseMassInput] = useState(
-    Number.isFinite(initialDoseMassG) && initialDoseMassG > 0 ? String(initialDoseMassG) : '',
+    Number.isFinite(initialDoseMassG) && initialDoseMassG > 0 ? n(initialDoseMassG, 3) : '',
   );
   const [dropsInput, setDropsInput] = useState(state.calibration?.basis === 'stock' ? String(state.calibration.drops) : '');
   const [weighedInput, setWeighedInput] = useState(state.calibration?.basis === 'stock' ? String(state.calibration.massG) : '');
@@ -1435,9 +1451,10 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
   const preparationCardRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (Number.isFinite(state.totalStockMassG) && state.totalStockMassG > 0) {
-      setMassInput(String(state.totalStockMassG));
+      setMassInput(n(state.totalStockMassG, 2));
     }
-    setStrengthInput(String(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop ? strength : state.strength));
+    const nextStrength = state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop ? strength : state.strength;
+    setStrengthInput(Number.isFinite(nextStrength) ? n(nextStrength, 2) : '');
   }, [state.totalStockMassG, state.strength, state.physicalSaltPpmPerDrop, state.caCo3PpmPerDrop, strength]);
   useEffect(() => {
     if (!Number.isFinite(state.totalStockMassG) || state.totalStockMassG <= 0 || !Number.isFinite(strength) || strength <= 0) return;
@@ -1527,7 +1544,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     : null;
   const resultStockMassG = singleSaltScalePlan?.totalStockMassG ?? state.totalStockMassG;
   const resultStrength = singleSaltScalePlan?.strength ?? effectiveStrength;
-  const weighPrecision = scaleReadsTenth ? 1 : 5;
+  const weighPrecision = scaleReadsTenth ? 1 : 3;
   const salts = recipeStockSaltMasses(saltTargets, forms, resultStrength);
   const activeSingleSaltId = salts[0]?.saltId ?? Object.keys(saltTargets)[0] ?? '';
   const activeSingleSaltFormIdx = forms[activeSingleSaltId] ?? 0;

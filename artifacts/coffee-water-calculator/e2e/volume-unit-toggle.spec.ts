@@ -35,22 +35,20 @@ test('switching between units preserves each entered batch value', async ({ page
   await expect(litersInput).toHaveValue('1');
 });
 
-test('the concentrate batch-volume field remembers its liter and gallon entries', async ({ page }) => {
+test('the concentrate mixer switches brewing water units between mL, L, and Gal', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
 
-  const volumeInput = page.getByLabel('Final brewing water');
-  const toggle = page.getByRole('button', { name: 'Toggle brewing water units' });
-  await expect(volumeInput).toHaveValue('1');
-  await volumeInput.fill('1.5');
-  await toggle.click();
-  await expect(volumeInput).toHaveValue('1');
-  await volumeInput.fill('1.9');
-  await toggle.click();
-  await expect(volumeInput).toHaveValue('1.5');
-  await toggle.click();
-  await expect(volumeInput).toHaveValue('1.9');
-  await expect(toggle).toHaveText('gallons');
+  const doseSection = page.getByTestId('diy-single-dose-section');
+  const slider = page.getByTestId('diy-single-brew-volume-slider');
+  await expect(slider).toHaveValue('1000');
+  await expect(doseSection).toContainText('1000 mL');
+  await doseSection.getByRole('button', { name: 'L', exact: true }).click();
+  await expect(doseSection).toContainText('1 L');
+  await doseSection.getByRole('button', { name: 'Gal', exact: true }).click();
+  await expect(doseSection).toContainText('0.264 Gal');
+  await doseSection.getByRole('button', { name: 'mL', exact: true }).click();
+  await expect(doseSection).toContainText('1000 mL');
 });
 
 test('calculator unit switches keep their separate default values', async ({ page }) => {
@@ -70,19 +68,15 @@ test('calculator unit switches keep their separate default values', async ({ pag
   await expect(page.getByRole('textbox', { name: 'Final batch volume in liters' })).toHaveValue('1');
 });
 
-test('concentrate batch unit switches keep the liter and gallon values separate', async ({ page }) => {
+test('concentrate mixer preserves the selected brewing water volume across unit switches', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
 
-  const volumeInput = page.getByLabel('Final brewing water');
-  const toggle = page.getByRole('button', { name: 'Toggle brewing water units' });
-  await expect(volumeInput).toHaveValue('1');
-  await toggle.click();
-  await expect(volumeInput).toHaveValue('1');
-  await toggle.click();
-  await expect(volumeInput).toHaveValue('1');
-  await toggle.click();
-  await expect(volumeInput).toHaveValue('1');
-  await toggle.click();
-  await expect(volumeInput).toHaveValue('1');
+  const doseSection = page.getByTestId('diy-single-dose-section');
+  const slider = page.getByTestId('diy-single-brew-volume-slider');
+  await slider.fill('500');
+  await doseSection.getByRole('button', { name: 'L', exact: true }).click();
+  await expect(doseSection).toContainText('0.5 L');
+  await doseSection.getByRole('button', { name: 'mL', exact: true }).click();
+  await expect(slider).toHaveValue('500');
 });

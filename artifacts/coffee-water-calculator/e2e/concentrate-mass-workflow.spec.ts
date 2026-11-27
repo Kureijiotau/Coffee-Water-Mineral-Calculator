@@ -588,3 +588,31 @@ test('explains when a multi-salt 0.1 g batch exceeds 200 g', async ({ page }) =>
   await expect(largeBottleNote).toContainText('Choose Separate salts');
   await expect(page.getByTestId('diy-recipe-salt-weight-mgso4')).toContainText('1.1 g salt');
 });
+
+test('handles 100 rapid ArrowRight changes on the DIY strength slider without update loops or raw floats', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', msg => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+
+  await openDiyRecipe(page, {
+    id: 'holy-water-burst-test',
+    name: 'Holy Water',
+    salts: {
+      mgso4: { target: '100', formIdx: 1 },
+      nahco3: { target: '40', formIdx: 0 },
+    },
+  });
+  await chooseRecipeLayout(page, 'separate-salts');
+  const slider = page.getByTestId('diy-recipe-dilution-control');
+  await slider.fill('10');
+  await slider.focus();
+  for (let i = 0; i < 100; i += 1) {
+    await page.keyboard.press('ArrowRight');
+  }
+
+  expect(errors.filter(text => text.includes('Maximum update depth'))).toEqual([]);
+  const bodyText = await page.getByTestId('diy-recipe-strength-workspace').innerText();
+  expect(bodyText).not.toMatch(/\d+\.\d{5,}/);
+});
