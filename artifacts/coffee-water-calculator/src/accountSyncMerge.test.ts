@@ -166,7 +166,7 @@ describe("account sync merge", () => {
       concentrateWorkspaceMigrationVersion: 1,
       concentrateWorkspaceState: {
         selectedGoal: "diy",
-        diyMode: "stock-builder",
+        diyMode: "recipe",
       },
     });
     expect(restored.diyConcentrateInputs?.massStockPlan).toBeUndefined();

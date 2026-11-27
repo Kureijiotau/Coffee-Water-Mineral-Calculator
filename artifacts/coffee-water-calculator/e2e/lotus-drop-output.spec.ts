@@ -26,6 +26,12 @@ async function selectStyle(page: Page, style: 'Round' | 'Straight') {
     .click();
 }
 
+async function selectLotusDropper(page: Page, id: 'magnesium' | 'calcium' | 'potassium' | 'sodium' | 'bonus-epsom') {
+  const choice = page.getByTestId(`lotus-choice-${id}`);
+  await choice.click();
+  return choice;
+}
+
 test('uses a consistent card hierarchy across Lotus setup, volume, and preparation', async ({ page }) => {
   await openLotusDropsWithoutSavedCalibration(page);
 
@@ -45,7 +51,7 @@ test('groups Lotus dropper selection, tip style, and calibration into one setup 
   await openLotusDropsWithoutSavedCalibration(page);
 
   const setup = page.getByTestId('lotus-selected-dropper');
-  await expect(setup).toContainText('Dropper setup');
+  await expect(setup).toContainText('Choose your stock');
   await expect(setup.getByRole('group', { name: 'Lotus dropper tip style' })).toBeVisible();
   await expect(setup.getByTestId('mass-shared-calibration')).toBeVisible();
   await expect(setup.getByTestId('lotus-selected-calibration-status')).toContainText('default');
@@ -127,8 +133,8 @@ test('hides the Lotus warning after one measured tip while labeling the other as
 test('selects one dropper and gates mass preparation on its tip calibration', async ({ page }) => {
   await openLotusDropsWithoutSavedCalibration(page);
 
-  const selector = page.getByRole('combobox', { name: 'Dropper to prepare' });
-  await expect(selector).toHaveValue('magnesium');
+  const selector = page.getByTestId('lotus-choice-magnesium');
+  await expect(selector).toHaveAttribute('aria-pressed', 'true');
   const activeDropper = page.getByTestId('lotus-selected-dropper');
   await expect(activeDropper).toContainText('Magnesium Chloride');
   await expect(activeDropper).toContainText('Hexahydrate');
@@ -161,7 +167,7 @@ test('selects one dropper and gates mass preparation on its tip calibration', as
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-goal-lotus').click();
-  await expect(page.getByRole('combobox', { name: 'Dropper to prepare' })).toHaveValue('magnesium');
+  await expect(page.getByTestId('lotus-choice-magnesium')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('lotus-bottle-volume-100')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('lotus-selected-stock-preparation')).toBeVisible();
 });
@@ -193,8 +199,6 @@ test('supports a validated custom Lotus bottle size without changing fixed-stren
 
 test('shows calibrated mg/L per drop separately from the fixed Lotus reference', async ({ page }) => {
   await openLotusDropsWithoutSavedCalibration(page);
-  const selector = page.getByRole('combobox', { name: 'Dropper to prepare' });
-
   const saltForms = [
     { value: 'magnesium', salt: 'Magnesium Chloride', form: 'Hexahydrate' },
     { value: 'calcium', salt: 'Calcium Chloride', form: 'Dihydrate' },
@@ -203,19 +207,19 @@ test('shows calibrated mg/L per drop separately from the fixed Lotus reference',
   ];
 
   for (const item of saltForms) {
-    await selector.selectOption(item.value);
+    await selectLotusDropper(page, item.value as 'magnesium' | 'calcium' | 'potassium' | 'sodium');
     const selected = page.getByTestId('lotus-selected-dropper');
     await expect(selected).toContainText(item.salt);
     await expect(selected).toContainText(item.form);
   }
 
-  await selector.selectOption('bonus-epsom');
+  await selectLotusDropper(page, 'bonus-epsom');
   const bonus = page.getByTestId('lotus-selected-dropper');
   await expect(bonus).toContainText('Magnesium Sulfate');
   await expect(bonus).toContainText('Heptahydrate (Epsom)');
   await expect(bonus).toContainText('Bonus · not Lotus');
 
-  await selector.selectOption('magnesium');
+  await selectLotusDropper(page, 'magnesium');
   await selectStyle(page, 'Straight');
   await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('100');
   await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('4');
@@ -312,8 +316,7 @@ test('supports the complete Lotus preparation flow at a phone viewport', async (
   await page.setViewportSize({ width: 375, height: 812 });
   await openLotusDropsWithoutSavedCalibration(page);
 
-  const dropper = page.getByRole('combobox', { name: 'Dropper to prepare' });
-  await dropper.selectOption('calcium');
+  const dropper = await selectLotusDropper(page, 'calcium');
   await expect(page.getByTestId('lotus-selected-dropper')).toContainText('Calcium Chloride');
 
   const tipGroup = page.getByRole('group', { name: 'Lotus dropper tip style' });
@@ -370,11 +373,11 @@ test('supports the complete Lotus preparation flow at a phone viewport', async (
   expect(documentWidth.scroll, 'page should not scroll horizontally on a phone').toBeLessThanOrEqual(documentWidth.client);
 });
 
-test('aligns Lotus fields and keeps the calibration status in one place', async ({ page }) => {
+test('keeps the Lotus selection summary below the keyboard-accessible stock choices', async ({ page }) => {
   await openLotusDropsWithoutSavedCalibration(page);
 
   const section = page.getByTestId('lotus-selected-dropper');
-  const dropper = page.getByRole('combobox', { name: 'Dropper to prepare' });
+  const dropper = page.getByTestId('lotus-choice-magnesium');
   await expect(section.getByTestId('lotus-selected-calibration-status')).toContainText('default');
   await expect(page.getByTestId('mass-shared-calibration').locator('summary')).not.toContainText('Not calibrated');
 
@@ -383,20 +386,18 @@ test('aligns Lotus fields and keeps the calibration status in one place', async 
   const mineralBox = await mineral.boundingBox();
   expect(dropperBox).not.toBeNull();
   expect(mineralBox).not.toBeNull();
-  expect(Math.abs(dropperBox!.y - mineralBox!.y)).toBeLessThanOrEqual(2);
+  expect(mineralBox!.y).toBeGreaterThan(dropperBox!.y);
 
   await dropper.focus();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('group', { name: 'Lotus dropper tip style' })
-    .getByRole('button', { name: 'Straight', exact: true })).toBeFocused();
+  await expect(page.getByTestId('lotus-choice-calcium')).toBeFocused();
 });
 
 test('keeps the optional mineral marker inside its phone-width summary', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openLotusDropsWithoutSavedCalibration(page);
 
-  const dropper = page.getByRole('combobox', { name: 'Dropper to prepare' });
-  await dropper.selectOption('bonus-epsom');
+  const dropper = await selectLotusDropper(page, 'bonus-epsom');
   const mineral = page.getByTestId('lotus-selected-mineral');
   await expect(mineral).toContainText('Bonus · not Lotus');
 
@@ -711,13 +712,13 @@ test('uses and restores a separate finished-stock drop measurement for each stoc
     .toHaveText('Finished-stock measurement');
   await expect(page.getByTestId('lotus-recipe-dose-count-magnesium')).toHaveText('1 drops');
 
-  await page.getByRole('combobox', { name: 'Dropper to prepare' }).selectOption('calcium');
+  await selectLotusDropper(page, 'calcium');
   await page.getByRole('textbox', { name: 'Calcium stock measured drops' }).fill('10');
   await page.getByRole('textbox', { name: 'Calcium stock measured weight in grams' }).fill('2');
   await expect(page.getByTestId('lotus-recipe-dose-basis-calcium'))
     .toHaveText('Finished-stock measurement');
 
-  await page.getByRole('combobox', { name: 'Dropper to prepare' }).selectOption('magnesium');
+  await selectLotusDropper(page, 'magnesium');
   await expect(magnesiumDrops).toHaveValue('10');
   await expect(magnesiumWeight).toHaveValue('2');
   await page.reload();
@@ -745,7 +746,7 @@ test('uses each measured stock drop mass across all published Lotus recipes', as
     { id: 'sodium', drops: '100', weight: '4' },
   ] as const;
   for (const measurement of measurements) {
-    await page.getByRole('combobox', { name: 'Dropper to prepare' }).selectOption(measurement.id);
+    await selectLotusDropper(page, measurement.id);
     await page.getByRole('textbox', { name: `${measurement.id[0].toUpperCase()}${measurement.id.slice(1)} stock measured drops` })
       .fill(measurement.drops);
     await page.getByRole('textbox', { name: `${measurement.id[0].toUpperCase()}${measurement.id.slice(1)} stock measured weight in grams` })

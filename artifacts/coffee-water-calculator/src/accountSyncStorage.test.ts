@@ -15,7 +15,7 @@ describe('DIY concentrate input storage', () => {
     concentrateWorkspaceMigrationVersion: 1,
     concentrateWorkspaceState: {
       selectedGoal: 'diy',
-      diyMode: 'stock-builder',
+      diyMode: 'recipe',
     },
   };
   it('records default-rate acknowledgment separately from measured calibration', () => {
@@ -203,7 +203,7 @@ describe('DIY concentrate input storage', () => {
       concentrateWorkspaceMigrationVersion: 1,
       concentrateWorkspaceState: {
         selectedGoal: 'diy',
-        diyMode: 'stock-builder',
+        diyMode: 'recipe',
         diyRecipe: { selectedRecipeId: null, handoff: null, plan: null },
         diyStockBuilder: null,
         lotusDrops: null,

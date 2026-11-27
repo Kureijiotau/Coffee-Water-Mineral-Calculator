@@ -28,6 +28,10 @@ async function openDiyRecipe(page: import('@playwright/test').Page, recipe: {
   await page.getByRole('combobox', { name: 'Saved recipe or blank' }).selectOption(recipe.id);
 }
 
+async function chooseRecipeLayout(page: import('@playwright/test').Page, layout: 'all-in-one' | 'gh-kh' | 'separate-salts') {
+  await page.getByTestId(`diy-layout-${layout}`).click();
+}
+
 test('places DIY stock controls beside preparation on desktop and stacks them on phones', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
@@ -212,7 +216,7 @@ test('keeps recipe bottles proportioned by one shared strength control', async (
   await page.getByTestId('diy-recipe-dilution-control').press('End');
   await expect.poll(async () => (await waterValues.innerText()).replace(/\s+/g, ' ').trim()).toBe(targetValues);
 
-  await page.getByLabel('Stock arrangement', { exact: true }).selectOption('all-in-one');
+  await chooseRecipeLayout(page, 'all-in-one');
   const combined = page.getByTestId('diy-recipe-bottle-all-in-one');
   await expect(combined).toBeVisible();
   await expect(combined.getByTestId('diy-recipe-salt-row-mgso4')).toBeVisible();
@@ -228,7 +232,7 @@ test('shows the per-liter dose for every separate recipe bottle', async ({ page 
       khco3: { target: '46', formIdx: 0 },
     },
   });
-  await page.getByLabel('Stock arrangement').selectOption('individual');
+  await chooseRecipeLayout(page, 'separate-salts');
   await page.getByTestId('diy-recipe-dilution-control').fill('100');
 
   const magnesiumBottle = page.getByTestId('diy-recipe-bottle-mgso4');
@@ -240,7 +244,7 @@ test('shows the per-liter dose for every separate recipe bottle', async ({ page 
   await page.getByRole('button', { name: 'Open concentrate recipe steps' }).click();
   await expect(magnesiumBottle).toContainText(/For 1 L of brewing water, add 8\.71\d? g of this bottle\./);
   await expect(potassiumBottle).toContainText('For 1 L of brewing water, add 1.288 g of this bottle.');
-  await page.getByLabel('Stock arrangement').selectOption('gh-kh');
+  await chooseRecipeLayout(page, 'gh-kh');
   await expect(page.getByTestId('diy-recipe-bottle-dose-hardness')).toContainText('8.71 g');
   await expect(page.getByTestId('diy-recipe-bottle-dose-alkalinity')).toContainText('1.29 g');
   const downloadPromise = page.waitForEvent('download');
@@ -248,7 +252,7 @@ test('shows the per-liter dose for every separate recipe bottle', async ({ page 
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('mass-concentrate-plan.jpg');
   expect(await download.failure()).toBeNull();
-  await page.getByLabel('Stock arrangement').selectOption('all-in-one');
+  await chooseRecipeLayout(page, 'all-in-one');
   await expect(page.getByTestId('diy-recipe-bottle-dose-all-in-one')).toContainText('47.62 g');
   await expect(page.getByTestId('diy-recipe-dilution-control')).toHaveValue('21');
 });
@@ -377,6 +381,31 @@ test('automatically applies the DIY CaCO3-equivalent target to preparation and p
   await expect(reloadedDoseDetails).toContainText('Pinned planning target: 2 mg/L as CaCO₃ per drop');
 });
 
+test('explains salt mass and CaCO3 hardness for the selected Single salt target', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
+  await page.getByRole('button', { name: 'mg/L of salt per drop', exact: true }).click();
+  await page.getByLabel('DIY mg/L of salt per drop').fill('2');
+
+  const explainer = page.getByTestId('single-salt-target-explainer');
+  await expect(explainer).toContainText('Crystals per drop');
+  await expect(explainer).toContainText('2.0 mg');
+  await expect(explainer).toContainText('0.8 mg/L as CaCO3');
+  await expect(explainer).toContainText('Salt per drop: counts the crystals you weigh.');
+  await expect(explainer).toContainText('Hardness is shown as CaCO3. For bicarbonate salts, the same yardstick measures KH.');
+  await expect(page.getByTestId('single-salt-target-bar-salt-mg-typed')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true }).click();
+  await page.getByLabel('DIY mg/L as CaCO3 per drop').fill('2');
+  await expect(explainer).toContainText('2.0 mg/L as CaCO3');
+  await expect(explainer).toContainText('4.9 mg');
+  await expect(page.getByTestId('single-salt-target-bar-caco3-typed')).toHaveCount(1);
+
+  await page.getByLabel('DIY concentrate salt').selectOption('nacl');
+  await expect(page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true })).toHaveCount(0);
+});
+
 test('shows live DIY CaCO3-equivalent mg/L per drop using finished-stock calibration when available', async ({ page }) => {
   await disableFirstVisitConcentrateTour(page);
   await page.goto('/');
@@ -409,7 +438,7 @@ test('hard-stops the shared DIY Recipe dilution at its modeled safety limit', as
       nahco3: { target: '80', formIdx: 0 },
     },
   });
-  await page.getByLabel('Stock arrangement').selectOption('all-in-one');
+  await chooseRecipeLayout(page, 'all-in-one');
 
   const dilution = page.getByTestId('diy-recipe-dilution-control');
   await expect(dilution).toHaveAttribute('type', 'range');
@@ -428,6 +457,31 @@ test('hard-stops the shared DIY Recipe dilution at its modeled safety limit', as
   await expect(page.getByTestId('diy-recipe-bottle-contents')).toBeVisible();
 });
 
+test('restores each DIY bottle layout strength after a different layout clamps it', async ({ page }) => {
+  await openDiyRecipe(page, {
+    id: 'stage-3-layout-strength-recipe',
+    name: 'Layout strength recipe',
+    salts: {
+      cacl2: { target: '120', formIdx: 1 },
+      mgso4: { target: '120', formIdx: 1 },
+      nahco3: { target: '80', formIdx: 0 },
+    },
+  });
+  await chooseRecipeLayout(page, 'all-in-one');
+  const dilution = page.getByTestId('diy-recipe-dilution-control');
+  await dilution.press('End');
+  const allInOneStrength = await dilution.inputValue();
+
+  await chooseRecipeLayout(page, 'gh-kh');
+  const ghKhLimit = Number(await dilution.getAttribute('max'));
+  if (ghKhLimit < Number(allInOneStrength)) {
+    await expect(dilution).toHaveValue(String(ghKhLimit));
+  }
+
+  await chooseRecipeLayout(page, 'all-in-one');
+  await expect(dilution).toHaveValue(allInOneStrength);
+});
+
 test('uses 0.1 g weights and keeps salts measurable in scale mode', async ({ page }) => {
   await openDiyRecipe(page, {
     id: 'stage-3-scale-recipe',
@@ -437,7 +491,7 @@ test('uses 0.1 g weights and keeps salts measurable in scale mode', async ({ pag
       mgso4: { target: '2', formIdx: 1 },
     },
   });
-  await page.getByLabel('Stock arrangement').selectOption('all-in-one');
+  await chooseRecipeLayout(page, 'all-in-one');
 
   const batchSize = page.getByTestId('diy-recipe-batch-size');
   await expect(batchSize).toContainText('1×');
@@ -465,7 +519,7 @@ test('shows 0.1 g salt, dose and stock weights and stable scale mode for Holy Wa
     id: 'holy-water-rounded-weights', name: 'Holy Water',
     salts: { mgso4: { target: '152', formIdx: 1 }, khco3: { target: '46', formIdx: 0 } },
   });
-  await page.getByLabel('Stock arrangement').selectOption('all-in-one');
+  await chooseRecipeLayout(page, 'all-in-one');
   await page.getByTestId('diy-recipe-dilution-control').fill('21');
   await page.getByLabel('My scale reads 0.1 g').check();
   await expect(page.getByTestId('diy-recipe-salt-weight-mgso4')).toHaveText('0.7 g salt');
@@ -500,7 +554,7 @@ test('explains when a multi-salt 0.1 g batch exceeds 200 g', async ({ page }) =>
       nahco3: { target: '16.8', formIdx: 0 },
     },
   });
-  await page.getByLabel('Stock arrangement').selectOption('all-in-one');
+  await chooseRecipeLayout(page, 'all-in-one');
   await page.getByTestId('diy-recipe-dilution-control').fill('40');
   await page.getByLabel('My scale reads 0.1 g').check();
 

@@ -112,6 +112,93 @@ test('keeps the three goal screens in the same width frame without phone overflo
   }
 });
 
+test('offers keyboard-selectable DIY bottle layouts with bottle counts and safe strength', async ({ page }) => {
+  const recipe = {
+    id: 'layout-tile-recipe',
+    name: 'Layout tile recipe',
+    salts: {
+      mgso4: { target: '30', formIdx: 1 },
+      khco3: { target: '10', formIdx: 0 },
+      nacl: { target: '5', formIdx: 0 },
+    },
+  };
+  await page.addInitScript(value => localStorage.setItem('cwc-saved-recipes', JSON.stringify([value])), recipe);
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+  await page.getByRole('combobox', { name: 'Saved recipe or blank' }).selectOption(recipe.id);
+
+  await expect(page.getByLabel('Stock arrangement')).toHaveCount(0);
+  const separate = page.getByTestId('diy-layout-separate-salts');
+  await expect(separate).toContainText('3 bottles');
+  await expect(separate).toContainText(/strongest 1:\d+/);
+  await separate.focus();
+  await page.keyboard.press('Enter');
+  await expect(separate).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('diy-layout-gh-kh')).toContainText('2 bottles');
+  await page.getByTestId('diy-layout-all-in-one').click();
+  await expect(page.getByTestId('diy-layout-all-in-one')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('diy-layout-all-in-one')).toContainText('1 bottle');
+});
+
+test('shows accurate separate-bottle counts for one, four, and six-salt recipes', async ({ page }) => {
+  const recipes = [
+    { id: 'layout-one-salt', name: 'One salt', salts: { cacl2: { target: '10', formIdx: 1 } } },
+    { id: 'layout-four-salts', name: 'Four salts', salts: {
+      cacl2: { target: '10', formIdx: 1 }, mgso4: { target: '10', formIdx: 1 },
+      nahco3: { target: '10', formIdx: 0 }, khco3: { target: '10', formIdx: 0 },
+    } },
+    { id: 'layout-six-salts', name: 'Six salts', salts: {
+      cacl2: { target: '10', formIdx: 1 }, mgso4: { target: '10', formIdx: 1 },
+      nahco3: { target: '10', formIdx: 0 }, khco3: { target: '10', formIdx: 0 },
+      nacl: { target: '10', formIdx: 0 }, mgcl2: { target: '10', formIdx: 1 },
+    } },
+  ];
+  await page.addInitScript(values => {
+    localStorage.setItem('cwc-saved-recipes', JSON.stringify(values));
+    localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
+  }, recipes);
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+  const picker = page.getByRole('combobox', { name: 'Saved recipe or blank' });
+  const separate = page.getByTestId('diy-layout-separate-salts');
+
+  for (const recipe of recipes) {
+    await picker.selectOption(recipe.id);
+    const count = Object.keys(recipe.salts).length;
+    await expect(separate).toContainText(`${count} ${count === 1 ? 'bottle' : 'bottles'}`);
+  }
+  await expect(separate).toContainText('+3');
+  await separate.click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect.poll(() => page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  )).toBe(true);
+});
+
+test('offers five Lotus and four Apax recipe tiles', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+
+  await page.getByTestId('concentrate-goal-lotus').click();
+  await expect(page.getByLabel('Lotus-style concentrate selection')).toHaveCount(0);
+  const lotusChoices = page.locator('[data-testid^="lotus-choice-"]');
+  await expect(lotusChoices).toHaveCount(5);
+  await page.getByTestId('lotus-choice-sodium').click();
+  await expect(page.getByTestId('lotus-choice-sodium')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lotus-choice-bonus-epsom')).toContainText('not Lotus');
+
+  await page.getByTestId('concentrate-goal-apax').click();
+  const apaxChoices = page.locator('[data-testid^="apax-recipe-choice-"]');
+  await expect(apaxChoices).toHaveCount(4);
+  await expect(page.getByTestId('apax-recipe-choice-tonik')).toContainText('GH 63');
+  await expect(page.getByTestId('apax-recipe-choice-tonik')).toContainText('KH 5');
+  await page.getByTestId('apax-recipe-choice-konflux').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('apax-recipe-choice-konflux')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('aligns DIY mode controls at the right edge without a save button', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
@@ -152,13 +239,13 @@ test('keeps Recipe and Stock Builder state independent while switching DIY modes
   await expect(recipePicker.locator('option', { hasText: 'Blank recipe' })).toHaveCount(1);
   await expect(recipePicker.locator('option', { hasText: 'Saved concentrate state test' })).toHaveCount(1);
   await recipePicker.selectOption(savedRecipe.id);
-  await page.getByRole('combobox', { name: 'Stock arrangement' }).selectOption('all-in-one');
+  await page.getByTestId('diy-layout-all-in-one').click();
 
   await page.getByTestId('concentrate-diy-mode-stock-builder').click();
   await expect(stockMass).toHaveValue('250');
   await page.getByTestId('concentrate-diy-mode-recipe').click();
   await expect(recipePicker).toHaveValue(savedRecipe.id);
-  await expect(page.getByRole('combobox', { name: 'Stock arrangement' })).toHaveValue('all-in-one');
+  await expect(page.getByTestId('diy-layout-all-in-one')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('diy-recipe-bottle-all-in-one')).toBeVisible();
 
   expect(await page.evaluate(() => localStorage.getItem('cwc-saved-recipes')))
@@ -170,21 +257,22 @@ test('restores Lotus and Apax state independently when changing goal cards', asy
   await page.getByTestId('tab-concentrates').click();
 
   await page.getByTestId('concentrate-goal-lotus').click();
-  const dropperPicker = page.getByRole('combobox', { name: 'Dropper to prepare' });
-  await dropperPicker.selectOption('calcium');
+  const calciumChoice = page.getByTestId('lotus-choice-calcium');
+  await calciumChoice.click();
+  await expect(calciumChoice).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByTestId('concentrate-goal-apax').click();
-  const apaxRecipePicker = page.getByRole('combobox', { name: 'Apax-style concentrate recipe' });
   const apaxBottle60 = page.getByTestId('apax-bottle-volume-60');
   const apaxBottle100 = page.getByTestId('apax-bottle-volume-100');
-  await apaxRecipePicker.selectOption('apax-lab-jamm');
+  const jammChoice = page.getByTestId('apax-recipe-choice-jamm');
+  await jammChoice.click();
   await apaxBottle100.click();
 
   await page.getByTestId('concentrate-goal-diy').click();
   await page.getByTestId('concentrate-goal-lotus').click();
-  await expect(dropperPicker).toHaveValue('calcium');
+  await expect(calciumChoice).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('concentrate-goal-apax').click();
-  await expect(apaxRecipePicker).toHaveValue('apax-lab-jamm');
+  await expect(jammChoice).toHaveAttribute('aria-pressed', 'true');
   await expect(apaxBottle100).toHaveAttribute('aria-pressed', 'true');
 });
 

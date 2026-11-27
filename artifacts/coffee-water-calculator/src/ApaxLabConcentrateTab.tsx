@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, BottleWine, ChevronDown, CircleHelp, FlaskConical, Pipette, Scale } from 'lucide-react';
+import { AlertTriangle, BottleWine, ChevronDown, CircleHelp, Pipette, Scale } from 'lucide-react';
 import {
   ACCOUNT_SYNC_REMOTE_CHANGE_EVENT,
   loadDiyConcentrateInputs,
@@ -8,6 +8,7 @@ import {
   withDiyLotusDefaultCalibrationAcknowledgement,
 } from './accountSyncStorage';
 import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
+import { ConcentrateChoiceTile } from './ConcentrateChoiceTile';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
 import { calculateConcentrateMix, concentrateStockIonMgPerDrop } from './fixedConcentrateMix';
 import {
@@ -25,6 +26,7 @@ import {
   type LotusStyleCalibrationInputs,
 } from './lotusConcentrate';
 import type { ConcentrateMixerState, FixedBottleVolumeMl } from './concentrateWorkspaceState';
+import { ION_MAP } from './waterData';
 import {
   MAX_CONCENTRATE_BOTTLE_VOLUME_ML,
   MIN_CONCENTRATE_BOTTLE_VOLUME_ML,
@@ -195,6 +197,15 @@ export default function ApaxLabConcentrateTab({
     [bottleVolumeMl, recipe],
   );
   const strength = useMemo(() => getApaxConcentrateStrength(recipe), [recipe]);
+  const apaxRecipeChoices = useMemo(() => APAX_LAB_RECIPES.map(item => {
+    const itemStrength = getApaxConcentrateStrength(item);
+    const reference = getApaxReferenceDose(item, dropsPerMl);
+    return {
+      recipe: item,
+      gh: Math.round(itemStrength.ghPpmAsCaco3 * reference.volumeMl / 1000),
+      kh: Math.round(itemStrength.khPpmAsCaco3 * reference.volumeMl / 1000),
+    };
+  }), [dropsPerMl]);
   const referenceDose = useMemo(() => getApaxReferenceDose(recipe, dropsPerMl), [dropsPerMl, recipe]);
   const ionsMgPerDrop = useMemo(
     () => concentrateStockIonMgPerDrop(strength.ions, dropsPerMl),
@@ -257,20 +268,25 @@ export default function ApaxLabConcentrateTab({
         Inspired by popular commercial concentrates; these recipes are reconstructions, not official formulas.
       </p>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_250px] sm:items-end">
-        <label className="block min-w-0 rounded-xl border border-cyan-300/20 bg-slate-950/35 px-3 py-2.5 text-xs text-slate-300">
-          <span className="flex items-center gap-2 font-semibold uppercase tracking-wider text-cyan-200">
-            <FlaskConical className="h-4 w-4" aria-hidden="true" />
-            Concentrate recipe
-          </span>
-          <select
-            aria-label="Apax-style concentrate recipe"
-            className={`${inputClass} mt-2`}
-            value={recipe.id}
-            onChange={event => updateRecipeId(event.target.value)}
-          >
-            {APAX_LAB_RECIPES.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        </label>
+        <div className="min-w-0" role="group" aria-label="Apax concentrate recipes" data-testid="apax-recipe-choices">
+          <div className="mb-2 text-xs font-semibold text-slate-300">Choose a recipe</div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {apaxRecipeChoices.map(choice => <ConcentrateChoiceTile
+              key={choice.recipe.id}
+              testId={`apax-recipe-choice-${choice.recipe.id.replace('apax-lab-', '')}`}
+              title={choice.recipe.name}
+              description={`GH ${choice.gh} · KH ${choice.kh} at 3 g/L`}
+              badge="GH"
+              accent={ION_MAP.calcium.color}
+              bottles={[
+                { badge: 'GH', accent: ION_MAP.calcium.color },
+                { badge: 'KH', accent: ION_MAP.bicarbonate.color },
+              ]}
+              selected={recipe.id === choice.recipe.id}
+              onClick={() => updateRecipeId(choice.recipe.id)}
+            />)}
+          </div>
+        </div>
 
         <div className="rounded-xl border border-emerald-300/20 bg-slate-950/35 px-3 py-2.5 text-xs text-slate-300">
           <span className="flex items-center gap-2 font-semibold uppercase tracking-wider text-emerald-200">

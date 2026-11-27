@@ -10,6 +10,12 @@ async function openAppWithoutFirstRunTours(page: import('@playwright/test').Page
   await page.goto('/');
 }
 
+async function chooseApaxRecipe(page: import('@playwright/test').Page, recipeId: string) {
+  const tile = page.getByTestId(`apax-recipe-choice-${recipeId.replace('apax-lab-', '')}`);
+  await tile.click();
+  return tile;
+}
+
 test('builds an Apax-inspired concentrate with recipe-specific bottle volume and strength', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('tab-concentrates').click();
@@ -21,8 +27,7 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(page.getByTestId('concentrate-shared-title-row')).toContainText('Inspired by Apax Lab');
   await expect(page.getByTestId('apax-reconstruction-note')).toContainText('not official formulas');
   await expect(page.getByText('Inspired by popular commercial concentrates', { exact: false })).toBeVisible();
-  const recipePicker = page.getByRole('combobox', { name: 'Apax-style concentrate recipe' });
-  await expect(recipePicker).toHaveValue('apax-lab-tonik');
+  await expect(page.getByTestId('apax-recipe-choice-tonik')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('apax-bottle')).toContainText('Tonik');
   await expect(page.getByTestId('apax-bottle')).toContainText('Magnesium Chloride');
   await expect(page.getByTestId('apax-bottle')).toContainText('Calcium Chloride');
@@ -45,11 +50,11 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('3,288.4 mg');
   await expect(page.getByTestId('apax-reference-dose')).toContainText('3 g/L reference dose');
 
-  await recipePicker.selectOption('apax-lab-lylac');
+  await chooseApaxRecipe(page, 'apax-lab-lylac');
   await expect(page.getByTestId('apax-bottle')).toContainText('Lylac');
   await expect(page.getByTestId('apax-ingredient-mgso4')).toBeVisible();
 
-  await recipePicker.selectOption('apax-lab-konflux');
+  await chooseApaxRecipe(page, 'apax-lab-konflux');
   const bottle = page.getByTestId('apax-bottle');
   await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('35 drops at 12.5 mg SiO₂/drop');
   await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('437.5 mg');
@@ -177,7 +182,7 @@ test('keeps Konflux silica out of per-drop and blended-mix TDS', async ({ page }
   await page.getByTestId('concentrate-goal-apax').click();
   await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('50');
   await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('2');
-  await page.getByLabel('Apax-style concentrate recipe').selectOption('apax-lab-konflux');
+  await chooseApaxRecipe(page, 'apax-lab-konflux');
   await page.getByTestId('apax-mix-water-volume').fill('1000');
   await page.getByTestId('apax-mix-drop-count-apax-lab-konflux').fill('74');
   await expect(page.getByTestId('apax-per-drop-results')).toContainText('1.016 mg/L added per drop');
@@ -262,7 +267,7 @@ test('keeps the Apax bottle separate from a DIY recipe', async ({ page }) => {
 
   await page.getByTestId('concentrate-goal-apax').click();
 
-  await expect(page.getByRole('combobox', { name: 'Apax-style concentrate recipe' })).toHaveValue('apax-lab-tonik');
+  await expect(page.getByTestId('apax-recipe-choice-tonik')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('apax-bottle')).toContainText('Tonik');
   await expect(page.getByTestId('apax-ingredient-mgcl2')).toBeVisible();
   await expect(page.getByTestId('apax-ingredient-mgso4')).toHaveCount(0);

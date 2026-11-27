@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, Beaker, Check, ChevronDown, CircleHelp, Droplet, FlaskConical, ListChecks, Pipette } from 'lucide-react';
-import { SALTS, computeGH, computeIonTotals, computeKH, getSaltColorTokens, getSaltSolubilityLimitGPer100Ml, splitIntoStockGroups, type SaltRecipe, type SaltRecipeEntry } from './waterData';
+import { ION_MAP, SALTS, computeGH, computeIonTotals, computeKH, getSaltColorTokens, getSaltSolubilityLimitGPer100Ml, splitIntoStockGroups, type SaltRecipe, type SaltRecipeEntry } from './waterData';
 import { buildMassStockPlan, computeRecipeMassDropEquivalents, recipeStockSaltMasses, stockCompositionKey,
   waterLitersToEquivalentMassKg,
   resolveStockDropCalibration, computeRecipeMassStrengthForDose, computeRecipeMassStrengthForPhysicalSaltPpm, scaleMassStockForSaltEdit, physicalSaltCaCo3EquivalentFactor, type StockDropCalibration } from './concentrateMass';
@@ -14,6 +14,8 @@ import {
 import { ConcentratePreparationSteps, buildConcentratePreparationSteps, WATER_MASS_NOTE } from './concentratePreparation';
 import { readConcentrateStockRecord, readStandaloneMassSnapshot, isRecord, type MassConcentratePlanSnapshot } from './concentrateStockStorage';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
+import { ConcentrateChoiceTile } from './ConcentrateChoiceTile';
+import { calculateSingleSaltTargetExplanation } from './singleSaltTargetExplanation';
 import {
   ACCOUNT_SYNC_REMOTE_CHANGE_EVENT,
   loadDiyConcentrateInputs,
@@ -75,6 +77,96 @@ const inputClass = 'mt-1 w-full rounded-lg border border-slate-600/70 bg-slate-9
 const buttonClass = 'rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-2 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-500/20 disabled:opacity-40';
 const tourButtonClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-cyan-200/25 bg-cyan-300/[0.07] px-3 py-2 text-xs font-semibold text-cyan-100 shadow-sm shadow-cyan-950/20 transition-colors hover:border-cyan-200/45 hover:bg-cyan-300/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/70';
 const emptyGroup = (id: string): Group => ({ id, totalStockMassG: 100, strength: 20, saltIds: [], calibration: null });
+type RecipeStockLayout = MassConcentratePlanSnapshot['strategy'];
+function recipeStockGroups(saltTargets: Record<string, number>, layout: RecipeStockLayout) {
+  const activeSaltIds = Object.keys(saltTargets).filter(id => saltTargets[id] > 0);
+  if (!activeSaltIds.length) return [];
+  if (layout === 'all-in-one') return [{ id: 'all-in-one', name: 'All-in-one concentrate', saltIds: activeSaltIds }];
+  if (layout === 'gh-kh') {
+    return splitIntoStockGroups(saltTargets)
+      .map(group => ({ ...group, name: group.name.replace('Stock', 'concentrate') }));
+  }
+  return activeSaltIds.map(id => ({
+    id,
+    name: `${SALTS.find(salt => salt.id === id)?.name ?? id} concentrate`,
+    saltIds: [id],
+  }));
+}
+
+function SingleSaltTargetIllustration({
+  saltId,
+  formIdx,
+  targetValue,
+  basis,
+}: {
+  saltId: string;
+  formIdx: number;
+  targetValue: number;
+  basis: 'salt-mg' | 'caco3';
+}) {
+  const saltBasis = calculateSingleSaltTargetExplanation({ saltId, formIdx, targetValue, targetBasis: 'salt-mg' });
+  const caco3Basis = calculateSingleSaltTargetExplanation({ saltId, formIdx, targetValue, targetBasis: 'caco3' });
+  const salt = SALTS.find(item => item.id === saltId);
+  if (!saltBasis.available || !caco3Basis.available || !salt) return null;
+
+  const crystalsColor = getSaltColorTokens(salt).primary;
+  const hardnessColor = ION_MAP[saltBasis.hardnessKind === 'GH' ? 'calcium' : 'bicarbonate'].color.foreground;
+  const maximum = Math.max(saltBasis.saltMassMg, saltBasis.hardnessCaCo3Mg, caco3Basis.saltMassMg, caco3Basis.hardnessCaCo3Mg, 0.1);
+  const panels = [
+    {
+      basis: 'salt-mg' as const,
+      title: 'Salt per drop',
+      description: 'Salt per drop: counts the crystals you weigh.',
+      saltMassMg: saltBasis.saltMassMg,
+      hardnessMg: saltBasis.hardnessCaCo3Mg,
+    },
+    {
+      basis: 'caco3' as const,
+      title: 'CaCO3 per drop',
+      description: 'CaCO3 per drop: counts the hardness each drop adds.',
+      saltMassMg: caco3Basis.saltMassMg,
+      hardnessMg: caco3Basis.hardnessCaCo3Mg,
+    },
+  ];
+  return <div className="mt-3" data-testid="single-salt-target-explainer">
+    <div className="grid gap-2 sm:grid-cols-2">
+      {panels.map(panel => <div
+        key={panel.basis}
+        className={`min-w-0 rounded-xl border p-3 ${basis === panel.basis ? 'border-cyan-200/45 bg-cyan-300/[0.09]' : 'border-slate-700/70 bg-slate-950/25'}`}
+        data-testid={`single-salt-target-panel-${panel.basis}`}
+      >
+        <h4 className={`text-xs font-semibold ${basis === panel.basis ? 'text-cyan-100' : 'text-slate-300'}`}>{panel.title}</h4>
+        <p className="mt-1 text-[10px] leading-snug text-slate-400">{panel.description}</p>
+        <div className="mt-3 space-y-2.5">
+          {[
+            { label: 'Crystals per drop', value: panel.saltMassMg, unit: 'mg', color: crystalsColor, isTypedTarget: panel.basis === 'salt-mg' },
+            { label: `${saltBasis.hardnessKind} added to 1 L`, value: panel.hardnessMg, unit: 'mg/L as CaCO3', color: hardnessColor, isTypedTarget: panel.basis === 'caco3' },
+          ].map(row => <div
+            key={row.label}
+            data-testid={`single-salt-target-bar-${panel.basis}-${row.isTypedTarget ? 'typed' : 'derived'}`}
+            data-typed-target={row.isTypedTarget}
+            className={row.isTypedTarget ? 'rounded-md ring-1 ring-cyan-200/35' : 'opacity-70'}
+          >
+            <div className="flex items-center justify-between gap-2 text-[10px]">
+              <span className="text-slate-400">{row.label}</span>
+              <strong className="shrink-0 tabular-nums text-slate-100">{row.value.toFixed(1)} {row.unit}</strong>
+            </div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-800">
+              <div
+                className="h-full rounded-full transition-[width] duration-200"
+                style={{ width: `${Math.max(6, Math.min(100, row.value / maximum * 100))}%`, backgroundColor: row.color }}
+                aria-hidden="true"
+              />
+            </div>
+          </div>)}
+        </div>
+      </div>)}
+    </div>
+    <p className="mt-2 text-[10px] text-slate-400">
+      Hardness is shown as CaCO3. For bicarbonate salts, the same yardstick measures KH.
+    </p>
+  </div>;
+}
 
 function SharedDropperCalibrationPanel({
   dropperRates,
@@ -316,10 +408,7 @@ export function MassConcentrateWorkspace(props: Props) {
     ? LOTUS_DROPPER_DEFINITIONS.map(d => ({ id: `lotus-${d.id}`, name: `${d.label} homemade stock`, saltIds: [d.saltId] }))
     : !isRecipe
       ? [{ id: `diy-${salt.id}`, name: 'DIY single-salt concentrate', saltIds: [salt.id] }]
-      : strategy === 'all-in-one'
-        ? [{ id: 'all-in-one', name: 'All-in-one concentrate', saltIds: activeSaltIds }]
-        : strategy === 'gh-kh' ? splitIntoStockGroups(recipeTargets).map(g => ({ ...g, name: g.name.replace('Stock', 'concentrate') }))
-          : activeSaltIds.map(id => ({ id, name: `${SALTS.find(s => s.id === id)?.name ?? id} concentrate`, saltIds: [id] }));
+      : recipeStockGroups(recipeTargets, strategy);
   const [sharedCalibrations, setSharedCalibrations] = useState<Record<string, LotusDropperCalibration>>(
     () => loadDiyConcentrateInputs().lotusCalibrationInputs ?? {},
   );
@@ -348,6 +437,29 @@ export function MassConcentrateWorkspace(props: Props) {
   const waterEstimate: StockDropCalibration = { basis: 'water-estimate', drops: waterRate, massG: 1, compositionKey: '', tipKey };
   const groupFor = (id: string) => groups[id] ?? emptyGroup(id);
   const update = (id: string, patch: Partial<Group>) => setGroups(previous => ({ ...previous, [id]: { ...(previous[id] ?? emptyGroup(id)), ...patch } }));
+  const recipeLayoutChoices = recipeHandoff
+    ? (['all-in-one', 'gh-kh', 'individual'] as const).map(layout => {
+      const layoutGroups = recipeStockGroups(recipeTargets, layout);
+      const settings = layoutGroups.map(group => groupFor(group.id));
+      const maxPlan = buildDiyRecipeDilutionPlan({
+        saltTargets: recipeTargets,
+        formIdxBySaltId: recipeForms,
+        groups: layoutGroups.map((group, index) => ({
+          id: group.id,
+          saltIds: group.saltIds,
+          totalStockMassG: settings[index].totalStockMassG / Math.max(1, settings[index].batchScale ?? 1),
+        })),
+        dilutionParts: 100,
+        scaleSmallSaltBatch: settings.some(setting => setting.scaleReadsTenth ?? (setting.batchScale ?? 1) > 1),
+        minimumSaltMassMg: 100,
+      });
+      return {
+        layout,
+        bottles: layoutGroups.length,
+        strongestParts: maxPlan?.maxSafeDilutionParts ?? 0,
+      };
+    })
+    : [];
   const applyDiyRecipeDilutionPlan = useCallback((plan: DiyRecipeDilutionPlan) => {
     setGroups(previous => ({
       ...previous,
@@ -575,10 +687,10 @@ export function MassConcentrateWorkspace(props: Props) {
         {renderTourButton()}
       </>}
     />
-    {!isRecipe && toolMode === 'lotus' && <section className="rounded-2xl border border-rose-300/20 bg-gradient-to-br from-rose-400/[0.08] via-slate-800/75 to-amber-400/[0.045] p-4 shadow-xl sm:p-5" data-testid="lotus-selected-dropper">
+    {!isRecipe && toolMode === 'lotus' && <section className="rounded-2xl border border-rose-300/20 bg-gradient-to-br from-rose-400/[0.08] via-slate-800/75 to-amber-400/[0.045] p-4 shadow-xl sm:p-5" data-testid="lotus-selected-dropper" data-concentrate-section="choose">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
-          <Pipette className="h-4 w-4 text-rose-200" aria-hidden="true" /> Dropper setup
+          <Pipette className="h-4 w-4 text-rose-200" aria-hidden="true" /> Choose your stock
         </h2>
         <span
           data-testid="lotus-selected-calibration-status"
@@ -591,19 +703,27 @@ export function MassConcentrateWorkspace(props: Props) {
           {`${tipKey === 'straight' ? 'Straight' : 'Round'} tip · ${dropperRates[tipKey].toFixed(1)} drops/mL · ${selectedLotusCalibrated ? 'measured' : 'default'}`}
         </span>
       </div>
-      <div className="mt-3 grid items-start gap-2 sm:grid-cols-[1.15fr_1fr]">
-        <label className="block min-w-0 rounded-xl border border-rose-200/15 bg-slate-950/35 px-3 py-2.5 text-xs font-semibold text-slate-300" data-testid="lotus-dropper-field">
-          <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-rose-100/75">Dropper to prepare</span>
-          <select aria-label="Dropper to prepare" data-testid="lotus-dropper-select" className={`${inputClass} min-h-12`}
-            value={selectedLotusDropperId}
-            onChange={event => setSelectedLotusDropperId(event.target.value as LotusDropperId)}>
-            {LOTUS_DROPPER_DEFINITIONS.map(dropper => (
-              <option key={dropper.id} value={dropper.id}>
-                {dropper.label}{dropper.isBonus ? ' · optional, not Lotus' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="mt-3 space-y-3">
+        <div data-testid="lotus-dropper-field">
+          <div className="mb-2 text-xs font-semibold text-slate-300">Choose a concentrate bottle</div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {LOTUS_DROPPER_DEFINITIONS.map(dropper => {
+              const dropperSalt = SALTS.find(item => item.id === dropper.saltId);
+              const form = dropperSalt?.hydrationForms[forms[dropper.saltId] ?? dropperSalt.defaultFormIdx ?? 0];
+              const accent = ION_MAP[dropper.ionId].color;
+              return <ConcentrateChoiceTile
+                key={dropper.id}
+                testId={`lotus-choice-${dropper.id}`}
+                title={dropper.label}
+                description={`${dropperSalt?.name ?? dropper.saltId} · ${form?.label ?? 'Common form'}${dropper.isBonus ? ' · not Lotus' : ''}`}
+                badge={dropper.ionId === 'magnesium' ? 'Mg' : dropper.ionId === 'calcium' ? 'Ca' : dropper.ionId === 'potassium' ? 'K' : 'Na'}
+                accent={accent}
+                selected={selectedLotusDropperId === dropper.id}
+                onClick={() => setSelectedLotusDropperId(dropper.id)}
+              />;
+            })}
+          </div>
+        </div>
         <div
           className="min-w-0 rounded-xl border border-slate-700/70 bg-slate-950/35 p-2.5"
           data-testid="lotus-selected-mineral"
@@ -648,14 +768,51 @@ export function MassConcentrateWorkspace(props: Props) {
     </section>}
     {isRecipe ? <section className="rounded-2xl border border-slate-700/60 bg-slate-900/60 p-4 shadow-xl sm:p-5" data-testid="concentrate-recipe-overview" data-concentrate-section="choose">
       <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Choose</div>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] sm:items-start">
+        <div className="min-w-0">
           <div className="text-sm font-semibold text-fuchsia-100">{recipeHandoff?.name}</div>
-          <p className="mt-1 text-xs text-slate-400">Choose a saved recipe and bottle layout. Salt weights update with the shared strength control below.</p>
-          <div className="mt-3 max-w-md">{renderRecipePicker()}</div>
+          <p className="mt-1 text-xs text-slate-400">Choose a recipe, then choose how its salts are grouped.</p>
+          <div className="mt-3">{renderRecipePicker()}</div>
         </div>
-        <label className="min-w-40 text-xs">Stock arrangement<select data-testid="mass-recipe-stock-arrangement" aria-label="Stock arrangement" className={inputClass} value={strategy} onChange={e => setStrategy(e.target.value as typeof strategy)}>
-          <option value="individual">Separate salts</option><option value="gh-kh">GH + KH groups</option><option value="all-in-one">All-in-one</option></select></label>
+        <div className="min-w-0">
+          <div className="mb-2 text-xs font-semibold text-slate-300">Bottle layout</div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {recipeLayoutChoices.map(choice => {
+              const definitions = recipeStockGroups(recipeTargets, choice.layout);
+              const bottleAccents = definitions.map(group => {
+                const token = group.id === 'hardness'
+                  ? ION_MAP.calcium.color
+                  : group.id === 'alkalinity'
+                    ? ION_MAP.bicarbonate.color
+                    : group.id === 'citrate'
+                      ? ION_MAP.citrates.color
+                      : ION_MAP[SALTS.find(item => item.id === group.saltIds[0])?.ions[0]?.ionId ?? 'magnesium'].color;
+                const badge = group.id === 'hardness'
+                  ? 'GH'
+                  : group.id === 'alkalinity'
+                    ? 'KH'
+                    : group.id === 'citrate'
+                      ? 'Cit'
+                      : (SALTS.find(item => item.id === group.saltIds[0])?.formula ?? 'Salt').replace(/[₀-₉]/g, '').slice(0, 3);
+                return { badge, accent: token };
+              });
+              const title = choice.layout === 'all-in-one'
+                ? 'All-in-one'
+                : choice.layout === 'gh-kh' ? 'GH + KH' : 'Separate salts';
+              return <ConcentrateChoiceTile
+                key={choice.layout}
+                testId={`diy-layout-${choice.layout === 'individual' ? 'separate-salts' : choice.layout}`}
+                title={title}
+                description={`${choice.bottles} ${choice.bottles === 1 ? 'bottle' : 'bottles'} · strongest 1:${choice.strongestParts.toLocaleString()}`}
+                badge={bottleAccents[0]?.badge ?? 'Salt'}
+                accent={bottleAccents[0]?.accent ?? ION_MAP.magnesium.color}
+                bottles={bottleAccents}
+                selected={strategy === choice.layout}
+                onClick={() => setStrategy(choice.layout)}
+              />;
+            })}
+          </div>
+        </div>
       </div>
     </section> : null}
     {restoreError && <div role="alert" className="rounded-xl border border-red-400/40 p-4 text-sm text-red-200">{restoreError} No stock was silently converted.
@@ -684,6 +841,7 @@ export function MassConcentrateWorkspace(props: Props) {
     </section> : !restoreError && <div ref={cardsRef} className="space-y-4">
       {isRecipe ? (
         <DiyRecipeDilutionWorkspace
+          layout={strategy}
           saltTargets={recipeTargets}
           forms={recipeForms}
           groups={activeGroups.map(group => {
@@ -775,14 +933,15 @@ type DiyRecipeGroupSetting = {
   hasPinnedTarget?: boolean;
 };
 
-function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onPlanChange }: {
+function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, showSteps, onPlanChange }: {
+  layout: RecipeStockLayout;
   saltTargets: Record<string, number>;
   forms: Record<string, number>;
   groups: DiyRecipeGroupSetting[];
   showSteps: boolean;
   onPlanChange: (plan: DiyRecipeDilutionPlan) => void;
 }) {
-  const [dilutionParts, setDilutionParts] = useState(() => {
+  const [initialDilutionParts] = useState(() => {
     const stockDosePerLiter = groups.reduce((sum, group) => {
       const effectiveStrength = group.strength * (group.batchScale || 1);
       return Number.isFinite(effectiveStrength) && effectiveStrength > 0
@@ -791,6 +950,11 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
     }, 0);
     return stockDosePerLiter > 0 ? Math.max(1, Math.round(1000 / stockDosePerLiter)) : 100;
   });
+  const [requestedPartsByLayout, setRequestedPartsByLayout] = useState<Partial<Record<RecipeStockLayout, number>>>(
+    () => ({ [layout]: initialDilutionParts }),
+  );
+  const [lastRequestedParts, setLastRequestedParts] = useState(initialDilutionParts);
+  const dilutionParts = requestedPartsByLayout[layout] ?? lastRequestedParts;
   const [scaleSmallSaltBatch, setScaleSmallSaltBatch] = useState(() => groups.some(group => group.scaleReadsTenth ?? group.batchScale > 1));
   const plan = buildDiyRecipeDilutionPlan({
     saltTargets,
@@ -816,10 +980,6 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
     group.batchScale,
     group.scaleReadsTenth,
   ]));
-
-  useEffect(() => {
-    if (plan && plan.dilutionParts !== dilutionParts) setDilutionParts(plan.dilutionParts);
-  }, [dilutionParts, plan]);
 
   useEffect(() => {
     if (!plan?.safe) return;
@@ -905,7 +1065,11 @@ function DiyRecipeDilutionWorkspace({ saltTargets, forms, groups, showSteps, onP
             max={maxSafeDilutionParts}
             step="1"
             value={plan.dilutionParts}
-            onChange={event => setDilutionParts(Number(event.target.value))}
+            onChange={event => {
+              const next = Number(event.target.value);
+              setRequestedPartsByLayout(previous => ({ ...previous, [layout]: next }));
+              setLastRequestedParts(next);
+            }}
             aria-label="Water parts per concentrate part"
             data-testid="diy-recipe-dilution-control"
             className="mt-3 block min-h-11 w-full cursor-pointer accent-cyan-300"
@@ -1184,6 +1348,8 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     });
   }, [diySingleSalt, isUneditedDefaultTarget, onUpdate, state.strength, targetPlan]);
   const salts = recipeStockSaltMasses(saltTargets, forms, effectiveStrength);
+  const activeSingleSaltId = salts[0]?.saltId ?? Object.keys(saltTargets)[0] ?? '';
+  const activeSingleSaltFormIdx = forms[activeSingleSaltId] ?? 0;
   const equivalentFactor = salts.length === 1 ? physicalSaltCaCo3EquivalentFactor(salts[0].saltId, forms[salts[0].saltId] ?? 0) : 0;
   const compositionKey = stockCompositionKey(salts, state.totalStockMassG, forms);
   const measured = resolveStockDropCalibration(state.calibration, compositionKey, tipKey);
@@ -1376,12 +1542,18 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
         <input aria-label={`${name} desired salt dose in milligrams`} className="mt-1 w-full bg-transparent text-xl font-semibold tabular-nums text-white outline-none"
           inputMode="decimal" value={targetMgInput} onChange={e => { setTargetMgInput(e.target.value); onUpdate({ desiredSaltMassMg: e.target.value.trim() ? Number(e.target.value) : NaN }); }} />
       </label> : <>
-        <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-cyan-200/15 bg-slate-950/30 p-1" role="group" aria-label="Drop target basis">
-          <button type="button" onClick={() => { setDropBasis('caco3'); updateDropTarget(dropTargetInput, 'caco3'); }} aria-pressed={dropBasis === 'caco3'} disabled={equivalentFactor <= 0}
-            className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'caco3' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'} disabled:cursor-not-allowed disabled:opacity-40`}>mg/L as CaCO₃</button>
+        <div className={`mt-3 grid ${canUseCaCo3Target ? 'grid-cols-2' : 'grid-cols-1'} gap-1 rounded-lg border border-cyan-200/15 bg-slate-950/30 p-1`} role="group" aria-label="Drop target basis">
+          {canUseCaCo3Target && <button type="button" onClick={() => { setDropBasis('caco3'); updateDropTarget(dropTargetInput, 'caco3'); }} aria-pressed={dropBasis === 'caco3'} disabled={equivalentFactor <= 0}
+            className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'caco3' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'} disabled:cursor-not-allowed disabled:opacity-40`}>mg/L as CaCO₃</button>}
           <button type="button" onClick={() => { setDropBasis('salt-mg'); updateDropTarget(dropTargetInput, 'salt-mg'); }} aria-pressed={dropBasis === 'salt-mg'}
             className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'salt-mg' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'}`}>mg/L of salt per drop</button>
         </div>
+        {diySingleSalt && canUseCaCo3Target && <SingleSaltTargetIllustration
+          saltId={activeSingleSaltId}
+          formIdx={activeSingleSaltFormIdx}
+          targetValue={Number(dropTargetInput)}
+          basis={dropBasis}
+        />}
         <label className="mt-3 block rounded-xl border border-cyan-200/20 bg-slate-950/25 px-3 py-2.5">
           <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
             {dropBasis === 'caco3' ? 'Target mg/L as CaCO₃ per drop' : 'Target mg/L of salt per drop'}
