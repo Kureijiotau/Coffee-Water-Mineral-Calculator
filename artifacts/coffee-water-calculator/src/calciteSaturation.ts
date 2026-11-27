@@ -361,3 +361,61 @@ export function findMaxChalkFreeCalciumSaltMg(input: {
     maxCalciumSaltMg: low,
   };
 }
+
+export const CALCITE_CHALK_WARNING_BODY =
+  'Chalk can form in this bottle. It holds more calcium and bicarbonate than can stay dissolved, so over hours or days some may settle as calcium carbonate (white chalk), taking calcium and alkalinity with it. Shake before each dose; settled chalk may not fully redissolve in your brew water.';
+
+function formatShortNumber(value: number): string {
+  if (!Number.isFinite(value)) return '0';
+  if (value >= 100) return String(Math.round(value));
+  if (value >= 10) return String(Number(value.toFixed(1)));
+  if (value >= 1) return String(Number(value.toFixed(2)));
+  return String(Number(value.toFixed(3)));
+}
+
+export function buildCalciteWarning(input: {
+  salts: CalciteBottleSalt[];
+  addedWaterMassG: number;
+  mode: 'diy' | 'apax';
+  chalkFreeUpToParts?: number | null;
+}): {
+  si: number;
+  pH: number;
+  headline: string;
+  body: string;
+  detail: string;
+} | null {
+  const saturation = computeCalciteSaturation({
+    salts: input.salts,
+    addedWaterMassG: input.addedWaterMassG,
+  });
+  if (!saturation.applicable || !saturation.chalkCanForm) return null;
+
+  const limit = findMaxChalkFreeCalciumSaltMg({
+    salts: input.salts,
+    addedWaterMassG: input.addedWaterMassG,
+  });
+
+  const parts: string[] = [];
+  if (input.mode === 'diy' && input.chalkFreeUpToParts != null && input.chalkFreeUpToParts > 0) {
+    parts.push(`Chalk-free up to about 1 part to ${formatShortNumber(input.chalkFreeUpToParts)}.`);
+  } else if (input.mode === 'apax') {
+    parts.push('These copies are expected to settle some chalk.');
+  }
+  if (limit) {
+    parts.push(
+      `With ${formatShortNumber(limit.bicarbonateMassG)} g of ${limit.bicarbonateSaltName} in ${formatShortNumber(input.addedWaterMassG)} g of water, only about ${formatShortNumber(limit.maxCalciumSaltMg)} mg of ${limit.calciumSaltName} stays dissolved.`,
+    );
+  }
+  if (input.mode === 'diy') {
+    parts.push('Use separate calcium and bicarbonate bottles to avoid chalk.');
+  }
+
+  return {
+    si: saturation.si,
+    pH: saturation.pH,
+    headline: 'Chalk can form in this bottle',
+    body: CALCITE_CHALK_WARNING_BODY,
+    detail: parts.join(' '),
+  };
+}

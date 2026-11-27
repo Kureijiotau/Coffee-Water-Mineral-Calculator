@@ -317,8 +317,8 @@ test('shows DIY mixing cautions only for the selected strength and formats limit
   await expect(page.getByTestId('diy-recipe-dilution-limit')).not.toContainText(/[×x]\d|\d+\.\d{3}/);
   await expect(page.getByTestId('diy-recipe-dilution-caution')).toHaveCount(0);
   await control.fill('420');
-  await expect(page.getByTestId('diy-recipe-dilution-caution')).toContainText('Caution');
-  await expect(page.getByTestId('diy-recipe-dilution-caution')).toContainText('1 part to 420 parts water');
+  await expect(page.getByTestId('diy-recipe-dilution-caution')).toContainText('above 50% of its dissolving limit');
+  await expect(page.getByTestId('diy-recipe-dilution-caution')).toContainText('dissolve slowly');
   await control.fill('100');
   await expect(page.getByTestId('diy-recipe-dilution-caution')).toHaveCount(0);
 });

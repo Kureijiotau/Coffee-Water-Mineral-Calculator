@@ -15,6 +15,7 @@ import {
   shouldShowDropperPrecisionTip,
   type DiyRecipeDilutionPlan,
 } from './concentrateMassWarnings';
+import { buildCalciteWarning } from './calciteSaturation';
 import { ConcentratePreparationSteps, buildConcentratePreparationSteps, CONCENTRATE_WEIGHT_NOTE } from './concentratePreparation';
 import { readConcentrateStockRecord, readStandaloneMassSnapshot, isRecord, type MassConcentratePlanSnapshot } from './concentrateStockStorage';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
@@ -1298,6 +1299,32 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
                 ).join(' + ')}
               />
             </div>}
+            {(() => {
+              if (!stockPlan.valid) return null;
+              const calciteWarning = buildCalciteWarning({
+                salts: group.salts.map(s => ({
+                  saltId: s.saltId,
+                  formIdx: forms[s.saltId],
+                  physicalMassMg: s.physicalMassMg,
+                })),
+                addedWaterMassG: stockPlan.waterMassG,
+                mode: 'diy',
+                chalkFreeUpToParts: plan.safeCapLimitingReason === 'limited by chalk'
+                  ? plan.safeCapDilutionParts / 0.85
+                  : null,
+              });
+              if (!calciteWarning) return null;
+              return (
+                <div
+                  className="mt-3 rounded-xl border border-amber-300/30 bg-amber-400/[0.08] p-3 text-xs leading-relaxed text-amber-100"
+                  role="status"
+                  data-testid={`diy-recipe-chalk-warning-${group.id}`}
+                >
+                  <p>{calciteWarning.body}</p>
+                  {calciteWarning.detail && <p className="mt-1.5 text-amber-200/95">{calciteWarning.detail}</p>}
+                </div>
+              );
+            })()}
           </section>;
         })}
       </div>

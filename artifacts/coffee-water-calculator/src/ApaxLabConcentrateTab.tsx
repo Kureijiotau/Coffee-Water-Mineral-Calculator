@@ -23,6 +23,7 @@ import {
   getApaxConcentrateStrength,
   getApaxReferenceDose,
 } from './apaxLabConcentrates';
+import { buildCalciteWarning } from './calciteSaturation';
 import {
   getDiyDropperRateForStyle,
   hasAnyDiyDropperCalibration,
@@ -536,7 +537,36 @@ export default function ApaxLabConcentrateTab({
             {preparationPlan.steps.map((step, index) => <li key={`${index}-${step}`}>{step}</li>)}
           </ol>
           <img src={prayingFrog} width={120} height={120} alt="Praying frog" className="mt-2 h-auto w-[120px] rounded-lg" />
-          <p className="mt-2 text-xs text-slate-400">Shake before every use. A little chalk may settle.</p>
+          {(() => {
+            const saltEntries = recipe.ingredients
+              .filter((ingredient): ingredient is Extract<typeof ingredient, { kind: 'salt' }> => ingredient.kind === 'salt')
+              .map(ingredient => ({
+                saltId: ingredient.saltId,
+                formIdx: ingredient.formIdx,
+                physicalMassMg: ingredient.bottleMgPer100Ml * bottleVolumeMl / 100,
+              }));
+            const totalSaltG = saltEntries.reduce((sum, entry) => sum + entry.physicalMassMg / 1000, 0);
+            const estimatedBottleMassG = bottleVolumeMl * (APAX_CONCENTRATE_DENSITY_G_PER_ML[recipe.id] ?? 1.015);
+            const addedWaterMassG = Math.max(0, estimatedBottleMassG - totalSaltG);
+            const calciteWarning = buildCalciteWarning({
+              salts: saltEntries,
+              addedWaterMassG,
+              mode: 'apax',
+            });
+            if (!calciteWarning) {
+              return <p className="mt-2 text-xs text-slate-400">Shake before every use.</p>;
+            }
+            return (
+              <div
+                className="mt-3 rounded-xl border border-amber-300/30 bg-amber-400/[0.08] p-3 text-xs leading-relaxed text-amber-100"
+                role="status"
+                data-testid="apax-chalk-warning"
+              >
+                <p>{calciteWarning.body}</p>
+                {calciteWarning.detail && <p className="mt-1.5 text-amber-200/95">{calciteWarning.detail}</p>}
+              </div>
+            );
+          })()}
           <p className="mt-1 text-[10px] text-slate-500">A 0.001 g scale is best. With a 0.01 g scale, the smallest amounts can be off by about 10% in a 100 mL bottle.</p>
         </> : <p role="alert" className="mt-3 text-sm text-amber-200" data-testid="apax-preparation-error">
           Enter a valid bottle volume and positive silica dose per drop to show matching preparation steps.
