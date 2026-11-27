@@ -48,6 +48,7 @@ describe('concentrate workspace Stage 2 state', () => {
       bottleVolumeMl: 60,
       customBottleVolumeMl: 150,
       dropperStyle: 'straight',
+      silicaMgPerDrop: '12.5',
     });
   });
 
@@ -70,6 +71,7 @@ describe('concentrate workspace Stage 2 state', () => {
       bottleVolumeMl: 100,
       customBottleVolumeMl: 150,
       dropperStyle: 'round',
+      silicaMgPerDrop: '12.5',
     });
   });
 

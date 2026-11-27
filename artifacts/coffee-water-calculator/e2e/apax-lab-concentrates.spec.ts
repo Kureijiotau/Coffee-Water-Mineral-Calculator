@@ -36,7 +36,7 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(page.getByTestId('apax-strength')).toContainText('GH · concentrate');
   await expect(page.getByTestId('apax-strength')).not.toContainText('10× the recipe concentration');
   await expect(page.getByTestId('apax-rule-picked-legend')).toContainText('† picked by rules, not fixed by the lab');
-  await expect(page.getByTestId('apax-bottle')).toContainText('Shake before use');
+  await expect(page.getByTestId('apax-bottle')).toContainText('Shake before every use');
   await expect(page.getByTestId('apax-strength-gh')).toContainText('GH');
   await expect(page.getByTestId('apax-strength-kh')).toContainText('KH');
   await expect(page.getByTestId('apax-strength-tds')).toContainText('TDS');
@@ -160,8 +160,8 @@ test('accepts a default Apax rate without saving it as a measured calibration', 
   await expect(warning).toHaveCount(0);
   await expect(page.getByTestId('apax-selected-calibration-status'))
     .toContainText('Straight tip · 20.0 drops/mL · default');
-  await expect(page.getByTestId('apax-bottle')).toContainText('Dissolve the salts, then top up');
-  await expect(page.getByTestId('apax-bottle')).toContainText('Shake before use');
+  await expect(page.getByTestId('apax-bottle')).toContainText('Weigh each ingredient, then add water');
+  await expect(page.getByTestId('apax-bottle')).toContainText('Shake before every use');
   await calibrationCard.locator('summary').click();
   await expect(calibrationCard).toHaveAttribute('open', '');
   await expect(page.getByRole('textbox', { name: 'Straight tip measured drops' })).toHaveValue('');

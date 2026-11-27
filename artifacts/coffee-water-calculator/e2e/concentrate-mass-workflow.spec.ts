@@ -267,7 +267,6 @@ test('shows the per-liter dose for every separate recipe bottle', async ({ page 
   await expect(potassiumBottle).toContainText('Add 1.29 g of this bottle per 1 L brewing water');
   await expect(page.getByTestId('diy-recipe-dose-summary')).toContainText('10 g total stock per 1 L');
 
-  await page.getByRole('button', { name: 'Open concentrate recipe steps' }).click();
   await expect(magnesiumBottle).toContainText(/For 1 L of brewing water, add 8\.71\d? g of this bottle\./);
   await expect(potassiumBottle).toContainText('For 1 L of brewing water, add 1.288 g of this bottle.');
   await chooseRecipeLayout(page, 'gh-kh');
@@ -555,7 +554,6 @@ test('shows 0.1 g salt, dose and stock weights and stable scale mode for Holy Wa
   await expect(page.getByTestId('diy-recipe-dose-summary')).toContainText('47.6 g total stock');
   await expect(page.getByTestId('diy-recipe-rounding-note')).toContainText('Largest per-salt difference from the recipe');
   await expect(page.getByTestId('diy-recipe-rounding-note')).not.toContainText('NaN');
-  await page.getByRole('button', { name: 'Open concentrate recipe steps' }).click();
   const steps = page.getByTestId('mass-stock-preparation');
   await expect(steps).toContainText('total contents weigh 105.3 g');
   await expect(steps).toContainText('add 47.6 g');

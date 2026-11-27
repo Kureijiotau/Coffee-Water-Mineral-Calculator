@@ -360,7 +360,7 @@ test('supports the complete Lotus preparation flow at a phone viewport', async (
     'Leave enough headspace for shaking.',
     'Cap the bottle and shake/mix until the salt dissolves.',
   ]);
-  await expect(preparation).toContainText('For plain water at room temperature, 1 mL ≈ 1 g, so you can weigh your water.');
+  await expect(preparation).toContainText('A scale is more precise than bottle markings. 1 g of water is about 1 mL; concentrate is a little heavier, so follow the grams shown.');
 
   const volume = page.getByTestId('lotus-brew-volume-value');
   const slider = page.getByRole('slider', { name: 'Final brewing water volume' });
