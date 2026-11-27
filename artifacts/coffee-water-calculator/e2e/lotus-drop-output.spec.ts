@@ -131,6 +131,7 @@ test('makes a Lotus bottle weighable in 0.1 g steps and remembers the option', a
   await expect(preparation).toContainText('total contents weigh');
   await expect(page.getByTestId('lotus-stock-salt-mass')).toContainText(/\d+\.\d g/);
   await expect(page.getByTestId('lotus-stock-water-mass')).toContainText(/\d+\.\d g/);
+  await page.getByTestId('lotus-details-section').locator(':scope > summary').click();
   await page.getByTestId('lotus-per-drop-ion-breakdown').locator('summary').click();
   await expect(page.getByTestId('lotus-per-drop-ion-rows')).toBeVisible();
 
@@ -201,6 +202,7 @@ test('supports a validated custom Lotus bottle size without changing fixed-stren
   await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('4');
 
   const saltMass = page.getByTestId('lotus-stock-salt-mass');
+  await page.getByTestId('lotus-details-section').locator(':scope > summary').click();
   await page.getByTestId('lotus-per-drop-ion-breakdown').locator('summary').click();
   const dropRows = page.getByTestId('lotus-per-drop-ion-rows');
   const dropsBefore = await dropRows.evaluate(element => element.textContent);
@@ -312,6 +314,7 @@ test('shows a Lotus calibration warning, ion details, and a manual bottle mixer'
   await expect(volume100).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('lotus-selected-stock-preparation')).toContainText('100 mL bottle');
 
+  await page.getByTestId('lotus-details-section').locator(':scope > summary').click();
   await expect(page.getByTestId('lotus-concentrate-strength')).toContainText('concentrate');
   await expect(page.getByTestId('lotus-per-drop-summary')).toContainText('Per-drop strength');
   const perDropBreakdown = page.getByTestId('lotus-per-drop-ion-breakdown');

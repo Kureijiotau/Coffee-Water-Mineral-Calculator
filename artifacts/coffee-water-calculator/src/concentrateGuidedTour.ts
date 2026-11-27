@@ -1,103 +1,119 @@
 export type ConcentrateTourBranch = 'recipe' | 'stock-builder' | 'lotus' | 'apax';
+export type ConcentrateTourCard = 'diy' | 'lotus' | 'apax';
 
 import type { GuidedTourStep } from './guidedTour';
 
 export type ConcentrateTourStep = GuidedTourStep;
 
 export const CONCENTRATE_TOUR_STORAGE_KEY = 'watermancer.concentrates-tour.v1';
+export const CONCENTRATE_TOUR_CARD_STORAGE_PREFIX = 'watermancer.concentrates-tour.v2.';
 
-export function hasSeenConcentrateTour(): boolean {
+export function hasSeenConcentrateTour(card?: ConcentrateTourCard): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    return window.localStorage.getItem(CONCENTRATE_TOUR_STORAGE_KEY) === 'seen';
+    if (window.localStorage.getItem(CONCENTRATE_TOUR_STORAGE_KEY) === 'seen') {
+      return true;
+    }
+    if (!card) return false;
+    return window.localStorage.getItem(`${CONCENTRATE_TOUR_CARD_STORAGE_PREFIX}${card}`) === 'seen';
   } catch {
     return false;
   }
 }
 
-export function rememberConcentrateTour(): void {
+export function rememberConcentrateTour(card?: ConcentrateTourCard): void {
   if (typeof window === 'undefined') return;
   try {
+    if (card) {
+      window.localStorage.setItem(`${CONCENTRATE_TOUR_CARD_STORAGE_PREFIX}${card}`, 'seen');
+      return;
+    }
     window.localStorage.setItem(CONCENTRATE_TOUR_STORAGE_KEY, 'seen');
   } catch {
     // Private browsing settings can disable local storage; keep the tour usable.
   }
 }
 
-const PICK_GOAL_STEP: ConcentrateTourStep = {
-  targetTestId: 'concentrate-goal-cards',
-  title: 'Pick a goal card',
-  description: 'Choose DIY for your own stock or a saved recipe, Lotus drops for fixed-strength dropper stocks, or Apax Lab for inspired recipes.',
-};
-
 const RECIPE_STEPS: ConcentrateTourStep[] = [
   {
-    ...PICK_GOAL_STEP,
-  },
-  {
     targetTestId: 'concentrate-recipe-overview',
-    title: 'Set up your concentrate',
-    description: 'Choose a saved recipe and bottle layout. Then adjust the shared strength; the salt weights update together.',
+    title: 'Choose your recipe and layout',
+    description: 'Pick a saved recipe or switch to Single salt, then choose how the salts are grouped into bottles.',
     illustrationKey: 'recipe-concentrate-overview',
   },
   {
-    targetTestId: 'diy-recipe-drinking-water',
-    title: 'Mix to brewing water',
-    description: 'Review the drinking-water GH, KH, and TDS values. Changing concentrate strength keeps these recipe targets the same.',
+    targetTestId: 'recipe-dose-result',
+    title: 'Make your concentrate',
+    description: 'Set the shared dilution strength, toggle 0.1 g scale mode if needed, and weigh each bottle’s salt and water.',
     illustrationKey: 'recipe-dose-result',
+  },
+  {
+    targetTestId: 'diy-recipe-dose-section',
+    title: 'Dose your brewing water',
+    description: 'Calibrate your dropper at the top of Dose, then use the drop mixer to check finished GH, KH, TDS, and ions. Open Details at the bottom for solubility and advanced figures.',
+    illustrationKey: 'lotus-volume',
   },
 ];
 
 const STOCK_BUILDER_STEPS: ConcentrateTourStep[] = [
   {
-    ...PICK_GOAL_STEP,
-  },
-  {
-    targetTestId: 'mass-stock-setup',
-    title: 'Set up your concentrate',
-    description: 'Choose the finished stock weight and brewing-water volume. Calibrate the dropper above and select the tip you use.',
+    targetTestId: 'mass-stock-composition',
+    title: 'Choose a salt and target',
+    description: 'Pick a single mineral salt, its hydration form, bottle weight, and your per-drop target.',
     illustrationKey: 'stock-builder-setup',
   },
   {
-    targetTestId: 'mass-stock-dose',
-    title: 'Mix to brewing water',
-    description: 'Set the salt amount per drop and review the dose for your brewing water. The preparation card lists salt and water weights.',
+    targetTestId: 'mass-stock-preparation-card',
+    title: 'Make your bottle',
+    description: 'Follow the weighed salt and distilled-water steps, with an optional 0.1 g scale mode and Save JPG export.',
     illustrationKey: 'stock-builder-dose',
+  },
+  {
+    targetTestId: 'diy-single-dose-section',
+    title: 'Dose your brewing water',
+    description: 'Calibrate your dropper, optionally weigh drops from this bottle, and dial drops into your brewing water. Open Details below for bottle strength, solubility, and advanced settings.',
+    illustrationKey: 'lotus-volume',
   },
 ];
 
 const LOTUS_STEPS: ConcentrateTourStep[] = [
   {
-    ...PICK_GOAL_STEP,
-  },
-  {
-    targetTestId: 'lotus-bottle-volume',
-    title: 'Set up your concentrate',
-    description: 'Choose the Lotus dropper and tip, calibrate that tip, and select a bottle size of 60 or 100 mL.',
+    targetTestId: 'lotus-selected-dropper',
+    title: 'Choose a Lotus stock',
+    description: 'Pick which Lotus mineral stock you want to prepare, or the optional Epsom stock.',
     illustrationKey: 'lotus-stock-preparation',
   },
   {
-    targetTestId: 'lotus-brew-volume-section',
-    title: 'Mix to brewing water',
-    description: 'Set brewing-water volume and drops from each stock. Review the finished mix values and ion breakdown.',
+    targetTestId: 'lotus-stock-preparation-section',
+    title: 'Make your bottle',
+    description: 'Pick a bottle size (including Custom), toggle 0.1 g scale mode if needed, and weigh salt plus distilled water.',
+    illustrationKey: 'lotus-stock-preparation',
+  },
+  {
+    targetTestId: 'lotus-dose-section',
+    title: 'Dose your brewing water',
+    description: 'Calibrate your dropper tip at the top of Dose, optionally weigh drops from a finished bottle, and mix drops into brewing water. Open Details below for bottle strength and per-drop ion breakdowns.',
     illustrationKey: 'lotus-volume',
   },
 ];
 
 const APAX_STEPS: ConcentrateTourStep[] = [
   {
-    ...PICK_GOAL_STEP,
-  },
-  {
     targetTestId: 'apax-concentrate-setup',
-    title: 'Set up your concentrate',
-    description: 'Choose a product, dropper tip, and bottle size (60 or 100 mL). This changes preparation amounts, not concentrate strength.',
+    title: 'Choose an Apax bottle',
+    description: 'Pick Tonik, Jamm, Lylac, or Konflux to prepare a fixed-strength bottle.',
     illustrationKey: 'lotus-stock-preparation',
   },
   {
-    targetTestId: 'apax-mix-water-volume',
-    title: 'Mix to brewing water',
-    description: 'Set brewing-water volume and drops from each Apax bottle. Review the finished mix values and ion breakdown.',
+    targetTestId: 'apax-bottle',
+    title: 'Make your bottle',
+    description: 'Choose any bottle size (preset or Custom) and follow the weighed ingredient steps; strength stays fixed while weights scale with bottle size.',
+    illustrationKey: 'lotus-stock-preparation',
+  },
+  {
+    targetTestId: 'apax-dose-section',
+    title: 'Dose your brewing water',
+    description: 'Calibrate your dropper at the top of Dose, review the 3 g/L reference dose, and mix drops into brewing water. Open Details below for bottle strength and per-drop ion contents.',
     illustrationKey: 'lotus-volume',
   },
 ];
@@ -108,11 +124,15 @@ export function getConcentrateTourSteps(
 ): ConcentrateTourStep[] {
   if (branch === 'recipe' && !hasRecipeHandoff) {
     return [
-      { ...PICK_GOAL_STEP },
+      {
+        targetTestId: 'concentrate-goal-cards',
+        title: 'Choose a concentrate card',
+        description: 'Pick DIY for your own recipes or single salts, Lotus drops for fixed-strength mineral bottles, or Apax Lab for inspired blends.',
+      },
       {
         targetTestId: 'concentrate-empty-state',
-        title: 'Set up your concentrate',
-        description: 'Choose a saved recipe or open Calculator to create one. The recipe picker and bottle layout are here.',
+        title: 'Choose a recipe to start',
+        description: 'Pick a saved recipe or open Calculator to build one, then follow Choose, Make, Dose, and Details.',
         action: 'calculator',
         illustrationKey: 'recipe-concentrate-empty',
       },

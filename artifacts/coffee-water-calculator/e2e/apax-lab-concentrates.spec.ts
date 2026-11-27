@@ -116,6 +116,7 @@ test('supports a validated custom Apax bottle size while preserving its fixed-st
   await page.getByTestId('concentrate-goal-apax').click();
   await page.getByTestId('apax-mix-water-volume').fill('1000');
 
+  await page.getByTestId('apax-details-section').locator(':scope > summary').click();
   const perDrop = page.getByTestId('apax-per-drop-results');
   const perDropValue = perDrop.locator('div.flex.flex-wrap.items-center.justify-between > strong');
   const perDropBefore = await perDropValue.textContent();
@@ -219,6 +220,7 @@ test('keeps Konflux silica out of per-drop and blended-mix TDS', async ({ page }
   await chooseApaxRecipe(page, 'apax-lab-konflux');
   await page.getByTestId('apax-mix-water-volume').fill('1000');
   await page.getByTestId('apax-mix-drop-count-apax-lab-konflux').fill('74');
+  await page.getByTestId('apax-details-section').locator(':scope > summary').click();
   await expect(page.getByTestId('apax-per-drop-results')).toContainText('1.016 mg/L added per drop');
   const results = page.getByTestId('apax-mixed-strength').locator(':scope > div');
   await expect(results.nth(0)).toContainText('21.1');
@@ -334,6 +336,7 @@ test('shows dropper calibration, per-drop ions, and a mixer for Apax bottles', a
   await page.getByRole('group', { name: 'Apax dropper tip style' }).getByRole('button', { name: 'straight' }).click();
 
   await page.getByTestId('apax-mix-water-volume').fill('1000');
+  await page.getByTestId('apax-details-section').locator(':scope > summary').click();
   await expect(page.getByTestId('apax-per-drop-results')).toContainText('per drop');
   const perDropValueMatch = (await page.getByTestId('apax-per-drop-results').innerText())
     .match(/([\d,.]+) mg\/L added per drop/);

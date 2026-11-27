@@ -388,6 +388,7 @@ export function MassConcentrateWorkspace(props: Props) {
   const toggleMassVolumeUnit = () => props.onToggleVolumeUnit();
   const isRecipe = props.workspaceMode === 'recipe';
   const tourBranch = isRecipe ? 'recipe' : activeDiyTab === 'lotus' ? 'lotus' : 'stock-builder';
+  const tourCard = toolMode === 'lotus' ? 'lotus' : 'diy';
   const tourSteps = getConcentrateTourSteps(tourBranch, Boolean(recipeHandoff));
   const restoreTourFocus = () => {
     window.requestAnimationFrame(() => {
@@ -398,17 +399,17 @@ export function MassConcentrateWorkspace(props: Props) {
     });
   };
   const closeTour = (reason: ConcentrateTourCloseReason) => {
-    if (reason === 'skip') rememberConcentrateTour();
+    if (reason === 'skip') rememberConcentrateTour(tourCard);
     setTourOpen(false);
     restoreTourFocus();
   };
   const finishTour = () => {
-    rememberConcentrateTour();
+    rememberConcentrateTour(tourCard);
     setTourOpen(false);
     restoreTourFocus();
   };
   const navigateToCalculatorFromTour = () => {
-    rememberConcentrateTour();
+    rememberConcentrateTour(tourCard);
     setTourOpen(false);
     props.onNavigateToCalculator?.();
   };
@@ -611,12 +612,10 @@ export function MassConcentrateWorkspace(props: Props) {
     return () => window.removeEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, sync);
   }, [isRecipe]);
   useEffect(() => {
-    if (automaticTourAttemptedRef.current) return;
-    automaticTourAttemptedRef.current = true;
-    if (hasSeenConcentrateTour()) return;
+    if (hasSeenConcentrateTour(tourCard)) return;
     tourReturnFocusRef.current = 'heading';
     setTourOpen(true);
-  }, []);
+  }, [tourCard]);
 
   const renderDiyModeControls = () => <div role="tablist" aria-label="DIY workflow mode" className="grid grid-cols-2 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1">
     <button
@@ -1356,10 +1355,13 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
         />
       </div>
 
-      <details className="mt-3 rounded-xl border border-slate-700/60 bg-slate-950/25 p-3" data-testid="diy-recipe-advanced">
-        <summary className="min-h-10 cursor-pointer list-none text-xs font-semibold text-slate-200 marker:hidden">
-          Advanced recipe details
-          <span className="ml-2 text-[10px] font-normal text-slate-500">Per-salt mg/L, hardness contributions, solubility</span>
+      <details className="mt-4 rounded-2xl border border-slate-700/60 bg-slate-900/50 p-4 shadow-lg sm:p-5" data-testid="diy-recipe-advanced" data-concentrate-section="details">
+        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 marker:hidden">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Details</span>
+            <span className="mt-0.5 block text-xs text-slate-400">Per-salt mg/L, hardness contributions, and solubility</span>
+          </div>
+          <span className="text-[11px] font-semibold text-slate-400">Show</span>
         </summary>
         <div className="mt-3 space-y-2">
           {saltRows.map(row => <div key={`${row.groupId}-${row.saltId}`} className="min-w-0 rounded-lg border border-slate-700/50 bg-slate-900/35 px-3 py-2 text-[10px] text-slate-300">
@@ -1884,8 +1886,14 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
       finishedIonsTestId="diy-single-mixed-ion-breakdown"
     />
 
-    <details className="rounded-2xl border border-slate-700/60 bg-slate-900/45 p-4" data-testid="mass-stock-advanced-strength">
-      <summary className="cursor-pointer text-sm font-semibold text-slate-200">Advanced stock strength and safety</summary>
+    <details className="rounded-2xl border border-slate-700/60 bg-slate-900/50 p-4 shadow-lg sm:p-5" data-testid="mass-stock-advanced-strength" data-concentrate-section="details">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 marker:hidden">
+        <div>
+          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Details</span>
+          <span className="mt-0.5 block text-xs text-slate-400">Bottle strength, per-drop figures, solubility, and advanced settings</span>
+        </div>
+        <span className="text-[11px] font-semibold text-slate-400">Show</span>
+      </summary>
       <div className="mt-3 space-y-3">
         {!percentMode && <label className="block text-xs">Recipe strength (× one-liter equivalents)
           <input aria-label={`${name} recipe strength`} className={inputClass} inputMode="decimal" value={strengthInput}

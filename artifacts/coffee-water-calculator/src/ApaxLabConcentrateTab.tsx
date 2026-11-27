@@ -41,7 +41,7 @@ import {
 } from './concentrateBottleVolume';
 import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour';
 import { GuidedTourIllustration } from './GuidedTourIllustration';
-import { getConcentrateTourSteps, rememberConcentrateTour } from './concentrateGuidedTour';
+import { getConcentrateTourSteps, hasSeenConcentrateTour, rememberConcentrateTour } from './concentrateGuidedTour';
 import { buildApaxPreparationPlan } from './apaxLabPreparation';
 import { CONCENTRATE_WEIGHT_NOTE } from './concentratePreparation';
 import prayingFrog from './assets/frog-pray.png';
@@ -111,6 +111,13 @@ export default function ApaxLabConcentrateTab({
     () => loadDiyConcentrateInputs().lotusDefaultCalibrationAcknowledgedStyles ?? [],
   );
   const [tourOpen, setTourOpen] = useState(false);
+  const automaticTourAttemptedRef = useRef(false);
+  useEffect(() => {
+    if (automaticTourAttemptedRef.current) return;
+    automaticTourAttemptedRef.current = true;
+    if (hasSeenConcentrateTour('apax')) return;
+    setTourOpen(true);
+  }, []);
   const [jpgStatus, setJpgStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const preparationCardRef = useRef<HTMLElement | null>(null);
   const tourTriggerRef = useRef<HTMLButtonElement>(null);
@@ -221,11 +228,11 @@ export default function ApaxLabConcentrateTab({
     });
   };
   const closeTour = (reason: ConcentrateTourCloseReason) => {
-    if (reason === 'skip') rememberConcentrateTour();
+    if (reason === 'skip') rememberConcentrateTour('apax');
     setTourOpen(false);
   };
   const finishTour = () => {
-    rememberConcentrateTour();
+    rememberConcentrateTour('apax');
     setTourOpen(false);
   };
   const recipe = APAX_LAB_RECIPES.find(item => item.id === recipeId) ?? APAX_LAB_RECIPES[0];
@@ -706,63 +713,78 @@ export default function ApaxLabConcentrateTab({
       ) : null}
     />
 
-    <section
-      className="rounded-2xl border border-emerald-300/20 bg-emerald-400/[0.06] p-4 shadow-xl sm:p-5"
-      data-testid="apax-strength"
+    <details
+      className="rounded-2xl border border-slate-700/60 bg-slate-900/50 p-4 shadow-lg sm:p-5"
+      data-testid="apax-details-section"
+      data-concentrate-section="details"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-emerald-100">Concentrate strength</h3>
-      </div>
-      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <div data-testid="apax-strength-gh" className="rounded-xl border border-orange-300/20 bg-slate-950/30 p-3">
-          <span className="block text-xs text-orange-200">GH · concentrate</span>
-          <strong className="mt-1 block text-lg tabular-nums text-orange-100">{Math.round(strength.ghPpmAsCaco3).toLocaleString()}</strong>
-          <span className="text-[10px] text-slate-400">mg/L as CaCO₃</span>
+      <summary className="group flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 marker:hidden">
+        <div>
+          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Details</span>
+          <span className="mt-0.5 block text-xs text-slate-400">Bottle strength, per-drop figures, and ion contents</span>
         </div>
-        <div data-testid="apax-strength-kh" className="rounded-xl border border-teal-300/20 bg-slate-950/30 p-3">
-          <span className="block text-xs text-teal-200">KH · concentrate</span>
-          <strong className="mt-1 block text-lg tabular-nums text-teal-100">{Math.round(strength.khPpmAsCaco3).toLocaleString()}</strong>
-          <span className="text-[10px] text-slate-400">mg/L as CaCO₃</span>
-        </div>
-        <div data-testid="apax-strength-tds" className="rounded-xl border border-cyan-300/20 bg-slate-950/30 p-3">
-          <span className="block text-xs text-cyan-200">TDS · ions only · concentrate</span>
-          <strong className="mt-1 block text-lg tabular-nums text-cyan-100">{Math.round(strength.tdsPpm).toLocaleString()}</strong>
-          <span className="text-[10px] text-slate-400">mg/L in concentrate</span>
-        </div>
-      </div>
-      {strength.tdsIncludingSilicaPpm > strength.ionTdsPpm && (
-        <p
-          data-testid="apax-strength-tds-including-silica"
-          className="mt-2 text-xs text-slate-300"
+        <ChevronDown className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="mt-4 space-y-4">
+        <section
+          className="rounded-2xl border border-emerald-300/20 bg-emerald-400/[0.06] p-4 shadow-xl sm:p-5"
+          data-testid="apax-strength"
         >
-          TDS including silica · concentrate: {Math.round(strength.tdsIncludingSilicaPpm).toLocaleString()} mg/L
-        </p>
-      )}
-      <p data-testid="apax-reference-dose" className="mt-2 text-xs text-slate-300">
-        3 g/L reference dose: {displayNumber(referenceDose.volumeMl)} mL · {displayNumber(referenceDose.drops)} drops
-        {' '}at {displayNumber(selectedEffectiveDropsPerMl)} drops/mL ({displayNumber(referenceDose.densityGPerMl)} g/mL).
-      </p>
-    </section>
-
-    <section className="rounded-2xl border border-cyan-300/20 bg-slate-900/55 p-4 shadow-lg sm:p-5" data-testid="apax-per-drop-results">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-cyan-100">Per-drop strength</h3>
-        <strong className="text-sm tabular-nums text-cyan-100">
-          {displayNumber(perDropPpmInBrewWater)} mg/L added per drop · {brewVolumeMl} mL brewing water
-        </strong>
-      </div>
-      <details className="mt-3 rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2" data-testid="apax-per-drop-ion-breakdown">
-        <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Ion contents per drop</summary>
-        <div className="mt-2">
-          <ConcentrateIonRows values={ionsMgPerDrop} unit="mg/drop" testId="apax-per-drop-ion-rows" />
-          {nonIonTdsMgPerDrop > 0 && (
-            <div data-testid="apax-per-drop-silica" className="mt-1.5 rounded-lg border border-slate-500/40 bg-slate-500/10 px-2.5 py-2 text-xs text-slate-200">
-              Silica · {displayNumber(nonIonTdsMgPerDrop)} mg/drop · not counted in TDS
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-emerald-100">Concentrate strength</h3>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div data-testid="apax-strength-gh" className="rounded-xl border border-orange-300/20 bg-slate-950/30 p-3">
+              <span className="block text-xs text-orange-200">GH · concentrate</span>
+              <strong className="mt-1 block text-lg tabular-nums text-orange-100">{Math.round(strength.ghPpmAsCaco3).toLocaleString()}</strong>
+              <span className="text-[10px] text-slate-400">mg/L as CaCO₃</span>
             </div>
+            <div data-testid="apax-strength-kh" className="rounded-xl border border-teal-300/20 bg-slate-950/30 p-3">
+              <span className="block text-xs text-teal-200">KH · concentrate</span>
+              <strong className="mt-1 block text-lg tabular-nums text-teal-100">{Math.round(strength.khPpmAsCaco3).toLocaleString()}</strong>
+              <span className="text-[10px] text-slate-400">mg/L as CaCO₃</span>
+            </div>
+            <div data-testid="apax-strength-tds" className="rounded-xl border border-cyan-300/20 bg-slate-950/30 p-3">
+              <span className="block text-xs text-cyan-200">TDS · ions only · concentrate</span>
+              <strong className="mt-1 block text-lg tabular-nums text-cyan-100">{Math.round(strength.tdsPpm).toLocaleString()}</strong>
+              <span className="text-[10px] text-slate-400">mg/L in concentrate</span>
+            </div>
+          </div>
+          {strength.tdsIncludingSilicaPpm > strength.ionTdsPpm && (
+            <p
+              data-testid="apax-strength-tds-including-silica"
+              className="mt-2 text-xs text-slate-300"
+            >
+              TDS including silica · concentrate: {Math.round(strength.tdsIncludingSilicaPpm).toLocaleString()} mg/L
+            </p>
           )}
-        </div>
-      </details>
-    </section>
+          <p data-testid="apax-reference-dose" className="mt-2 text-xs text-slate-300">
+            3 g/L reference dose: {displayNumber(referenceDose.volumeMl)} mL · {displayNumber(referenceDose.drops)} drops
+            {' '}at {displayNumber(selectedEffectiveDropsPerMl)} drops/mL ({displayNumber(referenceDose.densityGPerMl)} g/mL).
+          </p>
+        </section>
+
+        <section className="rounded-2xl border border-cyan-300/20 bg-slate-900/55 p-4 shadow-lg sm:p-5" data-testid="apax-per-drop-results">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-cyan-100">Per-drop strength</h3>
+            <strong className="text-sm tabular-nums text-cyan-100">
+              {displayNumber(perDropPpmInBrewWater)} mg/L added per drop · {Math.round(brewVolumeMl)} mL brewing water
+            </strong>
+          </div>
+          <details className="mt-3 rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2" data-testid="apax-per-drop-ion-breakdown">
+            <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Ion contents per drop</summary>
+            <div className="mt-2">
+              <ConcentrateIonRows values={ionsMgPerDrop} unit="mg/drop" testId="apax-per-drop-ion-rows" />
+              {nonIonTdsMgPerDrop > 0 && (
+                <div data-testid="apax-per-drop-silica" className="mt-1.5 rounded-lg border border-slate-500/40 bg-slate-500/10 px-2.5 py-2 text-xs text-slate-200">
+                  Silica · {displayNumber(nonIonTdsMgPerDrop)} mg/drop · not counted in TDS
+                </div>
+              )}
+            </div>
+          </details>
+        </section>
+      </div>
+    </details>
     {tourOpen && <ConcentrateGuidedTour
       steps={APAX_TOUR_STEPS}
       onClose={closeTour}

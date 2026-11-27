@@ -550,73 +550,88 @@ export function LotusMassPreparationPanel({
         roundFinishedReadings
       />
 
-      <section className="rounded-2xl border border-emerald-300/20 bg-emerald-400/[0.06] p-4 shadow-xl sm:p-5" data-testid="lotus-concentrate-strength">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-emerald-100">Concentrate strength</h3>
-          <p className="text-xs text-slate-400">This is the bottle itself, not drinking water.</p>
-        </div>
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <div className="rounded-lg border border-orange-300/20 bg-slate-950/30 p-2.5 text-orange-100">
-            <span className="block text-xs">GH · concentrate</span>
-            <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateGh).toLocaleString()} mg/L as CaCO₃</strong>
+      <details
+        className="rounded-2xl border border-slate-700/60 bg-slate-900/50 p-4 shadow-lg sm:p-5"
+        data-testid="lotus-details-section"
+        data-concentrate-section="details"
+      >
+        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 marker:hidden">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Details</span>
+            <span className="mt-0.5 block text-xs text-slate-400">Bottle strength, per-drop figures, and ion contents</span>
           </div>
-          <div className="rounded-lg border border-teal-300/20 bg-slate-950/30 p-2.5 text-teal-100">
-            <span className="block text-xs">KH · concentrate</span>
-            <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateKh).toLocaleString()} mg/L as CaCO₃</strong>
-          </div>
-          <div className="rounded-lg border border-cyan-300/20 bg-slate-950/30 p-2.5 text-cyan-100">
-            <span className="block text-xs">TDS · concentrate</span>
-            <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateTds).toLocaleString()} mg/L</strong>
-          </div>
-        </div>
-      </section>
+          <span className="text-[11px] font-semibold text-slate-400">Show</span>
+        </summary>
+        <div className="mt-4 space-y-4">
+          <section className="rounded-2xl border border-emerald-300/20 bg-emerald-400/[0.06] p-4 shadow-xl sm:p-5" data-testid="lotus-concentrate-strength">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-emerald-100">Concentrate strength</h3>
+              <p className="text-xs text-slate-400">This is the bottle itself, not drinking water.</p>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="rounded-lg border border-orange-300/20 bg-slate-950/30 p-2.5 text-orange-100">
+                <span className="block text-xs">GH · concentrate</span>
+                <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateGh).toLocaleString()} mg/L as CaCO₃</strong>
+              </div>
+              <div className="rounded-lg border border-teal-300/20 bg-slate-950/30 p-2.5 text-teal-100">
+                <span className="block text-xs">KH · concentrate</span>
+                <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateKh).toLocaleString()} mg/L as CaCO₃</strong>
+              </div>
+              <div className="rounded-lg border border-cyan-300/20 bg-slate-950/30 p-2.5 text-cyan-100">
+                <span className="block text-xs">TDS · concentrate</span>
+                <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateTds).toLocaleString()} mg/L</strong>
+              </div>
+            </div>
+          </section>
 
-      <section className="space-y-3 rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-cyan-400/[0.06] via-slate-800/75 to-slate-800/70 p-4 shadow-xl sm:p-5" data-testid="lotus-per-drop-summary">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-white">Per-drop strength</h3>
-          <strong className="text-sm tabular-nums text-cyan-100" data-testid="lotus-total-ppm-per-drop">
-            +{perDropIonPpm.toFixed(3)} mg/L added per drop · {volumeText} brewing water
-          </strong>
+          <section className="space-y-3 rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-cyan-400/[0.06] via-slate-800/75 to-slate-800/70 p-4 shadow-xl sm:p-5" data-testid="lotus-per-drop-summary">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-white">Per-drop strength</h3>
+              <strong className="text-sm tabular-nums text-cyan-100" data-testid="lotus-total-ppm-per-drop">
+                +{perDropIonPpm.toFixed(3)} mg/L added per drop · {volumeText} brewing water
+              </strong>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2" data-testid={`lotus-per-drop-summary-${dropper.id}`}>
+              <div className="rounded-lg border border-slate-700/70 bg-slate-950/35 p-2.5" data-testid="lotus-fixed-reference">
+                <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
+                  {dropper.isBonus ? 'Optional Epsom reference · not Lotus' : 'Lotus source reference'}
+                </div>
+                <div className="mt-1 text-sm font-semibold tabular-nums text-slate-100">
+                  +{sourceIonPpm.toFixed(3)} mg/L added {ionLabel} per drop
+                </div>
+                <div className="mt-0.5 text-[9px] text-slate-500">Published source model · {volumeText} final water</div>
+              </div>
+              <div className="rounded-lg border border-cyan-300/25 bg-cyan-400/[0.06] p-2.5" data-testid="lotus-calibrated-ppm-per-drop">
+                <div className="text-[9px] font-semibold uppercase tracking-wider text-cyan-200/75">
+                  Your {style} dropper · {isCalibrated ? 'calibrated' : 'estimate'}
+                </div>
+                <div className="mt-1 text-sm font-semibold tabular-nums text-cyan-100">
+                  +{calibratedIonPpm.toFixed(3)} mg/L added {ionLabel} per drop
+                </div>
+                <div className="mt-0.5 text-[9px] text-slate-500">
+                  {calibratedPlan.dropsPerMl.toFixed(1)} drops/mL · {volumeText} final water
+                </div>
+              </div>
+            </div>
+            <details className="rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2" data-testid="lotus-per-drop-ion-breakdown">
+              <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Ion contents per drop</summary>
+              <div className="mt-2">
+                <ConcentrateIonRows values={selectedBottleMetrics.ionsMgPerDrop} unit="mg/drop" testId="lotus-per-drop-ion-rows" />
+                <p className="mt-2 text-[10px] text-slate-400">
+                  {measuredStockDropMassG === null
+                    ? 'Estimated from the bottle composition and plain-water tip calibration.'
+                    : 'Uses the measured finished-stock drop weight.'}
+                </p>
+              </div>
+            </details>
+            {dropper.isBonus && (
+              <p className="text-[9px] leading-relaxed text-amber-100/70">
+                The Epsom reference matches Lotus’s magnesium contribution only; Epsom is not a Lotus product.
+              </p>
+            )}
+          </section>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2" data-testid={`lotus-per-drop-summary-${dropper.id}`}>
-          <div className="rounded-lg border border-slate-700/70 bg-slate-950/35 p-2.5" data-testid="lotus-fixed-reference">
-            <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
-              {dropper.isBonus ? 'Optional Epsom reference · not Lotus' : 'Lotus source reference'}
-            </div>
-            <div className="mt-1 text-sm font-semibold tabular-nums text-slate-100">
-              +{sourceIonPpm.toFixed(3)} mg/L added {ionLabel} per drop
-            </div>
-            <div className="mt-0.5 text-[9px] text-slate-500">Published source model · {volumeText} final water</div>
-          </div>
-          <div className="rounded-lg border border-cyan-300/25 bg-cyan-400/[0.06] p-2.5" data-testid="lotus-calibrated-ppm-per-drop">
-            <div className="text-[9px] font-semibold uppercase tracking-wider text-cyan-200/75">
-              Your {style} dropper · {isCalibrated ? 'calibrated' : 'estimate'}
-            </div>
-            <div className="mt-1 text-sm font-semibold tabular-nums text-cyan-100">
-              +{calibratedIonPpm.toFixed(3)} mg/L added {ionLabel} per drop
-            </div>
-            <div className="mt-0.5 text-[9px] text-slate-500">
-              {calibratedPlan.dropsPerMl.toFixed(1)} drops/mL · {volumeText} final water
-            </div>
-          </div>
-        </div>
-        <details className="rounded-lg border border-slate-700/60 bg-slate-950/25 px-3 py-2" data-testid="lotus-per-drop-ion-breakdown">
-          <summary className="min-h-9 cursor-pointer text-xs font-semibold text-slate-200">Ion contents per drop</summary>
-          <div className="mt-2">
-            <ConcentrateIonRows values={selectedBottleMetrics.ionsMgPerDrop} unit="mg/drop" testId="lotus-per-drop-ion-rows" />
-            <p className="mt-2 text-[10px] text-slate-400">
-              {measuredStockDropMassG === null
-                ? 'Estimated from the bottle composition and plain-water tip calibration.'
-                : 'Uses the measured finished-stock drop weight.'}
-            </p>
-          </div>
-        </details>
-        {dropper.isBonus && (
-          <p className="text-[9px] leading-relaxed text-amber-100/70">
-            The Epsom reference matches Lotus’s magnesium contribution only; Epsom is not a Lotus product.
-          </p>
-        )}
-      </section>
+      </details>
     </>
   );
 }
