@@ -279,8 +279,15 @@ test('shows the per-liter dose for every separate recipe bottle', async ({ page 
   expect(download.suggestedFilename()).toBe('mass-concentrate-plan.jpg');
   expect(await download.failure()).toBeNull();
   await chooseRecipeLayout(page, 'all-in-one');
-  await expect(page.getByTestId('diy-recipe-bottle-dose-all-in-one')).toContainText('47.62 g');
-  await expect(page.getByTestId('diy-recipe-dilution-control')).toHaveValue('21');
+  // Magnesium + bicarbonate is a warning, not a block (safety amendment 1), so All-in-one
+  // keeps the chosen 1:100 instead of clamping to 1:21. The safe cap stays below the warning.
+  await expect(page.getByTestId('diy-recipe-dilution-control')).toHaveValue('100');
+  await expect(page.getByTestId('diy-recipe-bottle-dose-all-in-one')).toContainText('10 g');
+  await expect(page.getByText(/Magnesium hydroxide can form over time/).first()).toBeVisible();
+  const safeCapText = await page.getByTestId('diy-recipe-use-safe-cap').innerText();
+  const safeCap = Number(safeCapText.match(/1:(\d+)/)?.[1]);
+  expect(safeCap).toBeGreaterThan(1);
+  expect(safeCap).toBeLessThan(21);
 });
 
 test('keeps recipe dilution and advanced details simple across phone and reload', async ({ page }) => {
