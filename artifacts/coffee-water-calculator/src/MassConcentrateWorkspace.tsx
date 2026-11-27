@@ -8,6 +8,7 @@ import {
   buildDiyRecipeDilutionPlan,
   checkMassConcentrate,
   computeMinimumWaterAndBottleG,
+  computeSingleSaltSafeCap,
   DISSOLVING_SAFETY_FACTOR,
   planSingleSaltDropTarget,
   recommendMassConcentrateStrength,
@@ -1123,11 +1124,27 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
           <label htmlFor="diy-recipe-dilution-control" className="block text-xs font-semibold text-cyan-100">
             Concentrate strength
           </label>
-          <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
-            <span className="text-sm text-slate-300">1 part concentrate to</span>
-            <strong className="text-2xl font-bold tabular-nums text-cyan-100">{plan.dilutionParts}</strong>
-            <span className="text-sm text-slate-300">parts water</span>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+              <span className="text-sm text-slate-300">1 part concentrate to</span>
+              <strong className="text-2xl font-bold tabular-nums text-cyan-100">{plan.dilutionParts}</strong>
+              <span className="text-sm text-slate-300">parts water</span>
+            </div>
+            <button
+              type="button"
+              data-testid="diy-recipe-use-safe-cap"
+              onClick={() => setRequestedDilution(previous => ({
+                byLayout: { ...previous.byLayout, [layout]: plan.safeCapDilutionParts },
+                last: plan.safeCapDilutionParts,
+              }))}
+              className="rounded-lg border border-cyan-300/35 bg-cyan-400/15 px-3 py-1.5 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-400/25"
+            >
+              Use safe cap 1:{plan.safeCapDilutionParts}
+            </button>
           </div>
+          <p className="mt-1.5 text-[11px] text-slate-300" data-testid="diy-recipe-safe-cap-reason">
+            Safe cap 1:{plan.safeCapDilutionParts} — {plan.safeCapLimitingReason}. Limits assume ~20 °C; a cold bottle can form crystals.
+          </p>
           <input
             id="diy-recipe-dilution-control"
             type="range"
@@ -1583,6 +1600,18 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     strength: resultStrength,
     gramsPerDrop: activeGramsPerDrop,
   });
+  const singleSaltSafeCap = diySingleSalt && !percentMode
+    ? computeSingleSaltSafeCap({
+      saltTargets,
+      formIdxBySaltId: forms,
+      targetBasis: dropBasis,
+      totalStockMassG: state.totalStockMassG,
+      finalWaterMassKg,
+      calibration: waterEstimate,
+      compositionKey: '',
+      tipKey,
+    })
+    : null;
   const recommendedStrength = percentMode ? null : recommendMassConcentrateStrength({
     saltTargets, formIdxBySaltId: forms, totalStockMassG: resultStockMassG,
     gramsPerDrop: activeGramsPerDrop,
@@ -1773,6 +1802,21 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
             <span className="shrink-0 text-[10px] text-slate-400">{dropBasis === 'caco3' ? 'mg/L as CaCO₃' : 'mg/L of salt'}</span>
           </span>
         </label>
+        {singleSaltSafeCap && (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              data-testid="diy-single-use-safe-cap"
+              onClick={() => updateDropTarget(n(singleSaltSafeCap.safeCapTarget, 2), dropBasis)}
+              className="rounded-lg border border-cyan-300/35 bg-cyan-400/15 px-3 py-1.5 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-400/25"
+            >
+              Use safe cap {n(singleSaltSafeCap.safeCapTarget, 2)} {dropBasis === 'caco3' ? 'mg/L as CaCO₃' : 'mg/L'}
+            </button>
+            <p className="text-[11px] text-slate-300" data-testid="diy-single-safe-cap-reason">
+              Safe cap {n(singleSaltSafeCap.safeCapTarget, 2)} — {singleSaltSafeCap.limitingReason}. Limits assume ~20 °C; a cold bottle can form crystals.
+            </p>
+          </div>
+        )}
         <p className="mt-2 text-xs text-cyan-100/65">Stock strength and preparation update automatically.</p>
         {targetPlan?.valid && targetPlan.lowered && <p role="status" className="mt-2 text-xs text-amber-200">
           Default adjusted only as far as the existing hard safety check requires.

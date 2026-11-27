@@ -17,6 +17,7 @@ import {
   recipeStockSaltMasses,
   type StockDropCalibration,
 } from './concentrateMass';
+import { computeCalciteSaturation } from './calciteSaturation';
 
 export function planSingleSaltDropTarget(input: {
   saltTargets: Record<string, number>;
@@ -115,6 +116,90 @@ export function planSingleSaltDropTarget(input: {
     maxSafeTarget,
     lowered: true,
     reason: requested.reason,
+  };
+}
+
+export function computeSingleSaltSafeCap(input: {
+  saltTargets: Record<string, number>;
+  formIdxBySaltId: Record<string, number>;
+  targetBasis: 'salt-mg' | 'caco3';
+  totalStockMassG: number;
+  finalWaterMassKg: number;
+  calibration: StockDropCalibration;
+  compositionKey: string;
+  tipKey: string;
+}): {
+  safeCapTarget: number;
+  safeCapStrength: number;
+  limitingReason: string;
+} | null {
+  const activeSaltIds = Object.entries(input.saltTargets)
+    .filter(([, target]) => Number.isFinite(target) && target > 0)
+    .map(([saltId]) => saltId);
+  if (activeSaltIds.length !== 1) return null;
+  const saltId = activeSaltIds[0];
+  const salt = SALTS.find(item => item.id === saltId);
+  if (!salt) return null;
+  const equivalentFactor = input.targetBasis === 'caco3'
+    ? physicalSaltCaCo3EquivalentFactor(saltId, input.formIdxBySaltId[saltId] ?? salt.defaultFormIdx ?? 0)
+    : 1;
+  if (!Number.isFinite(equivalentFactor) || equivalentFactor <= 0) return null;
+
+  const evalAt = (targetValue: number) => {
+    const physicalTarget = input.targetBasis === 'caco3' ? targetValue / equivalentFactor : targetValue;
+    const strength = computeRecipeMassStrengthForPhysicalSaltPpm({
+      saltTargets: input.saltTargets,
+      formIdxBySaltId: input.formIdxBySaltId,
+      totalStockMassG: input.totalStockMassG,
+      calibration: input.calibration,
+      finalWaterMassKg: input.finalWaterMassKg,
+      compositionKey: input.compositionKey,
+      tipKey: input.tipKey,
+      physicalSaltPpmPerDrop: physicalTarget,
+    });
+    if (!strength.valid) return { ok: false, reason: 'dissolving' as const, strength: 0 };
+    if (strength.strength > ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH) {
+      return { ok: false, reason: 'model-cap' as const, strength: strength.strength };
+    }
+    const hasError = checkMassConcentrate({
+      strength: strength.strength,
+      saltTargets: input.saltTargets,
+      formIdxBySaltId: input.formIdxBySaltId,
+      totalStockMassG: input.totalStockMassG,
+    }).some(warning => warning.severity === 'error');
+    return hasError
+      ? { ok: false, reason: 'dissolving' as const, strength: strength.strength }
+      : { ok: true, reason: null, strength: strength.strength };
+  };
+
+  let low = 0;
+  let high = 1;
+  while (high < 10_000 && evalAt(high).ok) {
+    low = high;
+    high *= 2;
+  }
+  for (let i = 0; i < 48; i += 1) {
+    const mid = (low + high) / 2;
+    if (mid > 0 && evalAt(mid).ok) low = mid;
+    else high = mid;
+  }
+  let safeCapTarget = Math.floor((low + 1e-9) * 10) / 10;
+  if (safeCapTarget <= 0) {
+    safeCapTarget = Math.floor((low + 1e-9) * 100) / 100;
+  }
+  while (safeCapTarget > 0 && !evalAt(safeCapTarget).ok) {
+    safeCapTarget = Math.round((safeCapTarget - 0.01) * 100) / 100;
+  }
+  if (safeCapTarget <= 0) return null;
+  const okEval = evalAt(safeCapTarget);
+  const nextFail = evalAt(safeCapTarget + 0.1);
+  const limitingReason = nextFail.reason === 'model-cap'
+    ? 'limited by ×500 model cap'
+    : `limited by ${salt.name.toLowerCase()}`;
+  return {
+    safeCapTarget,
+    safeCapStrength: okEval.strength,
+    limitingReason,
   };
 }
 
@@ -269,6 +354,8 @@ export type DiyRecipeDilutionGroup = {
 export type DiyRecipeDilutionPlan = {
   dilutionParts: number;
   maxSafeDilutionParts: number;
+  safeCapDilutionParts: number;
+  safeCapLimitingReason: string;
   limitingReason: string;
   cautions: string[];
   wasClamped: boolean;
@@ -498,7 +585,8 @@ export function buildDiyRecipeDilutionPlan(input: {
   const wasClamped = dilutionParts !== requestedParts;
   const safe = maxSafeDilutionParts > 0 && isSafeAt(dilutionParts);
   const nextUnsafeParts = maxSafeDilutionParts + 1;
-  const nextWarnings = buildGroupsAt(nextUnsafeParts).flatMap(group =>
+  const nextUnsafeGroups = buildGroupsAt(nextUnsafeParts);
+  const nextWarnings = nextUnsafeGroups.flatMap(group =>
     warningsForGroup(group).filter(isHardConstraint),
   );
   const firstWarning = nextWarnings[0];
@@ -511,6 +599,74 @@ export function buildDiyRecipeDilutionPlan(input: {
     : maxSafeDilutionParts > 0
       ? 'The modeled stock-strength cap prevents a stronger bottle.'
       : 'This recipe has no safe dilution under the current precipitation checks.';
+
+  // Rule D: Safe cap = strongest setting where Rule B, no chalk (15% margin),
+  // other solid-forming pair checks (15% margin), and ×500 model cap all hold.
+  const isSolubilityError = (warning: ConcentrateWarning) =>
+    warning.severity === 'error' && /exceeds 85% of its dissolving limit/i.test(warning.message);
+  const isOtherPairCheck = (warning: ConcentrateWarning) =>
+    warning.severity !== 'info' && !isMixingCaution(warning) && !isSolubilityError(warning);
+
+  let safeCapDilutionParts = maxSafeDilutionParts;
+  let safeCapLimitingReason = firstWarning?.saltNames.length
+    ? `limited by ${firstWarning.saltNames.join(' + ').toLowerCase()}`
+    : nextUnsafeGroups.some(group => group.strength > ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH)
+      ? 'limited by ×500 model cap'
+      : 'limited by dissolving limit';
+
+  if (maxSafeDilutionParts > 0) {
+    // 1. Other solid-forming pair checks with 15% margin
+    const hasPairAt = (parts: number) => buildGroupsAt(parts).some(group =>
+      warningsForGroup(group).some(isOtherPairCheck),
+    );
+    if (hasPairAt(nextUnsafeParts)) {
+      let pLow = 0;
+      let pHigh = nextUnsafeParts;
+      for (let i = 0; i < 32; i += 1) {
+        const mid = (pLow + pHigh) / 2;
+        if (mid > 0 && !hasPairAt(mid)) pLow = mid;
+        else pHigh = mid;
+      }
+      const pairCap = Math.max(1, Math.floor(pLow * ALL_IN_ONE_CONCENTRATE_SAFETY_FACTOR));
+      if (pairCap < safeCapDilutionParts) {
+        safeCapDilutionParts = pairCap;
+        const pairWarn = buildGroupsAt(nextUnsafeParts).flatMap(g => warningsForGroup(g).filter(isOtherPairCheck))[0];
+        safeCapLimitingReason = pairWarn?.saltNames.length
+          ? `limited by ${pairWarn.saltNames.join(' + ').toLowerCase()}`
+          : 'limited by precipitation check';
+      }
+    }
+
+    // 2. Calcite (chalk) check with 15% margin: at most floor(0.85 * chalkOnset)
+    const hasChalkAt = (parts: number) => buildGroupsAt(parts).some(group => {
+      const totalSaltG = group.salts.reduce((sum, s) => sum + s.physicalMassMg / 1000, 0);
+      const addedWaterMassG = group.totalStockMassG - totalSaltG;
+      if (addedWaterMassG <= 0) return false;
+      const result = computeCalciteSaturation({
+        salts: group.salts.map(s => ({
+          saltId: s.saltId,
+          formIdx: input.formIdxBySaltId[s.saltId],
+          physicalMassMg: s.physicalMassMg,
+        })),
+        addedWaterMassG,
+      });
+      return result.applicable && result.chalkCanForm;
+    });
+    if (hasChalkAt(maxSafeDilutionParts)) {
+      let cLow = 0;
+      let cHigh = maxSafeDilutionParts;
+      for (let i = 0; i < 40; i += 1) {
+        const mid = (cLow + cHigh) / 2;
+        if (mid > 0 && !hasChalkAt(mid)) cLow = mid;
+        else cHigh = mid;
+      }
+      const chalkCap = Math.max(1, Math.floor(cLow * ALL_IN_ONE_CONCENTRATE_SAFETY_FACTOR));
+      if (chalkCap < safeCapDilutionParts) {
+        safeCapDilutionParts = chalkCap;
+        safeCapLimitingReason = 'limited by chalk';
+      }
+    }
+  }
 
   const prepared = prepareAt(dilutionParts);
   const { groups: plannedGroups, batchScale, maxConcentrationDifferencePercent } = prepared;
@@ -532,6 +688,8 @@ export function buildDiyRecipeDilutionPlan(input: {
   return {
     dilutionParts,
     maxSafeDilutionParts,
+    safeCapDilutionParts,
+    safeCapLimitingReason,
     limitingReason,
     cautions: [...new Set(cautions)],
     wasClamped,

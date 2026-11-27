@@ -332,7 +332,24 @@ it('matches Part F target: Holy Water Separate salts hard stop is limited by KHC
   })!;
   expect(plan.maxSafeDilutionParts).toBeGreaterThanOrEqual(605);
   expect(plan.maxSafeDilutionParts).toBeLessThanOrEqual(620);
+  expect(plan.safeCapDilutionParts).toBe(plan.maxSafeDilutionParts);
+  expect(plan.safeCapLimitingReason).toMatch(/limited by potassium bicarbonate/i);
   expect(plan.limitingReason).toMatch(/Potassium Bicarbonate/i);
+});
+
+it('matches Part D & E target: Kimoi Water All-in-one safe cap is limited by chalk (~1:5-1:6) while chalk never blocks', () => {
+  const plan = buildDiyRecipeDilutionPlan({
+    saltTargets: { mgcl2: 9.5, mgso4: 6, cacl2: 11.1, nacl: 10, nahco3: 16.8 },
+    formIdxBySaltId: { mgcl2: 1, mgso4: 1, cacl2: 1, nacl: 0, nahco3: 0 },
+    groups: [{ id: 'all-in-one', saltIds: ['mgcl2', 'mgso4', 'cacl2', 'nacl', 'nahco3'], totalStockMassG: 100 }],
+    dilutionParts: 20,
+  })!;
+  expect(plan.safe).toBe(true);
+  expect(plan.dilutionParts).toBe(20);
+  expect(plan.maxSafeDilutionParts).toBeGreaterThan(20);
+  expect(plan.safeCapDilutionParts).toBeGreaterThanOrEqual(5);
+  expect(plan.safeCapDilutionParts).toBeLessThanOrEqual(6);
+  expect(plan.safeCapLimitingReason).toBe('limited by chalk');
 });
 
 it('plans the first-open Epsom per-drop target with the existing hard checks only', () => {
