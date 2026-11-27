@@ -32,6 +32,7 @@ test('places DIY stock controls beside preparation on desktop and stacks them on
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
 
   const controls = page.getByTestId('mass-diy-controls');
   const preparation = page.getByTestId('mass-diy-preparation');
@@ -52,8 +53,10 @@ test('places DIY stock controls beside preparation on desktop and stacks them on
 test('shows the simplified DIY flow in salt-to-preparation order', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
 
-  await expect(page.getByRole('heading', { name: 'Build a single-salt stock', exact: true })).toBeVisible();
+  await expect(page.getByTestId('concentrate-workspace-heading')).toHaveText('DIY');
+  await expect(page.getByTestId('concentrate-diy-mode-stock-builder')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Advanced stock targets', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Recipe target (anhydrous-equivalent mg/L)', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Stock strength percent w/w')).toHaveCount(0);
@@ -78,6 +81,7 @@ test('shows the simplified DIY flow in salt-to-preparation order', async ({ page
 test('simplified DIY flow calibrates both tips independently and collapses after reload', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
 
   const panel = page.getByTestId('mass-shared-calibration');
   await expect(panel).toHaveAttribute('open', '');
@@ -91,6 +95,7 @@ test('simplified DIY flow calibrates both tips independently and collapses after
   await expect(page.getByTestId('mass-selected-dropper-rate')).toContainText('Estimated');
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
   await expect(page.getByLabel('Stock dropper tip')).toHaveValue('straight');
   await expect(page.getByTestId('mass-selected-dropper-rate')).toContainText('Estimated');
   const reopenedPanel = page.getByTestId('mass-shared-calibration');
@@ -138,6 +143,7 @@ test('resets the legacy DIY plan once while preserving measured dropper calibrat
 test('keeps supporting explanations tucked away and dose math collapsed', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
 
   const waterHelp = page.locator('[data-testid^="mass-water-volume-help-"]').first();
   await expect(waterHelp.getByRole('tooltip')).toBeHidden();
@@ -158,6 +164,7 @@ test('resets the legacy volume plan but keeps measured calibration inputs', asyn
   })));
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
   await expect(page.getByTestId('mass-stock-card')).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('coffee-water-diy-concentrate-inputs') ?? '{}'));
   expect(saved.stockVolumeInput).toBeUndefined();
@@ -166,6 +173,7 @@ test('resets the legacy volume plan but keeps measured calibration inputs', asyn
   expect(saved.calibrationWeightInput).toBe('5');
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
   await expect(page.getByTestId('mass-stock-card')).toBeVisible();
   await expect(page.getByText('Legacy volume-based stock — historical record')).toHaveCount(0);
 });
@@ -173,6 +181,7 @@ test('resets the legacy volume plan but keeps measured calibration inputs', asyn
 test('keeps DIY image export without a preparation text download button', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
   await expect(page.getByRole('button', { name: 'Download preparation text' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Save preparation card as JPG' })).toBeVisible();
 });
@@ -337,6 +346,7 @@ test('automatically applies the DIY CaCO3-equivalent target to preparation and p
   await disableFirstVisitConcentrateTour(page);
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
   await page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true }).click();
   const preparation = page.getByTestId('mass-stock-preparation-card');
   const previousPreparation = await preparation.innerText();
@@ -346,9 +356,10 @@ test('automatically applies the DIY CaCO3-equivalent target to preparation and p
   await expect(preparation).not.toHaveText(previousPreparation);
   const updatedPreparation = await preparation.innerText();
   await targetInput.fill('');
-  const targetError = page.getByText('Enter a positive target per drop.', { exact: true });
+  const targetError = page.getByText('Enter a positive target for one active salt.', { exact: true });
   await expect(targetError).toBeVisible();
-  await expect.poll(() => preparation.innerText()).toBe(updatedPreparation);
+  await expect(preparation).not.toContainText(/Add \d/);
+  await expect(preparation).not.toContainText('Place the bottle on the scale');
   await targetInput.fill('2');
   await expect(targetError).toHaveCount(0);
   const doseDetails = page.locator('[data-testid^="mass-stock-dose-details-"]').first();

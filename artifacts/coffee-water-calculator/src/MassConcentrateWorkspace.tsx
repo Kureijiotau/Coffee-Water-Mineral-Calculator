@@ -13,6 +13,7 @@ import {
 } from './concentrateMassWarnings';
 import { ConcentratePreparationSteps, buildConcentratePreparationSteps, WATER_MASS_NOTE } from './concentratePreparation';
 import { readConcentrateStockRecord, readStandaloneMassSnapshot, isRecord, type MassConcentratePlanSnapshot } from './concentrateStockStorage';
+import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
 import {
   ACCOUNT_SYNC_REMOTE_CHANGE_EVENT,
   loadDiyConcentrateInputs,
@@ -492,24 +493,35 @@ export function MassConcentrateWorkspace(props: Props) {
     <button
       type="button"
       role="tab"
-      data-testid="concentrate-diy-mode-stock-builder"
-      aria-selected={props.diyMode === 'stock-builder'}
-      onClick={() => props.onDiyModeChange('stock-builder')}
-      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${props.diyMode === 'stock-builder' ? 'border border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200 shadow-sm' : 'border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'}`}
-    >
-      Stock Builder
-    </button>
-    <button
-      type="button"
-      role="tab"
       data-testid="concentrate-diy-mode-recipe"
       aria-selected={props.diyMode === 'recipe'}
       onClick={() => props.onDiyModeChange('recipe')}
       className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${props.diyMode === 'recipe' ? 'border border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200 shadow-sm' : 'border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'}`}
     >
-      DIY Recipe
+      From a recipe
+    </button>
+    <button
+      type="button"
+      role="tab"
+      data-testid="concentrate-diy-mode-stock-builder"
+      aria-selected={props.diyMode === 'stock-builder'}
+      onClick={() => props.onDiyModeChange('stock-builder')}
+      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${props.diyMode === 'stock-builder' ? 'border border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200 shadow-sm' : 'border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'}`}
+    >
+      Single salt
     </button>
   </div>;
+  const renderTourButton = () => <button
+    ref={tourTriggerRef}
+    type="button"
+    data-testid="concentrate-tour-trigger"
+    aria-label="Open Concentrates tour"
+    onClick={() => { tourReturnFocusRef.current = 'trigger'; setTourOpen(true); }}
+    className={tourButtonClass}
+  >
+    <CircleHelp className="h-4 w-4" aria-hidden="true" />
+    <span>Tour</span>
+  </button>;
   const renderRecipePicker = () => <label className="block text-xs font-semibold text-slate-300">
     Recipe
     <select
@@ -527,31 +539,18 @@ export function MassConcentrateWorkspace(props: Props) {
     </select>
   </label>;
   if (isRecipe && !recipeHandoff) return <>
-    <section className="rounded-2xl border border-fuchsia-400/25 bg-gradient-to-br from-fuchsia-500/10 via-slate-800/70 to-violet-500/10 p-5 shadow-xl sm:p-6" data-testid="concentrate-empty-state">
-      <div data-testid="concentrate-title-group" className="flex flex-wrap items-start gap-x-3 gap-y-2">
-        <div className="min-w-0">
-          <h2 ref={workspaceHeadingRef} tabIndex={-1} data-testid="concentrate-workspace-heading" className="text-base font-semibold text-fuchsia-100">
-            DIY recipe
-          </h2>
-          <p className="mt-2 text-sm text-slate-400">Start from a saved recipe or begin with a blank recipe.</p>
-        </div>
-        <button
-          ref={tourTriggerRef}
-          type="button"
-          data-testid="concentrate-tour-trigger"
-          aria-label="Open Concentrates tour"
-          onClick={() => { tourReturnFocusRef.current = 'trigger'; setTourOpen(true); }}
-          className={tourButtonClass}
-        >
-          <CircleHelp className="h-4 w-4" aria-hidden="true" />
-          <span>Concentrates tour</span>
-        </button>
-      </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+    <div className="space-y-4">
+      <ConcentrateWorkspaceHeader
+        headingRef={workspaceHeadingRef}
+        title="DIY"
+        subtitle="Start from a saved recipe or begin with a blank one."
+        actions={<>{renderTourButton()}{renderDiyModeControls()}</>}
+      />
+      <section className="rounded-2xl border border-slate-700/60 bg-slate-900/60 p-4 shadow-xl sm:p-5" data-testid="concentrate-empty-state" data-concentrate-section="choose">
+        <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Choose</div>
         {renderRecipePicker()}
-        {renderDiyModeControls()}
-      </div>
-    </section>
+      </section>
+    </div>
     {tourOpen && <ConcentrateGuidedTour
       steps={tourSteps}
       onClose={closeTour}
@@ -564,46 +563,18 @@ export function MassConcentrateWorkspace(props: Props) {
     />}
   </>;
   return <div className={`concentrate-workspace ${!isRecipe && activeDiyTab === 'lotus' ? 'space-y-3 sm:space-y-4' : 'space-y-4'}`}>
-    <div className="app-panel app-panel--quiet app-card rounded-2xl border px-4 py-3 shadow-xl backdrop-blur-xl sm:px-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div data-testid="concentrate-title-group" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex min-w-0 items-start gap-2">
-            <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-fuchsia-300" aria-hidden="true" />
-            <div className="min-w-0">
-              <h2 ref={workspaceHeadingRef} tabIndex={-1} data-testid="concentrate-workspace-heading" className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                {isRecipe
-                  ? 'DIY recipe'
-                  : toolMode === 'lotus'
-                    ? 'Lotus drops'
-                    : 'Concentrates / DIY stock'}
-              </h2>
-              <div className="mt-0.5 text-xs text-slate-500">
-                {isRecipe
-                  ? 'Prepare bottles from a saved or current recipe.'
-                  : toolMode === 'lotus'
-                    ? 'Prepare one Lotus-style mineral stock at a time.'
-                    : <h3 className="text-lg font-semibold tracking-tight text-slate-50">Build a single-salt stock</h3>}
-              </div>
-            </div>
-          </div>
-          <button
-            ref={tourTriggerRef}
-            type="button"
-            data-testid="concentrate-tour-trigger"
-            aria-label="Open Concentrates tour"
-            onClick={() => { tourReturnFocusRef.current = 'trigger'; setTourOpen(true); }}
-            className={tourButtonClass}
-          >
-            <CircleHelp className="h-4 w-4" aria-hidden="true" />
-            <span>Concentrates tour</span>
-          </button>
-        </div>
-        <div data-testid="concentrate-header-actions" className="flex w-full items-center justify-end gap-2 sm:w-auto">
-          {props.workflow !== 'lotus' && renderDiyModeControls()}
-          {isRecipe && <button className={buttonClass} onClick={props.onClearRecipeHandoff}>Clear recipe</button>}
-        </div>
-      </div>
-    </div>
+    <ConcentrateWorkspaceHeader
+      headingRef={workspaceHeadingRef}
+      title={!isRecipe && toolMode === 'lotus' ? 'Lotus drops' : 'DIY'}
+      subtitle={!isRecipe && toolMode === 'lotus'
+        ? 'Prepare fixed-strength dropper stocks.'
+        : 'Make a concentrate from a saved recipe or one salt.'}
+      actions={<>
+        {props.workflow !== 'lotus' && renderDiyModeControls()}
+        {isRecipe && <button className={buttonClass} onClick={props.onClearRecipeHandoff}>Clear recipe</button>}
+        {renderTourButton()}
+      </>}
+    />
     {!isRecipe && toolMode === 'lotus' && <section className="rounded-2xl border border-rose-300/20 bg-gradient-to-br from-rose-400/[0.08] via-slate-800/75 to-amber-400/[0.045] p-4 shadow-xl sm:p-5" data-testid="lotus-selected-dropper">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
@@ -675,7 +646,8 @@ export function MassConcentrateWorkspace(props: Props) {
         allowDefaultAcknowledgement
       />
     </section>}
-    {isRecipe ? <section className="app-panel app-panel--quiet app-card rounded-2xl border px-4 py-4 shadow-xl backdrop-blur-xl sm:px-6" data-testid="concentrate-recipe-overview">
+    {isRecipe ? <section className="rounded-2xl border border-slate-700/60 bg-slate-900/60 p-4 shadow-xl sm:p-5" data-testid="concentrate-recipe-overview" data-concentrate-section="choose">
+      <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Choose</div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold text-fuchsia-100">{recipeHandoff?.name}</div>

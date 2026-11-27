@@ -12,7 +12,7 @@ const GOALS: Array<{
   {
     id: "diy",
     title: "DIY",
-    description: "Build a stock or use a recipe",
+    description: "Build your own or use a recipe",
     icon: FlaskConical,
     activeClass: "border-fuchsia-300/45 bg-fuchsia-400/[0.11] shadow-fuchsia-950/20",
     iconClass: "text-fuchsia-200",
@@ -27,8 +27,8 @@ const GOALS: Array<{
   },
   {
     id: "apax",
-    title: "Apax Lab",
-    description: "Make inspired commercial-style recipes",
+    title: "Inspired by Apax Lab",
+    description: "Reconstructed concentrate recipes",
     icon: Beaker,
     activeClass: "border-cyan-300/45 bg-cyan-400/[0.11] shadow-cyan-950/20",
     iconClass: "text-cyan-200",

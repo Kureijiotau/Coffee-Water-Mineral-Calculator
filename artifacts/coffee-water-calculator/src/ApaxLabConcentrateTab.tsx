@@ -8,6 +8,7 @@ import {
   withDiyLotusDefaultCalibrationAcknowledgement,
 } from './accountSyncStorage';
 import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
+import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
 import { calculateConcentrateMix, concentrateStockIonMgPerDrop } from './fixedConcentrateMix';
 import {
   APAX_LAB_RECIPES,
@@ -232,10 +233,10 @@ export default function ApaxLabConcentrateTab({
     : 0;
 
   return <div className="space-y-4" data-testid="apax-concentrate-workspace">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-sm text-slate-300">
-        Inspired by popular commercial concentrates; these recipes are reconstructions, not official formulas.
-      </p>
+    <ConcentrateWorkspaceHeader
+      title="Inspired by Apax Lab"
+      subtitle="Tonik · Jamm · Konflux · Lylac"
+      actions={<>
       <button
         ref={tourTriggerRef}
         type="button"
@@ -245,12 +246,16 @@ export default function ApaxLabConcentrateTab({
         className={tourButtonClass}
       >
         <CircleHelp className="h-4 w-4" aria-hidden="true" />
-        <span>Concentrates tour</span>
+        <span>Tour</span>
       </button>
-    </div>
-
+      </>}
+    />
     <div className="space-y-4" data-testid="apax-concentrate-setup">
     <section className="rounded-2xl border border-cyan-300/20 bg-slate-900/65 p-4 shadow-xl sm:p-5">
+      <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Choose</div>
+      <p className="mb-3 text-sm text-slate-300" data-testid="apax-reconstruction-note">
+        Inspired by popular commercial concentrates; these recipes are reconstructions, not official formulas.
+      </p>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_250px] sm:items-end">
         <label className="block min-w-0 rounded-xl border border-cyan-300/20 bg-slate-950/35 px-3 py-2.5 text-xs text-slate-300">
           <span className="flex items-center gap-2 font-semibold uppercase tracking-wider text-cyan-200">
@@ -486,11 +491,6 @@ export default function ApaxLabConcentrateTab({
               {ingredient.formLabel && (
                 <span className="block text-xs text-slate-400">{ingredient.formLabel}</span>
               )}
-              {ingredient.labScaleAnhydrousMgPerL !== undefined && (
-                <span className="block text-[10px] text-slate-500">
-                  [{Math.round(ingredient.labScaleAnhydrousMgPerL).toLocaleString()} mg/L anhydrous cross-check]
-                </span>
-              )}
             </span>
             <strong className="shrink-0 text-sm tabular-nums text-cyan-200">
               {displayNumber(ingredient.massMg)} mg
@@ -510,9 +510,6 @@ export default function ApaxLabConcentrateTab({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-emerald-100">Concentrate strength</h3>
-        <p data-testid="apax-strength-label" className="text-xs text-slate-400">
-          10× the recipe concentration. A 1:10 dilution returns the recipe strength; this is the concentrate, not drinking water.
-        </p>
       </div>
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div data-testid="apax-strength-gh" className="rounded-xl border border-orange-300/20 bg-slate-950/30 p-3">

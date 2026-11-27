@@ -6767,19 +6767,6 @@ function App() {
         <div className="flex min-h-screen items-start justify-center p-4 sm:p-6">
         <div className="app-page-stack flex w-full max-w-5xl flex-col">
           {appHeader}
-          <section className="app-panel app-panel--quiet app-card rounded-2xl border px-4 py-3 shadow-xl backdrop-blur-xl sm:px-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-2">
-                <Gauge className="mt-0.5 h-4 w-4 shrink-0 text-fuchsia-300" aria-hidden="true" />
-                <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-300">Concentrates</div>
-                  <div className="mt-0.5 text-xs text-slate-500">
-                    Prepare recipe-based or DIY mineral concentrates.
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
           <ConcentrateGoalCards
             selectedGoal={concentrateWorkspaceState.selectedGoal}
             onSelectGoal={goal => updateConcentrateWorkspaceState(previous => ({ ...previous, selectedGoal: goal }))}

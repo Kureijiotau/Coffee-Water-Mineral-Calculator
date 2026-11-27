@@ -18,16 +18,18 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(apaxCard).toBeVisible();
   await apaxCard.click();
 
+  await expect(page.getByTestId('concentrate-shared-title-row')).toContainText('Inspired by Apax Lab');
+  await expect(page.getByTestId('apax-reconstruction-note')).toContainText('not official formulas');
   await expect(page.getByText('Inspired by popular commercial concentrates', { exact: false })).toBeVisible();
   const recipePicker = page.getByRole('combobox', { name: 'Apax-style concentrate recipe' });
   await expect(recipePicker).toHaveValue('apax-lab-tonik');
   await expect(page.getByTestId('apax-bottle')).toContainText('Tonik');
   await expect(page.getByTestId('apax-bottle')).toContainText('Magnesium Chloride');
   await expect(page.getByTestId('apax-bottle')).toContainText('Calcium Chloride');
-  await expect(page.getByTestId('apax-ingredient-mgcl2')).toContainText('[1,540 mg/L anhydrous cross-check]');
+  await expect(page.getByTestId('apax-ingredient-mgcl2')).not.toContainText('anhydrous cross-check');
   await expect(page.getByTestId('apax-strength')).toContainText('Concentrate strength');
-  await expect(page.getByTestId('apax-strength-label')).toContainText('not drinking water');
-  await expect(page.getByTestId('apax-strength-label')).toContainText('10× the recipe concentration');
+  await expect(page.getByTestId('apax-strength')).toContainText('GH · concentrate');
+  await expect(page.getByTestId('apax-strength')).not.toContainText('10× the recipe concentration');
   await expect(page.getByTestId('apax-rule-picked-legend')).toContainText('† picked by rules, not fixed by the lab');
   await expect(page.getByTestId('apax-bottle')).toContainText('Shake before use');
   await expect(page.getByTestId('apax-strength-gh')).toContainText('GH');

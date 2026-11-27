@@ -6,6 +6,10 @@ import {
 } from './concentrateWorkspaceState';
 
 describe('concentrate workspace Stage 2 state', () => {
+  it('opens DIY on the recipe workflow by default', () => {
+    expect(createDefaultConcentrateWorkspaceState().diyMode).toBe('recipe');
+  });
+
   it('preserves independent mixer water, drops, and units without resetting old workspace data', () => {
     const state = readConcentrateWorkspaceState({
       ...createDefaultConcentrateWorkspaceState(),

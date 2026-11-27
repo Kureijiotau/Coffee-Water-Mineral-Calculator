@@ -73,7 +73,7 @@ export type ConcentrateWorkspaceStateV1 = {
 export function createDefaultConcentrateWorkspaceState(): ConcentrateWorkspaceStateV1 {
   return {
     selectedGoal: "diy",
-    diyMode: "stock-builder",
+    diyMode: "recipe",
     diyRecipe: {
       selectedRecipeId: null,
       handoff: null,

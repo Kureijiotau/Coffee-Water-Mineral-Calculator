@@ -31,7 +31,7 @@ async function getMagnesiumStockSaltMass(page: import('@playwright/test').Page) 
   return (await page.getByTestId('diy-recipe-salt-weight-mgso4').innerText()).match(/[\d.]+/)?.[0] ?? '';
 }
 
-test('shows three goal cards and defaults to DIY Stock Builder', async ({ page }) => {
+test('shows three goal cards and offers the recipe workflow first', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.getByTestId('mode-alchemist')).toBeVisible();
@@ -59,12 +59,13 @@ test('shows three goal cards and defaults to DIY Stock Builder', async ({ page }
   await expect(page.getByTestId('concentrate-goal-lotus')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('concentrate-goal-apax')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('concentrate-workspace-recipe')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Build a single-salt stock', exact: true })).toBeVisible();
-  await expect(page.getByTestId('concentrate-diy-mode-stock-builder')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('concentrate-workspace-heading')).toHaveText('DIY');
+  const diyModes = page.getByRole('tablist', { name: 'DIY workflow mode' }).getByRole('tab');
+  expect((await diyModes.allTextContents()).map(label => label.trim())).toEqual(['From a recipe', 'Single salt']);
 
   await page.getByTestId('concentrate-diy-mode-recipe').click();
   await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByText('DIY recipe', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('concentrate-empty-state')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Calculator', exact: true }).click();
   await expect(page.getByTestId('mode-alchemist')).toHaveAttribute('aria-pressed', 'true');
@@ -72,11 +73,50 @@ test('shows three goal cards and defaults to DIY Stock Builder', async ({ page }
   await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('uses the shared workspace header and names DIY modes by the task', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+
+  await expect(page.getByText('Prepare recipe-based or DIY mineral concentrates.')).toHaveCount(0);
+  await expect(page.getByTestId('concentrate-shared-title-row')).toBeVisible();
+  await expect(page.getByTestId('concentrate-workspace-heading')).toHaveText('DIY');
+  const modes = page.getByRole('tablist', { name: 'DIY workflow mode' });
+  await expect(modes.getByRole('tab', { name: 'From a recipe' })).toBeVisible();
+  await expect(modes.getByRole('tab', { name: 'Single salt' })).toBeVisible();
+  expect((await modes.getByRole('tab').allTextContents()).map(label => label.trim())).toEqual(['From a recipe', 'Single salt']);
+});
+
+test('keeps the three goal screens in the same width frame without phone overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+
+  const titleRow = page.getByTestId('concentrate-shared-title-row');
+  const frameWidths: number[] = [];
+  for (const [goal, heading] of [
+    ['diy', 'DIY'],
+    ['lotus', 'Lotus drops'],
+    ['apax', 'Inspired by Apax Lab'],
+  ] as const) {
+    await page.getByTestId(`concentrate-goal-${goal}`).click();
+    await expect(titleRow).toBeVisible();
+    await expect(page.getByTestId('concentrate-workspace-heading')).toHaveText(heading);
+    frameWidths.push((await titleRow.boundingBox())?.width ?? 0);
+  }
+  expect(Math.max(...frameWidths) - Math.min(...frameWidths)).toBeLessThanOrEqual(1);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const goal of ['diy', 'lotus', 'apax'] as const) {
+    await page.getByTestId(`concentrate-goal-${goal}`).click();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
+
 test('aligns DIY mode controls at the right edge without a save button', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
 
-  const header = page.locator('.concentrate-workspace > .app-panel').first();
+  const header = page.getByTestId('concentrate-shared-title-row');
   const actions = page.getByTestId('concentrate-header-actions');
   await expect(actions.getByRole('tablist', { name: 'DIY workflow mode' })).toBeVisible();
   await expect(actions.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
@@ -99,6 +139,7 @@ test('keeps Recipe and Stock Builder state independent while switching DIY modes
   }, savedRecipe);
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
 
   const stockMass = page.getByRole('textbox', {
     name: 'DIY single-salt concentrate target stock weight in grams',
