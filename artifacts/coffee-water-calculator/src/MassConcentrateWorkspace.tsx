@@ -37,7 +37,7 @@ import {
   withDiyLotusDefaultCalibrationAcknowledgement,
 } from './accountSyncStorage';
 import { HelpTip } from './HelpTip';
-import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour';
+import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour.tsx';
 import { GuidedTourIllustration } from './GuidedTourIllustration';
 import {
   getConcentrateTourSteps,

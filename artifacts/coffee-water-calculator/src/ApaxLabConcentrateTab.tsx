@@ -40,7 +40,7 @@ import {
   MIN_CONCENTRATE_BOTTLE_VOLUME_ML,
   parseCustomBottleVolumeMl,
 } from './concentrateBottleVolume';
-import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour';
+import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour.tsx';
 import { GuidedTourIllustration } from './GuidedTourIllustration';
 import { getConcentrateTourSteps, hasSeenConcentrateTour, rememberConcentrateTour } from './concentrateGuidedTour';
 import { buildApaxPreparationPlan } from './apaxLabPreparation';

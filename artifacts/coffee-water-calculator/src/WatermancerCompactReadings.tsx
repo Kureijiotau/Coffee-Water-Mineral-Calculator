@@ -3,7 +3,7 @@ import { ChevronDown, Pin, PinOff } from 'lucide-react';
 import { ACTIVE_ION_IDS, ION_MAP, type IonId } from './waterData';
 import { WatermancerMetricSummary, type WatermancerMetricSource } from './WatermancerMetricSummary';
 import { WatermancerIonRelationshipDisplay } from './WatermancerIonRelationshipDisplay';
-import { WatermancerCustomIonRatio } from './WatermancerCustomIonRatio';
+import { WatermancerCustomIonRatio } from './WatermancerCustomIonRatio.tsx';
 import type { WatermancerMetricValues } from './watermancerMetricValues';
 import type { CustomIonRatioPair, CustomIonRatioSide } from './watermancerCustomIonRatio';
 import { WatermancerBicarbonateEquivalent } from './WatermancerBicarbonateEquivalent';

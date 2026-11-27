@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { WatermancerCustomIonRatio } from './WatermancerCustomIonRatio';
+import { WatermancerCustomIonRatio } from './WatermancerCustomIonRatio.tsx';
 import {
   advanceCustomIonRatioPair,
   CUSTOM_ION_RATIO_CYCLE,

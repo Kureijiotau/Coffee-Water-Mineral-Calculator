@@ -33,7 +33,7 @@ import BrewerPrepMethodSelector, { type BrewerPrepMethod } from './BrewerPrepMet
 import { DeferredPanelBoundary, DeferredPanelFallback } from './components/DeferredPanelBoundary';
 import { SectionHeader as SharedSectionHeader } from './components/SectionHeader';
 import { StableNumberInput } from './components/StableNumberInput';
-import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour';
+import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour.tsx';
 import { GuidedTourIllustration } from './GuidedTourIllustration';
 import SaltUnitsExplainer from './SaltUnitsExplainer';
 import {
@@ -111,7 +111,7 @@ import {
 } from './concentrateWorkspaceState';
 import { WatermancerCompactReadings } from './WatermancerCompactReadings';
 import { WatermancerIonRelationshipDisplay } from './WatermancerIonRelationshipDisplay';
-import { WatermancerCustomIonRatio } from './WatermancerCustomIonRatio';
+import { WatermancerCustomIonRatio } from './WatermancerCustomIonRatio.tsx';
 import { WatermancerBicarbonateEquivalent } from './WatermancerBicarbonateEquivalent';
 import { WatermancerMetricSummary, type WatermancerMetricSource } from './WatermancerMetricSummary';
 import {
@@ -177,7 +177,9 @@ import {
   type LotusDropperStyle,
 } from './lotusConcentrate';
 import { EMPIRICAL_WATERS } from './empiricalWaters';
-import type { WaterMixerDatabaseWater, WaterMixerSavedSource } from './WaterMixer';
+// Explicit extension: on case-insensitive file systems (Windows, macOS) './WaterMixer'
+// would resolve to waterMixer.ts before WaterMixer.tsx.
+import type { WaterMixerDatabaseWater, WaterMixerSavedSource } from './WaterMixer.tsx';
 import { saltRecipeToWaterMixerSource } from './waterMixerRecipeSources';
 import { buildWaterTastingProfileOptions } from './waterTasting';
 import { readWaterMixerImportFile, type WaterMixerImportResult } from './waterMixerImport';
@@ -313,7 +315,7 @@ const BUILT_IN_SALT_RECIPES = [
 ];
 
 const WatermancerGuide = lazy(() => import('./WatermancerGuide'));
-const WaterMixer = lazy(() => import('./WaterMixer'));
+const WaterMixer = lazy(() => import('./WaterMixer.tsx'));
 const WaterTastingTab = lazy(() => import('./WaterTastingTab').then(module => ({
   default: module.WaterTastingTab,
 })));

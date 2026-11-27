@@ -1,6 +1,6 @@
 import './_group.css';
 import { useState } from 'react';
-import { ConcentrateGuidedTour } from './ConcentrateGuidedTour';
+import { ConcentrateGuidedTour } from './ConcentrateGuidedTour.tsx';
 import type { GuidedTourStep } from './guidedTour';
 
 const steps: GuidedTourStep[] = [
