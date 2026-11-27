@@ -5,6 +5,8 @@ import type { SharedWater } from "./sharedWaters";
  * Keep this list separate from the older community/imported fallback entries.
  */
 export const COMMERCIAL_WATERS: SharedWater[] = [
+  // Source: BoxNCase World of Water, https://www.boxncase.com/world-of-water/waters/topo-chico
+  { id: 81, name: "Topo Chico", ions: { calcium: 140, magnesium: 10, sodium: 33, potassium: 3.1, bicarbonate: 212, sulfate: 220, chloride: 46 }, metadata: { tds: 630, ph: 6.2 }, shared: "yes", createdAt: "2026-11-27T00:00:00.000Z" },
   // Source: user-provided Berain bottle label image, scanned and cross-checked with Gemini.
   { id: 79, name: "Berain", ions: { sodium: 17, potassium: 5, magnesium: 3, calcium: 22, chloride: 35, sulfate: 9, bicarbonate: 50 }, metadata: { tds: 155, ph: 8 }, shared: "yes", createdAt: "2026-09-12T00:00:00.000Z" },
   // Source: Sources ALMA, https://www.sources-alma.com/en/our-brands/mineral-water/brand-st-yorre/
