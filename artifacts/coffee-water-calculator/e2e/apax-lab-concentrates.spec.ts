@@ -278,6 +278,8 @@ test('centres each Apax mixer dose value between its stepper buttons on desktop 
   const mixer = page.getByTestId('apax-concentrate-mixer');
   const tonikDose = mixer.getByRole('group', { name: 'Dose of Tonik' });
   const tonikDrops = tonikDose.getByTestId('apax-mix-drop-count-apax-lab-tonik');
+  // The Concentrates tab loads on demand, so wait for the mixer before measuring it.
+  await expect(tonikDrops).toBeVisible();
 
   for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
     await page.setViewportSize(viewport);
