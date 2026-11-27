@@ -12,6 +12,7 @@ import { ConcentrateChoiceTile } from './ConcentrateChoiceTile';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
 import { calculateConcentrateMix, concentrateStockIonMgPerDrop } from './fixedConcentrateMix';
 import {
+  APAX_CONCENTRATE_DENSITY_G_PER_ML,
   APAX_LAB_RECIPES,
   getApaxBatchIngredients,
   getApaxConcentrateStrength,
@@ -35,6 +36,9 @@ import {
 import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour';
 import { GuidedTourIllustration } from './GuidedTourIllustration';
 import { getConcentrateTourSteps, rememberConcentrateTour } from './concentrateGuidedTour';
+import { buildApaxPreparationPlan } from './apaxLabPreparation';
+import { CONCENTRATE_WEIGHT_NOTE } from './concentratePreparation';
+import prayingFrog from './assets/frog-pray.png';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-300';
 const tourButtonClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-200/20 bg-cyan-300/[0.06] px-3 py-1.5 text-[11px] font-semibold text-cyan-100 transition hover:border-cyan-200/40 hover:bg-cyan-300/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200';
@@ -49,6 +53,7 @@ export default function ApaxLabConcentrateTab({
   bottleVolumeMl: controlledBottleVolumeMl,
   customBottleVolumeMl: controlledCustomBottleVolumeMl,
   dropperStyle: controlledDropperStyle,
+  silicaMgPerDrop: controlledSilicaMgPerDrop,
   fallbackStraightDropsPerMl = 20,
   onStateChange,
   initialMixer,
@@ -60,6 +65,7 @@ export default function ApaxLabConcentrateTab({
   bottleVolumeMl?: FixedBottleVolumeMl;
   customBottleVolumeMl?: number;
   dropperStyle?: LotusDropperStyle;
+    silicaMgPerDrop?: string;
   fallbackStraightDropsPerMl?: number;
   onStateChange?: (state: {
     recipeId: string;
@@ -67,6 +73,7 @@ export default function ApaxLabConcentrateTab({
     bottleVolumeMl: FixedBottleVolumeMl;
     customBottleVolumeMl: number;
     dropperStyle: LotusDropperStyle;
+    silicaMgPerDrop: string;
   }) => void;
 }) {
   const [localRecipeId, setLocalRecipeId] = useState(APAX_LAB_RECIPES[0].id);
@@ -74,6 +81,7 @@ export default function ApaxLabConcentrateTab({
   const [localCustomBottleVolumeMl, setLocalCustomBottleVolumeMl] = useState(150);
   const [customVolumeInput, setCustomVolumeInput] = useState('150');
   const [localDropperStyle, setLocalDropperStyle] = useState<LotusDropperStyle>('straight');
+  const [localSilicaMgPerDrop, setLocalSilicaMgPerDrop] = useState('12.5');
   const [dropperSetupOpen, setDropperSetupOpen] = useState(true);
   const [brewVolumeMl, setBrewVolumeMl] = useState(initialMixer?.brewVolumeMl ?? 450);
   const [mixDropInputs, setMixDropInputs] = useState<Record<string, string>>(
@@ -92,6 +100,8 @@ export default function ApaxLabConcentrateTab({
     () => loadDiyConcentrateInputs().lotusDefaultCalibrationAcknowledgedStyles ?? [],
   );
   const [tourOpen, setTourOpen] = useState(false);
+  const [jpgStatus, setJpgStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const preparationCardRef = useRef<HTMLElement | null>(null);
   const tourTriggerRef = useRef<HTMLButtonElement>(null);
   const recipeId = controlledRecipeId ?? localRecipeId;
   const bottleVolumeMl = controlledBottleVolumeMl ?? localBottleVolumeMl;
@@ -99,6 +109,9 @@ export default function ApaxLabConcentrateTab({
   const isPresetBottleVolume = bottleVolumeMl === 60 || bottleVolumeMl === 100;
   const customVolumeValue = parseCustomBottleVolumeMl(customVolumeInput);
   const dropperStyle = controlledDropperStyle ?? localDropperStyle;
+  const silicaMgPerDrop = controlledSilicaMgPerDrop ?? localSilicaMgPerDrop;
+  const parsedSilicaMgPerDrop = silicaMgPerDrop.trim() ? Number(silicaMgPerDrop) : Number.NaN;
+  const validSilicaDose = Number.isFinite(parsedSilicaMgPerDrop) && parsedSilicaMgPerDrop > 0;
   const calibration = sharedCalibrations[dropperStyle];
   const measuredDropsPerMl = lotusMeasuredDropsPerMl(calibration);
   const isCalibrated = measuredDropsPerMl !== null;
@@ -125,6 +138,7 @@ export default function ApaxLabConcentrateTab({
     bottleVolumeMl: FixedBottleVolumeMl;
     customBottleVolumeMl: number;
     dropperStyle: LotusDropperStyle;
+    silicaMgPerDrop: string;
   }>) => {
     const nextBottleVolumeMl = next.bottleVolumeMl ?? bottleVolumeMl;
     const nextCustomBottleVolumeMl = next.customBottleVolumeMl ?? customBottleVolumeMl;
@@ -134,6 +148,7 @@ export default function ApaxLabConcentrateTab({
       bottleVolumeMl: nextBottleVolumeMl,
       customBottleVolumeMl: nextCustomBottleVolumeMl,
       dropperStyle,
+      silicaMgPerDrop,
       ...next,
     });
   };
@@ -161,6 +176,10 @@ export default function ApaxLabConcentrateTab({
   const updateDropperStyle = (value: LotusDropperStyle) => {
     setLocalDropperStyle(value);
     publishState({ dropperStyle: value });
+  };
+  const updateSilicaDose = (value: string) => {
+    setLocalSilicaMgPerDrop(value);
+    publishState({ silicaMgPerDrop: value });
   };
   const updateCalibration = (
     style: LotusDropperStyle,
@@ -193,9 +212,14 @@ export default function ApaxLabConcentrateTab({
   };
   const recipe = APAX_LAB_RECIPES.find(item => item.id === recipeId) ?? APAX_LAB_RECIPES[0];
   const ingredients = useMemo(
-    () => getApaxBatchIngredients(recipe, bottleVolumeMl),
-    [bottleVolumeMl, recipe],
+    () => getApaxBatchIngredients(recipe, bottleVolumeMl, parsedSilicaMgPerDrop),
+    [bottleVolumeMl, parsedSilicaMgPerDrop, recipe],
   );
+  const preparationPlan = useMemo(
+    () => buildApaxPreparationPlan(recipe, bottleVolumeMl, parsedSilicaMgPerDrop),
+    [bottleVolumeMl, parsedSilicaMgPerDrop, recipe],
+  );
+  const targetBottleMassG = bottleVolumeMl * (APAX_CONCENTRATE_DENSITY_G_PER_ML[recipe.id] ?? 1);
   const strength = useMemo(() => getApaxConcentrateStrength(recipe), [recipe]);
   const apaxRecipeChoices = useMemo(() => APAX_LAB_RECIPES.map(item => {
     const itemStrength = getApaxConcentrateStrength(item);
@@ -242,6 +266,21 @@ export default function ApaxLabConcentrateTab({
       return sum + (Number.isFinite(drops) && drops > 0 ? drops * item.otherTdsMgPerDrop : 0);
     }, 0) / (brewVolumeMl / 1000)
     : 0;
+  const savePreparationJpg = async () => {
+    if (!preparationCardRef.current) return;
+    setJpgStatus('saving');
+    try {
+      const { default: html2canvas } = await import('html2canvas');
+      const canvas = await html2canvas(preparationCardRef.current, { backgroundColor: '#0f172a', scale: 2 });
+      const anchor = document.createElement('a');
+      anchor.href = canvas.toDataURL('image/jpeg', 0.92);
+      anchor.download = `apax-${recipe.name.toLowerCase()}-preparation.jpg`;
+      anchor.click();
+      setJpgStatus('saved');
+    } catch {
+      setJpgStatus('error');
+    }
+  };
 
   return <div className="space-y-4" data-testid="apax-concentrate-workspace">
     <ConcentrateWorkspaceHeader
@@ -477,20 +516,37 @@ export default function ApaxLabConcentrateTab({
     </div>
 
     <section
+      ref={preparationCardRef}
       className="rounded-2xl border border-fuchsia-300/20 bg-gradient-to-br from-fuchsia-400/[0.08] via-slate-800/75 to-cyan-400/[0.05] p-4 shadow-xl sm:p-5"
       data-testid="apax-bottle"
+      data-concentrate-section="make"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-base font-semibold text-white">
           <BottleWine className="h-5 w-5 text-fuchsia-200" aria-hidden="true" />
           {recipe.name} bottle
         </h3>
-        <span className="rounded-full border border-fuchsia-300/20 bg-fuchsia-300/[0.07] px-2.5 py-1 text-xs font-semibold text-fuchsia-100">
-          {bottleVolumeMl} mL bottle
-        </span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="rounded-full border border-fuchsia-300/20 bg-fuchsia-300/[0.07] px-2.5 py-1 text-xs font-semibold text-fuchsia-100">
+            {bottleVolumeMl} mL bottle
+          </span>
+          <span data-testid="apax-target-fill-weight" className="rounded-full border border-emerald-300/25 bg-emerald-300/[0.08] px-2.5 py-1 text-xs font-semibold text-emerald-100">
+            Target fill weight · {displayNumber(targetBottleMassG)} g
+          </span>
+          <button
+            type="button"
+            onClick={savePreparationJpg}
+            disabled={jpgStatus === 'saving' || !preparationPlan.valid}
+            data-testid="apax-preparation-image-download"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-200/25 bg-slate-950/25 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-100 hover:border-emerald-200/55 hover:bg-emerald-400/10 disabled:cursor-wait disabled:opacity-70"
+            aria-label="Save Apax preparation as JPG"
+          >
+            {jpgStatus === 'saving' ? 'Saving…' : jpgStatus === 'saved' ? 'Saved JPG' : jpgStatus === 'error' ? 'Try again' : 'Save preparation JPG'}
+          </button>
+        </div>
       </div>
       <p className="mt-2 text-xs leading-relaxed text-slate-300">
-        Dissolve the salts, then top up with distilled or RO water to {bottleVolumeMl} mL total. Shake before use.
+        Weigh each ingredient, then add water until the total contents reach the target fill weight.
       </p>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -517,7 +573,43 @@ export default function ApaxLabConcentrateTab({
       <p data-testid="apax-rule-picked-legend" className="mt-2 text-[11px] text-slate-400">
         † picked by rules, not fixed by the lab.
       </p>
+      {recipe.id === 'apax-lab-konflux' && <label className="mt-3 grid gap-1 rounded-xl border border-slate-600/60 bg-slate-950/30 p-3 text-xs text-slate-200 sm:grid-cols-[minmax(0,1fr)_150px] sm:items-center">
+        <span>
+          <span className="block font-semibold text-slate-100">Eidon Ionic Minerals Silica, liquid concentrate</span>
+          <span className="mt-0.5 block text-[10px] text-slate-400">SiO₂ amount in each additive drop</span>
+        </span>
+        <span className="flex items-center gap-2">
+          <input
+            type="number"
+            min="0.1"
+            step="0.1"
+            inputMode="decimal"
+            aria-label="SiO2 mg per silica drop"
+            data-testid="apax-silica-mg-per-drop"
+            className={`${inputClass} !mt-0 min-h-11`}
+            value={silicaMgPerDrop}
+            onChange={event => updateSilicaDose(event.target.value)}
+          />
+          <span className="shrink-0 text-xs text-slate-400">mg/drop</span>
+        </span>
+        {!validSilicaDose && <span className="text-amber-200 sm:col-span-2" role="alert" data-testid="apax-silica-dose-error">Enter a positive SiO₂ amount per drop.</span>}
+      </label>}
 
+      <div className="mt-4 rounded-xl border border-emerald-300/20 bg-emerald-400/[0.04] p-3" data-testid="apax-preparation-card">
+        <div className="text-[9px] font-bold uppercase tracking-[0.16em] text-emerald-200/75">Numbered weigh steps</div>
+        <p className="mt-2 text-xs leading-relaxed text-slate-300">{CONCENTRATE_WEIGHT_NOTE}</p>
+        {preparationPlan.valid ? <>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-slate-200" data-testid="apax-preparation-steps">
+            {preparationPlan.steps.map((step, index) => <li key={`${index}-${step}`}>{step}</li>)}
+          </ol>
+          <img src={prayingFrog} width={120} height={120} alt="Praying frog" className="mt-2 h-auto w-[120px] rounded-lg" />
+          <p className="mt-2 text-xs text-slate-400">Shake before every use. A little chalk may settle.</p>
+          <p className="mt-1 text-[10px] text-slate-500">A 0.001 g scale is best. With a 0.01 g scale, the smallest amounts can be off by about 10% in a 100 mL bottle.</p>
+        </> : <p role="alert" className="mt-3 text-sm text-amber-200" data-testid="apax-preparation-error">
+          Enter a valid bottle volume and positive silica dose per drop to show matching preparation steps.
+        </p>}
+        {jpgStatus === 'error' && <p role="status" className="mt-2 text-xs text-amber-200">Could not save the preparation image. Try again.</p>}
+      </div>
     </section>
 
     <section

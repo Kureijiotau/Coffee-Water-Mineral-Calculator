@@ -76,6 +76,40 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('26.25 drops');
 });
 
+test('shows density-based Apax weigh steps and saves the editable Konflux silica drop amount', async ({ page }) => {
+  await openAppWithoutFirstRunTours(page);
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-goal-apax').click();
+  await page.getByTestId('apax-bottle-volume-100').click();
+  await expect(page.getByTestId('apax-target-fill-weight')).toHaveText('Target fill weight · 101.9 g');
+
+  await chooseApaxRecipe(page, 'apax-lab-konflux');
+  const silicaDose = page.getByTestId('apax-silica-mg-per-drop');
+  await expect(silicaDose).toHaveValue('12.5');
+  await silicaDose.fill('25');
+  await expect(page.getByTestId('apax-ingredient-silica')).toContainText('17.5 drops at 25 mg SiO₂/drop');
+
+  const preparation = page.getByTestId('apax-preparation-card');
+  const steps = preparation.getByRole('listitem');
+  await expect(steps.nth(0)).toContainText('tare');
+  await expect(steps.nth(1)).toContainText('80%');
+  await expect(steps.nth(2)).toContainText('Calcium Chloride');
+  await expect(steps.nth(3)).toContainText('Potassium Chloride');
+  await expect(steps.nth(4)).toContainText('Sodium Chloride');
+  await expect(steps.nth(5)).toContainText('Potassium Bicarbonate');
+  await expect(steps.nth(6)).toContainText('Sodium Bicarbonate');
+  await expect(steps.nth(7)).toContainText('17.5 drops of Eidon Ionic Minerals Silica');
+  await expect(steps.nth(8)).toContainText('101.5 g');
+  await expect(steps.nth(9)).toContainText('Pray it all dissolves');
+  await expect(preparation.getByRole('img', { name: 'Praying frog' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save Apax preparation as JPG' })).toBeVisible();
+
+  await page.reload();
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-goal-apax').click();
+  await expect(page.getByTestId('apax-silica-mg-per-drop')).toHaveValue('25');
+});
+
 test('supports a validated custom Apax bottle size while preserving its fixed-strength mix', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('tab-concentrates').click();

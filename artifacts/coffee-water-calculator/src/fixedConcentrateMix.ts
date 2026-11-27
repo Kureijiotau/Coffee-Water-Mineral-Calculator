@@ -31,11 +31,13 @@ function validPositive(value: number): boolean {
 export function lotusFinishedStockIonPpm(
   dropper: typeof LOTUS_DROPPER_DEFINITIONS[number],
   bottleVolumeMl: number,
+  actualStockPlan?: { valid: boolean; anhydrousEquivalentMassMg?: number; totalStockMassG?: number },
 ): Record<IonId, number> {
-  const plan = lotusMassStockPlan(dropper, bottleVolumeMl);
-  if (!plan.valid) return emptyIonProfile();
+  const plan = actualStockPlan ?? lotusMassStockPlan(dropper, bottleVolumeMl);
+  if (!plan.valid || !Number.isFinite(plan.anhydrousEquivalentMassMg)
+    || !Number.isFinite(plan.totalStockMassG) || plan.totalStockMassG! <= 0) return emptyIonProfile();
   return computeIonTotals({
-    [dropper.saltId]: plan.anhydrousEquivalentMassMg / (bottleVolumeMl / 1000),
+    [dropper.saltId]: plan.anhydrousEquivalentMassMg! / (plan.totalStockMassG! / 1000),
   }, {}, 1);
 }
 

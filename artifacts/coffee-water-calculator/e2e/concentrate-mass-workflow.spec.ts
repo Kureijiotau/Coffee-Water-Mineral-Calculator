@@ -82,6 +82,32 @@ test('shows the simplified DIY flow in salt-to-preparation order', async ({ page
   expect(ordered).toBe(true);
 });
 
+test('shows the shared scale note and keeps DIY single-salt preparation on 0.1 g steps', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
+  await page.getByLabel('DIY concentrate salt').selectOption('nacl');
+
+  const preparationCard = page.getByTestId('mass-stock-preparation-card');
+  const scaleToggle = page.getByTestId('mass-single-scale-toggle').getByRole('checkbox');
+  await expect(scaleToggle).not.toBeChecked();
+  await scaleToggle.check();
+
+  await expect(page.getByTestId('mass-single-scale-summary')).toBeVisible();
+  const preparation = preparationCard.getByTestId('mass-stock-preparation');
+  await expect(preparation).toContainText('A scale is more precise than bottle markings.');
+  await expect(preparation).toContainText('For 1 L of brewing water, add');
+  const displayedWeights = await preparation.locator('li').allTextContents();
+  for (const weight of displayedWeights.join(' ').match(/\d+(?:\.\d+)? g/g) ?? []) {
+    expect(weight).toMatch(/^\d+(?:\.\d)? g$/);
+  }
+
+  await page.reload();
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
+  await expect(page.getByTestId('mass-single-scale-toggle').getByRole('checkbox')).toBeChecked();
+});
+
 test('simplified DIY flow calibrates both tips independently and collapses after reload', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
@@ -152,7 +178,7 @@ test('keeps supporting explanations tucked away and dose math collapsed', async 
   const waterHelp = page.locator('[data-testid^="mass-water-volume-help-"]').first();
   await expect(waterHelp.getByRole('tooltip')).toBeHidden();
   await waterHelp.getByRole('button').click();
-  await expect(waterHelp.getByRole('tooltip')).toContainText('1 mL ≈ 1 g');
+  await expect(waterHelp.getByRole('tooltip')).toContainText('finished brewing-water amount');
 
   const calibrationHelp = page.getByTestId('mass-shared-calibration-help');
   await expect(calibrationHelp.getByRole('tooltip')).toBeHidden();

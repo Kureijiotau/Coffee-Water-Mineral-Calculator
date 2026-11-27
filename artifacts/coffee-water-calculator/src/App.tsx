@@ -3071,6 +3071,9 @@ function App() {
         : { lotusCustomBottleVolumeMl: lotusBottleVolumeMl }),
     }));
   }, [updateConcentrateWorkspaceState]);
+  const updateLotusScaleReadsTenth = useCallback((lotusScaleReadsTenth: boolean) => {
+    updateConcentrateWorkspaceState(previous => ({ ...previous, lotusScaleReadsTenth }));
+  }, [updateConcentrateWorkspaceState]);
   const clearDiyRecipeSelection = useCallback(() => {
     updateConcentrateWorkspaceState(previous => ({
       ...previous,
@@ -6777,6 +6780,7 @@ function App() {
               bottleVolumeMl={concentrateWorkspaceState.apaxLab.bottleVolumeMl}
               customBottleVolumeMl={concentrateWorkspaceState.apaxLab.customBottleVolumeMl}
               dropperStyle={concentrateWorkspaceState.apaxLab.dropperStyle}
+              silicaMgPerDrop={concentrateWorkspaceState.apaxLab.silicaMgPerDrop}
               fallbackStraightDropsPerMl={brewerDropsPerMl}
               onStateChange={updateApaxConcentrate}
               initialMixer={concentrateWorkspaceState.apaxMixer}
@@ -6806,6 +6810,8 @@ function App() {
                   : concentrateWorkspaceState.diyStockBuilder}
               lotusBottleVolumeMl={concentrateWorkspaceState.lotusBottleVolumeMl}
               lotusCustomBottleVolumeMl={concentrateWorkspaceState.lotusCustomBottleVolumeMl}
+              lotusScaleReadsTenth={concentrateWorkspaceState.lotusScaleReadsTenth}
+              onLotusScaleReadsTenthChange={updateLotusScaleReadsTenth}
               onLotusBottleVolumeChange={updateLotusBottleVolume}
               initialLotusMixer={concentrateWorkspaceState.lotusMixer}
               onLotusMixerChange={updateLotusMixer}

@@ -31,6 +31,7 @@ import {
   MIN_CONCENTRATE_BOTTLE_VOLUME_ML,
   parseCustomBottleVolumeMl,
 } from './concentrateBottleVolume';
+import { planLotusTenthGramStock } from './lotusTenthGramStockPlan';
 
 const US_GALLON_IN_ML = 3785.411784;
 const DROP_MASS_SOURCE_LABELS = {
@@ -49,6 +50,8 @@ export function LotusMassPreparationPanel({
   selectedDefaultAcknowledged = false,
   bottleVolumeMl,
   customBottleVolumeMl,
+  scaleReadsTenth,
+  onScaleReadsTenthChange,
   onBottleVolumeChange,
   initialMixer,
   onMixerChange,
@@ -64,6 +67,8 @@ export function LotusMassPreparationPanel({
   selectedDefaultAcknowledged?: boolean;
   bottleVolumeMl: FixedBottleVolumeMl;
   customBottleVolumeMl: number;
+  scaleReadsTenth: boolean;
+  onScaleReadsTenthChange: (enabled: boolean) => void;
   onBottleVolumeChange: (value: FixedBottleVolumeMl) => void;
 }) {
   const [brewVolumeMl, setBrewVolumeMl] = useState(initialMixer?.brewVolumeMl ?? LOTUS_BREW_VOLUME_ML);
@@ -129,9 +134,20 @@ export function LotusMassPreparationPanel({
   const referenceScale = LOTUS_BREW_VOLUME_ML / brewVolumeMl;
   const sourceIonPpm = referencePlan.lotusReferenceIonPpmPerDrop * referenceScale;
   const calibratedIonPpm = calibratedPlan.ionPpmPerDrop * referenceScale;
-  const stockPlan = canPrepareWithSelectedRate
-    ? lotusMassStockPlan(dropper, bottleVolumeMl)
+  const baseStockPlan = lotusMassStockPlan(dropper, bottleVolumeMl);
+  const scaleStockPlan = scaleReadsTenth && baseStockPlan.valid
+    ? planLotusTenthGramStock({
+      saltMassG: baseStockPlan.saltMassG,
+      totalStockMassG: baseStockPlan.totalStockMassG,
+      bottleVolumeMl,
+    })
     : null;
+  const stockPlan = canPrepareWithSelectedRate
+    ? scaleReadsTenth
+      ? baseStockPlan.valid && scaleStockPlan ? { ...baseStockPlan, ...scaleStockPlan } : null
+      : baseStockPlan
+    : null;
+  const preparedStockPlan = stockPlan;
   const isPresetBottleVolume = bottleVolumeMl === 60 || bottleVolumeMl === 100;
   const customVolumeValue = parseCustomBottleVolumeMl(customVolumeInput);
   const selectCustomBottleVolume = () => {
@@ -153,7 +169,19 @@ export function LotusMassPreparationPanel({
   } as Record<string, string>)[dropper.ionId] ?? dropper.ionId;
   const bottleMetrics = LOTUS_DROPPER_DEFINITIONS.map(item => {
     const plan = lotusCalibratedStockPlan(item, style, bottleVolumeMl, fallbackStraightDropsPerMl, calibration);
-    const stockIons = lotusFinishedStockIonPpm(item, bottleVolumeMl);
+    const massPlan = lotusMassStockPlan(item, bottleVolumeMl);
+    const saltDefinition = SALTS.find(saltDefinition => saltDefinition.id === item.saltId);
+    const hydrationForm = saltDefinition?.hydrationForms[saltDefinition.defaultFormIdx ?? 0];
+    const actualMassPlan = item.id === dropper.id && scaleStockPlan && massPlan.valid && saltDefinition && hydrationForm
+      ? {
+        ...massPlan,
+        ...scaleStockPlan,
+        saltMgPerStockG: scaleStockPlan.saltMassG * 1000 / scaleStockPlan.totalStockMassG,
+        anhydrousEquivalentMassMg: scaleStockPlan.saltMassG * 1000
+          * saltDefinition.anhydrousMass / hydrationForm.molarMass,
+      }
+      : massPlan;
+    const stockIons = lotusFinishedStockIonPpm(item, bottleVolumeMl, actualMassPlan);
     const measuredDropMass = lotusMeasuredStockDropMassG(stockDropMeasurements[item.id]);
     const ionsMgPerDrop = concentrateStockIonMgPerDrop(
       stockIons,
@@ -272,7 +300,20 @@ export function LotusMassPreparationPanel({
           </p>
           <h3 className="mt-1 text-base font-semibold text-white">Make this bottle</h3>
         </div>
-        <div className={`grid gap-2 ${stockPlan?.valid ? 'sm:grid-cols-3' : 'sm:grid-cols-1'}`}>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] px-3 py-2 text-xs font-semibold text-amber-100" data-testid="lotus-scale-toggle">
+          <input
+            type="checkbox"
+            checked={scaleReadsTenth}
+            onChange={event => onScaleReadsTenthChange(event.target.checked)}
+            aria-label="My scale reads 0.1 g"
+            className="h-4 w-4 accent-amber-300"
+          />
+          My scale reads 0.1 g
+        </label>
+        {scaleReadsTenth && scaleStockPlan && <p className="rounded-lg border border-amber-300/15 bg-amber-400/[0.04] px-3 py-2 text-xs text-amber-100" data-testid="lotus-scale-plan-summary">
+          Batch size: {scaleStockPlan.totalStockMassG.toFixed(1)} g total stock · largest salt difference from recipe: {scaleStockPlan.largestDifferencePercent.toFixed(2)}%.
+        </p>}
+        <div className={`grid gap-2 ${preparedStockPlan?.valid ? 'sm:grid-cols-3' : 'sm:grid-cols-1'}`}>
           <div className="rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2.5" data-testid="lotus-bottle-volume">
             <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-500">Bottle size</span>
             <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg border border-slate-700/70 bg-slate-950/50 p-1" role="group" aria-label="Lotus concentrate bottle volume">
@@ -328,19 +369,19 @@ export function LotusMassPreparationPanel({
             )}
             <p className="mt-1 text-[9px] text-slate-500">Bottle capacity, not brewing water.</p>
           </div>
-          {stockPlan?.valid && (
+          {preparedStockPlan?.valid && (
             <div className="contents" data-testid="lotus-finished-stock-amounts">
               <div className="rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2.5">
                 <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Salt to weigh</div>
                 <strong className="mt-1 block text-xl font-semibold tabular-nums text-white" data-testid="lotus-stock-salt-mass">
-                  {stockPlan.saltMassG.toFixed(3)} <span className="text-xs font-medium text-slate-400">g</span>
+                  {preparedStockPlan.saltMassG.toFixed(scaleReadsTenth ? 1 : 3)} <span className="text-xs font-medium text-slate-400">g</span>
                 </strong>
                 <div className="text-[9px] text-slate-500">{hydrationForm.label} {salt.name}</div>
               </div>
               <div className="rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2.5">
                 <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Water to add</div>
                 <strong className="mt-1 block text-xl font-semibold tabular-nums text-white" data-testid="lotus-stock-water-mass">
-                  {stockPlan.waterMassG.toFixed(3)} <span className="text-xs font-medium text-slate-400">g</span>
+                  {preparedStockPlan.waterMassG.toFixed(scaleReadsTenth ? 1 : 3)} <span className="text-xs font-medium text-slate-400">g</span>
                 </strong>
                 <div className="text-[9px] text-slate-500">Bottle excluded</div>
               </div>
@@ -350,17 +391,24 @@ export function LotusMassPreparationPanel({
         {!canPrepareWithSelectedRate && (
           <p className="text-[10px] text-amber-100/80">Calibrate this tip to show the preparation amounts.</p>
         )}
-        {stockPlan?.valid && (
+        {scaleReadsTenth && canPrepareWithSelectedRate && !scaleStockPlan && <p role="alert" className="text-xs text-amber-200" data-testid="lotus-scale-plan-error">
+          Could not build this bottle accurately with 0.1 g steps. Turn off the scale option or choose a different bottle volume.
+        </p>}
+        {preparedStockPlan?.valid && (
           <>
             <div className="rounded-lg border border-emerald-300/20 bg-slate-950/25 p-3" data-testid="lotus-selected-stock-preparation">
               <p className="mb-2 text-[10px] text-slate-400">
-                {bottleVolumeMl} mL bottle · estimated as {bottleVolumeMl} g finished stock, not a measured density.
+                {bottleVolumeMl} mL bottle · target batch {preparedStockPlan.totalStockMassG.toFixed(scaleReadsTenth ? 1 : 1)} g finished stock, estimated at 1 g/mL.
               </p>
+              {scaleReadsTenth && scaleStockPlan?.needsLargerBottle && <p className="mb-2 rounded-lg border border-amber-300/25 bg-amber-300/[0.08] px-3 py-2 text-xs text-amber-100" role="note" data-testid="lotus-larger-bottle-warning">
+                This batch needs {scaleStockPlan.totalStockMassG.toFixed(1)} g, more than the selected {bottleVolumeMl} mL bottle. Choose a larger bottle before preparing it.
+              </p>}
               <h4 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">Preparation steps</h4>
               <ConcentratePreparationSteps
-                totalStockMassG={stockPlan.totalStockMassG}
-                waterMassG={stockPlan.waterMassG}
-                saltLabel={`${stockPlan.saltMassG.toFixed(3)} g ${hydrationForm.label} ${salt.name}`}
+                totalStockMassG={preparedStockPlan.totalStockMassG}
+                waterMassG={preparedStockPlan.waterMassG}
+                saltLabel={`${preparedStockPlan.saltMassG.toFixed(scaleReadsTenth ? 1 : 3)} g ${hydrationForm.label} ${salt.name}`}
+                weightPrecision={scaleReadsTenth ? 1 : 3}
               />
             </div>
           </>

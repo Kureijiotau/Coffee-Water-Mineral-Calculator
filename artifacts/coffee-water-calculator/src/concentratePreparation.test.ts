@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
-import { buildConcentratePreparationSteps, ConcentratePreparationSteps, WATER_MASS_NOTE } from './concentratePreparation';
+import { buildConcentratePreparationSteps, ConcentratePreparationSteps, CONCENTRATE_WEIGHT_NOTE } from './concentratePreparation';
 
-it('shares the salt-first, one-tare preparation sequence and water-only density note', () => {
+it('shares the salt-first, one-tare preparation sequence and concise scale note', () => {
   const steps = buildConcentratePreparationSteps({ totalStockMassG: 100, waterMassG: 95, saltLabel: '5 g salt' });
   expect(steps).toHaveLength(6);
   expect(steps[0]).toContain('Place the bottle on the scale and tare it once');
@@ -16,7 +16,7 @@ it('shares the salt-first, one-tare preparation sequence and water-only density 
   expect(steps.join(' ')).not.toMatch(/20–30%|remaining water|Do not tare again/i);
 
   const html = renderToStaticMarkup(createElement(ConcentratePreparationSteps, { totalStockMassG: 100, waterMassG: 95, saltLabel: '5 g salt' }));
-  expect(html).toContain(WATER_MASS_NOTE);
+  expect(html).toContain(CONCENTRATE_WEIGHT_NOTE);
   expect(html).toContain('100 g');
 });
 

@@ -109,18 +109,21 @@ export function getApaxReferenceDose(recipe: ApaxLabRecipe, dropsPerMl: number) 
   return { massG, densityGPerMl, volumeMl, drops: volumeMl * calibratedDropsPerMl };
 }
 
-export function getApaxBatchIngredients(recipe: ApaxLabRecipe, bottleVolumeMl: number): ApaxBatchIngredient[] {
+export function getApaxBatchIngredients(recipe: ApaxLabRecipe, bottleVolumeMl: number, silicaMgPerDrop = 12.5): ApaxBatchIngredient[] {
   if (!Number.isFinite(bottleVolumeMl) || bottleVolumeMl <= 0) return [];
 
   return recipe.ingredients.map((ingredient, index) => {
     if (ingredient.kind === 'silica') {
       const silicaMassMg = ingredient.bottleMgPer100Ml * bottleVolumeMl / 100;
-      const silicaDrops = silicaMassMg / 12.5;
+      const validSilicaDose = Number.isFinite(silicaMgPerDrop) && silicaMgPerDrop > 0;
+      const silicaDrops = validSilicaDose ? silicaMassMg / silicaMgPerDrop : Number.NaN;
       return {
         id: `silica-${index}`,
         saltId: 'silica',
         name: 'Colloidal Silica (SiO₂)',
-        formLabel: `${Number(silicaDrops.toFixed(3))} drops at 12.5 mg SiO₂/drop`,
+        formLabel: validSilicaDose
+          ? `${Number(silicaDrops.toFixed(3))} drops at ${Number(silicaMgPerDrop.toFixed(3))} mg SiO₂/drop`
+          : 'Set a positive SiO₂ dose per drop',
         massMg: silicaMassMg,
         rulePicked: true,
       };

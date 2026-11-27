@@ -11,10 +11,11 @@ import {
   recommendMassConcentrateStrength,
   type DiyRecipeDilutionPlan,
 } from './concentrateMassWarnings';
-import { ConcentratePreparationSteps, buildConcentratePreparationSteps, WATER_MASS_NOTE } from './concentratePreparation';
+import { ConcentratePreparationSteps, buildConcentratePreparationSteps, CONCENTRATE_WEIGHT_NOTE } from './concentratePreparation';
 import { readConcentrateStockRecord, readStandaloneMassSnapshot, isRecord, type MassConcentratePlanSnapshot } from './concentrateStockStorage';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
 import { ConcentrateChoiceTile } from './ConcentrateChoiceTile';
+import { planSingleSaltTenthGramBatch } from './singleSaltScalePlan';
 import { calculateSingleSaltTargetExplanation } from './singleSaltTargetExplanation';
 import {
   ACCOUNT_SYNC_REMOTE_CHANGE_EVENT,
@@ -53,7 +54,9 @@ type Props = {
   initialPlan: MassConcentratePlanSnapshot | null;
   lotusBottleVolumeMl: FixedBottleVolumeMl;
   lotusCustomBottleVolumeMl: number;
+  lotusScaleReadsTenth: boolean;
   onLotusBottleVolumeChange: (volumeMl: FixedBottleVolumeMl) => void;
+  onLotusScaleReadsTenthChange: (enabled: boolean) => void;
   initialLotusMixer?: ConcentrateMixerState;
   onLotusMixerChange?: (mixer: ConcentrateMixerState) => void;
   onWorkflowPlanChange: (plan: MassConcentratePlanSnapshot) => void;
@@ -353,7 +356,6 @@ export function MassConcentrateWorkspace(props: Props) {
   const [rebuildMass, setRebuildMass] = useState('100');
   const [restoreError, setRestoreError] = useState(() => initial.kind === 'invalid' ? initial.reason : '');
   const [exportError, setExportError] = useState('');
-  const [showSteps, setShowSteps] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const tourTriggerRef = useRef<HTMLButtonElement | null>(null);
   const workspaceHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -855,7 +857,6 @@ export function MassConcentrateWorkspace(props: Props) {
               hasPinnedTarget: Boolean(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop),
             };
           })}
-          showSteps={showSteps}
           onPlanChange={applyDiyRecipeDilutionPlan}
         />
       ) : toolMode === 'lotus' ? (
@@ -870,6 +871,8 @@ export function MassConcentrateWorkspace(props: Props) {
           bottleVolumeMl={props.lotusBottleVolumeMl}
           customBottleVolumeMl={props.lotusCustomBottleVolumeMl}
           onBottleVolumeChange={updateLotusBottleVolume}
+          scaleReadsTenth={props.lotusScaleReadsTenth}
+          onScaleReadsTenthChange={props.onLotusScaleReadsTenthChange}
           initialMixer={props.initialLotusMixer}
           onMixerChange={props.onLotusMixerChange}
         />
@@ -893,14 +896,12 @@ export function MassConcentrateWorkspace(props: Props) {
           finalLiters={finalLiters} finalWaterMassKg={finalWaterMassKg} finalLitersInput={finalLitersInput} volumeUnit={props.volumeUnit}
           onFinalLitersChange={updateFinalLitersInput}
           onToggleVolumeUnit={toggleMassVolumeUnit} tipKey={tipKey} waterEstimate={waterEstimate} percentMode={false} editableRecipeDose={false}
-          onUpdate={patch => update(g.id, patch)} showSteps={showSteps} allowSaltMassEdit={false} diySingleSalt diyControls={diyControls} />;
+          onUpdate={patch => update(g.id, patch)} allowSaltMassEdit={false} diySingleSalt diyControls={diyControls} />;
       })}
-      {isRecipe && <button className={buttonClass} aria-label="Open concentrate recipe steps" onClick={() => setShowSteps(v => !v)}>{showSteps ? 'Hide recipe steps' : 'Recipe steps'}</button>}
       {(isRecipe || toolMode === 'lotus') && <button className={`${buttonClass} ml-2`} onClick={async () => {
         setExportError('');
         if (!cardsRef.current) return;
         try {
-          setShowSteps(true);
           await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
           const { default: html2canvas } = await import('html2canvas');
           const canvas = await html2canvas(cardsRef.current, { backgroundColor: '#0f172a', scale: 2 });
@@ -933,12 +934,11 @@ type DiyRecipeGroupSetting = {
   hasPinnedTarget?: boolean;
 };
 
-function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, showSteps, onPlanChange }: {
+function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlanChange }: {
   layout: RecipeStockLayout;
   saltTargets: Record<string, number>;
   forms: Record<string, number>;
   groups: DiyRecipeGroupSetting[];
-  showSteps: boolean;
   onPlanChange: (plan: DiyRecipeDilutionPlan) => void;
 }) {
   const [initialDilutionParts] = useState(() => {
@@ -1198,7 +1198,7 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, showSt
                 </div>;
               })}
             </div>
-            {showSteps && stockPlan.valid && <div className="mt-3 rounded-lg border border-emerald-300/15 bg-emerald-400/[0.04] p-3">
+            {stockPlan.valid && <div className="mt-3 rounded-lg border border-emerald-300/15 bg-emerald-400/[0.04] p-3">
               <ConcentratePreparationSteps
                 totalStockMassG={stockPlan.totalStockMassG}
                 waterMassG={stockPlan.waterMassG}
@@ -1239,11 +1239,11 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, showSt
   </main>;
 }
 
-function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters, finalWaterMassKg, finalLitersInput, volumeUnit, onFinalLitersChange, onToggleVolumeUnit, tipKey, waterEstimate, onUpdate, percentMode, editableRecipeDose, showSteps, allowSaltMassEdit, diySingleSalt, diyControls }: {
+function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters, finalWaterMassKg, finalLitersInput, volumeUnit, onFinalLitersChange, onToggleVolumeUnit, tipKey, waterEstimate, onUpdate, percentMode, editableRecipeDose, allowSaltMassEdit, diySingleSalt, diyControls }: {
   name: string; state: Group; saltTargets: Record<string, number>; forms: Record<string, number>; strength: number; finalLiters: number; finalWaterMassKg: number;
   finalLitersInput: string; volumeUnit: 'liters' | 'gallons'; onFinalLitersChange: (value: string) => void; onToggleVolumeUnit: () => void;
   tipKey: 'straight' | 'round';
-  waterEstimate: StockDropCalibration; onUpdate: (patch: Partial<Group>) => void; percentMode: boolean; editableRecipeDose: boolean; showSteps: boolean; allowSaltMassEdit: boolean; diySingleSalt: boolean; diyControls: ReactNode;
+  waterEstimate: StockDropCalibration; onUpdate: (patch: Partial<Group>) => void; percentMode: boolean; editableRecipeDose: boolean; allowSaltMassEdit: boolean; diySingleSalt: boolean; diyControls: ReactNode;
 }) {
   const [massInput, setMassInput] = useState(String(state.totalStockMassG));
   const [strengthInput, setStrengthInput] = useState(String(state.strength));
@@ -1347,16 +1347,32 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
       } : {}),
     });
   }, [diySingleSalt, isUneditedDefaultTarget, onUpdate, state.strength, targetPlan]);
-  const salts = recipeStockSaltMasses(saltTargets, forms, effectiveStrength);
+  const unscaledSalts = recipeStockSaltMasses(saltTargets, forms, effectiveStrength);
+  const scaleReadsTenth = diySingleSalt && Boolean(state.scaleReadsTenth);
+  const singleSaltScalePlan = scaleReadsTenth && unscaledSalts.length === 1
+    ? planSingleSaltTenthGramBatch({
+      saltMassG: unscaledSalts[0].physicalMassMg / 1000,
+      totalStockMassG: state.totalStockMassG,
+      doseGPerLiter: state.totalStockMassG / effectiveStrength,
+    })
+    : null;
+  const resultStockMassG = singleSaltScalePlan?.totalStockMassG ?? state.totalStockMassG;
+  const resultStrength = singleSaltScalePlan?.strength ?? effectiveStrength;
+  const weighPrecision = scaleReadsTenth ? 1 : 5;
+  const salts = recipeStockSaltMasses(saltTargets, forms, resultStrength);
   const activeSingleSaltId = salts[0]?.saltId ?? Object.keys(saltTargets)[0] ?? '';
   const activeSingleSaltFormIdx = forms[activeSingleSaltId] ?? 0;
   const equivalentFactor = salts.length === 1 ? physicalSaltCaCo3EquivalentFactor(salts[0].saltId, forms[salts[0].saltId] ?? 0) : 0;
-  const compositionKey = stockCompositionKey(salts, state.totalStockMassG, forms);
+  const compositionKey = stockCompositionKey(salts, resultStockMassG, forms);
   const measured = resolveStockDropCalibration(state.calibration, compositionKey, tipKey);
   const calibration = measured.basis === 'stock' ? state.calibration : waterEstimate;
-  const result = computeRecipeMassDropEquivalents({ saltTargets, formIdxBySaltId: forms, strength: effectiveStrength, totalStockMassG: state.totalStockMassG, calibration, finalWaterMassKg, compositionKey, tipKey });
-  const warnings = checkMassConcentrate({ strength: effectiveStrength, saltTargets, formIdxBySaltId: forms, totalStockMassG: state.totalStockMassG });
-  const targetError = diySingleSalt && targetPlan?.valid === false ? targetPlan.reason : '';
+  const result = computeRecipeMassDropEquivalents({ saltTargets, formIdxBySaltId: forms, strength: resultStrength, totalStockMassG: resultStockMassG, calibration, finalWaterMassKg, compositionKey, tipKey });
+  const warnings = checkMassConcentrate({ strength: resultStrength, saltTargets, formIdxBySaltId: forms, totalStockMassG: resultStockMassG });
+  const targetError = diySingleSalt && targetPlan?.valid === false
+    ? targetPlan.reason
+    : scaleReadsTenth && !singleSaltScalePlan
+      ? 'This salt and dose cannot be prepared accurately with 0.1 g steps. Turn off the scale option or adjust the dose.'
+      : '';
   const preparedMass = result.valid && !targetError ? result : null;
   const saltMassG = salts.reduce((total, item) => total + item.physicalMassMg / 1000, 0);
   const saltGPer100MlWater = preparedMass && preparedMass.waterMassG > 0 ? saltMassG / preparedMass.waterMassG * 100 : 0;
@@ -1364,7 +1380,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     ? getSaltSolubilityLimitGPer100Ml(salts[0].saltId, forms[salts[0].saltId] ?? 0) : null;
   const willDissolve = solubilityLimitGPer100Ml == null || saltGPer100MlWater <= solubilityLimitGPer100Ml;
   const recommendedStrength = percentMode ? null : recommendMassConcentrateStrength({
-    saltTargets, formIdxBySaltId: forms, totalStockMassG: state.totalStockMassG,
+    saltTargets, formIdxBySaltId: forms, totalStockMassG: resultStockMassG,
     gramsPerDrop: measured.gramsPerDrop ?? waterEstimate.massG / waterEstimate.drops,
   });
   const parsedDoseMassG = doseMassInput.trim() === '' ? Number.NaN : Number(doseMassInput);
@@ -1372,16 +1388,16 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     ? parsedDoseMassG / finalWaterMassKg
     : Number.NaN;
   const requestedDoseStrength = computeRecipeMassStrengthForDose({
-    totalStockMassG: state.totalStockMassG,
+    totalStockMassG: resultStockMassG,
     doseGramsPerLiter: parsedDoseGramsPerLiter,
   });
   const doseExceedsSafeRecommendation = editableRecipeDose && requestedDoseStrength.valid
     && (recommendedStrength === null || requestedDoseStrength.strength > recommendedStrength);
   const safeDoseGramsPerLiter = recommendedStrength && recommendedStrength > 0
-    ? state.totalStockMassG / recommendedStrength
+    ? resultStockMassG / recommendedStrength
     : null;
   const blocked = !result.valid || warnings.some(w => w.severity === 'error') || Boolean(targetError);
-  const saltLabel = salts.map(s => `${n(s.physicalMassMg / 1000)} g ${SALTS.find(item => item.id === s.saltId)?.name ?? s.saltId}`).join(' + ');
+  const saltLabel = salts.map(s => `${n(s.physicalMassMg / 1000, scaleReadsTenth ? 1 : 3)} g ${SALTS.find(item => item.id === s.saltId)?.name ?? s.saltId}`).join(' + ');
   const doseMassG = result.valid ? percentMode ? Number(targetMgInput) / result.totalSaltMgPerStockG : result.doseMassG : NaN;
   const diyPpmCaCo3PerDrop = preparedMass && equivalentFactor > 0 && preparedMass.totalSaltMgPerDrop !== null
     ? preparedMass.totalSaltMgPerDrop * equivalentFactor / finalWaterMassKg : null;
@@ -1497,7 +1513,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
         <HelpTip
           testId={`mass-water-volume-help-${state.id}`}
           label="Water weighing explanation"
-          text={`${WATER_MASS_NOTE} The batch volume is the finished brewing-water amount used to calculate this recipe's dose.`}
+          text="The batch volume is the finished brewing-water amount used to calculate this recipe's dose."
           align="right"
         />
       </div>
@@ -1578,8 +1594,9 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
       </p>}
       {(!Number.isFinite(doseMassG) || doseMassG <= 0) && <p role="alert" className="mt-3 text-xs text-red-200">Enter a positive, finite salt dose and brewing-water amount.</p>}
       {!blocked && Number.isFinite(doseMassG) && doseMassG > 0 && <div className="mt-3 rounded-xl border border-emerald-300/20 bg-emerald-400/[0.07] p-3 text-sm text-emerald-50">
-        <p>Dose <strong className="text-lg text-emerald-200">{n(doseMassG, 5)} g stock</strong> for {n(finalLiters)} L brewing water.</p>
-        {doseMassG > state.totalStockMassG && <p className="mt-2 text-xs text-amber-200">This dose needs more than one prepared bottle. Prepare enough stock at the same mass fraction.</p>}
+        <p>Dose <strong className="text-lg text-emerald-200">{n(doseMassG, weighPrecision)} g stock</strong> for {n(finalLiters)} L brewing water.</p>
+        <p className="mt-1 text-xs text-emerald-100">Per 1 L brewing water: {n(resultStockMassG / resultStrength, weighPrecision)} g of this bottle.</p>
+        {doseMassG > resultStockMassG && <p className="mt-2 text-xs text-amber-200">This dose needs more than one prepared bottle. Prepare enough stock at the same mass fraction.</p>}
         <p className="mt-2 text-xs">{measured.basis === 'stock' ? 'Measured finished-stock calibration' : 'Water-based planning estimate — not measured finished stock'}.</p>
         {diyPpmCaCo3PerDrop !== null && <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-emerald-200/15 bg-slate-950/25 px-3 py-2" data-testid="mass-diy-per-drop-equivalent">
           <div>
@@ -1613,8 +1630,27 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
           aria-label="Save preparation card as JPG">{jpgStatus === 'saving' ? 'Saving…' : jpgStatus === 'saved' ? 'Saved JPG' : jpgStatus === 'error' ? 'Try again' : 'Save JPG'}</button>
       </div>
       <h2 className="mt-1 text-base font-semibold text-white">Make this concentrate</h2>
+      {diySingleSalt && <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] px-3 py-2 text-xs font-semibold text-amber-100" data-testid="mass-single-scale-toggle">
+        <input
+          type="checkbox"
+          checked={scaleReadsTenth}
+          onChange={event => onUpdate({ scaleReadsTenth: event.target.checked })}
+          className="h-4 w-4 accent-amber-300"
+          aria-label="My scale reads 0.1 g"
+        />
+        My scale reads 0.1 g
+      </label>}
+      {scaleReadsTenth && singleSaltScalePlan && <p className="mt-2 rounded-lg border border-amber-300/15 bg-amber-400/[0.04] px-3 py-2 text-xs text-amber-100" data-testid="mass-single-scale-summary">
+        Batch size: {n(singleSaltScalePlan.totalStockMassG, 1)} g total stock · largest salt difference from recipe: {n(singleSaltScalePlan.largestDifferencePercent, 2)}%.
+      </p>}
       {!blocked && preparedMass && <div className="mt-3">
-        <ConcentratePreparationSteps totalStockMassG={preparedMass.totalStockMassG} waterMassG={preparedMass.waterMassG} saltLabel={saltLabel} />
+        <ConcentratePreparationSteps
+          totalStockMassG={preparedMass.totalStockMassG}
+          waterMassG={preparedMass.waterMassG}
+          saltLabel={saltLabel}
+          doseGPerLiter={resultStockMassG / resultStrength}
+          weightPrecision={scaleReadsTenth ? 1 : 3}
+        />
       </div>}
       <div className={`mt-3 flex items-center justify-between gap-3 rounded-xl border px-3 py-3 ${willDissolve ? 'border-emerald-300/25 bg-emerald-400/[0.08] text-emerald-50' : 'border-rose-300/30 bg-rose-400/[0.08] text-rose-50'}`}>
         <span className="flex items-center gap-2">
@@ -1844,7 +1880,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
             <span className="text-right text-[10px] text-slate-400">Salt + water · not the bottle</span>
           </div>
           <h4 className="mt-1 text-base font-semibold text-white">Make this concentrate</h4>
-          {!blocked && (showSteps || percentMode) && <div className="mt-3">
+          {!blocked && preparedMass && <div className="mt-3">
             <ConcentratePreparationSteps totalStockMassG={result.totalStockMassG} waterMassG={result.waterMassG} saltLabel={saltLabel} />
           </div>}
           {preparedMass && <div className={`mt-3 flex items-center justify-between gap-3 rounded-xl border px-3 py-3 ${willDissolve ? 'border-emerald-300/25 bg-emerald-400/[0.08] text-emerald-50' : 'border-rose-300/30 bg-rose-400/[0.08] text-rose-50'}`}>
@@ -1860,7 +1896,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
             disabled={blocked || !Number.isFinite(doseMassG) || doseMassG <= 0} onClick={() => downloadText(`${state.id}-stock-preparation.txt`,
               [name, `${n(preparedMass.strengthPercentWw)}% w/w; total stock ${n(preparedMass.totalStockMassG)} g`,
                 ...buildConcentratePreparationSteps({ totalStockMassG: preparedMass.totalStockMassG, waterMassG: preparedMass.waterMassG, saltLabel }),
-                WATER_MASS_NOTE, `Dose ${n(doseMassG)} g stock for ${n(finalLiters)} L. Drops: ${measured.basis === 'stock' ? 'measured finished-stock' : 'water-based estimate; verify finished stock'}.`,
+                CONCENTRATE_WEIGHT_NOTE, `Dose ${n(doseMassG)} g stock for ${n(finalLiters)} L. Drops: ${measured.basis === 'stock' ? 'measured finished-stock' : 'water-based estimate; verify finished stock'}.`,
                 ...warnings.map(w => w.message)].join('\n\n'))}>Download preparation text</button>}
         </section>
 

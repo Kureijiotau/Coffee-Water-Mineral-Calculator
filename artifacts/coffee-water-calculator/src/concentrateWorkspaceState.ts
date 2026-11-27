@@ -58,6 +58,7 @@ export type ConcentrateWorkspaceStateV1 = {
   lotusDrops: MassConcentratePlanSnapshot | null;
   lotusBottleVolumeMl: FixedBottleVolumeMl;
   lotusCustomBottleVolumeMl: number;
+  lotusScaleReadsTenth: boolean;
   lotusMixer?: ConcentrateMixerState;
   apaxMixer?: ConcentrateMixerState;
   apaxLab: {
@@ -67,6 +68,7 @@ export type ConcentrateWorkspaceStateV1 = {
     bottleVolumeMl: FixedBottleVolumeMl;
     customBottleVolumeMl: number;
     dropperStyle: "straight" | "round";
+    silicaMgPerDrop: string;
   };
 };
 
@@ -83,12 +85,14 @@ export function createDefaultConcentrateWorkspaceState(): ConcentrateWorkspaceSt
     lotusDrops: null,
     lotusBottleVolumeMl: 60,
     lotusCustomBottleVolumeMl: DEFAULT_CUSTOM_BOTTLE_VOLUME_ML,
+    lotusScaleReadsTenth: false,
     apaxLab: {
       recipeId: APAX_LAB_RECIPES[0].id,
       bottleVolumeMl: 60,
       customBottleVolumeMl: DEFAULT_CUSTOM_BOTTLE_VOLUME_ML,
       batchMassG: "60",
       dropperStyle: "straight",
+      silicaMgPerDrop: "12.5",
     },
   };
 }
@@ -159,12 +163,14 @@ export function readConcentrateWorkspaceState(value: unknown): ConcentrateWorksp
     || (value.diyRecipe.plan !== null && !readPlan(value.diyRecipe.plan))
     || (value.diyStockBuilder !== null && !readPlan(value.diyStockBuilder))
     || (value.lotusDrops !== null && !readPlan(value.lotusDrops))
+    || (value.lotusScaleReadsTenth !== undefined && typeof value.lotusScaleReadsTenth !== "boolean")
     || !isRecord(value.apaxLab)
     || typeof value.apaxLab.recipeId !== "string"
     || (value.apaxLab.batchMassG !== undefined && typeof value.apaxLab.batchMassG !== "string")
     || (value.apaxLab.dropperStyle !== undefined
       && value.apaxLab.dropperStyle !== "straight"
       && value.apaxLab.dropperStyle !== "round")
+    || (value.apaxLab.silicaMgPerDrop !== undefined && typeof value.apaxLab.silicaMgPerDrop !== "string")
   ) {
     return null;
   }
@@ -205,6 +211,7 @@ export function readConcentrateWorkspaceState(value: unknown): ConcentrateWorksp
     lotusDrops: value.lotusDrops === null ? null : readPlan(value.lotusDrops),
     lotusBottleVolumeMl,
     lotusCustomBottleVolumeMl,
+    lotusScaleReadsTenth: value.lotusScaleReadsTenth === true,
     ...(readMixerState(value.lotusMixer) ? { lotusMixer: readMixerState(value.lotusMixer) } : {}),
     ...(readMixerState(value.apaxMixer) ? { apaxMixer: readMixerState(value.apaxMixer) } : {}),
     apaxLab: {
@@ -213,6 +220,7 @@ export function readConcentrateWorkspaceState(value: unknown): ConcentrateWorksp
       customBottleVolumeMl: apaxCustomBottleVolumeMl,
       batchMassG: String(apaxBottleVolumeMl),
       dropperStyle: value.apaxLab.dropperStyle === "round" ? "round" : "straight",
+      silicaMgPerDrop: value.apaxLab.silicaMgPerDrop ?? "12.5",
     },
   };
 }

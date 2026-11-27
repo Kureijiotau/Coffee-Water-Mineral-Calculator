@@ -117,6 +117,28 @@ test('accepts an assumed Lotus drop rate without marking it measured', async ({ 
   await expect(page.getByTestId('lotus-selected-stock-preparation')).toBeVisible();
 });
 
+test('makes a Lotus bottle weighable in 0.1 g steps and remembers the option', async ({ page }) => {
+  await openLotusDropsWithoutSavedCalibration(page);
+  await page.getByTestId('lotus-use-default').click();
+
+  const toggle = page.getByTestId('lotus-scale-toggle').getByRole('checkbox');
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect(page.getByTestId('lotus-scale-plan-summary')).toBeVisible();
+  const preparation = page.getByTestId('lotus-selected-stock-preparation');
+  await expect(preparation).toContainText('A scale is more precise than bottle markings.');
+  await expect(preparation).toContainText('total contents weigh');
+  await expect(page.getByTestId('lotus-stock-salt-mass')).toContainText(/\d+\.\d g/);
+  await expect(page.getByTestId('lotus-stock-water-mass')).toContainText(/\d+\.\d g/);
+  await page.getByTestId('lotus-per-drop-ion-breakdown').locator('summary').click();
+  await expect(page.getByTestId('lotus-per-drop-ion-rows')).toBeVisible();
+
+  await page.reload();
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-goal-lotus').click();
+  await expect(page.getByTestId('lotus-scale-toggle').getByRole('checkbox')).toBeChecked();
+});
+
 test('hides the Lotus warning after one measured tip while labeling the other as default', async ({ page }) => {
   await openLotusDropsWithoutSavedCalibration(page);
 
