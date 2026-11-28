@@ -39,6 +39,9 @@ type GuideRow = Week1Ingredient & { swappable?: 'magnesium' | 'buffer'; swapped?
 
 type SavedGuide = { tab: number; liters: number; forms: Record<string, number> };
 
+/** Most people own calcium chloride dihydrate, so the guide weighs that unless you pick another form. */
+const DEFAULT_FORMS: Record<string, number> = { cacl2: 1 };
+
 function readSaved(): SavedGuide {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<SavedGuide>;
@@ -48,10 +51,10 @@ function readSaved(): SavedGuide {
     return {
       tab: Number.isInteger(saved.tab) && saved.tab! >= 1 && saved.tab! <= NEXT_STEPS_TAB ? saved.tab! : 1,
       liters: Number.isFinite(saved.liters) && saved.liters! > 0 ? saved.liters! : 1,
-      forms,
+      forms: { ...DEFAULT_FORMS, ...forms },
     };
   } catch {
-    return { tab: 1, liters: 1, forms: {} };
+    return { tab: 1, liters: 1, forms: { ...DEFAULT_FORMS } };
   }
 }
 
