@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowLeftRight, Calculator, ChevronLeft, ChevronRight, ExternalLink, FlaskConical } from 'lucide-react';
+import { ArrowLeftRight, Calculator, ChevronLeft, ChevronRight, ExternalLink, FlaskConical, ListChecks } from 'lucide-react';
 import robertAsamiLogo from '@assets/robert-asami-logo-transparent.png';
 import { SALTS, getSaltColorTokens } from './waterData';
 import { HelpTip } from './HelpTip';
@@ -21,6 +21,8 @@ type Week1GuideProps = {
   onApplyRecipe: (recipe: Week1Recipe) => void;
   /** Opens Concentrates with this day's recipe ready to bottle. */
   onMakeConcentrate?: (recipe: Week1Recipe) => void;
+  /** Opens the app's recipe card (weigh steps, share image) for this day. */
+  onOpenRecipeCard?: (recipe: Week1Recipe) => void;
 };
 
 const GUIDE_URL = 'https://www.robertasami.com/water#rasamifilter';
@@ -35,17 +37,26 @@ const BATCH_PRESETS = [
 
 type GuideRow = Week1Ingredient & { swappable?: 'magnesium' | 'buffer'; swapped?: boolean };
 
-function readSaved(): { tab: number; liters: number } {
+type SavedGuide = { tab: number; liters: number; forms: Record<string, number> };
+
+function readSaved(): SavedGuide {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as { tab?: number; liters?: number };
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<SavedGuide>;
+    const forms = Object.fromEntries(Object.entries(saved.forms ?? {}).filter(([saltId, formIdx]) => (
+      Number.isInteger(formIdx) && SALTS.find(salt => salt.id === saltId)?.hydrationForms[formIdx] !== undefined
+    )));
     return {
       tab: Number.isInteger(saved.tab) && saved.tab! >= 1 && saved.tab! <= NEXT_STEPS_TAB ? saved.tab! : 1,
       liters: Number.isFinite(saved.liters) && saved.liters! > 0 ? saved.liters! : 1,
+      forms,
     };
   } catch {
-    return { tab: 1, liters: 1 };
+    return { tab: 1, liters: 1, forms: {} };
   }
 }
+
+/** Short form names for the picker: "Anhydrous (pellets)" -> "Anhydrous". */
+const shortFormLabel = (label: string) => label.replace(/\s*\(.*\)\s*$/, '');
 
 const physicalGrams = (saltId: string, formIdx: number, anhydrousMgPerL: number) => {
   const salt = SALTS.find(item => item.id === saltId)!;
@@ -57,7 +68,7 @@ const formatLiters = (liters: number) => {
   return preset ? preset.label : `${Number(liters.toFixed(2))} L`;
 };
 
-export default function Week1Guide({ onApplyRecipe, onMakeConcentrate }: Week1GuideProps) {
+export default function Week1Guide({ onApplyRecipe, onMakeConcentrate, onOpenRecipeCard }: Week1GuideProps) {
   const [initial] = useState(readSaved);
   const [activeTab, setActiveTab] = useState(initial.tab);
   const [liters, setLiters] = useState(initial.liters);
@@ -66,17 +77,19 @@ export default function Week1Guide({ onApplyRecipe, onMakeConcentrate }: Week1Gu
   ));
   const [magnesiumSwapped, setMagnesiumSwapped] = useState(false);
   const [bufferSwapped, setBufferSwapped] = useState(false);
+  // The hydration form you own, per salt; it applies to every day.
+  const [forms, setForms] = useState<Record<string, number>>(initial.forms);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const isNextSteps = activeTab === NEXT_STEPS_TAB;
   const day = DAYS[Math.min(activeTab, DAYS.length) - 1];
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ tab: activeTab, liters }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ tab: activeTab, liters, forms }));
     } catch {
       // Storage can be unavailable; the guide simply opens on Day 1 next time.
     }
-  }, [activeTab, liters]);
+  }, [activeTab, forms, liters]);
 
   const rows: GuideRow[] = useMemo(() => day.ingredients.map(ingredient => {
     if (day.day !== 5) return ingredient;
@@ -107,6 +120,9 @@ export default function Week1Guide({ onApplyRecipe, onMakeConcentrate }: Week1Gu
       delete targets.khco3; delete formIdx.khco3;
       targets.nahco3 = DAY5_NAHCO3_TARGET; formIdx.nahco3 = 0;
     }
+    for (const saltId of Object.keys(formIdx)) {
+      if (forms[saltId] !== undefined) formIdx[saltId] = forms[saltId];
+    }
     return {
       id: `robert-asami-week1-day-${day.day}${swapped ? '-swapped' : ''}`,
       name: `${day.title}${swapped ? ' (swapped)' : ''}`,
@@ -131,7 +147,7 @@ export default function Week1Guide({ onApplyRecipe, onMakeConcentrate }: Week1Gu
   const showBatch = Math.abs(liters - 1) > 1e-9;
 
   return (
-    <section id="brewer-week1-guide" tabIndex={-1} data-guide-export-ignore className="scroll-mt-6 bg-slate-950/40 p-4 focus:outline-none sm:p-6" data-testid="week1-guide">
+    <section id="brewer-week1-guide" tabIndex={-1} className="scroll-mt-6 bg-slate-950/40 p-4 focus:outline-none sm:p-6" data-testid="week1-guide">
       <header className="flex flex-wrap items-center gap-3">
         <a href={GUIDE_URL} target="_blank" rel="noreferrer" aria-label="Visit Robert Asami's Week 1 water guide"
           className="rounded-lg border border-slate-600/50 bg-slate-900/60 px-2.5 py-1.5 transition hover:border-slate-400/60">
@@ -150,7 +166,7 @@ export default function Week1Guide({ onApplyRecipe, onMakeConcentrate }: Week1Gu
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-300">{WEEK1_INTRO}</p>
 
       <div className="mt-4 flex items-stretch gap-1.5">
-        <button type="button" onClick={() => goTo(activeTab - 1)} disabled={activeTab === 1} aria-label="Previous day" data-week1-export-ignore
+        <button type="button" onClick={() => goTo(activeTab - 1)} disabled={activeTab === 1} aria-label="Previous day"
           className="hidden w-9 shrink-0 place-items-center rounded-xl border border-slate-700/70 bg-slate-900/60 text-slate-300 transition hover:border-slate-500 disabled:opacity-30 sm:grid">
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -180,7 +196,7 @@ export default function Week1Guide({ onApplyRecipe, onMakeConcentrate }: Week1Gu
             </button>;
           })}
         </div>
-        <button type="button" onClick={() => goTo(activeTab + 1)} disabled={activeTab === NEXT_STEPS_TAB} aria-label="Next day" data-week1-export-ignore
+        <button type="button" onClick={() => goTo(activeTab + 1)} disabled={activeTab === NEXT_STEPS_TAB} aria-label="Next day"
           className="hidden w-9 shrink-0 place-items-center rounded-xl border border-slate-700/70 bg-slate-900/60 text-slate-300 transition hover:border-slate-500 disabled:opacity-30 sm:grid">
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -221,15 +237,30 @@ export default function Week1Guide({ onApplyRecipe, onMakeConcentrate }: Week1Gu
               {rows.map(row => {
                 const salt = SALTS.find(item => item.id === row.saltId)!;
                 const colors = getSaltColorTokens(salt);
+                // Same salt in the cup whatever the form; only the weight changes.
+                const formIdx = forms[row.saltId] ?? row.formIdx;
+                const grams = row.grams * salt.hydrationForms[formIdx].molarMass / salt.hydrationForms[row.formIdx].molarMass;
+                const formChanged = formIdx !== row.formIdx;
                 const swapLabel = row.swappable === 'magnesium'
                   ? (row.swapped ? 'Use Epsom salt instead' : 'Swap Epsom salt for magnesium chloride')
                   : (row.swapped ? 'Restore published potassium bicarbonate' : 'Optional Watermancer swap: potassium bicarbonate for sodium bicarbonate');
                 return <tr key={`${row.saltId}-${row.name}`} className="border-b border-slate-800/80 last:border-b-0" data-testid={`week1-row-${row.saltId}`}>
                   <td className="py-2.5 pr-2 align-top">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="font-semibold" style={{ color: colors.primary }}>{row.name}</span>
-                      <span className="text-[11px] text-slate-500">{salt.formula}</span>
-                      {row.swappable && <button type="button" aria-label={swapLabel} title={swapLabel} data-week1-export-ignore
+                      {/* With a form picker beside it, the name drops "anhydrous"; the picker shows the form. */}
+                      <span className="font-semibold" style={{ color: colors.primary }}>{salt.hydrationForms.length > 1 ? row.name.replace(/\s+anhydrous$/i, '') : row.name}</span>
+                      {salt.hydrationForms.length > 1
+                        ? <select
+                          value={formIdx}
+                          onChange={event => setForms(previous => ({ ...previous, [row.saltId]: Number(event.target.value) }))}
+                          aria-label={`${salt.name} form`}
+                          data-testid={`week1-form-${row.saltId}`}
+                          className={`rounded-md border bg-slate-950/60 px-1 py-0.5 text-[11px] outline-none ${formChanged ? 'border-amber-300/50 text-amber-100' : 'border-slate-700/70 text-slate-400'}`}
+                        >
+                          {salt.hydrationForms.map((form, index) => <option key={form.label} value={index}>{shortFormLabel(form.label)}</option>)}
+                        </select>
+                        : <span className="text-[11px] text-slate-500">{salt.formula}</span>}
+                      {row.swappable && <button type="button" aria-label={swapLabel} title={swapLabel}
                         onClick={() => (row.swappable === 'magnesium' ? setMagnesiumSwapped : setBufferSwapped)(previous => !previous)}
                         className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition ${row.swapped
                           ? 'border-emerald-300/50 bg-emerald-400/10 text-emerald-100'
@@ -240,18 +271,19 @@ export default function Week1Guide({ onApplyRecipe, onMakeConcentrate }: Week1Gu
                     </span>
                   </td>
                   <td className="whitespace-nowrap py-2.5 pr-2 align-top tabular-nums text-slate-300">{row.breakdown}</td>
-                  <td className="whitespace-nowrap py-2.5 pr-2 text-right align-top tabular-nums text-slate-100">
-                    {formatGrams(row.grams)}
-                    {row.remark && <span className="block whitespace-normal text-[10px] text-slate-500">{row.remark}</span>}
+                  <td className="whitespace-nowrap py-2.5 pr-2 text-right align-top tabular-nums text-slate-100" data-testid={`week1-grams-${row.saltId}`}>
+                    {formatGrams(grams)}
+                    {formChanged && !row.swapped && <span className="block text-[10px] text-slate-500">Robert: {formatGrams(row.grams)} {shortFormLabel(salt.hydrationForms[row.formIdx].label).toLowerCase()}</span>}
+                    {row.remark && !formChanged && <span className="block whitespace-normal text-[10px] text-slate-500">{row.remark}</span>}
                   </td>
-                  {showBatch && <td className="whitespace-nowrap py-2.5 text-right align-top font-semibold tabular-nums text-cyan-100" data-testid={`week1-batch-${row.saltId}`}>{formatGrams(row.grams * liters)}</td>}
+                  {showBatch && <td className="whitespace-nowrap py-2.5 text-right align-top font-semibold tabular-nums text-cyan-100" data-testid={`week1-batch-${row.saltId}`}>{formatGrams(grams * liters)}</td>}
                 </tr>;
               })}
             </tbody>
           </table>
           {day.doseNote && <p className="mt-2 text-xs italic text-slate-400">{day.doseNote}</p>}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-700/60 pt-4" data-week1-export-ignore>
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-700/60 pt-4">
             <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Batch size">
               {BATCH_PRESETS.map(preset => {
                 const active = !customLiters && Math.abs(preset.liters - liters) < 1e-9;
@@ -279,6 +311,10 @@ export default function Week1Guide({ onApplyRecipe, onMakeConcentrate }: Week1Gu
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-cyan-200/60 bg-cyan-300 px-3.5 text-xs font-bold text-slate-950 transition hover:bg-cyan-200">
                 <Calculator className="h-4 w-4" aria-hidden="true" /> Use in Calculator
               </button>
+              {onOpenRecipeCard && <button type="button" onClick={() => onOpenRecipeCard(recipe())}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-200/50 bg-emerald-400/15 px-3.5 text-xs font-bold text-emerald-50 transition hover:bg-emerald-400/25">
+                <ListChecks className="h-4 w-4" aria-hidden="true" /> Recipe card
+              </button>}
               {onMakeConcentrate && <button type="button" onClick={() => onMakeConcentrate(recipe())}
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-fuchsia-200/40 bg-fuchsia-400/15 px-3.5 text-xs font-bold text-fuchsia-50 transition hover:bg-fuchsia-400/25">
                 <FlaskConical className="h-4 w-4" aria-hidden="true" /> Make a concentrate

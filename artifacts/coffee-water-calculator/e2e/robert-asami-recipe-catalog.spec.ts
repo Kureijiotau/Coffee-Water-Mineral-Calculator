@@ -188,3 +188,28 @@ test('opens a guide day in Concentrates, ready to bottle', async ({ page }) => {
   await expect(page.getByTestId('diy-recipe-drinking-water')).toContainText('GH');
   await expect(page.getByTestId('diy-layout-separate-salts')).toContainText('6 bottles');
 });
+
+test('lets you pick the hydration form you own and opens the recipe card for it', async ({ page }) => {
+  await openGuideDay(page, 2);
+  await expect(page.getByRole('button', { name: /Save guide/i })).toHaveCount(0);
+  const grams = page.getByTestId('week1-grams-cacl2');
+  await expect(grams).toHaveText(/^0\.044 g/);
+
+  await page.getByRole('combobox', { name: 'Calcium Chloride form' }).selectOption({ label: 'Dihydrate' });
+  // Same calcium in the cup: 0.044 g anhydrous is 0.058 g of the dihydrate.
+  await expect(grams).toContainText('0.058 g');
+  await expect(grams).toContainText('Robert: 0.044 g anhydrous');
+
+  await page.getByRole('button', { name: 'Recipe card', exact: true }).click();
+  const card = page.getByRole('dialog');
+  await expect(card).toContainText('Day 2 pourover recipe');
+  await expect(card).toContainText('Dihydrate');
+  await expect(card).toContainText('58 mg');
+  await page.keyboard.press('Escape');
+
+  // The form you own is remembered across days and visits.
+  await page.reload();
+  await page.getByRole('tab', { name: 'R. Asami Guide', exact: true }).click();
+  await page.getByRole('tab', { name: /^Day 3\b/ }).click();
+  await expect(page.getByRole('combobox', { name: 'Calcium Chloride form' })).toHaveValue('1');
+});

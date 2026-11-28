@@ -4,7 +4,7 @@ import { DropperCalibrationDialog } from './DropperCalibrationDialog';
 import watermancerMarkImage from '@assets/image_1787373159788.png';
 import watermancerHeaderImage from '@assets/watermancer-header-256.webp';
 import robertAsamiLogo from '@assets/robert-asami-logo-transparent.png';
-import { FlaskConical, Gauge, Download, RotateCcw, ListChecks, Beaker, Pipette, Calculator as CalculatorIcon, Coffee, ChevronLeft, CircleHelp } from 'lucide-react';
+import { FlaskConical, Gauge, RotateCcw, ListChecks, Beaker, Pipette, Calculator as CalculatorIcon, Coffee, ChevronLeft, CircleHelp } from 'lucide-react';
 import { SiDiscord } from 'react-icons/si';
 import {
   SALTS, IONS, ACTIVE_ION_IDS, ION_MAP, AIKI_DEFAULT_PROFILE, WATERMANCER_SENSORY_PROFILE, RECIPES, WATERMANCER_SALT_ORDER, classifyIon, computeSaltMg,
@@ -1120,8 +1120,8 @@ function App() {
   const [autoFillDeviationPpm, setAutoFillDeviationPpm] = useState(() => loadAutoFillSettings().deviationPpm);
   const [overshootSettings, setOvershootSettings] = useState<OvershootSettings>(() => loadOvershootSettings());
   const [brewerDropsPerMl, setBrewerDropsPerMl] = useState(() => loadDropsPerMl());
-  const guideExportRef = useRef<HTMLElement | null>(null);
-  const [guideJpgStatus, setGuideJpgStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  // The guide day whose recipe card is open.
+  const [week1CardRecipe, setWeek1CardRecipe] = useState<Week1Recipe | null>(null);
   const [brewerFlavor, setBrewerFlavor] = useState<BrewerFlavorInput>(DEFAULT_BREWER_FLAVOR);
   const [brewerRecipeOverride, setBrewerRecipeOverride] = useState<Week1Recipe | null>(null);
   const [brewerRecipeHandoffToken, setBrewerRecipeHandoffToken] = useState(0);
@@ -4397,45 +4397,6 @@ function App() {
     navigator.clipboard.writeText(text).catch(() => {});
   };
 
-  const handleSaveGuideJpg = async () => {
-    const source = guideExportRef.current;
-    if (!source || guideJpgStatus === 'saving') return;
-    setGuideJpgStatus('saving');
-    try {
-      const { default: html2canvas } = await import('html2canvas');
-      const canvas = await html2canvas(source, {
-        backgroundColor: '#0f172a',
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        onclone: clonedDocument => {
-          clonedDocument
-            .querySelectorAll<HTMLElement>('[data-guide-export-ignore]')
-            .forEach(element => element.remove());
-          clonedDocument
-            .querySelectorAll<HTMLElement>('[data-guide-export-volume] input')
-            .forEach(input => {
-              input.style.textAlign = 'center';
-            });
-        },
-      });
-      const jpg = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
-      if (!jpg) throw new Error('Guide JPG could not be created.');
-      const url = URL.createObjectURL(jpg);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'coffee-water-guide.jpg';
-      link.style.display = 'none';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setGuideJpgStatus('saved');
-      window.setTimeout(() => setGuideJpgStatus('idle'), 2200);
-    } catch {
-      setGuideJpgStatus('error');
-    }
-  };
 
   const captureWaterPlanSnapshot = (): WaterPlanSnapshot => ({
     version: 1,
@@ -5292,7 +5253,7 @@ function App() {
         <div className="flex min-h-screen items-start justify-center p-4 sm:p-6">
           <div className="app-page-stack flex w-full max-w-6xl flex-col">
             {appHeader}
-            <main ref={guideExportRef} className="app-card overflow-hidden rounded-2xl border border-emerald-300/20 shadow-2xl shadow-emerald-950/20">
+            <main className="app-card overflow-hidden rounded-2xl border border-emerald-300/20 shadow-2xl shadow-emerald-950/20">
               <div className="flex flex-wrap items-center justify-end gap-3 border-b border-emerald-200/10 bg-slate-950/35 px-4 py-3 sm:px-6">
                 <button
                   type="button"
@@ -5307,27 +5268,52 @@ function App() {
                 <Week1Guide
                   onApplyRecipe={handleApplyWeek1Recipe}
                   onMakeConcentrate={handleMakeWeek1Concentrate}
+                  onOpenRecipeCard={setWeek1CardRecipe}
                 />
               </Suspense>
-              <div className="border-t border-emerald-200/10 bg-slate-950/30 px-4 py-5 sm:px-6" data-guide-export-ignore>
-                <button
-                  type="button"
-                  onClick={handleSaveGuideJpg}
-                  disabled={guideJpgStatus === 'saving'}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200/60 bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-300 hover:shadow-emerald-400/35 focus:outline-none focus:ring-2 focus:ring-emerald-100/80 disabled:cursor-wait disabled:opacity-70"
-                  aria-label="Save guide cards as JPG"
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  {guideJpgStatus === 'saving'
-                    ? 'Saving guide…'
-                    : guideJpgStatus === 'saved'
-                      ? 'Guide saved as JPG'
-                      : guideJpgStatus === 'error'
-                        ? 'Try saving again'
-                        : 'Save Guide as JPG'}
-                </button>
-              </div>
             </main>
+            {week1CardRecipe && (() => {
+              const cardLiters = week1CardRecipe.liters ?? 1;
+              const cardIons = computeIonTotals(week1CardRecipe.targets, {}, 1);
+              return (
+                <BrewerRecipeStepsModal
+                  recipeName={week1CardRecipe.name ?? 'Week 1 recipe'}
+                  saltTargets={week1CardRecipe.targets}
+                  recipeRows={SALTS.map(salt => ({
+                    target: week1CardRecipe.targets[salt.id] ? String(week1CardRecipe.targets[salt.id]) : '',
+                    formIdx: week1CardRecipe.formIdx[salt.id] ?? salt.defaultFormIdx ?? 0,
+                  }))}
+                  liters={cardLiters}
+                  volumeUnit="liters"
+                  concentrateOn={false}
+                  allInOneConcentrate={false}
+                  concentrateLiters={0}
+                  concentrateStrength={0}
+                  baseWaters={[]}
+                  additionWaters={[]}
+                  baseWaterScale={1}
+                  batchMl={cardLiters * 1000}
+                  suggestedSaltTargets={{}}
+                  watermancerSilicaDrops={0}
+                  nerdLevel="alchemist"
+                  tdsTarget={computeModeledTds(week1CardRecipe.targets, {}, 1)}
+                  dropsPerMl={brewerDropsPerMl}
+                  dosingMethod="dry"
+                  profile={{
+                    id: week1CardRecipe.id,
+                    name: week1CardRecipe.name ?? 'Week 1 recipe',
+                    source: 'Robert Asami · Week 1',
+                    targets: ACTIVE_ION_IDS.map(id => ({
+                      id,
+                      name: ION_MAP[id].name,
+                      formula: ION_MAP[id].formula,
+                      value: Math.max(Number(cardIons[id] ?? 0), 0),
+                    })),
+                  }}
+                  onClose={() => setWeek1CardRecipe(null)}
+                />
+              );
+            })()}
           </div>
         </div>
       </div>
