@@ -44,9 +44,8 @@ export function resolveBottleDropMassG({
   };
 }
 
-export function roundDoseGrams(grams: number, scaleReadsTenth = false): number {
+export function roundDoseGrams(grams: number): number {
   if (!Number.isFinite(grams) || grams <= 0) return 0;
-  if (scaleReadsTenth) return Math.round(grams * 10) / 10;
   return Math.round(grams * 10) / 10;
 }
 
@@ -54,12 +53,10 @@ export function formatDropCountWithOptionalGrams({
   drops,
   gramsPerDrop,
   exactGrams,
-  scaleReadsTenth = false,
 }: {
   drops: number;
   gramsPerDrop: number;
   exactGrams?: number;
-  scaleReadsTenth?: boolean;
 }): string {
   const safeDrops = Number.isFinite(drops) && drops > 0 ? Math.round(drops) : 0;
   const unit = safeDrops === 1 ? 'drop' : 'drops';
@@ -69,14 +66,13 @@ export function formatDropCountWithOptionalGrams({
   const rawGrams = exactGrams !== undefined && Number.isFinite(exactGrams)
     ? exactGrams
     : safeDrops * gramsPerDrop;
-  const displayGrams = roundDoseGrams(rawGrams, scaleReadsTenth);
+  const displayGrams = roundDoseGrams(rawGrams);
   return `${safeDrops} ${unit} (${displayGrams.toFixed(1)} g)`;
 }
 
 export function buildDiyRecipeRecommendedDoseLine({
   brewVolumeMl,
   bottles,
-  scaleReadsTenth = false,
 }: {
   brewVolumeMl: number;
   bottles: Array<{
@@ -85,7 +81,6 @@ export function buildDiyRecipeRecommendedDoseLine({
     doseGPerLiter: number;
     gramsPerDrop: number;
   }>;
-  scaleReadsTenth?: boolean;
 }): string {
   const liters = Number.isFinite(brewVolumeMl) && brewVolumeMl > 0 ? brewVolumeMl / 1000 : 0;
   return bottles
@@ -97,7 +92,6 @@ export function buildDiyRecipeRecommendedDoseLine({
         drops,
         gramsPerDrop: bottle.gramsPerDrop,
         exactGrams: massG,
-        scaleReadsTenth,
       })}`;
     })
     .join(', ');

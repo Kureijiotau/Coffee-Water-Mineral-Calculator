@@ -80,7 +80,7 @@ const STOCK_BUILDER_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'mass-stock-preparation-card',
     title: 'Make your bottle',
-    description: 'Follow the short weigh steps, with an optional 0.1 g scale mode and Save JPG.',
+    description: 'Follow the short weigh steps, then Save JPG if you want a copy.',
     illustrationKey: 'stock-builder-preparation',
   },
   DROPPER_STEP,
@@ -102,7 +102,7 @@ const LOTUS_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'lotus-stock-preparation-section',
     title: 'Make your bottle',
-    description: 'Pick a bottle size (including Custom), toggle 0.1 g scale mode if needed, and weigh salt plus distilled water.',
+    description: 'Pick a bottle size (including Custom), then weigh salt plus distilled water.',
     illustrationKey: 'lotus-stock-preparation',
   },
   DROPPER_STEP,

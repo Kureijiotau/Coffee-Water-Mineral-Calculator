@@ -57,7 +57,6 @@ export function ConcentrateDoseSection({
   bottles,
   dropInputs,
   onChangeDropInput,
-  scaleReadsTenth = false,
   finishedWater,
   finishedStrengthTestId,
   finishedIonsTestId,
@@ -87,7 +86,6 @@ export function ConcentrateDoseSection({
   bottles: ConcentrateDoseBottleRow[];
   dropInputs: Record<string, string>;
   onChangeDropInput: (bottleId: string, nextValue: string) => void;
-  scaleReadsTenth?: boolean;
   finishedWater: ConcentrateMixerFinishedWater;
   finishedStrengthTestId: string;
   finishedIonsTestId: string;
@@ -321,7 +319,6 @@ export function ConcentrateDoseSection({
               ? formatDropCountWithOptionalGrams({
                   drops: safeDrops,
                   gramsPerDrop: bottle.gramsPerDrop,
-                  scaleReadsTenth,
                 })
               : null;
             return (

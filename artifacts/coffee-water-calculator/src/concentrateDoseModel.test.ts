@@ -16,18 +16,16 @@ describe('concentrateDoseModel', () => {
     expect(formatDropCountWithOptionalGrams({ drops: 52, gramsPerDrop: 0.05, exactGrams: 2.6136 })).toBe('52 drops (2.6 g)');
   });
 
-  it('rounds dose grams in 0.1 g steps when the 0.1 g scale option is on', () => {
+  it('rounds dose grams in 0.1 g steps', () => {
     expect(formatDropCountWithOptionalGrams({
       drops: 52,
       gramsPerDrop: 0.05,
       exactGrams: 2.64,
-      scaleReadsTenth: true,
     })).toBe('52 drops (2.6 g)');
     expect(formatDropCountWithOptionalGrams({
       drops: 53,
       gramsPerDrop: 0.05,
       exactGrams: 2.66,
-      scaleReadsTenth: true,
     })).toBe('53 drops (2.7 g)');
   });
 

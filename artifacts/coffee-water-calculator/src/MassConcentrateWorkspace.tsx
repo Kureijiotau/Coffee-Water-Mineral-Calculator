@@ -30,7 +30,6 @@ import {
   calculateSingleSaltMixerResult,
   resolveBottleDropMassG,
 } from './concentrateDoseModel';
-import { planSingleSaltTenthGramBatch } from './singleSaltScalePlan';
 import { calculateSingleSaltTargetExplanation } from './singleSaltTargetExplanation';
 import {
   loadDiyConcentrateInputs,
@@ -75,9 +74,7 @@ type Props = {
   initialPlan: MassConcentratePlanSnapshot | null;
   lotusBottleVolumeMl: FixedBottleVolumeMl;
   lotusCustomBottleVolumeMl: number;
-  lotusScaleReadsTenth: boolean;
   onLotusBottleVolumeChange: (volumeMl: FixedBottleVolumeMl) => void;
-  onLotusScaleReadsTenthChange: (enabled: boolean) => void;
   initialLotusMixer?: ConcentrateMixerState;
   onLotusMixerChange?: (mixer: ConcentrateMixerState) => void;
   initialDiyRecipeMixer?: ConcentrateMixerState;
@@ -404,8 +401,6 @@ export function MassConcentrateWorkspace(props: Props) {
           totalStockMassG: nominalBottleMassG(settings[index]),
         })),
         dilutionParts: 100,
-        scaleSmallSaltBatch: settings.some(setting => setting.scaleReadsTenth ?? (setting.batchScale ?? 1) > 1),
-        minimumSaltMassMg: 100,
       });
       return {
         layout,
@@ -421,12 +416,10 @@ export function MassConcentrateWorkspace(props: Props) {
         const current = previous[planned.id] ?? emptyGroup(planned.id);
         return [planned.id, {
           ...current,
-          // The prepared batch may grow in 0.1 g scale mode; the chosen bottle size stays put.
-          bottleMassG: nominalBottleMassG(current),
+          bottleMassG: planned.totalStockMassG,
           strength: planned.strength,
-          batchScale: planned.batchScale,
-          scaleReadsTenth: plan.scaleSmallSaltBatch,
-          totalStockMassG: planned.unroundedTotalStockMassG,
+          batchScale: 1,
+          totalStockMassG: planned.totalStockMassG,
           physicalSaltPpmPerDrop: undefined,
           caCo3PpmPerDrop: undefined,
         }];
@@ -779,7 +772,6 @@ export function MassConcentrateWorkspace(props: Props) {
               bottleMassG: nominalBottleMassG(state),
               strength: state.strength,
               batchScale: state.batchScale ?? 1,
-              scaleReadsTenth: state.scaleReadsTenth,
               hasPinnedTarget: Boolean(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop),
             };
           })}
@@ -806,8 +798,6 @@ export function MassConcentrateWorkspace(props: Props) {
           bottleVolumeMl={props.lotusBottleVolumeMl}
           customBottleVolumeMl={props.lotusCustomBottleVolumeMl}
           onBottleVolumeChange={updateLotusBottleVolume}
-          scaleReadsTenth={props.lotusScaleReadsTenth}
-          onScaleReadsTenthChange={props.onLotusScaleReadsTenthChange}
           initialMixer={props.initialLotusMixer}
           onMixerChange={props.onLotusMixerChange}
         />
@@ -869,7 +859,6 @@ type DiyRecipeGroupSetting = {
   bottleMassG: number;
   strength: number;
   batchScale: number;
-  scaleReadsTenth?: boolean;
   hasPinnedTarget?: boolean;
 };
 
@@ -928,7 +917,6 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
   const [ratioDraft, setRatioDraft] = useState<string | null>(null);
   const [bottleDraft, setBottleDraft] = useState<string | null>(null);
   const bottleMassG = groups.length ? groups[0].bottleMassG : 100;
-  const [scaleSmallSaltBatch, setScaleSmallSaltBatch] = useState(() => groups.some(group => group.scaleReadsTenth ?? group.batchScale > 1));
   const plan = buildDiyRecipeDilutionPlan({
     saltTargets,
     formIdxBySaltId: forms,
@@ -938,12 +926,10 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
       totalStockMassG: group.bottleMassG,
     })),
     dilutionParts,
-    scaleSmallSaltBatch,
-    minimumSaltMassMg: 100,
   });
   const planSignature = plan
     ? JSON.stringify(plan.groups.map(group => [
-      group.id, group.strength, group.totalStockMassG, plan.batchScale, plan.scaleSmallSaltBatch,
+      group.id, group.strength, group.totalStockMassG,
     ]))
     : '';
   const groupSignature = JSON.stringify(groups.map(group => [
@@ -951,7 +937,6 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
     group.totalStockMassG,
     group.strength,
     group.batchScale,
-    group.scaleReadsTenth,
   ]));
   const latestPlanRef = useRef(plan);
   latestPlanRef.current = plan;
@@ -971,9 +956,8 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
         const current = currentGroups.find(group => group.id === planned.id);
         return !current
           || Math.abs(current.strength - planned.strength) > 1e-8
-          || Math.abs(current.totalStockMassG - planned.unroundedTotalStockMassG) > 1e-8
-          || Math.abs(current.batchScale - currentPlan.batchScale) > 1e-8
-          || current.scaleReadsTenth !== currentPlan.scaleSmallSaltBatch
+          || Math.abs(current.totalStockMassG - planned.totalStockMassG) > 1e-8
+          || current.batchScale !== 1
           || current.hasPinnedTarget === true;
       });
       lastSyncedPlanSignatureRef.current = planSignature;
@@ -997,12 +981,9 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
   const hasUnknownSolubilityLimit = plan.groups.some(group => group.salts.some(salt =>
     getMassStockDissolvingLimit(salt.saltId, forms[salt.saltId] ?? 0)?.reliable === false,
   ));
-  const bottleCapacityLiters = plan.groups.length
-    ? Math.min(...plan.groups.map(group => group.totalStockMassG / group.doseGPerLiter))
-    : 0;
   const totalStockMassG = plan.groups.reduce((sum, group) => sum + group.totalStockMassG, 0);
   const totalDoseGPerLiter = plan.totalDoseGPerLiter;
-  const weighPrecision = scaleSmallSaltBatch ? 1 : 2;
+  const weighPrecision = 2;
   const saltRows = plan.groups.flatMap(group => {
     const groupInfo = groups.find(item => item.id === group.id);
     const stockPlan = buildMassStockPlan({ totalStockMassG: group.totalStockMassG, salts: group.salts });
@@ -1180,31 +1161,12 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
           <p className="mt-1 text-xs text-slate-400">Weigh the listed salts in each bottle, then add water to its total stock weight.</p>
         </div>
         <div className="min-w-0 rounded-xl border border-slate-700/60 bg-slate-950/30 px-3 py-2 text-right" data-testid="diy-recipe-batch-size">
-          <div className="text-[9px] font-semibold uppercase tracking-wide text-slate-500">Preparation batch</div>
+          <div className="text-[9px] font-semibold uppercase tracking-wide text-slate-500">Total stock</div>
           <div className="mt-0.5 text-sm font-bold tabular-nums text-cyan-100">
-            {n(plan.batchScale, 2)}× batch · {n(totalStockMassG, weighPrecision)} g total stock
+            {n(totalStockMassG, weighPrecision)} g
           </div>
-          {scaleSmallSaltBatch && <div className="mt-0.5 text-[10px] text-slate-400">
-            Covers about {n(bottleCapacityLiters, 1)} L of this recipe
-          </div>}
         </div>
       </div>
-
-      <label className="mt-3 flex min-h-11 items-center gap-2 rounded-xl border border-slate-700/50 bg-slate-950/25 px-3 py-2 text-xs text-slate-200">
-        <input
-          type="checkbox"
-          checked={scaleSmallSaltBatch}
-          onChange={event => setScaleSmallSaltBatch(event.target.checked)}
-          className="h-4 w-4 shrink-0 accent-cyan-300"
-          aria-label="My scale reads 0.1 g"
-        />
-        <span>My scale reads 0.1 g</span>
-        <span className="ml-auto text-right text-[10px] text-slate-500">Grow the batch until every salt is at least 0.1 g.</span>
-      </label>
-      {scaleSmallSaltBatch && <p className="mt-2 text-xs leading-relaxed text-slate-300" data-testid="diy-recipe-rounding-note">
-        All weighable amounts use 0.1 g steps. Largest per-salt difference from the recipe: {n(plan.maxConcentrationDifferencePercent, 2)}%.
-        {' '}Drinking-water readings and safety checks use these rounded weights.
-      </p>}
 
       <div className="mt-3 grid min-w-0 gap-3" data-testid="diy-recipe-bottle-contents">
         {plan.groups.map(group => {
@@ -1227,13 +1189,6 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
                 Add {n(group.doseGPerLiter, weighPrecision)} g of this bottle per 1 L brewing water
               </span>
             </div>
-            {scaleSmallSaltBatch && group.salts.length > 1 && group.totalStockMassG > 200 && <p
-              className="mt-2 rounded-lg border border-amber-300/25 bg-amber-400/[0.07] px-3 py-2 text-xs leading-relaxed text-amber-100"
-              role="note"
-              data-testid={`diy-recipe-large-bottle-${group.id}`}
-            >
-              This multi-salt bottle needs {n(group.totalStockMassG, 1)} g total stock. Choose Separate salts; that usually keeps each bottle near 100 g.
-            </p>}
             <div className="mt-2 space-y-2">
               {group.salts.map(saltMass => {
                 const salt = saltRows.find(row => row.groupId === group.id && row.saltId === saltMass.saltId);
@@ -1250,7 +1205,7 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
                     className="shrink-0 text-xs font-bold tabular-nums text-slate-100"
                     data-testid={`diy-recipe-salt-weight-${saltMass.saltId}`}
                   >
-                    {n(saltMass.physicalMassMg / 1000, scaleSmallSaltBatch ? 1 : 3)} g salt
+                    {n(saltMass.physicalMassMg / 1000, 3)} g salt
                   </strong>
                 </div>;
               })}
@@ -1260,9 +1215,9 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
                 totalStockMassG={stockPlan.totalStockMassG}
                 waterMassG={stockPlan.waterMassG}
                 doseGPerLiter={group.doseGPerLiter}
-                weightPrecision={scaleSmallSaltBatch ? 1 : 3}
+                weightPrecision={3}
                 saltLabel={group.salts.map(saltMass =>
-                  `${n(saltMass.physicalMassMg / 1000, scaleSmallSaltBatch ? 1 : 3)} g ${SALTS.find(item => item.id === saltMass.saltId)?.name ?? saltMass.saltId}`,
+                  `${n(saltMass.physicalMassMg / 1000, 3)} g ${SALTS.find(item => item.id === saltMass.saltId)?.name ?? saltMass.saltId}`,
                 ).join(' + ')}
               />
             </div>}
@@ -1328,7 +1283,6 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
           })}
           recommendedDoseLine={buildDiyRecipeRecommendedDoseLine({
             brewVolumeMl,
-            scaleReadsTenth: scaleSmallSaltBatch,
             bottles: plan.groups.map(group => {
               const source = groups.find(item => item.id === group.id);
               const resolved = resolveBottleDropMassG({
@@ -1368,7 +1322,6 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
           })}
           dropInputs={mixDropInputs}
           onChangeDropInput={(bottleId, nextValue) => updateMixer({ mixDropInputs: { ...mixDropInputs, [bottleId]: nextValue } })}
-          scaleReadsTenth={scaleSmallSaltBatch}
           finishedWater={calculateDiyRecipeMixerResult({
             brewVolumeMl,
             bottles: plan.groups.map(group => {
@@ -1563,18 +1516,8 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
       } : {}),
     });
   }, [diySingleSalt, isUneditedDefaultTarget, onUpdate, state.strength, targetPlan]);
-  const unscaledSalts = recipeStockSaltMasses(saltTargets, forms, effectiveStrength);
-  const scaleReadsTenth = diySingleSalt && Boolean(state.scaleReadsTenth);
-  const singleSaltScalePlan = scaleReadsTenth && unscaledSalts.length === 1
-    ? planSingleSaltTenthGramBatch({
-      saltMassG: unscaledSalts[0].physicalMassMg / 1000,
-      totalStockMassG: state.totalStockMassG,
-      doseGPerLiter: state.totalStockMassG / effectiveStrength,
-    })
-    : null;
-  const resultStockMassG = singleSaltScalePlan?.totalStockMassG ?? state.totalStockMassG;
-  const resultStrength = singleSaltScalePlan?.strength ?? effectiveStrength;
-  const weighPrecision = scaleReadsTenth ? 1 : 3;
+  const resultStockMassG = state.totalStockMassG;
+  const resultStrength = effectiveStrength;
   const salts = recipeStockSaltMasses(saltTargets, forms, resultStrength);
   const activeSingleSaltId = salts[0]?.saltId ?? Object.keys(saltTargets)[0] ?? '';
   const activeSingleSaltFormIdx = forms[activeSingleSaltId] ?? 0;
@@ -1594,9 +1537,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
   });
   const targetError = diySingleSalt && targetPlan?.valid === false
     ? targetPlan.reason
-    : scaleReadsTenth && !singleSaltScalePlan
-      ? 'This salt and dose cannot be prepared accurately with 0.1 g steps. Turn off the scale option or adjust the dose.'
-      : '';
+    : '';
   const preparedMass = result.valid && !targetError ? result : null;
   const saltMassG = salts.reduce((total, item) => total + item.physicalMassMg / 1000, 0);
   const minWaterAndBottle = computeMinimumWaterAndBottleG({ salts, formIdxBySaltId: forms });
@@ -1657,7 +1598,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
     ? resultStockMassG / recommendedStrength
     : null;
   const blocked = !result.valid || warnings.some(w => w.severity === 'error') || Boolean(targetError);
-  const saltLabel = salts.map(s => `${n(s.physicalMassMg / 1000, scaleReadsTenth ? 1 : 3)} g ${SALTS.find(item => item.id === s.saltId)?.name ?? s.saltId}`).join(' + ');
+  const saltLabel = salts.map(s => `${n(s.physicalMassMg / 1000, 3)} g ${SALTS.find(item => item.id === s.saltId)?.name ?? s.saltId}`).join(' + ');
   const doseMassG = result.valid ? percentMode ? Number(targetMgInput) / result.totalSaltMgPerStockG : result.doseMassG : NaN;
   const diyPpmCaCo3PerDrop = preparedMass && equivalentFactor > 0 && preparedMass.totalSaltMgPerDrop !== null
     ? preparedMass.totalSaltMgPerDrop * equivalentFactor / finalWaterMassKg : null;
@@ -1817,24 +1758,17 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
       <div className="flex flex-wrap items-center justify-between gap-2">
         {singleSectionLabel('Make', { testId: `mass-make-help-${state.id}`, text: CONCENTRATE_WEIGHT_NOTE })}
         <div className="flex items-center gap-2" data-diy-preparation-export-ignore>
-          <label className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700/60 bg-slate-950/30 px-2.5 text-[11px] font-semibold text-amber-100" data-testid="mass-single-scale-toggle">
-            <input type="checkbox" checked={scaleReadsTenth} onChange={event => onUpdate({ scaleReadsTenth: event.target.checked })} className="h-3.5 w-3.5 accent-amber-300" aria-label="My scale reads 0.1 g" />
-            0.1 g scale
-          </label>
           <button type="button" onClick={savePreparationJpg} disabled={jpgStatus === 'saving'}
             className="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-emerald-200/25 bg-slate-950/25 px-2.5 text-[11px] font-semibold text-emerald-100 hover:border-emerald-200/55 hover:bg-emerald-400/10 disabled:cursor-wait disabled:opacity-70"
             aria-label="Save preparation card as JPG">{jpgStatus === 'saving' ? 'Saving…' : jpgStatus === 'saved' ? 'Saved JPG' : jpgStatus === 'error' ? 'Try again' : 'Save JPG'}</button>
         </div>
       </div>
-      {scaleReadsTenth && singleSaltScalePlan && <p className="mt-2 text-[11px] text-amber-100/80" data-testid="mass-single-scale-summary">
-        Batch {n(singleSaltScalePlan.totalStockMassG, 1)} g · within {n(singleSaltScalePlan.largestDifferencePercent, 2)}% of the recipe.
-      </p>}
       {!blocked && preparedMass && <div className="mt-3">
         <ConcentratePreparationSteps
           totalStockMassG={preparedMass.totalStockMassG}
           waterMassG={preparedMass.waterMassG}
           saltLabel={saltLabel}
-          weightPrecision={scaleReadsTenth ? 1 : 3}
+          weightPrecision={3}
           compact
         />
       </div>}
@@ -1891,7 +1825,6 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
       }]}
       dropInputs={singleMixDropInputs}
       onChangeDropInput={(bottleId, nextValue) => updateSingleMixer({ mixDropInputs: { ...singleMixDropInputs, [bottleId]: nextValue } })}
-      scaleReadsTenth={scaleReadsTenth}
       finishedWater={calculateSingleSaltMixerResult({
         brewVolumeMl: singleBrewVolumeMl,
         saltId: activeSingleSaltId,

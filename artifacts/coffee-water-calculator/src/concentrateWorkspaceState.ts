@@ -58,7 +58,6 @@ export type ConcentrateWorkspaceStateV1 = {
   lotusDrops: MassConcentratePlanSnapshot | null;
   lotusBottleVolumeMl: FixedBottleVolumeMl;
   lotusCustomBottleVolumeMl: number;
-  lotusScaleReadsTenth: boolean;
   lotusMixer?: ConcentrateMixerState;
   apaxMixer?: ConcentrateMixerState;
   diyRecipeMixer?: ConcentrateMixerState;
@@ -87,7 +86,6 @@ export function createDefaultConcentrateWorkspaceState(): ConcentrateWorkspaceSt
     lotusDrops: null,
     lotusBottleVolumeMl: 60,
     lotusCustomBottleVolumeMl: DEFAULT_CUSTOM_BOTTLE_VOLUME_ML,
-    lotusScaleReadsTenth: false,
     apaxLab: {
       recipeId: APAX_LAB_RECIPES[0].id,
       bottleVolumeMl: 60,
@@ -165,7 +163,6 @@ export function readConcentrateWorkspaceState(value: unknown): ConcentrateWorksp
     || (value.diyRecipe.plan !== null && !readPlan(value.diyRecipe.plan))
     || (value.diyStockBuilder !== null && !readPlan(value.diyStockBuilder))
     || (value.lotusDrops !== null && !readPlan(value.lotusDrops))
-    || (value.lotusScaleReadsTenth !== undefined && typeof value.lotusScaleReadsTenth !== "boolean")
     || !isRecord(value.apaxLab)
     || typeof value.apaxLab.recipeId !== "string"
     || (value.apaxLab.batchMassG !== undefined && typeof value.apaxLab.batchMassG !== "string")
@@ -213,7 +210,6 @@ export function readConcentrateWorkspaceState(value: unknown): ConcentrateWorksp
     lotusDrops: value.lotusDrops === null ? null : readPlan(value.lotusDrops),
     lotusBottleVolumeMl,
     lotusCustomBottleVolumeMl,
-    lotusScaleReadsTenth: value.lotusScaleReadsTenth === true,
     ...(readMixerState(value.lotusMixer) ? { lotusMixer: readMixerState(value.lotusMixer) } : {}),
     ...(readMixerState(value.apaxMixer) ? { apaxMixer: readMixerState(value.apaxMixer) } : {}),
     ...(readMixerState(value.diyRecipeMixer) ? { diyRecipeMixer: readMixerState(value.diyRecipeMixer) } : {}),

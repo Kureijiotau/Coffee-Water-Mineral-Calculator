@@ -86,35 +86,39 @@ test('shows the simplified DIY flow in salt-to-preparation order', async ({ page
   expect(ordered).toBe(true);
 });
 
-test('shows the shared scale note and keeps DIY single-salt preparation on 0.1 g steps', async ({ page }) => {
+test('shows the shared scale note on the Single salt Make card', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-diy-mode-stock-builder').click();
   await page.getByLabel('DIY concentrate salt').selectOption('nacl');
 
   const preparationCard = page.getByTestId('mass-stock-preparation-card');
-  const scaleToggle = page.getByTestId('mass-single-scale-toggle').getByRole('checkbox');
-  await expect(scaleToggle).not.toBeChecked();
-  await scaleToggle.check();
-
-  await expect(page.getByTestId('mass-single-scale-summary')).toBeVisible();
   const preparation = preparationCard.getByTestId('mass-stock-preparation');
   const scaleNote = page.locator('[data-testid^="mass-make-help-"]');
   await scaleNote.getByRole('button').focus();
   await expect(scaleNote.getByRole('tooltip')).toContainText('A scale is more precise than bottle markings.');
   await expect(preparation).not.toContainText('For 1 L of brewing water, add');
   await expect(preparationCard).not.toContainText(/Dose .* g stock for .* L brewing water/);
-  const displayedWeights = await preparation.locator('li').allTextContents();
-  for (const weight of displayedWeights.join(' ').match(/\d+(?:\.\d+)? g/g) ?? []) {
-    expect(weight).toMatch(/^\d+(?:\.\d)? g$/);
-  }
-
-  await page.reload();
-  await page.getByTestId('tab-concentrates').click();
-  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
-  await expect(page.getByTestId('mass-single-scale-toggle').getByRole('checkbox')).toBeChecked();
 });
 
+test('has no 0.1 g scale option on any Concentrates page', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  const scaleOption = page.getByRole('checkbox', { name: /0\.1 g/ });
+
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
+  await expect(page.getByTestId('mass-stock-preparation-card')).toBeVisible();
+  await expect(scaleOption).toHaveCount(0);
+
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+  await pickConcentrateRecipe(page, '⭐ Kimoi Water');
+  await expect(page.getByTestId('diy-recipe-bottle-contents')).toBeVisible();
+  await expect(scaleOption).toHaveCount(0);
+
+  await page.getByTestId('concentrate-goal-lotus').click();
+  await expect(page.getByTestId('lotus-bottle-volume')).toBeVisible();
+  await expect(scaleOption).toHaveCount(0);
+});
 test('simplified DIY flow calibrates both tips independently and keeps the choice after reload', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
@@ -617,88 +621,6 @@ test('restores each DIY bottle layout strength after a different layout clamps i
   await expect(dilution).toHaveValue(allInOneStrength);
 });
 
-test('uses 0.1 g weights and keeps salts measurable in scale mode', async ({ page }) => {
-  await openDiyRecipe(page, {
-    id: 'stage-3-scale-recipe',
-    name: 'Stage 3 scale recipe',
-    salts: {
-      nacl: { target: '1', formIdx: 0 },
-      mgso4: { target: '2', formIdx: 1 },
-    },
-  });
-  await chooseRecipeLayout(page, 'all-in-one');
-
-  const batchSize = page.getByTestId('diy-recipe-batch-size');
-  await expect(batchSize).toContainText('1×');
-  const scaleToggle = page.getByRole('checkbox', { name: 'My scale reads 0.1 g' });
-  await expect(scaleToggle).not.toBeChecked();
-  await scaleToggle.check();
-  await expect(batchSize).toContainText('g total stock');
-  const saltWeights = page.locator('[data-testid^="diy-recipe-salt-weight-"]');
-  await expect(saltWeights).toHaveCount(2);
-  for (const weight of await saltWeights.all()) {
-    const grams = Number((await weight.innerText()).match(/[\d.]+/)?.[0]);
-    expect(grams).toBeGreaterThanOrEqual(0.1);
-    expect(grams * 10).toBeCloseTo(Math.round(grams * 10), 8);
-  }
-  await expect(page.getByTestId('diy-recipe-dose-summary')).not.toContainText(/\d+\.\d{2,}\s*g/);
-  await expect(page.getByTestId('diy-recipe-dilution-limit')).toBeVisible();
-  await page.reload();
-  await page.getByTestId('tab-concentrates').click();
-  await page.getByTestId('concentrate-diy-mode-recipe').click();
-  await expect(page.getByRole('checkbox', { name: 'My scale reads 0.1 g' })).toBeChecked();
-});
-
-test('shows 0.1 g salt, dose and stock weights and stable scale mode for Holy Water', async ({ page }) => {
-  await openDiyRecipe(page, {
-    id: 'holy-water-rounded-weights', name: 'Holy Water',
-    salts: { mgso4: { target: '152', formIdx: 1 }, khco3: { target: '46', formIdx: 0 } },
-  });
-  await chooseRecipeLayout(page, 'all-in-one');
-  await page.getByTestId('diy-recipe-dilution-control').fill('21');
-  await page.getByLabel('My scale reads 0.1 g').check();
-  await expect(page.getByTestId('diy-recipe-salt-weight-mgso4')).toHaveText('0.7 g salt');
-  await expect(page.getByTestId('diy-recipe-salt-weight-khco3')).toHaveText('0.1 g salt');
-  await expect(page.getByTestId('diy-recipe-bottle-all-in-one')).toContainText('105.3 g total stock');
-  await expect(page.getByTestId('diy-recipe-bottle-dose-all-in-one')).toContainText('Add 47.6 g');
-  await expect(page.getByTestId('diy-recipe-dose-summary')).toHaveText(/Dose per 1 L\s*47\.6 g/);
-  await expect(page.getByTestId('diy-recipe-rounding-note')).toContainText('Largest per-salt difference from the recipe');
-  await expect(page.getByTestId('diy-recipe-rounding-note')).not.toContainText('NaN');
-  const steps = page.getByTestId('mass-stock-preparation');
-  await expect(steps).toContainText('total contents weigh 105.3 g');
-  await expect(steps).toContainText('add 47.6 g');
-  await expect(steps).toContainText('0.7 g Magnesium Sulfate + 0.1 g Potassium Bicarbonate');
-  await expect(steps).not.toContainText(/\d+\.\d{2,}\s*g/);
-  await page.reload();
-  await page.getByTestId('tab-concentrates').click();
-  await page.getByTestId('concentrate-diy-mode-recipe').click();
-  await expect(page.getByLabel('My scale reads 0.1 g')).toBeChecked();
-  await expect(page.getByTestId('diy-recipe-bottle-all-in-one')).toContainText('105.3 g total stock');
-});
-
-test('explains when a multi-salt 0.1 g batch exceeds 200 g', async ({ page }) => {
-  await openDiyRecipe(page, {
-    id: 'kimoi-large-batch',
-    name: 'Kimoi Water',
-    salts: {
-      mgcl2: { target: '9.5', formIdx: 1 },
-      mgso4: { target: '6', formIdx: 1 },
-      cacl2: { target: '11.1', formIdx: 1 },
-      nacl: { target: '10', formIdx: 0 },
-      nahco3: { target: '16.8', formIdx: 0 },
-    },
-  });
-  await chooseRecipeLayout(page, 'all-in-one');
-  await page.getByTestId('diy-recipe-dilution-control').fill('40');
-  await page.getByLabel('My scale reads 0.1 g').check();
-
-  const largeBottleNote = page.getByTestId('diy-recipe-large-bottle-all-in-one');
-  await expect(largeBottleNote).toBeVisible();
-  await expect(largeBottleNote).toContainText('2230.2 g total stock');
-  await expect(largeBottleNote).toContainText('Choose Separate salts');
-  await expect(page.getByTestId('diy-recipe-salt-weight-mgso4')).toContainText('1.1 g salt');
-});
-
 test('handles 100 rapid ArrowRight changes on the DIY strength slider without update loops or raw floats', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -805,35 +727,7 @@ test('Strength card: bottle size, safe cap note and tucked-away explanation', as
   await bottleSize.fill('250');
   await bottleSize.blur();
   await expect(bottleSize).toHaveValue('250');
-  await expect(page.getByTestId('diy-recipe-batch-size')).toContainText('250 g total stock');
+  await expect(page.getByTestId('diy-recipe-batch-size')).toContainText('250 g');
   await expect(page.getByTestId('diy-recipe-dose-summary')).toContainText(dose);
 });
 
-test('0.1 g scale mode grows the batch without changing the chosen bottle size', async ({ page }) => {
-  await openDiyRecipe(page, {
-    id: 'scale-bottle-size-recipe',
-    name: 'Scale bottle size recipe',
-    salts: { nacl: { target: '1', formIdx: 0 }, mgso4: { target: '2', formIdx: 1 } },
-  });
-  await chooseRecipeLayout(page, 'all-in-one');
-  const bottleSize = page.getByTestId('diy-recipe-bottle-size');
-  const batch = page.getByTestId('diy-recipe-batch-size');
-  await bottleSize.fill('100');
-  await bottleSize.blur();
-  await expect(batch).toContainText('100 g total stock');
-
-  const scale = page.getByRole('checkbox', { name: 'My scale reads 0.1 g' });
-  await scale.check();
-  await expect(batch).not.toContainText(/· 100 g total stock/);
-  await expect(bottleSize).toHaveValue('100');
-
-  await scale.uncheck();
-  await expect(bottleSize).toHaveValue('100');
-  await expect(batch).toContainText('1× batch · 100 g total stock');
-
-  await scale.check();
-  await page.reload();
-  await page.getByTestId('tab-concentrates').click();
-  await page.getByTestId('concentrate-diy-mode-recipe').click();
-  await expect(page.getByTestId('diy-recipe-bottle-size')).toHaveValue('100');
-});
