@@ -103,10 +103,11 @@ describe('concentrateDoseModel', () => {
         },
       ],
     });
-    expect(result.ghPpmAsCaco3).toBeCloseTo(100, 0);
+    // 10 g of stock joins 1 L of brewing water: 1.01 L in the cup.
+    expect(result.ghPpmAsCaco3).toBeCloseTo(99.1, 1);
     expect(result.khPpmAsCaco3).toBe(0);
-    expect(result.ions.magnesium).toBeCloseTo(24.3, 1);
-    expect(result.ions.sulfate).toBeCloseTo(96.0, 0);
+    expect(result.ions.magnesium).toBeCloseTo(24.3 / 1.01, 1);
+    expect(result.ions.sulfate).toBeCloseTo(96.0 / 1.01, 0);
   });
 
   it('computes finished-water GH, KH, TDS, and ions from Single salt mixer drops', () => {

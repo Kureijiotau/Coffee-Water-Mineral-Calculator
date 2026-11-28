@@ -533,7 +533,8 @@ test('shows a non-blocking DIY chalk warning and the calculated chalk-free dilut
   await slider.fill('20');
   const warning = page.getByTestId('diy-recipe-chalk-warning-all-in-one');
   await expect(warning).toContainText('Chalk can form in this bottle');
-  await expect(warning).toContainText('Chalk-free up to about 1 part to 7.');
+  // The bottle carries (N + 1) / N of the salt so the cup matches the recipe, so chalk starts at about 1:6.
+  await expect(warning).toContainText('Chalk-free up to about 1 part to 6.');
   await expect(warning).toContainText('Use separate calcium and bicarbonate bottles');
   await expect(slider).toHaveValue('20');
   await expect(page.getByTestId('diy-recipe-use-safe-cap')).toContainText('Use safe cap 1:');

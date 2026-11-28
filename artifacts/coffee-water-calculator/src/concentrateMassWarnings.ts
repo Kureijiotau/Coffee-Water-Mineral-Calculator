@@ -498,12 +498,16 @@ export function buildDiyRecipeDilutionPlan(input: {
 
   const buildGroupsAt = (parts: number) => baseSaltMassByGroup.map(({ group, targets, baseSaltMassMg }) => {
     const totalStockMassG = group.totalStockMassG;
+    // strength: litres of brewing water one bottle doses (sets the dose).
     const strength = totalStockMassG * parts * totalBaseSaltMassMg / (1000 * baseSaltMassMg);
-    const salts = recipeStockSaltMasses(targets, input.formIdxBySaltId, strength);
+    // The dose's own water ends up in the cup too (1 part concentrate + N parts water),
+    // so each bottle carries (N + 1) / N of its salt and the finished cup matches the recipe.
+    const effectiveStrength = strength * (parts + 1) / parts;
+    const salts = recipeStockSaltMasses(targets, input.formIdxBySaltId, effectiveStrength);
     return {
       id: group.id,
       strength,
-      effectiveStrength: strength,
+      effectiveStrength,
       totalStockMassG,
       doseGPerLiter: totalStockMassG / strength,
       salts: salts.map(salt => ({
@@ -525,7 +529,7 @@ export function buildDiyRecipeDilutionPlan(input: {
   });
   const isChemicallySafeAt = (parts: number) => {
     const unroundedGroups = buildGroupsAt(parts);
-    return !unroundedGroups.some(group => group.strength > ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH
+    return !unroundedGroups.some(group => group.effectiveStrength > ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH
       || warningsForGroup(group).some(isHardConstraint));
   };
   const isSafeAt = (parts: number) => {
@@ -583,7 +587,7 @@ export function buildDiyRecipeDilutionPlan(input: {
   let safeCapDilutionParts = maxSafeDilutionParts;
   let safeCapLimitingReason = firstWarning?.saltNames.length
     ? `limited by ${firstWarning.saltNames.join(' + ').toLowerCase()}`
-    : nextUnsafeGroups.some(group => group.strength > ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH)
+    : nextUnsafeGroups.some(group => group.effectiveStrength > ALL_IN_ONE_CONCENTRATE_MAX_STRENGTH)
       ? 'limited by ×500 model cap'
       : 'limited by dissolving limit';
   let chalkOnsetDilutionParts: number | null = null;
@@ -658,6 +662,9 @@ export function buildDiyRecipeDilutionPlan(input: {
         * definition.anhydrousMass / definition.hydrationForms[formIdx].molarMass;
     }
   }
+  // Readings are for the finished cup: 1 L of brewing water plus the dose (1 g ≈ 1 mL).
+  const finishedLiters = 1 + plannedGroups.reduce((sum, group) => sum + doseGPerLiterFor(group), 0) / 1000;
+  for (const saltId of Object.keys(deliveredTargets)) deliveredTargets[saltId] /= finishedLiters;
   const ions = computeIonTotals(deliveredTargets, {}, 1);
   return {
     dilutionParts,

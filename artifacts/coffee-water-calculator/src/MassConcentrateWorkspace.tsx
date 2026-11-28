@@ -1030,7 +1030,7 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
                 label="About concentrate strength"
                 align="left"
                 text={[
-                  `1 part concentrate (all bottles together) to ${plan.dilutionParts} parts brewing water, by weight.`,
+                  `1 part concentrate (all bottles together) to ${plan.dilutionParts} parts brewing water, by weight. The bottles carry a little extra salt for their own water, so the readings are for the finished cup.`,
                   hasUnknownSolubilityLimit ? '' : `Safe cap 1:${plan.safeCapDilutionParts}, ${plan.safeCapLimitingReason}.`,
                   `Hard limit 1:${plan.maxSafeDilutionParts}. ${plan.limitingReason}`,
                   'Limits assume about 20 °C; a cold bottle can form crystals.',

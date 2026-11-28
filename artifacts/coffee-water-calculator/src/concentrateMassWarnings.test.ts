@@ -415,3 +415,21 @@ it('keeps the Single salt cap at the dissolving boundary, not the x500 model cap
   });
   expect(aboveCap.valid).toBe(false);
 });
+
+it('makes the finished cup (brewing water plus dose) match the recipe at any strength', () => {
+  const kimoi = RECIPES.find(recipe => recipe.id === 'kimoi')!;
+  const saltTargets = Object.fromEntries(Object.entries(kimoi.salts).map(([id, entry]) => [id, Number(entry.target)]));
+  const formIdxBySaltId = Object.fromEntries(Object.entries(kimoi.salts).map(([id, entry]) => [id, entry.formIdx]));
+  for (const parts of [5, 40, 300]) {
+    const plan = buildDiyRecipeDilutionPlan({ saltTargets, formIdxBySaltId, groups: groupsForLayout(saltTargets, 'all-in-one'), dilutionParts: parts })!;
+    const group = plan.groups[0];
+    expect(group.doseGPerLiter).toBeCloseTo(1000 / parts, 6);
+    for (const salt of group.salts) {
+      const definition = SALTS.find(item => item.id === salt.saltId)!;
+      const anhydrousInDose = salt.physicalMassMg / group.totalStockMassG * group.doseGPerLiter
+        * definition.anhydrousMass / definition.hydrationForms[formIdxBySaltId[salt.saltId]].molarMass;
+      // Salt in the dose spread over 1 L of brewing water plus the dose itself.
+      expect(anhydrousInDose / (1 + group.doseGPerLiter / 1000)).toBeCloseTo(saltTargets[salt.saltId], 6);
+    }
+  }
+});

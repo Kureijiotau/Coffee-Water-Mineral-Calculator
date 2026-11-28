@@ -154,10 +154,16 @@ export function calculateDiyRecipeMixerResult({
     salts: Array<{ saltId: string; formIdx: number; physicalMassMg: number }>;
   }>;
 }): ConcentrateMixerFinishedWater {
-  const liters = Number.isFinite(brewVolumeMl) && brewVolumeMl > 0 ? brewVolumeMl / 1000 : 0;
-  if (liters <= 0) {
+  const brewLiters = Number.isFinite(brewVolumeMl) && brewVolumeMl > 0 ? brewVolumeMl / 1000 : 0;
+  if (brewLiters <= 0) {
     return { ghPpmAsCaco3: 0, khPpmAsCaco3: 0, tdsPpm: 0, ions: { ...EMPTY_IONS } };
   }
+  // The drops join the brewing water, so readings are for brewing water plus dose (1 g ≈ 1 mL).
+  const doseLiters = bottles.reduce((sum, bottle) => {
+    const drops = Number.isFinite(bottle.drops) && bottle.drops > 0 ? bottle.drops : 0;
+    return bottle.gramsPerDrop > 0 ? sum + drops * bottle.gramsPerDrop / 1000 : sum;
+  }, 0);
+  const liters = brewLiters + doseLiters;
 
   const anhydrousTargets: Record<string, number> = {};
   for (const bottle of bottles) {

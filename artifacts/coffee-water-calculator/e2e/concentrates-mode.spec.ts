@@ -17,7 +17,10 @@ function expectedStockSaltMassValue(saltId: string, targetPpm: number, doseMgPer
   const target = doseMgPerLiter === undefined
     ? targetPpm
     : doseMgPerLiter * salt.anhydrousMass / (salt.hydrationForms[salt.defaultFormIdx ?? 0].molarMass);
-  const amount = recipeStockSaltMasses({ [saltId]: target }, { [saltId]: salt.defaultFormIdx ?? 0 }, 20)
+  // A 100 g bottle covering 20 L of brewing water is 1 part to 200 parts water; the bottle
+  // carries (200 + 1) / 200 of the salt because the dose's own water joins the cup.
+  const parts = 20 * 1000 / 100;
+  const amount = recipeStockSaltMasses({ [saltId]: target }, { [saltId]: salt.defaultFormIdx ?? 0 }, 20 * (parts + 1) / parts)
     .find(row => row.saltId === saltId)!.physicalMassMg / 1000;
   return Number(amount.toFixed(3)).toString();
 }
