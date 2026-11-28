@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { concentrateRecipeLabels } from './helpers/recipePicker';
 
 async function openAppWithoutFirstRunTours(page: import('@playwright/test').Page) {
   await page.addInitScript(() => {
@@ -26,10 +27,8 @@ test('keeps optional built-in recipes out of the Calculator, Concentrates, and M
 
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-diy-mode-recipe').click();
-  const concentratePicker = page.getByRole('combobox', { name: 'Saved recipe or blank' });
-  for (const name of names) {
-    await expect(concentratePicker.getByRole('option', { name, exact: true })).toHaveCount(0);
-  }
+  const concentrateLabels = await concentrateRecipeLabels(page);
+  for (const name of names) expect(concentrateLabels).not.toContain(name);
 
   await page.getByRole('tab', { name: 'Mixer', exact: true }).click();
   const mixerPicker = page.getByTestId('select-mixer-saved-source-a');
@@ -57,8 +56,7 @@ test('keeps a user-saved recipe visible even when its name matches an optional b
 
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-diy-mode-recipe').click();
-  await expect(page.getByRole('combobox', { name: 'Saved recipe or blank' })
-    .getByRole('option', { name: 'Club Soda', exact: true })).toBeAttached();
+  expect(await concentrateRecipeLabels(page)).toContain('Recipe · Club Soda');
 
   await page.getByRole('tab', { name: 'Mixer', exact: true }).click();
   await expect(page.getByTestId('select-mixer-saved-source-a')

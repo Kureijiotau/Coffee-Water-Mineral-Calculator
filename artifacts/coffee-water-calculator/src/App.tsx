@@ -271,6 +271,11 @@ const BUILT_IN_SALT_RECIPES = [
   ...ROBERT_ASAMI_WEEK1_SALT_RECIPES,
   ...OPTIONAL_SALT_RECIPES,
 ];
+/**
+ * Every built-in recipe whose salts alone make the water, so Concentrates can bottle it.
+ * HustinJam's finished waters are left out: their salts sit on top of a bottled base water.
+ */
+const CONCENTRATE_BUILT_IN_RECIPES: SaltRecipe[] = [...BUILT_IN_SALT_RECIPES, ...ROBERT_ASAMI_RECIPES];
 
 const WatermancerGuide = lazy(() => import('./WatermancerGuide'));
 const WaterMixer = lazy(() => import('./WaterMixer.tsx'));
@@ -3474,6 +3479,13 @@ function App() {
         .map(recipe => ({ value: `external:${recipe.id}`, label: recipe.name })),
     },
   ], profileSortMode, savedProfileValues);
+  // Concentrates lists the same salt recipes as the mineral recipe picker, by plain recipe id.
+  const concentrateRecipePickerGroups: RecipePickerGroup[] = mineralRecipePickerGroups
+    .filter(group => group.label !== 'Current setup')
+    .map(group => ({
+      ...group,
+      options: group.options.map(option => ({ ...option, value: option.value.replace(/^(recipe|external):/, '') })),
+    }));
   const noRecipeSelected = activeRecipeId === 'custom' && externalRecipeId === 'custom';
   const hasSaltRecipeTargets = Object.values(saltTargets).some(target => target > 0);
   useEffect(() => {
@@ -5178,7 +5190,10 @@ function App() {
               onToggleVolumeUnit={() => setVolumeUnit(unit => unit === 'liters' ? 'gallons' : 'liters')}
               recipeHandoff={concentrateWorkspaceState.selectedGoal === 'diy' && concentrateWorkspaceState.diyMode === 'recipe' ? concentrateRecipeHandoff : null}
               savedRecipes={savedRecipes}
-              builtInRecipes={BUILT_IN_SALT_RECIPES}
+              builtInRecipes={CONCENTRATE_BUILT_IN_RECIPES}
+              recipePickerGroups={concentrateRecipePickerGroups}
+              recipeSortMode={profileSortMode}
+              onRecipeSortModeChange={handleProfileSortModeChange}
               selectedRecipeId={concentrateWorkspaceState.diyRecipe.selectedRecipeId}
               onSelectedRecipeIdChange={selectDiySavedRecipe}
               onDiyModeChange={changeDiyConcentrateMode}

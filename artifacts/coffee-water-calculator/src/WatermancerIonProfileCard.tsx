@@ -101,6 +101,9 @@ export function MineralRecipePicker({
   sortMode,
   sortableValues = [],
   onSortModeChange,
+  ariaLabel = 'Select mineral recipe',
+  testId,
+  fullWidth = false,
 }: {
   value: string;
   groups: RecipePickerGroup[];
@@ -108,6 +111,10 @@ export function MineralRecipePicker({
   sortMode: ProfilePickerSortMode;
   sortableValues?: string[];
   onSortModeChange?: (mode: ProfilePickerSortMode) => void;
+  ariaLabel?: string;
+  testId?: string;
+  /** Stretch the trigger across its container instead of the compact header width. */
+  fullWidth?: boolean;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -235,10 +242,11 @@ export function MineralRecipePicker({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label="Select mineral recipe"
+        aria-label={ariaLabel}
+        data-testid={testId}
         onClick={() => setOpen(previous => !previous)}
         onKeyDown={handleKeyDown}
-        className={`inline-flex h-10 max-w-[260px] items-center gap-2 rounded-xl border px-3 text-left text-[11px] font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-300/70 ${
+        className={`inline-flex h-10 ${fullWidth ? 'w-full' : 'max-w-[260px]'} items-center gap-2 rounded-xl border px-3 text-left text-[11px] font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-300/70 ${
           open
             ? 'border-cyan-300/70 bg-indigo-900/80 text-white shadow-lg shadow-cyan-950/30'
             : 'border-indigo-300/35 bg-gradient-to-r from-indigo-950/80 via-slate-900/80 to-cyan-950/70 text-indigo-100 hover:border-cyan-300/60 hover:text-white'

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pickConcentrateRecipe } from './helpers/recipePicker';
 import { calibrateTip, chooseTip, dropperChipRate, openDropperWindow, closeDropperWindow } from './helpers/dropper';
 
 test.beforeEach(async ({ page }) => {
@@ -26,7 +27,7 @@ async function openDiyRecipe(page: import('@playwright/test').Page, recipe: {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-diy-mode-recipe').click();
-  await page.getByRole('combobox', { name: 'Saved recipe or blank' }).selectOption(recipe.id);
+  await pickConcentrateRecipe(page, `Recipe · ${recipe.name}`);
 }
 
 async function chooseRecipeLayout(page: import('@playwright/test').Page, layout: 'all-in-one' | 'gh-kh' | 'separate-salts') {

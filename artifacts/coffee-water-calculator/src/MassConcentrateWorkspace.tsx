@@ -38,6 +38,8 @@ import {
   saveDiyConcentrateInputs,
 } from './accountSyncStorage';
 import { HelpTip } from './HelpTip';
+import { MineralRecipePicker, type RecipePickerGroup } from './WatermancerIonProfileCard';
+import type { ProfilePickerSortMode } from './savedProfileSorting';
 import { ConcentrateGuidedTour, type ConcentrateTourCloseReason } from './ConcentrateGuidedTour.tsx';
 import { GuidedTourIllustration } from './GuidedTourIllustration';
 import {
@@ -63,6 +65,10 @@ type Props = {
   savedRecipes: SaltRecipe[];
   /** Recipes that ship with the app (Kimoi Water, Holy Water, ...), listed after the user's own. */
   builtInRecipes?: SaltRecipe[];
+  /** Grouped recipe list, laid out like the calculator's mineral recipe picker. Values are recipe ids. */
+  recipePickerGroups?: RecipePickerGroup[];
+  recipeSortMode?: ProfilePickerSortMode;
+  onRecipeSortModeChange?: (mode: ProfilePickerSortMode) => void;
   selectedRecipeId: string | null;
   onSelectedRecipeIdChange: (recipeId: string | null) => void;
   onDiyModeChange: (mode: 'recipe' | 'stock-builder') => void;
@@ -110,6 +116,8 @@ function SolidFormingPairWarningCard({ message, testId }: { message: string; tes
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-600/70 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-fuchsia-300';
 const buttonClass = 'rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-2 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-500/20 disabled:opacity-40';
 const tourButtonClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-200/20 bg-cyan-300/[0.06] px-3 py-1.5 text-[11px] font-semibold text-cyan-100 transition hover:border-cyan-200/40 hover:bg-cyan-300/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200';
+const BLANK_RECIPE_VALUE = '__blank__';
+const CURRENT_RECIPE_VALUE = '__current__';
 /** Reference water for "mg of salt per drop": 1 kg, so the target is simply the salt in one drop. */
 const SINGLE_SALT_TARGET_WATER_KG = 1;
 /** Brewing water (kg) that a Single salt "ppm per drop" target refers to: the mixer's brew volume. */
@@ -535,27 +543,44 @@ export function MassConcentrateWorkspace(props: Props) {
     <CircleHelp className="h-4 w-4" aria-hidden="true" />
     <span>Tour</span>
   </button>;
-  const renderRecipePicker = () => <label className="block text-xs font-semibold text-slate-300">
-    Recipe
-    <select
-      aria-label="Saved recipe or blank"
-      data-testid="concentrate-recipe-picker"
-      className={inputClass}
-      value={props.selectedRecipeId ?? (recipeHandoff ? '__current__' : '')}
-      onChange={event => {
-        if (event.target.value !== '__current__') props.onSelectedRecipeIdChange(event.target.value || null);
+  const recipePickerGroups: RecipePickerGroup[] = [
+    {
+      label: 'Start',
+      accent: 'emerald',
+      options: [
+        { value: BLANK_RECIPE_VALUE, label: 'Blank recipe' },
+        ...(recipeHandoff && !props.selectedRecipeId ? [{ value: CURRENT_RECIPE_VALUE, label: `${recipeHandoff.name} (current recipe)` }] : []),
+      ],
+    },
+    ...(props.recipePickerGroups ?? [
+      ...(props.savedRecipes.length > 0 ? [{
+        label: 'My saved profiles',
+        accent: 'violet' as const,
+        options: props.savedRecipes.map(recipe => ({ value: recipe.id, label: `Recipe · ${recipe.name}` })),
+      }] : []),
+      ...(builtInRecipes.length > 0 ? [{
+        label: 'Built-in recipes',
+        accent: 'cyan' as const,
+        options: builtInRecipes.map(recipe => ({ value: recipe.id, label: recipe.name })),
+      }] : []),
+    ]),
+  ];
+  const renderRecipePicker = () => <div className="block text-xs font-semibold text-slate-300">
+    <span className="mb-1 block">Recipe</span>
+    <MineralRecipePicker
+      ariaLabel="Saved recipe or blank"
+      testId="concentrate-recipe-picker"
+      fullWidth
+      value={props.selectedRecipeId ?? (recipeHandoff ? CURRENT_RECIPE_VALUE : BLANK_RECIPE_VALUE)}
+      groups={recipePickerGroups}
+      onChange={value => {
+        if (value !== CURRENT_RECIPE_VALUE) props.onSelectedRecipeIdChange(value === BLANK_RECIPE_VALUE ? null : value);
       }}
-    >
-      <option value="">Blank recipe</option>
-      {recipeHandoff && !props.selectedRecipeId && <option value="__current__">{recipeHandoff.name} (current recipe)</option>}
-      {props.savedRecipes.length > 0 && <optgroup label="Your saved recipes">
-        {props.savedRecipes.map(recipe => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}
-      </optgroup>}
-      {builtInRecipes.length > 0 && <optgroup label="Built-in recipes">
-        {builtInRecipes.map(recipe => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}
-      </optgroup>}
-    </select>
-  </label>;
+      sortMode={props.recipeSortMode ?? 'name-asc'}
+      sortableValues={props.savedRecipes.map(recipe => recipe.id)}
+      onSortModeChange={props.onRecipeSortModeChange}
+    />
+  </div>;
   if (isRecipe && !recipeHandoff) return <>
     <div className="space-y-4">
       <ConcentrateWorkspaceHeader

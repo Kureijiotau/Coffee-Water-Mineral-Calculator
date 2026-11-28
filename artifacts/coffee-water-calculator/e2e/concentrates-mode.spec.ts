@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { concentrateRecipeLabels, pickConcentrateRecipe } from './helpers/recipePicker';
 import { recipeStockSaltMasses } from '../src/concentrateMass';
 import { SALTS } from '../src/waterData';
 
@@ -132,7 +133,7 @@ test('offers keyboard-selectable DIY bottle layouts with bottle counts and safe 
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-diy-mode-recipe').click();
-  await page.getByRole('combobox', { name: 'Saved recipe or blank' }).selectOption(recipe.id);
+  await pickConcentrateRecipe(page, `Recipe · ${recipe.name}`);
 
   await expect(page.getByLabel('Stock arrangement')).toHaveCount(0);
   const separate = page.getByTestId('diy-layout-separate-salts');
@@ -167,11 +168,10 @@ test('shows accurate separate-bottle counts for one, four, and six-salt recipes'
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-diy-mode-recipe').click();
-  const picker = page.getByRole('combobox', { name: 'Saved recipe or blank' });
   const separate = page.getByTestId('diy-layout-separate-salts');
 
   for (const recipe of recipes) {
-    await picker.selectOption(recipe.id);
+    await pickConcentrateRecipe(page, `Recipe · ${recipe.name}`);
     const count = Object.keys(recipe.salts).length;
     await expect(separate).toContainText(`${count} ${count === 1 ? 'bottle' : 'bottles'}`);
   }
@@ -251,16 +251,17 @@ test('keeps Recipe and Stock Builder state independent while switching DIY modes
   await stockMass.fill('250');
   await page.getByTestId('concentrate-diy-mode-recipe').click();
 
-  const recipePicker = page.getByRole('combobox', { name: 'Saved recipe or blank' });
-  await expect(recipePicker.locator('option', { hasText: 'Blank recipe' })).toHaveCount(1);
-  await expect(recipePicker.locator('option', { hasText: 'Saved concentrate state test' })).toHaveCount(1);
-  await recipePicker.selectOption(savedRecipe.id);
+  const recipePicker = page.getByTestId('concentrate-recipe-picker');
+  const labels = await concentrateRecipeLabels(page);
+  expect(labels.filter(label => label === 'Blank recipe')).toHaveLength(1);
+  expect(labels.filter(label => label === 'Recipe · Saved concentrate state test')).toHaveLength(1);
+  await pickConcentrateRecipe(page, 'Recipe · Saved concentrate state test');
   await page.getByTestId('diy-layout-all-in-one').click();
 
   await page.getByTestId('concentrate-diy-mode-stock-builder').click();
   await expect(stockMass).toHaveValue('250');
   await page.getByTestId('concentrate-diy-mode-recipe').click();
-  await expect(recipePicker).toHaveValue(savedRecipe.id);
+  await expect(recipePicker).toContainText('Recipe · Saved concentrate state test');
   await expect(page.getByTestId('diy-layout-all-in-one')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('diy-recipe-bottle-all-in-one')).toBeVisible();
 
@@ -543,4 +544,33 @@ test('an empty active recipe opens DIY without deleting the previous recipe hand
   await expect(page.getByTestId('concentrate-goal-diy')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('concentrate-diy-mode-recipe').click();
   await expectRecipeHandoff(page, expectedStockSaltMassValue('mgso4', 12));
+});
+test('lists the same salt recipe groups as the calculator picker, saved recipes included', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cwc-saved-recipes', JSON.stringify([{
+    id: 'grouped-picker-saved', name: 'My house water', salts: { mgso4: { target: '20', formIdx: 1 } },
+  }])));
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+
+  await page.getByTestId('concentrate-recipe-picker').click();
+  const menu = page.getByRole('dialog', { name: 'Mineral recipes' });
+  const groups = await menu.getByRole('group').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
+  expect(groups).toEqual([
+    'Start',
+    'My saved profiles',
+    'Kimoi.coffee Recipes',
+    'Robert Asami · Week 1',
+    'Watering Hole · Filter',
+    'Watering Hole · Tap-water proxy',
+    'Watering Hole · Espresso',
+  ]);
+  await expect(menu.getByRole('option', { name: 'Recipe · My house water', exact: true })).toBeVisible();
+  // HustinJam's waters need a bottled base water, so their salts alone cannot be bottled.
+  await expect(menu.getByRole('option', { name: /HustinJam/ })).toHaveCount(0);
+  await menu.getByRole('option', { name: 'Aviary — Filter', exact: true }).click();
+
+  await expect(page.getByTestId('concentrate-recipe-picker')).toContainText('Aviary — Filter');
+  // Aviary uses Epsom, calcium chloride and baking soda: one bottle each.
+  await expect(page.getByTestId('diy-layout-separate-salts')).toContainText('3 bottles');
 });

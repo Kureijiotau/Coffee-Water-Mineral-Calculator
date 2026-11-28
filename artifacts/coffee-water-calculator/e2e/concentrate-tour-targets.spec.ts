@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickConcentrateRecipe } from './helpers/recipePicker';
 
 const tourDialog = (page: Page) => page.getByRole('dialog', { name: 'Concentrates tour' });
 
@@ -29,7 +30,7 @@ test('every Concentrates tour step points at something on screen, including the 
   await page.getByTestId('tab-concentrates').click();
 
   await page.getByTestId('concentrate-diy-mode-recipe').click();
-  await page.getByRole('combobox', { name: 'Saved recipe or blank' }).selectOption('tour-check');
+  await pickConcentrateRecipe(page, 'Recipe · Tour check');
   expect(await walkTour(page)).toEqual(['Choose your recipe and layout', 'Make your concentrate', 'Your dropper', 'Dose your brewing water']);
 
   await page.getByTestId('concentrate-diy-mode-stock-builder').click();
