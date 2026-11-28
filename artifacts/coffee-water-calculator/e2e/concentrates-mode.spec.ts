@@ -422,12 +422,12 @@ test('matches the first-open Single salt preparation to its displayed per-drop t
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
 
-  const target = page.getByRole('textbox', { name: 'DIY mg/L as CaCO3 per drop' });
+  const target = page.getByRole('textbox', { name: 'DIY ppm per drop' });
   await expect(target).toHaveValue('5');
   await page.getByTestId('mass-stock-advanced-strength').locator(':scope > summary').click();
   const perDrop = page.getByTestId('mass-diy-per-drop-equivalent');
   await expect(perDrop).toBeVisible();
-  await expect(perDrop).toContainText('+5 mg/L as CaCO₃');
+  await expect(perDrop).toContainText('+5 ppm');
 });
 
 test('selects each goal card with Enter and Space', async ({ page }) => {

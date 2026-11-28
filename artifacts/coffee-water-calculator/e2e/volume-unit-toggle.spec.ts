@@ -41,14 +41,14 @@ test('the concentrate mixer switches brewing water units between mL, L, and Gal'
 
   const doseSection = page.getByTestId('diy-single-dose-section');
   const slider = page.getByTestId('diy-single-brew-volume-slider');
-  await expect(slider).toHaveValue('1000');
-  await expect(doseSection).toContainText('1000 mL');
+  await expect(slider).toHaveValue('450');
+  await expect(doseSection).toContainText('450 mL');
   await doseSection.getByRole('button', { name: 'L', exact: true }).click();
-  await expect(doseSection).toContainText('1 L');
+  await expect(doseSection).toContainText('0.45 L');
   await doseSection.getByRole('button', { name: 'Gal', exact: true }).click();
-  await expect(doseSection).toContainText('0.264 Gal');
+  await expect(doseSection).toContainText('0.119 Gal');
   await doseSection.getByRole('button', { name: 'mL', exact: true }).click();
-  await expect(doseSection).toContainText('1000 mL');
+  await expect(doseSection).toContainText('450 mL');
 });
 
 test('calculator unit switches keep their separate default values', async ({ page }) => {

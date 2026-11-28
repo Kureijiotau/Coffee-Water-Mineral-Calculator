@@ -74,7 +74,7 @@ const STOCK_BUILDER_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'mass-stock-dose',
     title: 'Set what each drop adds',
-    description: 'Type how much one drop adds to 1 L, counted as hardness (CaCO₃) or as salt. Use safe cap for the strongest bottle that still dissolves.',
+    description: 'Type what one drop should add. ppm per drop counts for the brewing water set in Mix brewing water below, so changing that amount changes the bottle; mg of salt per drop stays fixed whatever the mixer says. Use safe cap for the strongest bottle that still dissolves.',
     illustrationKey: 'stock-builder-dose',
   },
   {
@@ -87,7 +87,7 @@ const STOCK_BUILDER_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'diy-single-dose-section',
     title: 'Dose your brewing water',
-    description: 'Dial drops into your brewing water. Open Details below for per-drop figures, finished-bottle drop weighing, and advanced settings.',
+    description: 'Set how much brewing water you make here; a ppm per drop target is counted for this amount. Then dial in drops. Open Details below for per-drop figures, finished-bottle drop weighing, and advanced settings.',
     illustrationKey: 'lotus-volume',
   },
 ];

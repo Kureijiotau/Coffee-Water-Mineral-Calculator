@@ -62,13 +62,13 @@ test('shows the simplified DIY flow in salt-to-preparation order', async ({ page
   await expect(page.getByText('Advanced stock targets', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Stock strength percent w/w')).toHaveCount(0);
   await expect(page.getByTestId('dropper-tip-chip')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'mg/L of salt per drop', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'ppm per drop', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'mg of salt per drop', exact: true })).toBeVisible();
 
   const ordered = await page.evaluate(() => {
     const salt = document.querySelector('[aria-label="DIY concentrate salt"]');
     const weight = document.querySelector('[aria-label="DIY single-salt concentrate target stock weight in grams"]');
-    const target = document.querySelector('[aria-label="DIY mg/L as CaCO3 per drop"]');
+    const target = document.querySelector('[aria-label="DIY ppm per drop"]');
     const basis = document.querySelector('[aria-label="Drop target basis"]');
     const preparation = document.querySelector('[data-testid="mass-stock-preparation-card"]');
     const mixer = document.querySelector('[data-testid="diy-single-dose-section"]');
@@ -379,10 +379,10 @@ test('automatically applies the DIY CaCO3-equivalent target to preparation and p
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-diy-mode-stock-builder').click();
-  await page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true }).click();
+  await page.getByRole('button', { name: 'ppm per drop', exact: true }).click();
   const preparation = page.getByTestId('mass-stock-preparation-card');
   const previousPreparation = await preparation.innerText();
-  const targetInput = page.getByLabel('DIY mg/L as CaCO3 per drop');
+  const targetInput = page.getByLabel('DIY ppm per drop');
   await targetInput.fill('2');
   await expect(page.getByRole('button', { name: 'Set strength from drop target' })).toHaveCount(0);
   await expect(preparation).not.toHaveText(previousPreparation);
@@ -394,37 +394,40 @@ test('automatically applies the DIY CaCO3-equivalent target to preparation and p
   await expect(preparation).not.toContainText('Place the bottle on the scale');
   await targetInput.fill('2');
   await expect(targetError).toHaveCount(0);
-  await expect(page.getByTestId('mass-diy-per-drop-equivalent')).toContainText('+2 mg/L as CaCO₃');
+  await expect(page.getByTestId('mass-diy-per-drop-equivalent')).toContainText('+2 ppm');
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
-  await expect(page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByLabel('DIY mg/L as CaCO3 per drop')).toHaveValue('2');
-  await expect(page.getByTestId('mass-diy-per-drop-equivalent')).toContainText('+2 mg/L as CaCO₃');
+  await expect(page.getByRole('button', { name: 'ppm per drop', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('DIY ppm per drop')).toHaveValue('2');
+  await expect(page.getByTestId('mass-diy-per-drop-equivalent')).toContainText('+2 ppm');
 });
 
-test('explains salt mass and CaCO3 hardness for the selected Single salt target', async ({ page }) => {
+test('explains mg of salt and ppm per drop for the mixer brew volume', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-diy-mode-stock-builder').click();
-  await page.getByRole('button', { name: 'mg/L of salt per drop', exact: true }).click();
-  await page.getByLabel('DIY mg/L of salt per drop').fill('2');
+  await page.getByRole('button', { name: 'mg of salt per drop', exact: true }).click();
+  await page.getByLabel('DIY mg of salt per drop').fill('2');
 
   const explainer = page.getByTestId('single-salt-target-explainer');
   await expect(explainer).toContainText('Crystals per drop');
   await expect(explainer).toContainText('2.0 mg');
-  await expect(explainer).toContainText('0.8 mg/L as CaCO3');
-  await expect(explainer).toContainText('Salt per drop');
-  await expect(explainer).toHaveAttribute('title', 'Hardness is shown as CaCO3. For bicarbonate salts, the same yardstick measures KH.');
+  // 2 mg of Epsom salt adds 0.8 ppm GH to 1 L, so 1.8 ppm to the default 450 mL brew.
+  await expect(explainer).toContainText('GH added to 450 mL');
+  await expect(explainer).toContainText('1.8 ppm');
+  await expect(explainer).toContainText('mg of salt per drop');
+  await expect(explainer).toHaveAttribute('title', /brewing water set in the mixer/);
   await expect(page.getByTestId('single-salt-target-bar-salt-mg-typed')).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true }).click();
-  await page.getByLabel('DIY mg/L as CaCO3 per drop').fill('2');
-  await expect(explainer).toContainText('2.0 mg/L as CaCO3');
-  await expect(explainer).toContainText('4.9 mg');
+  await page.getByRole('button', { name: 'ppm per drop', exact: true }).click();
+  await page.getByLabel('DIY ppm per drop').fill('2');
+  await expect(explainer).toContainText('2.0 ppm');
+  // 2 ppm in 1 L needs 4.9 mg per drop, so 2.2 mg in 450 mL.
+  await expect(explainer).toContainText('2.2 mg');
   await expect(page.getByTestId('single-salt-target-bar-caco3-typed')).toHaveCount(1);
 
   await page.getByLabel('DIY concentrate salt').selectOption('nacl');
-  await expect(page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'ppm per drop', exact: true })).toHaveCount(0);
 });
 
 test('shows the real water-based dissolving ratio and never offers a bigger bottle for a pinned target', async ({ page }) => {
@@ -435,8 +438,8 @@ test('shows the real water-based dissolving ratio and never offers a bigger bott
   await page.getByLabel('DIY single-salt concentrate target stock weight in grams').fill('100');
   await chooseTip(page, 'straight');
   await calibrateTip(page, 'straight', '160', '4');
-  await page.getByRole('button', { name: 'mg/L of salt per drop', exact: true }).click();
-  await page.getByLabel('DIY mg/L of salt per drop').fill('15');
+  await page.getByRole('button', { name: 'mg of salt per drop', exact: true }).click();
+  await page.getByLabel('DIY mg of salt per drop').fill('15');
 
   const status = page.getByTestId('mass-stock-dissolving-status');
   await expect(status).toContainText('150.00 / 60.92 g per 100 g water');
@@ -485,13 +488,13 @@ test('shows live DIY CaCO3-equivalent mg/L per drop using finished-stock calibra
   await disableFirstVisitConcentrateTour(page);
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
-  await page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true }).click();
+  await page.getByRole('button', { name: 'ppm per drop', exact: true }).click();
 
   await page.getByTestId('mass-stock-advanced-strength').locator(':scope > summary').click();
   const perDrop = page.getByTestId('mass-diy-per-drop-equivalent');
   await expect(perDrop).toBeVisible();
   await expect(perDrop).toContainText('Each drop');
-  await expect(perDrop).toContainText('5 mg/L as CaCO₃');
+  await expect(perDrop).toContainText('5 ppm');
   await expect(perDrop).toContainText('estimate');
 
   await chooseTip(page, 'straight');
@@ -501,7 +504,7 @@ test('shows live DIY CaCO3-equivalent mg/L per drop using finished-stock calibra
   await stockCalibration.locator('input').nth(1).fill('4');
   await stockCalibration.getByRole('button', { name: 'Use measured stock calibration' }).click();
   await expect(perDrop).toContainText('measured stock');
-  await expect(perDrop).toContainText('4 mg/L as CaCO₃');
+  await expect(perDrop).toContainText('4 ppm');
 });
 
 test('hard-stops the shared DIY Recipe dilution at its modeled safety limit', async ({ page }) => {
@@ -666,4 +669,47 @@ test('handles 100 rapid ArrowRight changes on the DIY strength slider without up
   expect(errors.filter(text => text.includes('Maximum update depth'))).toEqual([]);
   const bodyText = await page.getByTestId('diy-recipe-strength-workspace').innerText();
   expect(bodyText).not.toMatch(/\d+\.\d{5,}/);
+});
+
+test('keeps the Single salt bottle the same when the mixer brew volume changes', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
+  await page.getByRole('button', { name: 'mg of salt per drop', exact: true }).click();
+  await page.getByLabel('DIY mg of salt per drop').fill('1');
+  await page.getByLabel('DIY single-salt concentrate target stock weight in grams').fill('100');
+
+  const steps = page.getByTestId('mass-stock-preparation');
+  await expect(steps).toContainText(/Add \d/);
+  const before = await steps.innerText();
+  const slider = page.getByRole('slider', { name: 'Final brewing water volume' });
+  await slider.focus();
+  for (let press = 0; press < 20; press += 1) await slider.press('ArrowRight');
+  await expect(page.getByTestId('diy-single-brew-volume-value')).not.toHaveText('1000 mL');
+  expect(await steps.innerText()).toBe(before);
+  await expect(page.getByLabel('DIY mg of salt per drop')).toHaveValue('1');
+});
+
+test('ppm per drop follows the mixer brew water, so changing it changes the bottle', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
+  await page.getByRole('button', { name: 'ppm per drop', exact: true }).click();
+  await page.getByLabel('DIY ppm per drop').fill('2');
+  await expect(page.getByText(/ppm per drop in 450 mL/)).toBeVisible();
+
+  const steps = page.getByTestId('mass-stock-preparation');
+  await expect(steps).toContainText(/Add \d/);
+  const saltBefore = Number((await steps.innerText()).match(/Add ([\d.]+) g/)![1]);
+  const slider = page.getByRole('slider', { name: 'Final brewing water volume' });
+  await slider.focus();
+  for (let press = 0; press < 20; press += 1) await slider.press('ArrowRight');
+  const volume = await page.getByTestId('diy-single-brew-volume-value').innerText();
+  const brewMl = Number(volume.match(/[\d.]+/)![0]) * (volume.includes(' L') ? 1000 : 1);
+  expect(brewMl).toBeGreaterThan(450);
+  await expect(page.getByText(new RegExp(`ppm per drop in ${brewMl} mL`))).toBeVisible();
+  // The same ppm in more water needs proportionally more salt in each drop.
+  await expect.poll(async () => Number((await steps.innerText()).match(/Add ([\d.]+) g/)![1]))
+    .toBeCloseTo(saltBefore * brewMl / 450, 1);
+  await expect(page.getByLabel('DIY ppm per drop')).toHaveValue('2');
 });

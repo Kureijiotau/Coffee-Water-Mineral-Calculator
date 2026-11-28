@@ -110,6 +110,12 @@ function SolidFormingPairWarningCard({ message, testId }: { message: string; tes
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-600/70 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-fuchsia-300';
 const buttonClass = 'rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-2 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-500/20 disabled:opacity-40';
 const tourButtonClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-200/20 bg-cyan-300/[0.06] px-3 py-1.5 text-[11px] font-semibold text-cyan-100 transition hover:border-cyan-200/40 hover:bg-cyan-300/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200';
+/** Reference water for "mg of salt per drop": 1 kg, so the target is simply the salt in one drop. */
+const SINGLE_SALT_TARGET_WATER_KG = 1;
+/** Brewing water (kg) that a Single salt "ppm per drop" target refers to: the mixer's brew volume. */
+function singleSaltPpmWaterKg(brewVolumeMl: number | undefined): number {
+  return Number.isFinite(brewVolumeMl) && brewVolumeMl! > 0 ? brewVolumeMl! / 1000 : DEFAULT_MIXER_BREW_VOLUME_ML / 1000;
+}
 const emptyGroup = (id: string): Group => ({ id, totalStockMassG: 100, strength: 20, saltIds: [], calibration: null });
 
 /** Short names where the formula is too long to print under a bottle. */
@@ -145,14 +151,21 @@ function SingleSaltTargetIllustration({
   formIdx,
   targetValue,
   basis,
+  brewVolumeMl,
 }: {
   saltId: string;
   formIdx: number;
   targetValue: number;
   basis: 'salt-mg' | 'caco3';
+  /** The mixer's brewing water: ppm per drop is counted for this amount. */
+  brewVolumeMl: number;
 }) {
-  const saltBasis = calculateSingleSaltTargetExplanation({ saltId, formIdx, targetValue, targetBasis: 'salt-mg' });
-  const caco3Basis = calculateSingleSaltTargetExplanation({ saltId, formIdx, targetValue, targetBasis: 'caco3' });
+  const brewLiters = brewVolumeMl > 0 ? brewVolumeMl / 1000 : 1;
+  const perLiterSalt = calculateSingleSaltTargetExplanation({ saltId, formIdx, targetValue, targetBasis: 'salt-mg' });
+  const perLiterPpm = calculateSingleSaltTargetExplanation({ saltId, formIdx, targetValue, targetBasis: 'caco3' });
+  // The salt in a drop is fixed; the ppm it adds depends on how much brewing water it goes into.
+  const saltBasis = { ...perLiterSalt, hardnessCaCo3Mg: perLiterSalt.hardnessCaCo3Mg / brewLiters };
+  const caco3Basis = { ...perLiterPpm, saltMassMg: perLiterPpm.saltMassMg * brewLiters, hardnessCaCo3Mg: perLiterPpm.hardnessCaCo3Mg };
   const salt = SALTS.find(item => item.id === saltId);
   if (!saltBasis.available || !caco3Basis.available || !salt) return null;
 
@@ -163,20 +176,20 @@ function SingleSaltTargetIllustration({
   const panels = [
     {
       basis: 'caco3' as const,
-      title: 'CaCO3 per drop',
-      description: 'CaCO3 per drop: counts the hardness each drop adds.',
+      title: 'ppm per drop',
+      description: 'ppm per drop: counts the hardness each drop adds to your brewing water.',
       saltMassMg: caco3Basis.saltMassMg,
       hardnessMg: caco3Basis.hardnessCaCo3Mg,
     },
     {
       basis: 'salt-mg' as const,
-      title: 'Salt per drop',
-      description: 'Salt per drop: counts the crystals you weigh.',
+      title: 'mg of salt per drop',
+      description: 'mg of salt per drop: counts the crystals in each drop.',
       saltMassMg: saltBasis.saltMassMg,
       hardnessMg: saltBasis.hardnessCaCo3Mg,
     },
   ];
-  return <div className="mt-3" data-testid="single-salt-target-explainer" title="Hardness is shown as CaCO3. For bicarbonate salts, the same yardstick measures KH.">
+  return <div className="mt-3" data-testid="single-salt-target-explainer" title="ppm is the hardness one drop adds to the brewing water set in the mixer, counted as CaCO₃ (the usual GH/KH scale). For bicarbonate salts it measures KH.">
     <div className="grid gap-2 sm:grid-cols-2">
       {panels.map(panel => <div
         key={panel.basis}
@@ -187,7 +200,7 @@ function SingleSaltTargetIllustration({
         <div className="mt-3 space-y-2.5">
           {[
             { label: 'Crystals per drop', value: panel.saltMassMg, unit: 'mg', color: crystalsColor, isTypedTarget: panel.basis === 'salt-mg' },
-            { label: `${saltBasis.hardnessKind} added to 1 L`, value: panel.hardnessMg, unit: 'mg/L as CaCO3', color: hardnessColor, isTypedTarget: panel.basis === 'caco3' },
+            { label: `${saltBasis.hardnessKind} added to ${n(brewVolumeMl, 0)} mL`, value: panel.hardnessMg, unit: 'ppm', color: hardnessColor, isTypedTarget: panel.basis === 'caco3' },
           ].map(row => <div
             key={row.label}
             data-testid={`single-salt-target-bar-${panel.basis}-${row.isTypedTarget ? 'typed' : 'derived'}`}
@@ -754,7 +767,9 @@ export function MassConcentrateWorkspace(props: Props) {
           // Reformulation is a planning estimate. A measurement of the old
           // composition must not be treated as exact for the new composition.
           const pinned = computeRecipeMassStrengthForPhysicalSaltPpm({ saltTargets: targets, formIdxBySaltId: groupForms,
-            totalStockMassG: state.totalStockMassG, finalWaterMassKg, calibration: waterEstimate, compositionKey: '', tipKey,
+            totalStockMassG: state.totalStockMassG,
+            finalWaterMassKg: state.caCo3PpmPerDrop ? singleSaltPpmWaterKg(props.initialDiySingleSaltMixer?.brewVolumeMl) : SINGLE_SALT_TARGET_WATER_KG,
+            calibration: waterEstimate, compositionKey: '', tipKey,
             physicalSaltPpmPerDrop: state.caCo3PpmPerDrop
               ? state.caCo3PpmPerDrop / physicalSaltCaCo3EquivalentFactor(g.saltIds[0], groupForms[g.saltIds[0]] ?? 0)
               : state.physicalSaltPpmPerDrop! });
@@ -762,7 +777,7 @@ export function MassConcentrateWorkspace(props: Props) {
         }
         const stockCardKey = 'diy-single-salt';
         return <MassStockCard key={stockCardKey} name={g.name} state={state} saltTargets={targets} forms={groupForms} strength={strength}
-          finalLiters={finalLiters} finalWaterMassKg={finalWaterMassKg} finalLitersInput={finalLitersInput} volumeUnit={props.volumeUnit}
+          finalLiters={SINGLE_SALT_TARGET_WATER_KG} finalWaterMassKg={SINGLE_SALT_TARGET_WATER_KG} finalLitersInput={finalLitersInput} volumeUnit={props.volumeUnit}
           onFinalLitersChange={updateFinalLitersInput}
           onToggleVolumeUnit={toggleMassVolumeUnit} tipKey={tipKey} waterEstimate={waterEstimate} percentMode={false} editableRecipeDose={false}
           onUpdate={patch => update(g.id, patch)} allowSaltMassEdit={false} diySingleSalt diyControls={diyControls}
@@ -1297,7 +1312,7 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
   </main>;
 }
 
-function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters, finalWaterMassKg, finalLitersInput, volumeUnit, onFinalLitersChange, onToggleVolumeUnit, tipKey, waterEstimate, onUpdate, percentMode, editableRecipeDose, allowSaltMassEdit, diySingleSalt, diyControls, dropperSetup, initialMixer, onMixerChange }: {
+function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters: cardFinalLiters, finalWaterMassKg: cardFinalWaterMassKg, finalLitersInput, volumeUnit, onFinalLitersChange, onToggleVolumeUnit, tipKey, waterEstimate, onUpdate, percentMode, editableRecipeDose, allowSaltMassEdit, diySingleSalt, diyControls, dropperSetup, initialMixer, onMixerChange }: {
   name: string; state: Group; saltTargets: Record<string, number>; forms: Record<string, number>; strength: number; finalLiters: number; finalWaterMassKg: number;
   finalLitersInput: string; volumeUnit: 'liters' | 'gallons'; onFinalLitersChange: (value: string) => void; onToggleVolumeUnit: () => void;
   tipKey: 'straight' | 'round';
@@ -1307,7 +1322,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
   onMixerChange?: (mixer: ConcentrateMixerState) => void;
 }) {
   const [singleBrewVolumeMl, setSingleBrewVolumeMl] = useState(
-    initialMixer?.brewVolumeMl ?? (Number.isFinite(finalLiters) && finalLiters > 0 ? Math.round(finalLiters * 1000) : DEFAULT_MIXER_BREW_VOLUME_ML),
+    initialMixer?.brewVolumeMl ?? (!diySingleSalt && Number.isFinite(cardFinalLiters) && cardFinalLiters > 0 ? Math.round(cardFinalLiters * 1000) : DEFAULT_MIXER_BREW_VOLUME_ML),
   );
   const [singleMixerUnit, setSingleMixerUnit] = useState<'mL' | 'L' | 'Gal'>(initialMixer?.volumeUnit ?? 'mL');
   const [singleMixDropInputs, setSingleMixDropInputs] = useState<Record<string, string>>(() => initialMixer?.mixDropInputs ?? {});
@@ -1321,15 +1336,12 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     setSingleBrewVolumeMl(next.brewVolumeMl);
     setSingleMixerUnit(next.volumeUnit);
     setSingleMixDropInputs(next.mixDropInputs);
+    // The mixer only previews a brew; it must never change the bottle (each drop keeps its set strength).
     onMixerChange?.(next);
-    if (patch.brewVolumeMl !== undefined && Number.isFinite(patch.brewVolumeMl) && patch.brewVolumeMl > 0) {
-      const nextLiters = patch.brewVolumeMl / 1000;
-      onFinalLitersChange(String(volumeUnit === 'gallons' ? Number((nextLiters / 3.785411784).toFixed(4)) : Number(nextLiters.toFixed(4))));
-    }
   };
   const [massInput, setMassInput] = useState(Number.isFinite(state.totalStockMassG) ? n(state.totalStockMassG, 2) : '');
   const [strengthInput, setStrengthInput] = useState(Number.isFinite(state.strength) ? n(state.strength, 2) : '');
-  const initialDoseMassG = state.totalStockMassG / strength * finalWaterMassKg;
+  const initialDoseMassG = state.totalStockMassG / strength * cardFinalWaterMassKg;
   const [doseMassInput, setDoseMassInput] = useState(
     Number.isFinite(initialDoseMassG) && initialDoseMassG > 0 ? n(initialDoseMassG, 3) : '',
   );
@@ -1341,6 +1353,13 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     && physicalSaltCaCo3EquivalentFactor(initialSaltId, forms[initialSaltId] ?? 0) > 0;
   const [dropTargetInput, setDropTargetInput] = useState(String(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop ?? (canUseCaCo3Target ? 5 : 1)));
   const [dropBasis, setDropBasis] = useState<'salt-mg' | 'caco3'>(state.caCo3PpmPerDrop ? 'caco3' : state.physicalSaltPpmPerDrop ? 'salt-mg' : canUseCaCo3Target ? 'caco3' : 'salt-mg');
+  // Single salt: "mg of salt per drop" is the salt in one drop, so it never depends on the mixer.
+  // "ppm per drop" is what one drop adds to the brewing water set in the mixer below, so the
+  // bottle follows that brew volume.
+  const finalWaterMassKg = diySingleSalt
+    ? dropBasis === 'caco3' ? singleSaltPpmWaterKg(singleBrewVolumeMl) : SINGLE_SALT_TARGET_WATER_KG
+    : cardFinalWaterMassKg;
+  const finalLiters = diySingleSalt ? finalWaterMassKg : cardFinalLiters;
   const dropTargetEditedRef = useRef(Boolean(state.caCo3PpmPerDrop || state.physicalSaltPpmPerDrop));
   const [calibrationError, setCalibrationError] = useState('');
   const [dropTargetError, setDropTargetError] = useState('');
@@ -1617,7 +1636,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     <span>{label}</span>
     {help && <HelpTip testId={help.testId} label={`${label} explanation`} text={help.text} />}
   </div>;
-  const unitLabel = dropBasis === 'caco3' ? 'mg/L as CaCO₃' : 'mg/L of salt';
+  const unitLabel = dropBasis === 'caco3' ? `ppm per drop in ${n(singleBrewVolumeMl, 0)} mL` : 'mg of salt per drop';
   const shownWarnings = warnings.filter(warning => warning.severity !== 'info');
   const infoWarnings = warnings.filter(warning => warning.severity === 'info');
   if (diySingleSalt) return <div data-testid="mass-stock-card">
@@ -1640,27 +1659,28 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     {!isChlorideSaltWithoutDoseEditor && !percentMode && <section className={singleCardClass} data-testid="mass-stock-dose">
       {singleSectionLabel('Each drop adds', {
         testId: `mass-dose-help-${state.id}`,
-        text: 'How much one drop of this bottle adds to 1 L of brewing water. CaCO₃ counts the hardness it adds (for bicarbonate salts, the same yardstick measures KH); salt counts the crystals you weigh. Drop figures use your dropper calibration.',
+        text: 'What one drop of this bottle should add. ppm per drop is the hardness one drop adds to the brewing water set in Mix brewing water below (GH, or KH for bicarbonate salts), so changing that amount changes the bottle. mg of salt per drop is the salt in one drop and never depends on the mixer. Drop figures use your dropper calibration.',
       })}
       <label className="mt-3 block rounded-xl border border-cyan-200/25 bg-slate-950/30 px-3 py-2.5">
         <span className="flex items-baseline gap-2">
-          <input aria-label={dropBasis === 'caco3' ? 'DIY mg/L as CaCO3 per drop' : 'DIY mg/L of salt per drop'}
+          <input aria-label={dropBasis === 'caco3' ? 'DIY ppm per drop' : 'DIY mg of salt per drop'}
             className="w-full min-w-0 bg-transparent text-2xl font-semibold tabular-nums text-white outline-none" inputMode="decimal"
             value={targetPlan?.valid && targetPlan.lowered ? n(targetPlan.targetValue, 2) : dropTargetInput} onChange={e => updateDropTarget(e.target.value)} />
-          <span className="shrink-0 text-xs text-slate-400">{unitLabel} per drop</span>
+          <span className="shrink-0 text-xs text-slate-400">{unitLabel}</span>
         </span>
       </label>
       <div className={`mt-2 grid ${canUseCaCo3Target ? 'grid-cols-2' : 'grid-cols-1'} gap-1 rounded-lg border border-slate-700/60 bg-slate-950/30 p-1`} role="group" aria-label="Drop target basis">
         {canUseCaCo3Target && <button type="button" onClick={() => { setDropBasis('caco3'); updateDropTarget(dropTargetInput, 'caco3'); }} aria-pressed={dropBasis === 'caco3'} disabled={equivalentFactor <= 0}
-          className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'caco3' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'} disabled:cursor-not-allowed disabled:opacity-40`}>mg/L as CaCO₃</button>}
+          className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'caco3' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'} disabled:cursor-not-allowed disabled:opacity-40`}>ppm per drop</button>}
         <button type="button" onClick={() => { setDropBasis('salt-mg'); updateDropTarget(dropTargetInput, 'salt-mg'); }} aria-pressed={dropBasis === 'salt-mg'}
-          className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'salt-mg' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'}`}>mg/L of salt per drop</button>
+          className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'salt-mg' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'}`}>mg of salt per drop</button>
       </div>
       {canUseCaCo3Target && <SingleSaltTargetIllustration
         saltId={activeSingleSaltId}
         formIdx={activeSingleSaltFormIdx}
         targetValue={Number(dropTargetInput)}
         basis={dropBasis}
+        brewVolumeMl={singleBrewVolumeMl}
       />}
       {singleSaltSafeCap && <div className="mt-3 flex items-center gap-2">
         <button
@@ -1669,7 +1689,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
           onClick={() => updateDropTarget(n(singleSaltSafeCap.safeCapTarget, 2), dropBasis)}
           className="rounded-lg border border-cyan-300/35 bg-cyan-400/15 px-3 py-1.5 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-400/25"
         >
-          Use safe cap {n(singleSaltSafeCap.safeCapTarget, 2)} {dropBasis === 'caco3' ? 'mg/L as CaCO₃' : 'mg/L'}
+          Use safe cap {n(singleSaltSafeCap.safeCapTarget, 2)} {dropBasis === 'caco3' ? 'ppm' : 'mg'}
         </button>
         <HelpTip
           testId="diy-single-safe-cap-reason"
@@ -1781,7 +1801,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
       <div className="mt-3 space-y-3 text-xs text-slate-300">
         {!blocked && Number.isFinite(doseMassG) && doseMassG > 0 && <div className="space-y-2" data-testid="mass-stock-dose-summary">
           {diyPpmCaCo3PerDrop !== null && <p data-testid="mass-diy-per-drop-equivalent">
-            Each drop: <strong className="tabular-nums text-emerald-200">+{n(diyPpmCaCo3PerDrop)} mg/L as CaCO₃</strong> in {n(finalLiters)} L
+            Each drop: <strong className="tabular-nums text-emerald-200">+{n(diyPpmCaCo3PerDrop)} ppm</strong> in {n(finalLiters)} L
             <span className="text-slate-500"> · {measured.basis === 'stock' ? 'measured stock' : 'estimate'}</span>
           </p>}
           {Number.isFinite(exactDrops) && <p data-testid={`mass-stock-dose-details-${state.id}`}>Exact: {n(exactDrops)} drops · Rounded: {roundedDrops} drops → {n(physicalDeliveredMg)} mg of salt ({n(physicalDeliveredMg / finalWaterMassKg)} mg/L of salt).</p>}
