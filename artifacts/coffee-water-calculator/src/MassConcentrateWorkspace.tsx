@@ -117,6 +117,16 @@ const inputClass = 'mt-1 w-full rounded-lg border border-slate-600/70 bg-slate-9
 const buttonClass = 'rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-2 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-500/20 disabled:opacity-40';
 const tourButtonClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-200/20 bg-cyan-300/[0.06] px-3 py-1.5 text-[11px] font-semibold text-cyan-100 transition hover:border-cyan-200/40 hover:bg-cyan-300/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200';
 const BLANK_RECIPE_VALUE = '__blank__';
+/** The strength slider runs on a log scale, so weak and strong settings both get room. */
+const DILUTION_SLIDER_STEPS = 1000;
+function dilutionToSlider(parts: number, maxParts: number): number {
+  if (maxParts <= 1) return 0;
+  return Math.round(Math.log(Math.max(1, Math.min(parts, maxParts))) / Math.log(maxParts) * DILUTION_SLIDER_STEPS);
+}
+function sliderToDilution(position: number, maxParts: number): number {
+  if (maxParts <= 1) return 1;
+  return Math.max(1, Math.min(maxParts, Math.round(Math.exp(position / DILUTION_SLIDER_STEPS * Math.log(maxParts)))));
+}
 const CURRENT_RECIPE_VALUE = '__current__';
 /** Reference water for "mg of salt per drop": 1 kg, so the target is simply the salt in one drop. */
 const SINGLE_SALT_TARGET_WATER_KG = 1;
@@ -768,6 +778,14 @@ export function MassConcentrateWorkspace(props: Props) {
             };
           })}
           onPlanChange={applyDiyRecipeDilutionPlan}
+          onBottleMassChange={massG => setGroups(previous => ({
+            ...previous,
+            ...Object.fromEntries(activeGroups.map(group => [group.id, {
+              ...(previous[group.id] ?? emptyGroup(group.id)),
+              totalStockMassG: massG,
+              batchScale: 1,
+            }])),
+          }))}
         />
       ) : toolMode === 'lotus' ? (
         <LotusMassPreparationPanel
@@ -846,8 +864,10 @@ type DiyRecipeGroupSetting = {
   hasPinnedTarget?: boolean;
 };
 
-function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlanChange, dropsPerMl, dropperSetup, initialMixer, onMixerChange }: {
+function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlanChange, dropsPerMl, dropperSetup, initialMixer, onMixerChange, onBottleMassChange }: {
   layout: RecipeStockLayout;
+  /** Sets the nominal weight of every bottle in this layout. */
+  onBottleMassChange?: (massG: number) => void;
   saltTargets: Record<string, number>;
   forms: Record<string, number>;
   groups: DiyRecipeGroupSetting[];
@@ -892,6 +912,13 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
     last: number;
   }>(() => ({ byLayout: { [layout]: initialDilutionParts }, last: initialDilutionParts }));
   const dilutionParts = requestedDilution.byLayout[layout] ?? requestedDilution.last;
+  const setDilution = (next: number) => setRequestedDilution(previous => ({
+    byLayout: { ...previous.byLayout, [layout]: next },
+    last: next,
+  }));
+  const [ratioDraft, setRatioDraft] = useState<string | null>(null);
+  const [bottleDraft, setBottleDraft] = useState<string | null>(null);
+  const bottleMassG = groups.length ? groups[0].totalStockMassG / Math.max(1, groups[0].batchScale || 1) : 100;
   const [scaleSmallSaltBatch, setScaleSmallSaltBatch] = useState(() => groups.some(group => group.scaleReadsTenth ?? group.batchScale > 1));
   const plan = buildDiyRecipeDilutionPlan({
     saltTargets,
@@ -1005,63 +1032,111 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
     >
       <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="min-w-0 rounded-xl border border-cyan-200/15 bg-slate-950/30 p-3">
-          <label htmlFor="diy-recipe-dilution-control" className="block text-xs font-semibold text-cyan-100">
-            Concentrate strength
-          </label>
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
-              <span className="text-sm text-slate-300">1 part concentrate to</span>
-              <strong className="text-2xl font-bold tabular-nums text-cyan-100">{plan.dilutionParts}</strong>
-              <span className="text-sm text-slate-300">parts water</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="diy-recipe-dilution-control" className="text-xs font-semibold text-cyan-100">Strength</label>
+              <HelpTip
+                testId="diy-recipe-strength-help"
+                label="About concentrate strength"
+                align="left"
+                text={[
+                  `1 part concentrate (all bottles together) to ${plan.dilutionParts} parts brewing water, by weight.`,
+                  hasUnknownSolubilityLimit ? '' : `Safe cap 1:${plan.safeCapDilutionParts}, ${plan.safeCapLimitingReason}.`,
+                  `Hard limit 1:${plan.maxSafeDilutionParts}. ${plan.limitingReason}`,
+                  'Limits assume about 20 °C; a cold bottle can form crystals.',
+                ].filter(Boolean).join(' ')}
+              />
             </div>
             {!hasUnknownSolubilityLimit && <button
               type="button"
               data-testid="diy-recipe-use-safe-cap"
-              onClick={() => setRequestedDilution(previous => ({
-                byLayout: { ...previous.byLayout, [layout]: plan.safeCapDilutionParts },
-                last: plan.safeCapDilutionParts,
-              }))}
-              className="rounded-lg border border-cyan-300/35 bg-cyan-400/15 px-3 py-1.5 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-400/25"
+              onClick={() => setDilution(plan.safeCapDilutionParts)}
+              className="rounded-lg border border-cyan-300/35 bg-cyan-400/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-100 transition hover:bg-cyan-400/25"
             >
               Use safe cap 1:{plan.safeCapDilutionParts}
             </button>}
           </div>
-          {!hasUnknownSolubilityLimit && <p className="mt-1.5 text-[11px] text-slate-300" data-testid="diy-recipe-safe-cap-reason">
-            Safe cap 1:{plan.safeCapDilutionParts} — {plan.safeCapLimitingReason}. Limits assume ~20 °C; a cold bottle can form crystals.
-          </p>}
-          <input
-            id="diy-recipe-dilution-control"
-            type="range"
-            min="1"
-            max={maxSafeDilutionParts}
-            step="1"
-            value={plan.dilutionParts}
-            onChange={event => {
-              const next = Number(event.target.value);
-              setRequestedDilution(previous => ({
-                byLayout: { ...previous.byLayout, [layout]: next },
-                last: next,
-              }));
-            }}
-            aria-label="Water parts per concentrate part"
-            data-testid="diy-recipe-dilution-control"
-            className="mt-3 block min-h-11 w-full cursor-pointer accent-cyan-300"
-            disabled={plan.maxSafeDilutionParts < 1}
-          />
-          <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
-            The 1 part concentrate is the combined dose from all bottles; the other {plan.dilutionParts} parts are brewing water by mass.
-          </p>
-          <p className="mt-2 text-xs font-semibold text-cyan-100" data-testid="diy-recipe-dose-summary">
-            Dose all bottles together: {n(totalDoseGPerLiter, weighPrecision)} g total stock per 1 L of brewing water.
-            {' '}{plan.groups.map(group => `${groups.find(item => item.id === group.id)?.name ?? group.id}: ${n(group.doseGPerLiter, weighPrecision)} g`).join(' + ')}.
-          </p>
-          <p
-            className="mt-2 rounded-lg border border-amber-300/20 bg-amber-400/[0.06] px-2.5 py-2 text-[10px] leading-relaxed text-amber-100"
-            data-testid="diy-recipe-dilution-limit"
-            aria-live="polite"
+          <div className="mt-2 flex items-center gap-2">
+            <span className="text-2xl font-bold text-cyan-100">1 :</span>
+            <input
+              id="diy-recipe-dilution-control"
+              type="text"
+              inputMode="numeric"
+              value={ratioDraft ?? String(plan.dilutionParts)}
+              onChange={event => {
+                setRatioDraft(event.target.value);
+                const next = Math.round(Number(event.target.value));
+                if (Number.isFinite(next) && next >= 1) setDilution(Math.min(next, maxSafeDilutionParts));
+              }}
+              onBlur={() => setRatioDraft(null)}
+              aria-label="Water parts per concentrate part"
+              data-testid="diy-recipe-dilution-control"
+              className="w-28 rounded-lg border border-slate-600/70 bg-slate-950/60 px-2 py-1 text-2xl font-bold tabular-nums text-cyan-100 outline-none focus:border-cyan-300"
+            />
+            <span className="text-xs text-slate-400">parts water</span>
+          </div>
+          <div className="relative mt-2">
+            <input
+              type="range"
+              min={0}
+              max={DILUTION_SLIDER_STEPS}
+              step={1}
+              value={dilutionToSlider(plan.dilutionParts, maxSafeDilutionParts)}
+              onChange={event => setDilution(sliderToDilution(Number(event.target.value), maxSafeDilutionParts))}
+              aria-label="Concentrate strength slider"
+              aria-valuetext={`1 to ${plan.dilutionParts}`}
+              data-testid="diy-recipe-dilution-slider"
+              className="block min-h-11 w-full cursor-pointer accent-cyan-300"
+              disabled={maxSafeDilutionParts <= 1}
+            />
+            {!hasUnknownSolubilityLimit && maxSafeDilutionParts > 1 && <span
+              aria-hidden="true"
+              data-testid="diy-recipe-safe-cap-mark"
+              title={`Safe cap 1:${plan.safeCapDilutionParts}`}
+              className="pointer-events-none absolute top-[22px] h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded bg-emerald-300"
+              style={{ left: `${dilutionToSlider(plan.safeCapDilutionParts, maxSafeDilutionParts) / DILUTION_SLIDER_STEPS * 100}%` }}
+            />}
+            <div className="flex justify-between text-[10px] text-slate-500">
+              <span>Weaker</span>
+              <span>Stronger</span>
+            </div>
+          </div>
+          {!hasUnknownSolubilityLimit && plan.dilutionParts > plan.safeCapDilutionParts && <p
+            className="mt-2 rounded-lg border border-amber-300/25 bg-amber-400/[0.07] px-2.5 py-1.5 text-[11px] text-amber-100"
+            data-testid="diy-recipe-above-safe-cap"
+            role="note"
           >
-            Hard limit — maximum safe: 1 part to {plan.maxSafeDilutionParts} parts water. {plan.limitingReason}
-          </p>
+            Above the safe cap ({plan.safeCapLimitingReason}).
+          </p>}
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <label className="min-w-0 rounded-lg border border-slate-700/60 bg-slate-950/40 px-2.5 py-1.5">
+              <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Bottle size</span>
+              <span className="mt-0.5 flex items-baseline gap-1">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={bottleDraft ?? n(bottleMassG, 0)}
+                  onChange={event => {
+                    setBottleDraft(event.target.value);
+                    const next = Number(event.target.value);
+                    if (Number.isFinite(next) && next >= 10 && next <= 5000) onBottleMassChange?.(next);
+                  }}
+                  onBlur={() => setBottleDraft(null)}
+                  aria-label="Bottle size in grams"
+                  data-testid="diy-recipe-bottle-size"
+                  className="w-full min-w-0 bg-transparent text-sm font-bold tabular-nums text-slate-100 outline-none"
+                />
+                <span className="shrink-0 text-[11px] text-slate-500">g{plan.groups.length > 1 ? ' each' : ''}</span>
+              </span>
+            </label>
+            <div className="min-w-0 rounded-lg border border-slate-700/60 bg-slate-950/40 px-2.5 py-1.5" data-testid="diy-recipe-dose-summary">
+              <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Dose per 1 L</span>
+              <span className="mt-0.5 block text-sm font-bold tabular-nums text-cyan-100">{n(totalDoseGPerLiter, weighPrecision)} g</span>
+            </div>
+          </div>
+          <span className="sr-only" data-testid="diy-recipe-dilution-limit" aria-live="polite">
+            Hard limit 1:{plan.maxSafeDilutionParts}. {plan.limitingReason}
+          </span>
           {plan.cautions.map(caution => <p key={caution} data-testid="diy-recipe-dilution-caution" className="mt-2 text-[10px] leading-relaxed text-amber-100">
             {caution}
           </p>)}

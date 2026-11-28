@@ -52,7 +52,7 @@ const RECIPE_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'recipe-dose-result',
     title: 'Make your concentrate',
-    description: 'Set the shared strength (or use the safe cap), toggle 0.1 g scale mode if needed, and weigh each bottle’s salt and water.',
+    description: 'Set the strength (or use the safe cap) and bottle size, then weigh each bottle’s salt and water. Hover ? for the limits.',
     illustrationKey: 'recipe-dose-result',
   },
   DROPPER_STEP,

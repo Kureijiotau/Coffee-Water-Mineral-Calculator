@@ -30,6 +30,12 @@ async function openDiyRecipe(page: import('@playwright/test').Page, recipe: {
   await pickConcentrateRecipe(page, `Recipe · ${recipe.name}`);
 }
 
+/** The hard strength limit the Strength card reports, as water parts per concentrate part. */
+async function hardLimit(page: import('@playwright/test').Page): Promise<number> {
+  const text = await page.getByTestId('diy-recipe-dilution-limit').innerText();
+  return Number(text.match(/Hard limit 1:(\d+)/)?.[1]);
+}
+
 async function chooseRecipeLayout(page: import('@playwright/test').Page, layout: 'all-in-one' | 'gh-kh' | 'separate-salts') {
   await page.getByTestId(`diy-layout-${layout}`).click();
 }
@@ -262,7 +268,7 @@ test('shows the per-liter dose for every separate recipe bottle', async ({ page 
   const potassiumBottle = page.getByTestId('diy-recipe-bottle-khco3');
   await expect(magnesiumBottle).toContainText('Add 8.71 g of this bottle per 1 L brewing water');
   await expect(potassiumBottle).toContainText('Add 1.29 g of this bottle per 1 L brewing water');
-  await expect(page.getByTestId('diy-recipe-dose-summary')).toContainText('10 g total stock per 1 L');
+  await expect(page.getByTestId('diy-recipe-dose-summary')).toHaveText(/Dose per 1 L\s*10 g/);
 
   await expect(magnesiumBottle).toContainText(/For 1 L of brewing water, add 8\.71\d? g of this bottle\./);
   await expect(potassiumBottle).toContainText('For 1 L of brewing water, add 1.288 g of this bottle.');
@@ -564,16 +570,21 @@ test('hard-stops the shared DIY Recipe dilution at its modeled safety limit', as
   });
   await chooseRecipeLayout(page, 'all-in-one');
 
-  const dilution = page.getByTestId('diy-recipe-dilution-control');
-  await expect(dilution).toHaveAttribute('type', 'range');
-  const safeLimit = Number(await dilution.getAttribute('max'));
+  const slider = page.getByTestId('diy-recipe-dilution-slider');
+  const ratio = page.getByTestId('diy-recipe-dilution-control');
+  await expect(slider).toHaveAttribute('type', 'range');
+  const safeLimit = await hardLimit(page);
   expect(safeLimit).toBeGreaterThan(1);
 
-  await dilution.press('End');
-  await expect(dilution).toHaveValue(String(safeLimit));
-  await dilution.press('ArrowRight');
-  await expect(dilution).toHaveValue(String(safeLimit));
-  await expect(page.getByTestId('diy-recipe-dilution-limit')).toBeVisible();
+  await slider.press('End');
+  await expect(ratio).toHaveValue(String(safeLimit));
+  await slider.press('ArrowRight');
+  await expect(ratio).toHaveValue(String(safeLimit));
+  // Typing past the hard limit stops at it.
+  await ratio.fill(String(safeLimit + 50));
+  await ratio.blur();
+  await expect(ratio).toHaveValue(String(safeLimit));
+  await expect(page.getByTestId('diy-recipe-dilution-limit')).toBeAttached();
   await expect(page.getByTestId('diy-recipe-dilution-limit')).not.toContainText(/\bppm\b/i);
   await expect(page.getByTestId('diy-recipe-drinking-water')).toContainText('GH');
   await expect(page.getByTestId('diy-recipe-drinking-water')).toContainText('KH');
@@ -593,11 +604,11 @@ test('restores each DIY bottle layout strength after a different layout clamps i
   });
   await chooseRecipeLayout(page, 'all-in-one');
   const dilution = page.getByTestId('diy-recipe-dilution-control');
-  await dilution.press('End');
+  await page.getByTestId('diy-recipe-dilution-slider').press('End');
   const allInOneStrength = await dilution.inputValue();
 
   await chooseRecipeLayout(page, 'gh-kh');
-  const ghKhLimit = Number(await dilution.getAttribute('max'));
+  const ghKhLimit = await hardLimit(page);
   if (ghKhLimit < Number(allInOneStrength)) {
     await expect(dilution).toHaveValue(String(ghKhLimit));
   }
@@ -650,7 +661,7 @@ test('shows 0.1 g salt, dose and stock weights and stable scale mode for Holy Wa
   await expect(page.getByTestId('diy-recipe-salt-weight-khco3')).toHaveText('0.1 g salt');
   await expect(page.getByTestId('diy-recipe-bottle-all-in-one')).toContainText('105.3 g total stock');
   await expect(page.getByTestId('diy-recipe-bottle-dose-all-in-one')).toContainText('Add 47.6 g');
-  await expect(page.getByTestId('diy-recipe-dose-summary')).toContainText('47.6 g total stock');
+  await expect(page.getByTestId('diy-recipe-dose-summary')).toHaveText(/Dose per 1 L\s*47\.6 g/);
   await expect(page.getByTestId('diy-recipe-rounding-note')).toContainText('Largest per-salt difference from the recipe');
   await expect(page.getByTestId('diy-recipe-rounding-note')).not.toContainText('NaN');
   const steps = page.getByTestId('mass-stock-preparation');
@@ -757,4 +768,43 @@ test('ppm per drop follows the mixer brew water, so changing it changes the bott
   await expect.poll(async () => Number((await steps.innerText()).match(/Add ([\d.]+) g/)![1]))
     .toBeCloseTo(saltBefore * brewMl / 450, 1);
   await expect(page.getByLabel('DIY ppm per drop')).toHaveValue('2');
+});
+
+test('Strength card: bottle size, safe cap note and tucked-away explanation', async ({ page }) => {
+  await openDiyRecipe(page, {
+    id: 'strength-card-recipe',
+    name: 'Strength card recipe',
+    salts: {
+      cacl2: { target: '120', formIdx: 1 },
+      mgso4: { target: '120', formIdx: 1 },
+      nahco3: { target: '80', formIdx: 0 },
+    },
+  });
+  await chooseRecipeLayout(page, 'all-in-one');
+  const ratio = page.getByTestId('diy-recipe-dilution-control');
+  const safeCapButton = page.getByTestId('diy-recipe-use-safe-cap');
+  const safeCap = Number((await safeCapButton.innerText()).match(/1:(\d+)/)?.[1]);
+  expect(safeCap).toBeGreaterThanOrEqual(1);
+
+  // Stronger than the safe cap shows one short note; the safe cap button clears it.
+  await page.getByTestId('diy-recipe-dilution-slider').press('End');
+  await expect(page.getByTestId('diy-recipe-above-safe-cap')).toContainText('Above the safe cap');
+  await safeCapButton.click();
+  await expect(ratio).toHaveValue(String(safeCap));
+  await expect(page.getByTestId('diy-recipe-above-safe-cap')).toHaveCount(0);
+
+  // The long explanation lives behind the help tip.
+  await expect(page.getByRole('tooltip', { name: 'About concentrate strength' })).toBeHidden();
+  await page.getByRole('button', { name: 'About concentrate strength' }).hover();
+  await expect(page.getByRole('tooltip', { name: 'About concentrate strength' })).toContainText('Hard limit 1:');
+
+  // Bottle size changes the bottle, not the dose.
+  const dose = (await page.getByTestId('diy-recipe-dose-summary').innerText()).match(/[\d.]+ g/)?.[0] ?? '';
+  expect(dose).not.toBe('');
+  const bottleSize = page.getByTestId('diy-recipe-bottle-size');
+  await bottleSize.fill('250');
+  await bottleSize.blur();
+  await expect(bottleSize).toHaveValue('250');
+  await expect(page.getByTestId('diy-recipe-batch-size')).toContainText('250 g total stock');
+  await expect(page.getByTestId('diy-recipe-dose-summary')).toContainText(dose);
 });

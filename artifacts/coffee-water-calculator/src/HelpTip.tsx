@@ -1,12 +1,12 @@
 import { useState } from 'react';
 
-export function HelpTip({ testId, label, text, align = 'center' }: { testId: string; label: string; text: string; align?: 'center' | 'right' }) {
+export function HelpTip({ testId, label, text, align = 'center' }: { testId: string; label: string; text: string; align?: 'center' | 'left' | 'right' }) {
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const visible = open || hovered || focused;
   const tooltipId = `${testId}-tooltip`;
-  const position = align === 'right' ? 'right-0' : 'left-1/2 -translate-x-1/2';
+  const position = align === 'right' ? 'right-0' : align === 'left' ? 'left-0' : 'left-1/2 -translate-x-1/2';
   return (
     <span data-testid={testId} className="pointer-events-auto relative z-20 inline-flex" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
       <button type="button" aria-label={label} aria-expanded={open} aria-describedby={tooltipId}
