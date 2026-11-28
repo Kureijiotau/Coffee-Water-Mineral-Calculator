@@ -34,44 +34,60 @@ export function rememberConcentrateTour(card?: ConcentrateTourCard): void {
   }
 }
 
+/** Shared step: the small dropper switch in every card's title row. */
+const DROPPER_STEP: ConcentrateTourStep = {
+  targetTestId: 'dropper-tip-chip',
+  title: 'Your dropper',
+  description: 'Pick the tip you dose with. Tap its drops/mL to calibrate once, or use the default; every card shares the calibration.',
+  illustrationKey: 'stock-builder-calibration',
+};
+
 const RECIPE_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'concentrate-recipe-overview',
     title: 'Choose your recipe and layout',
-    description: 'Pick a saved recipe or switch to Single salt, then choose how the salts are grouped into bottles.',
+    description: 'Pick a saved or built-in recipe, then choose how its salts are grouped into bottles.',
     illustrationKey: 'recipe-concentrate-overview',
   },
   {
     targetTestId: 'recipe-dose-result',
     title: 'Make your concentrate',
-    description: 'Set the shared dilution strength, toggle 0.1 g scale mode if needed, and weigh each bottle’s salt and water.',
+    description: 'Set the shared strength (or use the safe cap), toggle 0.1 g scale mode if needed, and weigh each bottle’s salt and water.',
     illustrationKey: 'recipe-dose-result',
   },
+  DROPPER_STEP,
   {
     targetTestId: 'diy-recipe-dose-section',
     title: 'Dose your brewing water',
-    description: 'Pick your dropper tip at the top (tap its rate to calibrate), then use the drop mixer to check finished GH, KH, TDS, and ions. Open Details at the bottom for solubility and advanced figures.',
+    description: 'Use the drop mixer to check finished GH, KH, TDS, and ions. Open Details at the bottom for solubility and advanced figures.',
     illustrationKey: 'lotus-volume',
   },
 ];
 
 const STOCK_BUILDER_STEPS: ConcentrateTourStep[] = [
   {
-    targetTestId: 'mass-stock-composition',
-    title: 'Choose a salt and target',
-    description: 'Pick a single mineral salt, its hydration form, bottle weight, and your per-drop target.',
-    illustrationKey: 'stock-builder-setup',
+    targetTestId: 'mass-diy-controls',
+    title: 'Choose a salt and bottle',
+    description: 'Pick a single mineral salt, its hydration form, and how much concentrate to make.',
+    illustrationKey: 'stock-builder-mineral',
+  },
+  {
+    targetTestId: 'mass-stock-dose',
+    title: 'Set what each drop adds',
+    description: 'Type how much one drop adds to 1 L, counted as hardness (CaCO₃) or as salt. Use safe cap for the strongest bottle that still dissolves.',
+    illustrationKey: 'stock-builder-dose',
   },
   {
     targetTestId: 'mass-stock-preparation-card',
     title: 'Make your bottle',
-    description: 'Follow the weighed salt and distilled-water steps, with an optional 0.1 g scale mode and Save JPG export.',
-    illustrationKey: 'stock-builder-dose',
+    description: 'Follow the short weigh steps, with an optional 0.1 g scale mode and Save JPG.',
+    illustrationKey: 'stock-builder-preparation',
   },
+  DROPPER_STEP,
   {
     targetTestId: 'diy-single-dose-section',
     title: 'Dose your brewing water',
-    description: 'Pick your dropper tip at the top (tap its rate to calibrate) and dial drops into your brewing water. Open Details below for bottle strength, solubility, and advanced settings.',
+    description: 'Dial drops into your brewing water. Open Details below for per-drop figures, finished-bottle drop weighing, and advanced settings.',
     illustrationKey: 'lotus-volume',
   },
 ];
@@ -81,7 +97,7 @@ const LOTUS_STEPS: ConcentrateTourStep[] = [
     targetTestId: 'lotus-selected-dropper',
     title: 'Choose a Lotus stock',
     description: 'Pick which Lotus mineral stock you want to prepare, or the optional Epsom stock.',
-    illustrationKey: 'lotus-stock-preparation',
+    illustrationKey: 'lotus-dropper',
   },
   {
     targetTestId: 'lotus-stock-preparation-section',
@@ -89,10 +105,11 @@ const LOTUS_STEPS: ConcentrateTourStep[] = [
     description: 'Pick a bottle size (including Custom), toggle 0.1 g scale mode if needed, and weigh salt plus distilled water.',
     illustrationKey: 'lotus-stock-preparation',
   },
+  DROPPER_STEP,
   {
     targetTestId: 'lotus-dose-section',
     title: 'Dose your brewing water',
-    description: 'Pick your dropper tip at the top (tap its rate to calibrate), optionally weigh drops from a finished bottle, and mix drops into brewing water. Open Details below for bottle strength and per-drop ion breakdowns.',
+    description: 'Optionally weigh drops from a finished bottle, then mix drops into brewing water. Open Details below for bottle strength and per-drop ion breakdowns.',
     illustrationKey: 'lotus-volume',
   },
 ];
@@ -101,19 +118,19 @@ const APAX_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'apax-concentrate-setup',
     title: 'Choose a Peak Kitchen bottle',
-    description: 'Pick Tony, Jamie, Lily, or Connie to prepare a fixed-strength bottle.',
-    illustrationKey: 'lotus-stock-preparation',
+    description: 'Pick Tony, Jamie, Lily, or Connie and a bottle size; each makes one fixed-strength bottle.',
   },
   {
     targetTestId: 'apax-bottle',
     title: 'Make your bottle',
-    description: 'Choose any bottle size (preset or Custom) and follow the weighed ingredient steps; strength stays fixed while weights scale with bottle size.',
-    illustrationKey: 'lotus-stock-preparation',
+    description: 'Weigh each ingredient in order and top up to the fill weight; weights scale with bottle size while strength stays fixed.',
+    illustrationKey: 'recipe-preparation',
   },
+  DROPPER_STEP,
   {
     targetTestId: 'apax-dose-section',
     title: 'Dose your brewing water',
-    description: 'Pick your dropper tip at the top (tap its rate to calibrate), review the 3 g/L reference dose, and mix drops into brewing water. Open Details below for bottle strength and per-drop ion contents.',
+    description: 'Review the 3 g/L reference dose and mix drops into brewing water. Open Details below for bottle strength and per-drop ion contents.',
     illustrationKey: 'lotus-volume',
   },
 ];
@@ -132,7 +149,7 @@ export function getConcentrateTourSteps(
       {
         targetTestId: 'concentrate-empty-state',
         title: 'Choose a recipe to start',
-        description: 'Pick a saved recipe or open Calculator to build one, then follow Choose, Make, Dose, and Details.',
+        description: 'Pick a saved or built-in recipe, or open Calculator to build one. Then follow Choose, Make, Dose, and Details.',
         action: 'calculator',
         illustrationKey: 'recipe-concentrate-empty',
       },

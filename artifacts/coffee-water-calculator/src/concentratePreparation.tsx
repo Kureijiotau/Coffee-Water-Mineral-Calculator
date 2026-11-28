@@ -6,8 +6,8 @@ export function buildConcentratePreparationSteps({ totalStockMassG, waterMassG, 
   if (![totalStockMassG, waterMassG].every(v => Number.isFinite(v) && v > 0) || waterMassG > totalStockMassG) return [];
   if (compact) return [
     'Tare the empty bottle.',
-    `Add ${saltLabel}.`,
-    `Add water to ${grams(totalStockMassG, weightPrecision)} g total.`,
+    `Add ${saltLabel}; rinse in any crystals left on the paper.`,
+    `Add water to ${grams(totalStockMassG, weightPrecision)} g total, leaving room to shake.`,
     'Cap and shake until dissolved.',
   ];
   return [

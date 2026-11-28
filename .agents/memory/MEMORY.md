@@ -94,7 +94,7 @@
 - [GitHub push authentication](github-push-auth.md) — GitHub OAuth API writes work without fixing local Git credentials; `.github` workflow paths may be blocked by the proxy
 - [Stale linked worktree metadata](stale-linked-worktree-metadata.md) — check the `.git` pointer and status; never force-remove a prunable worktree.
 - [Legacy payload migrations](legacy-payload-migrations.md) — identify historical recipe repairs by explicit payload kind/version registry, not display-name fingerprints
-- [Large JSX patch boundaries](large-jsx-patch-boundaries.md) — use unique nearby context when editing App.tsx because repeated fragments make broad replacements unsafe
+- [Large JSX patch boundaries](large-jsx-patch-boundaries.md) — calculator sections now live in their own files; use unique context when editing what remains in App.tsx
 - [Saved-list sorting](profile-picker-order.md) — keep profile/recipe pickers consistent and provide name sorting for Water Tasting history
 - [Water recipe share import](water-recipe-share-import.md) — versioned links carry waters and salts; use QR before PNG metadata
 - [Salt-mass stock-weight anchor](salt-mass-bottle-volume-anchor.md) — Separate salts only: preserve potency and the reference strength while scaling preparation size
@@ -102,7 +102,7 @@
 - [Mixer source picker](mixer-picker-cleanup.md) — preserve source records, group recipes by origin, and remove only exact Watermancer duplicates from Built-in
 - [DIY spreadsheet concentrate basis](diy-spreadsheet-concentrate.md) — DIY ppm/drop means CaCO₃ equivalent; hydration changes physical mass, not solved strength
 - [Silica target scope](silica-target-scope.md) — silica-only target controls; do not generalize Use/Not used to other ions or salts
-- [Lotus shared calibration](lotus-shared-calibration.md) — share per-tip measurements with DIY Stock Builder, Lotus, and Apax; keep regular recipe tools independent
+- [Lotus shared calibration](lotus-shared-calibration.md) — one shared dropper window for DIY, Lotus and Peak Kitchen; each card picks its tip in the title row
 - [Ratio preview usefulness](ratio-preview-usefulness.md) — colored ion ratios help users understand recipes and draw comparisons
 - [Citrate ratio eligibility](citrate-ratio-eligibility.md) — offer Citrates in the custom Watermancer ratio only when its current final reading is positive
 - [Citrate alkalinity estimate](citrate-alkalinity-estimate.md) — show citrate as estimated HCO₃⁻ equivalent without changing KH or solver targets
@@ -110,6 +110,6 @@
 - [Watermancer 1 mg/drop guide](watermancer-one-mg-drop-guide.md) — calculate for the working fill volume, advise 5–10 mL of bottle headroom, and keep SodaStream salts out
 - [SodaStream bicarbonate salt model](watermancer-carbonated-salt-model.md) — model Mg(OH)₂ and CaCO₃ powder doses as full CO₂-reacted bicarbonate ions in final water.
 - [Watermancer GH-only strength](watermancer-gh-only-strength.md) — keep GH-only scaling paused until the user revisits its ion-balance behavior
-- [Concentrate mass workflow](concentrate-mass-workflow.md) — retain mass-based DIY; Lotus/Apax alone use requested bottle-volume presets with explicit density estimates
+- [Concentrate mass workflow](concentrate-mass-workflow.md) — retain mass-based DIY; Lotus/Peak Kitchen alone use bottle-volume presets; Single salt is one column with short steps
 - [Concentrate preparation precision](concentrate-preparation-precision.md) — DIY dilution is the combined bottle dose; 0.1 g scale mode retains a 0.1 g minimum and checks rounded weights
 - [Live unused-code validation](live-unused-code-check.md) — scope import/CSS checks to active workflows while preserving archive-only selectors without hiding neighboring dead styles

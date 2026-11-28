@@ -14,13 +14,13 @@ type CalibrationWizardProps = {
 };
 
 describe('Watermancer Guide dropper calibration cards', () => {
-  it('tells users to apply the measured values to both DIY tools', async () => {
+  it('tells users the measured values are shared by every Concentrates card', async () => {
     const content = await import('./watermancerGuideContent');
     const calibrationStep = content.WATERMANCER_GUIDE_STEPS.find(step => step.id === 'calibrate');
 
     expect(calibrationStep?.details.join(' ')).toContain('Use');
-    expect(calibrationStep?.details.join(' ')).toContain('DIY Stock Builder');
-    expect(calibrationStep?.details.join(' ')).toContain('DIY Lotus Drops');
+    expect(calibrationStep?.details.join(' ')).toContain('every Concentrates card');
+    expect(calibrationStep?.details.join(' ')).toContain('Peak Kitchen');
   });
 
   it('renders separate photo-backed cards and Use controls for both tip styles', async () => {

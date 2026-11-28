@@ -1,6 +1,6 @@
 ---
 name: Lotus shared calibration
-description: Lotus dropper calibration is shared across solution cards by tip style.
+description: One dropper calibration window shared by DIY, Lotus drops and Peak Kitchen; each card picks its tip in the title row.
 ---
 
 The Lotus page should store one calibrated drop rate for Round tips and one for
@@ -40,7 +40,7 @@ estimated. Preserve exact parity for published recipe inputs, drop-count
 conversion, and ion calculations; do not claim Lotus's proprietary salt recipe
 has been recovered. The mg/mL display still assumes about 1 g water per mL.
 When the Guide saves a straight or round measurement, use that style-specific
-value in DIY Stock Builder, DIY Lotus Drops, and the fixed-strength Apax card;
+value in DIY, Lotus drops and Peak Kitchen;
 do not propagate it to standard recipe-based concentrates or Alchemist.
 
 **Why Apax shares this calibration:** Its fixed-strength bottle workflow uses
@@ -62,24 +62,17 @@ Use the selected style's assumed drops/mL only after that style is acknowledged
 or measured; a measurement for the other tip hides the general warning but does
 not relabel the active unmeasured tip.
 
-After a user clicks "Use default," collapse the calibration details card on both
-Lotus and Apax. The user can reopen it from its summary when they want to review
-or enter measured values.
+Since 2026-11-28 the calibration lives in ONE shared window (`DropperCalibrationDialog.tsx`, state in
+`dropperCalibration.ts`) used by DIY, Lotus drops and Peak Kitchen (formerly Apax). It opens by itself
+once on the first Concentrates visit when no tip is measured or accepted, and the first-visit tour waits
+for it. Each card's title row has a small tip switch (Straight | Round, the card's own choice) plus its
+drops/mL and measured/default status; clicking the rate reopens the window. There are no calibration
+panels or "Calibrate your dropper" banners inside the cards any more. Lotus still gates preparation on the
+selected tip being measured or accepted, and links to the window when it is not.
 
-**Why:** The user chose to dismiss the setup card once they explicitly accept
-the assumed rate so the preparation workflow stays uncluttered.
+**Why:** The owner asked to calibrate once and forget it, with a lazy "Use default", and to choose the tip
+per card without a bulky control.
 
-**How to apply:** Collapse the disclosure after saving the default
-acknowledgment, without changing the default/measured status or calibration data.
-
-The Apax dropper setup card is also a disclosure: keep the active tip and its
-rate/status visible in the summary, with tip selection and calibration controls
-inside the expanded content. It starts expanded and can be reopened after
-collapsing.
-
-**Why:** The user asked to make the full Apax dropper-tip setup collapsible while
-still being able to identify the active rate at a glance.
-
-**How to apply:** Use a keyboard-operable native disclosure and keep the
-current tip/rate label visible in its summary; do not hide calibration status
-when the setup is collapsed.
+**How to apply:** Edit calibration only through `useSharedDropperCalibration`; never reintroduce per-card
+calibration inputs. Browser tests use `e2e/helpers/dropper.ts`, and the Playwright storage state marks
+the first-visit window as seen (its own test is `dropper-calibration-window.spec.ts`).

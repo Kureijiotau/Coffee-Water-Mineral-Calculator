@@ -41,7 +41,7 @@ test('first-visit concentrate tour highlights the goal cards', async ({ page }) 
   const tour = page.getByRole('dialog', { name: 'Concentrates tour' });
   await expect(tour).toBeVisible();
   await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
-    .toHaveAttribute('data-target-testid', 'mass-stock-composition');
+    .toHaveAttribute('data-target-testid', 'mass-diy-controls');
   await expect(page.getByTestId('concentrate-goal-diy')).toBeVisible();
   await expect(page.getByTestId('concentrate-goal-lotus')).toBeVisible();
   await expect(page.getByTestId('concentrate-goal-apax')).toBeVisible();
@@ -109,7 +109,7 @@ test.describe('mobile touch picker interactions', () => {
     const tour = page.getByRole('dialog', { name: 'Concentrates tour' });
     await expect(tour).toBeVisible();
     await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
-      .toHaveAttribute('data-target-testid', 'mass-stock-composition');
+      .toHaveAttribute('data-target-testid', 'mass-diy-controls');
     await expect(page.getByTestId('concentrate-goal-diy')).toBeVisible();
     await expect(page.getByTestId('concentrate-goal-lotus')).toBeVisible();
     await expect(page.getByTestId('concentrate-goal-apax')).toBeVisible();

@@ -8,6 +8,7 @@ describe('getConcentrateTourSteps', () => {
     expect(steps.map(step => [step.targetTestId, step.title])).toEqual([
       ['concentrate-recipe-overview', 'Choose your recipe and layout'],
       ['recipe-dose-result', 'Make your concentrate'],
+      ['dropper-tip-chip', 'Your dropper'],
       ['diy-recipe-dose-section', 'Dose your brewing water'],
     ]);
     expect(steps.map(step => step.description).join(' ')).toContain('Details');
@@ -17,8 +18,10 @@ describe('getConcentrateTourSteps', () => {
     const steps = getConcentrateTourSteps('stock-builder', false);
 
     expect(steps.map(step => [step.targetTestId, step.title])).toEqual([
-      ['mass-stock-composition', 'Choose a salt and target'],
+      ['mass-diy-controls', 'Choose a salt and bottle'],
+      ['mass-stock-dose', 'Set what each drop adds'],
       ['mass-stock-preparation-card', 'Make your bottle'],
+      ['dropper-tip-chip', 'Your dropper'],
       ['diy-single-dose-section', 'Dose your brewing water'],
     ]);
     expect(steps.map(step => step.description).join(' ')).toContain('Details');
@@ -30,6 +33,7 @@ describe('getConcentrateTourSteps', () => {
     expect(steps.map(step => [step.targetTestId, step.title])).toEqual([
       ['lotus-selected-dropper', 'Choose a Lotus stock'],
       ['lotus-stock-preparation-section', 'Make your bottle'],
+      ['dropper-tip-chip', 'Your dropper'],
       ['lotus-dose-section', 'Dose your brewing water'],
     ]);
     const copy = steps.map(step => step.description).join(' ');
@@ -37,18 +41,21 @@ describe('getConcentrateTourSteps', () => {
     expect(copy).not.toContain('60 or 100 mL');
   });
 
-  it('follows Choose, Make, Dose and mentions Details for Apax Lab without stale wording', () => {
+  it('follows Choose, Make, Dose and mentions Details for Peak Kitchen without stale wording', () => {
     const steps = getConcentrateTourSteps('apax', true);
 
     expect(steps.map(step => [step.targetTestId, step.title])).toEqual([
       ['apax-concentrate-setup', 'Choose a Peak Kitchen bottle'],
       ['apax-bottle', 'Make your bottle'],
+      ['dropper-tip-chip', 'Your dropper'],
       ['apax-dose-section', 'Dose your brewing water'],
     ]);
     const copy = steps.map(step => step.description).join(' ');
     expect(copy).toContain('Details');
     expect(copy).not.toContain('60 or 100 mL');
     expect(copy).not.toContain('finished mass includes salt and water');
+    // Its drawings must not repeat the old wording either.
+    expect(steps.map(step => step.illustrationKey)).not.toContain('lotus-stock-preparation');
   });
 
   it('keeps an empty recipe route available when no recipe is selected', () => {

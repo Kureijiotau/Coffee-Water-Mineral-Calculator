@@ -16,7 +16,7 @@ import {
 } from './lotusConcentrate';
 
 /**
- * One dropper calibration shared by DIY, Lotus drops and Apax Lab.
+ * One dropper calibration shared by DIY, Lotus drops and Peak Kitchen.
  * Each sub-tab only picks which tip it doses with.
  */
 

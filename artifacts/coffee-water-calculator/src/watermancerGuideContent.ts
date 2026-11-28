@@ -81,7 +81,7 @@ export const WATERMANCER_GUIDE_STEPS: readonly WatermancerGuideEntry[] = [
     details: [
       'Count a known number of water drops from each tip style into a tared vessel while holding the dropper vertically, then weigh the water.',
       'Tilting a pipette to 45° increases the surface area the drop clings to and can change drop weight by up to 15–20%. The photos show tip shapes only, not the dispensing angle.',
-      'Enter each result below and press Use. This water-only calibration supplies a planning estimate shared by DIY Stock Builder and DIY Lotus Drops; verify dosing with actual finished-stock drops.',
+      'Enter each result below and press Use. This water-only calibration is shared by every Concentrates card (DIY, Lotus drops and Peak Kitchen) as a planning estimate; verify dosing with actual finished-stock drops.',
     ],
   },
   {
