@@ -15,10 +15,10 @@ function expectWithinTenth(actual: number, expected: number) {
 describe('Apax-inspired concentrate recipes', () => {
   it('uses the four product names from the local reconstruction sources', () => {
     expect(APAX_LAB_RECIPES.map(recipe => recipe.name)).toEqual([
-      'Tonik',
-      'Jamm',
-      'Lylac',
-      'Konflux',
+      'Tony',
+      'Jamie',
+      'Lily',
+      'Connie',
     ]);
   });
 

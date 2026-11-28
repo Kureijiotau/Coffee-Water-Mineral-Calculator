@@ -9,7 +9,7 @@ async function openFreshConcentratesTour(page: Page, width = 1280, height = 900)
   });
   await page.setViewportSize({ width, height });
   await page.goto('/');
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('watermancer.dropper-calibration-prompt.v1', 'seen'); });
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
   await expect(tourDialog(page)).toBeVisible();
@@ -159,7 +159,7 @@ test('auto-opens Lotus drops and Apax Lab tours only on first visit to each card
   await expect(tourDialog(page)).toBeVisible();
   await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
     .toHaveAttribute('data-target-testid', 'apax-concentrate-setup');
-  await expect(tourDialog(page)).toContainText('Choose an Apax bottle');
+  await expect(tourDialog(page)).toContainText('Choose a Peak Kitchen bottle');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
     .toHaveAttribute('data-target-testid', 'apax-bottle');
@@ -186,7 +186,7 @@ test('uses the recipe branch and leaves recipe and calibration values unchanged'
     localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
   });
   await page.goto('/');
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('watermancer.dropper-calibration-prompt.v1', 'seen'); });
   await page.reload();
   await page.getByTestId('mode-alchemist').click();
   await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('30');

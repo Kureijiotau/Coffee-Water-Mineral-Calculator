@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, Beaker, BookOpen, Check, CircleHelp, Droplet, FlaskConical, ListChecks, Pipette } from 'lucide-react';
+import { AlertTriangle, BookOpen, Check, CircleHelp, Droplet, FlaskConical, ListChecks, Pipette } from 'lucide-react';
 import { ION_MAP, SALTS, computeGH, computeIonTotals, computeKH, getMassStockDissolvingLimit, getSaltColorTokens, splitIntoStockGroups, type SaltRecipe, type SaltRecipeEntry } from './waterData';
 import { buildMassStockPlan, computeRecipeMassDropEquivalents, recipeStockSaltMasses, stockCompositionKey,
   waterLitersToEquivalentMassKg,
@@ -19,6 +19,7 @@ import { buildCalciteWarning } from './calciteSaturation';
 import { ConcentratePreparationSteps, buildConcentratePreparationSteps, CONCENTRATE_WEIGHT_NOTE } from './concentratePreparation';
 import { readConcentrateStockRecord, readStandaloneMassSnapshot, isRecord, type MassConcentratePlanSnapshot } from './concentrateStockStorage';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
+import { saveElementAsJpg } from './cardImageExport';
 import { DropperTipChip } from './DropperCalibrationDialog';
 import { useDropperCalibrationOpen, useSharedDropperCalibration } from './dropperCalibration';
 import { ConcentrateChoiceTile } from './ConcentrateChoiceTile';
@@ -60,6 +61,8 @@ type Props = {
   diyMode: 'recipe' | 'stock-builder';
   recipeHandoff: { name: string; salts: Record<string, SaltRecipeEntry>; finalLiters: number } | null;
   savedRecipes: SaltRecipe[];
+  /** Recipes that ship with the app (Kimoi Water, Holy Water, ...), listed after the user's own. */
+  builtInRecipes?: SaltRecipe[];
   selectedRecipeId: string | null;
   onSelectedRecipeIdChange: (recipeId: string | null) => void;
   onDiyModeChange: (mode: 'recipe' | 'stock-builder') => void;
@@ -173,7 +176,7 @@ function SingleSaltTargetIllustration({
       hardnessMg: saltBasis.hardnessCaCo3Mg,
     },
   ];
-  return <div className="mt-3" data-testid="single-salt-target-explainer">
+  return <div className="mt-3" data-testid="single-salt-target-explainer" title="Hardness is shown as CaCO3. For bicarbonate salts, the same yardstick measures KH.">
     <div className="grid gap-2 sm:grid-cols-2">
       {panels.map(panel => <div
         key={panel.basis}
@@ -181,7 +184,6 @@ function SingleSaltTargetIllustration({
         data-testid={`single-salt-target-panel-${panel.basis}`}
       >
         <h4 className={`text-xs font-semibold ${basis === panel.basis ? 'text-cyan-100' : 'text-slate-300'}`}>{panel.title}</h4>
-        <p className="mt-1 text-[10px] leading-snug text-slate-400">{panel.description}</p>
         <div className="mt-3 space-y-2.5">
           {[
             { label: 'Crystals per drop', value: panel.saltMassMg, unit: 'mg', color: crystalsColor, isTypedTarget: panel.basis === 'salt-mg' },
@@ -207,9 +209,6 @@ function SingleSaltTargetIllustration({
         </div>
       </div>)}
     </div>
-    <p className="mt-2 text-[10px] text-slate-400">
-      Hardness is shown as CaCO3. For bicarbonate salts, the same yardstick measures KH.
-    </p>
   </div>;
 }
 
@@ -236,7 +235,8 @@ function readInitial(props: Props) {
   return readConcentrateStockRecord(raw);
 }
 export function MassConcentrateWorkspace(props: Props) {
-  const selectedSavedRecipe = props.savedRecipes.find(recipe => recipe.id === props.selectedRecipeId) ?? null;
+  const builtInRecipes = (props.builtInRecipes ?? []).filter(recipe => !props.savedRecipes.some(saved => saved.id === recipe.id));
+  const selectedSavedRecipe = [...props.savedRecipes, ...builtInRecipes].find(recipe => recipe.id === props.selectedRecipeId) ?? null;
   const recipeHandoff = props.recipeHandoff ?? (selectedSavedRecipe
     ? {
       name: selectedSavedRecipe.name,
@@ -419,31 +419,20 @@ export function MassConcentrateWorkspace(props: Props) {
   const dataKey = JSON.stringify(data);
 
   const diyControls = !isRecipe && toolMode !== 'lotus' ? <>
-    <section className="rounded-2xl border border-sky-300/20 bg-slate-900/65 p-4 shadow-xl sm:p-5" data-testid="mass-stock-composition">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Beaker className="h-4 w-4 text-sky-300" aria-hidden="true" />
-          <h2 className="text-sm font-semibold text-slate-100">Stock composition</h2>
-        </div>
-        <span className="rounded-full border border-sky-300/20 bg-sky-300/[0.07] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-sky-200">Selected</span>
-      </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="rounded-xl border border-sky-300/20 bg-slate-950/30 px-3 py-2.5 text-xs transition-colors" style={{ color: getSaltColorTokens(salt).primary }}>
-          <span className="block text-[10px] font-semibold uppercase tracking-wider">Mineral</span>
-          <select aria-label="DIY concentrate salt" className="mt-1 w-full bg-transparent text-sm font-semibold outline-none" value={salt.id}
-            onChange={event => { setSaltId(event.target.value); setTargetInput(String(props.diySaltTargets[event.target.value] || 30)); }}>
-            {SALTS.filter(item => !['mgoh2', 'caco3'].includes(item.id)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        </label>
-        <label className="rounded-xl border border-emerald-300/20 bg-slate-950/30 px-3 py-2.5 text-xs transition-colors">
-          <span className="block text-[10px] font-semibold uppercase tracking-wider text-emerald-200">Hydration form</span>
-          <select aria-label="DIY concentrate hydration form" className="mt-1 w-full bg-transparent text-sm font-semibold text-emerald-100 outline-none"
-            value={selectedForm} onChange={event => setForms(previous => ({ ...previous, [salt.id]: Number(event.target.value) }))}>
-            {salt.hydrationForms.map((form, index) => <option key={form.label} value={index}>{form.label}</option>)}
-          </select>
-        </label>
-      </div>
-    </section>
+    <label className="rounded-xl border border-slate-700/60 bg-slate-950/30 px-3 py-2.5 text-xs" data-testid="mass-stock-composition" style={{ color: getSaltColorTokens(salt).primary }}>
+      <span className="block text-[10px] font-semibold uppercase tracking-wider">Salt</span>
+      <select aria-label="DIY concentrate salt" className="mt-1 w-full bg-transparent text-sm font-semibold outline-none" value={salt.id}
+        onChange={event => { setSaltId(event.target.value); setTargetInput(String(props.diySaltTargets[event.target.value] || 30)); }}>
+        {SALTS.filter(item => !['mgoh2', 'caco3'].includes(item.id)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select>
+    </label>
+    <label className="rounded-xl border border-slate-700/60 bg-slate-950/30 px-3 py-2.5 text-xs">
+      <span className="block text-[10px] font-semibold uppercase tracking-wider text-emerald-200">Form</span>
+      <select aria-label="DIY concentrate hydration form" className="mt-1 w-full bg-transparent text-sm font-semibold text-emerald-100 outline-none"
+        value={selectedForm} onChange={event => setForms(previous => ({ ...previous, [salt.id]: Number(event.target.value) }))}>
+        {salt.hydrationForms.map((form, index) => <option key={form.label} value={index}>{form.label}</option>)}
+      </select>
+    </label>
   </> : null;
 
   const applyPlan = (plan: MassConcentratePlanSnapshot) => {
@@ -543,7 +532,12 @@ export function MassConcentrateWorkspace(props: Props) {
     >
       <option value="">Blank recipe</option>
       {recipeHandoff && !props.selectedRecipeId && <option value="__current__">{recipeHandoff.name} (current recipe)</option>}
-      {props.savedRecipes.map(recipe => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}
+      {props.savedRecipes.length > 0 && <optgroup label="Your saved recipes">
+        {props.savedRecipes.map(recipe => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}
+      </optgroup>}
+      {builtInRecipes.length > 0 && <optgroup label="Built-in recipes">
+        {builtInRecipes.map(recipe => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}
+      </optgroup>}
     </select>
   </label>;
   if (isRecipe && !recipeHandoff) return <>
@@ -780,9 +774,7 @@ export function MassConcentrateWorkspace(props: Props) {
         if (!cardsRef.current) return;
         try {
           await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-          const { default: html2canvas } = await import('html2canvas');
-          const canvas = await html2canvas(cardsRef.current, { backgroundColor: '#0f172a', scale: 2 });
-          const anchor = document.createElement('a'); anchor.href = canvas.toDataURL('image/jpeg', 0.92); anchor.download = 'mass-concentrate-plan.jpg'; anchor.click();
+          await saveElementAsJpg(cardsRef.current, 'mass-concentrate-plan.jpg');
         } catch { setExportError('Could not export the image. Use the text preparation download on each stock instead.'); }
       }}>Download plan image</button>}
       {exportError && <p role="alert" className="text-sm text-amber-200">{exportError}</p>}
@@ -1611,177 +1603,99 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
     if (!source || jpgStatus === 'saving') return;
     setJpgStatus('saving');
     try {
-      const { default: html2canvas } = await import('html2canvas');
-      const canvas = await html2canvas(source, {
-        backgroundColor: '#1e293b',
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        onclone: clonedDocument => clonedDocument
-          .querySelectorAll<HTMLElement>('[data-diy-preparation-export-ignore]')
-          .forEach(element => element.remove()),
-      });
-      const jpg = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
-      if (!jpg) throw new Error('Preparation card JPG could not be created.');
-      const url = URL.createObjectURL(jpg);
-      const link = document.createElement('a');
       const saltSlug = (SALTS.find(item => item.id === state.saltIds[0])?.name ?? 'single-salt')
         .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-      link.href = url;
-      link.download = `diy-${saltSlug || 'single-salt'}-preparation.jpg`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await saveElementAsJpg(source, `diy-${saltSlug || 'single-salt'}-preparation.jpg`);
       setJpgStatus('saved');
       window.setTimeout(() => setJpgStatus('idle'), 2200);
     } catch {
       setJpgStatus('error');
     }
   };
+  const singleCardClass = 'rounded-2xl border border-slate-700/60 bg-slate-900/60 p-4 shadow-xl sm:p-5';
+  const singleSectionLabel = (label: string, help?: { testId: string; text: string }) => <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+    <span>{label}</span>
+    {help && <HelpTip testId={help.testId} label={`${label} explanation`} text={help.text} />}
+  </div>;
+  const unitLabel = dropBasis === 'caco3' ? 'mg/L as CaCO₃' : 'mg/L of salt';
+  const shownWarnings = warnings.filter(warning => warning.severity !== 'info');
+  const infoWarnings = warnings.filter(warning => warning.severity === 'info');
   if (diySingleSalt) return <div data-testid="mass-stock-card">
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.06fr)_minmax(390px,0.94fr)]" data-testid="mass-diy-layout">
-    <div className="space-y-4" data-testid="mass-diy-controls">
-      {diyControls}
-      <section className="rounded-2xl border border-slate-700/60 bg-slate-800/70 p-4 shadow-xl sm:p-5" data-testid="mass-stock-setup">
-      <div className="flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-[0.18em] text-cyan-200/70">
-        <span className="flex items-center gap-2">
-          <FlaskConical className="h-4 w-4 text-cyan-300/80" aria-hidden="true" />
-          <span>Concentrate weight</span>
-        </span>
-        <HelpTip
-          testId={`mass-water-volume-help-${state.id}`}
-          label="Water weighing explanation"
-          text="Use the brew water slider in Dose below to change the finished brewing-water amount."
-          align="right"
-        />
-      </div>
-      <div className="mt-3">
-        <label className="block rounded-xl border border-slate-700/60 bg-slate-950/25 px-3 py-2.5">
-          <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Concentrate weight</span>
+    <div className="space-y-4" data-testid="mass-diy-layout">
+    <section className={singleCardClass} data-testid="mass-diy-controls" data-concentrate-section="choose">
+      {singleSectionLabel('Choose', { testId: `mass-water-volume-help-${state.id}`, text: 'Pick the salt and how much finished concentrate to make. The brewing-water amount is set in the mixer below.' })}
+      <div className="mt-3 grid gap-3 sm:grid-cols-3" data-testid="mass-stock-setup">
+        {diyControls}
+        <label className="rounded-xl border border-slate-700/60 bg-slate-950/30 px-3 py-2.5 text-xs">
+          <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Bottle weight</span>
           <span className="mt-1 flex items-center gap-2">
-            <input aria-label={`${name} target stock weight in grams`} className="w-full bg-transparent text-xl font-semibold tabular-nums text-white outline-none" inputMode="decimal"
+            <input aria-label={`${name} target stock weight in grams`} className="w-full bg-transparent text-sm font-semibold tabular-nums text-white outline-none" inputMode="decimal"
               value={massInput} onChange={e => { setMassInput(e.target.value); onUpdate({ totalStockMassG: e.target.value.trim() ? Number(e.target.value) : NaN, batchScale: 1 }); }} />
-            <span className="text-sm text-slate-400">g</span>
+            <span className="text-xs text-slate-400">g</span>
           </span>
         </label>
       </div>
     </section>
 
-    {!isChlorideSaltWithoutDoseEditor && <section className="rounded-2xl border border-cyan-300/25 bg-slate-800/70 p-4 shadow-xl sm:p-5" data-testid="mass-stock-dose">
-      <div className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.18em] text-cyan-200/70">
-        <Droplet className="h-4 w-4 text-cyan-300/80" aria-hidden="true" />
-        <span>Dose target</span>
-        <HelpTip
-          testId={`mass-dose-help-${state.id}`}
-          label="Dose target explanation"
-          text="Choose whether the per-drop target is expressed as mg/L as CaCO₃ or mg/L of salt. The planned strength uses your stock weight and water calibration; verify drops with the finished stock before relying on them."
-        />
+    {!isChlorideSaltWithoutDoseEditor && !percentMode && <section className={singleCardClass} data-testid="mass-stock-dose">
+      {singleSectionLabel('Each drop adds', {
+        testId: `mass-dose-help-${state.id}`,
+        text: 'How much one drop of this bottle adds to 1 L of brewing water. CaCO₃ counts the hardness it adds (for bicarbonate salts, the same yardstick measures KH); salt counts the crystals you weigh. Drop figures use your dropper calibration.',
+      })}
+      <label className="mt-3 block rounded-xl border border-cyan-200/25 bg-slate-950/30 px-3 py-2.5">
+        <span className="flex items-baseline gap-2">
+          <input aria-label={dropBasis === 'caco3' ? 'DIY mg/L as CaCO3 per drop' : 'DIY mg/L of salt per drop'}
+            className="w-full min-w-0 bg-transparent text-2xl font-semibold tabular-nums text-white outline-none" inputMode="decimal"
+            value={targetPlan?.valid && targetPlan.lowered ? n(targetPlan.targetValue, 2) : dropTargetInput} onChange={e => updateDropTarget(e.target.value)} />
+          <span className="shrink-0 text-xs text-slate-400">{unitLabel} per drop</span>
+        </span>
+      </label>
+      <div className={`mt-2 grid ${canUseCaCo3Target ? 'grid-cols-2' : 'grid-cols-1'} gap-1 rounded-lg border border-slate-700/60 bg-slate-950/30 p-1`} role="group" aria-label="Drop target basis">
+        {canUseCaCo3Target && <button type="button" onClick={() => { setDropBasis('caco3'); updateDropTarget(dropTargetInput, 'caco3'); }} aria-pressed={dropBasis === 'caco3'} disabled={equivalentFactor <= 0}
+          className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'caco3' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'} disabled:cursor-not-allowed disabled:opacity-40`}>mg/L as CaCO₃</button>}
+        <button type="button" onClick={() => { setDropBasis('salt-mg'); updateDropTarget(dropTargetInput, 'salt-mg'); }} aria-pressed={dropBasis === 'salt-mg'}
+          className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'salt-mg' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'}`}>mg/L of salt per drop</button>
       </div>
-      {percentMode ? <label className="mt-3 block rounded-xl border border-cyan-200/20 bg-slate-950/25 px-3 py-2.5">
-        <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Salt dose (mg)</span>
-        <input aria-label={`${name} desired salt dose in milligrams`} className="mt-1 w-full bg-transparent text-xl font-semibold tabular-nums text-white outline-none"
-          inputMode="decimal" value={targetMgInput} onChange={e => { setTargetMgInput(e.target.value); onUpdate({ desiredSaltMassMg: e.target.value.trim() ? Number(e.target.value) : NaN }); }} />
-      </label> : <>
-        <div className={`mt-3 grid ${canUseCaCo3Target ? 'grid-cols-2' : 'grid-cols-1'} gap-1 rounded-lg border border-cyan-200/15 bg-slate-950/30 p-1`} role="group" aria-label="Drop target basis">
-          {canUseCaCo3Target && <button type="button" onClick={() => { setDropBasis('caco3'); updateDropTarget(dropTargetInput, 'caco3'); }} aria-pressed={dropBasis === 'caco3'} disabled={equivalentFactor <= 0}
-            className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'caco3' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'} disabled:cursor-not-allowed disabled:opacity-40`}>mg/L as CaCO₃</button>}
-          <button type="button" onClick={() => { setDropBasis('salt-mg'); updateDropTarget(dropTargetInput, 'salt-mg'); }} aria-pressed={dropBasis === 'salt-mg'}
-            className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition ${dropBasis === 'salt-mg' ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'}`}>mg/L of salt per drop</button>
-        </div>
-        {diySingleSalt && canUseCaCo3Target && <SingleSaltTargetIllustration
-          saltId={activeSingleSaltId}
-          formIdx={activeSingleSaltFormIdx}
-          targetValue={Number(dropTargetInput)}
-          basis={dropBasis}
-        />}
-        <label className="mt-3 block rounded-xl border border-cyan-200/20 bg-slate-950/25 px-3 py-2.5">
-          <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-            {dropBasis === 'caco3' ? 'Target mg/L as CaCO₃ per drop' : 'Target mg/L of salt per drop'}
-          </span>
-          <span className="mt-1 flex items-center gap-2">
-            <input aria-label={dropBasis === 'caco3'
-              ? diySingleSalt ? 'DIY mg/L as CaCO3 per drop' : `${name} mg/L as CaCO3 per drop`
-              : diySingleSalt ? 'DIY mg/L of salt per drop' : `${name} mg/L of salt per drop`}
-              className="w-full bg-transparent text-xl font-semibold tabular-nums text-white outline-none" inputMode="decimal"
-              value={targetPlan?.valid && targetPlan.lowered ? n(targetPlan.targetValue, 2) : dropTargetInput} onChange={e => updateDropTarget(e.target.value)} />
-            <span className="shrink-0 text-[10px] text-slate-400">{dropBasis === 'caco3' ? 'mg/L as CaCO₃' : 'mg/L of salt'}</span>
-          </span>
-        </label>
-        {singleSaltSafeCap && (
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              data-testid="diy-single-use-safe-cap"
-              onClick={() => updateDropTarget(n(singleSaltSafeCap.safeCapTarget, 2), dropBasis)}
-              className="rounded-lg border border-cyan-300/35 bg-cyan-400/15 px-3 py-1.5 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-400/25"
-            >
-              Use safe cap {n(singleSaltSafeCap.safeCapTarget, 2)} {dropBasis === 'caco3' ? 'mg/L as CaCO₃' : 'mg/L'}
-            </button>
-            <p className="text-[11px] text-slate-300" data-testid="diy-single-safe-cap-reason">
-              Safe cap {n(singleSaltSafeCap.safeCapTarget, 2)} — {singleSaltSafeCap.limitingReason}. Limits assume ~20 °C; a cold bottle can form crystals.
-            </p>
-          </div>
-        )}
-        <p className="mt-2 text-xs text-cyan-100/65">Stock strength and preparation update automatically.</p>
-        {targetPlan?.valid && targetPlan.lowered && <p role="status" className="mt-2 text-xs text-amber-200">
-          Default adjusted only as far as the existing hard safety check requires.
-        </p>}
-        {(diySingleSalt ? targetError : dropTargetError) && <p role="alert" className="mt-2 text-xs text-amber-200">{diySingleSalt ? targetError : dropTargetError}</p>}
-      </>}
-      {(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop) && <p className="mt-2 text-xs text-amber-100">
-        Pinned target: {n(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop!)} {state.caCo3PpmPerDrop ? 'mg/L as CaCO₃' : 'mg/L of salt'} per drop.
-      </p>}
-      {(!Number.isFinite(doseMassG) || doseMassG <= 0) && <p role="alert" className="mt-3 text-xs text-red-200">Enter a positive, finite salt dose and brewing-water amount.</p>}
-      {!blocked && Number.isFinite(doseMassG) && doseMassG > 0 && <div className="mt-3 rounded-xl border border-emerald-300/20 bg-emerald-400/[0.07] p-3 text-sm text-emerald-50">
-        {!diySingleSalt && <>
-          <p>Dose <strong className="text-lg text-emerald-200">{n(doseMassG, weighPrecision)} g stock</strong> for {n(finalLiters)} L brewing water.</p>
-          <p className="mt-1 text-xs text-emerald-100">Per 1 L brewing water: {n(resultStockMassG / resultStrength, weighPrecision)} g of this bottle.</p>
-        </>}
-        {doseMassG > resultStockMassG && <p className="mt-2 text-xs text-amber-200">This dose needs more than one prepared bottle. Prepare enough stock at the same mass fraction.</p>}
-        <p className="mt-2 text-xs">{measured.basis === 'stock' ? 'Measured finished-stock calibration' : 'Water-based planning estimate — not measured finished stock'}.</p>
-        {diyPpmCaCo3PerDrop !== null && <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-emerald-200/15 bg-slate-950/25 px-3 py-2" data-testid="mass-diy-per-drop-equivalent">
-          <div>
-            <p className="text-[10px] font-semibold text-emerald-100">CaCO₃-equivalent per drop</p>
-            <p className="mt-0.5 text-sm font-semibold tabular-nums text-emerald-200">+{n(diyPpmCaCo3PerDrop)} mg/L as CaCO₃ <span className="text-[10px] font-normal text-slate-400">in {n(finalLiters)} L</span></p>
-          </div>
-          <span className="shrink-0 text-[10px] font-medium text-slate-400">{measured.basis === 'stock' ? 'Measured stock' : 'Estimated'}</span>
-        </div>}
-        <details className="mt-2 rounded-lg border border-emerald-200/15 bg-slate-950/20 px-3 py-2" data-testid={`mass-stock-dose-details-${state.id}`}>
-          <summary className="cursor-pointer text-xs text-emerald-100/80">Dose details</summary>
-          {Number.isFinite(exactDrops) && <p className="mt-2 text-xs">Exact: {n(exactDrops)} drops · Rounded: {roundedDrops} drops → {n(physicalDeliveredMg)} mg of salt ({n(physicalDeliveredMg / finalWaterMassKg)} mg/L of salt).</p>}
-          {recipeDeliveredIons && <p className="mt-1 text-xs text-slate-300">Rounded-drop ions: {recipeDeliveredIons}</p>}
-          {diyPpmCaCo3PerDrop !== null && <p className="mt-1 text-xs text-slate-300">The CaCO₃-equivalent per-drop value is a planning reference, not an additional ion or independent GH/KH target.</p>}
-          {(state.physicalSaltPpmPerDrop || state.caCo3PpmPerDrop) && <p className="mt-1 text-xs text-amber-100">
-            Pinned planning target: {n(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop!)} {state.caCo3PpmPerDrop ? 'mg/L as CaCO₃' : 'mg/L of salt'} per drop. Stock weight, final-water amount, and water-tip estimate update the planned strength. Verify the newly prepared stock before relying on drops.
-          </p>}
-        </details>
+      {canUseCaCo3Target && <SingleSaltTargetIllustration
+        saltId={activeSingleSaltId}
+        formIdx={activeSingleSaltFormIdx}
+        targetValue={Number(dropTargetInput)}
+        basis={dropBasis}
+      />}
+      {singleSaltSafeCap && <div className="mt-3 flex items-center gap-2">
+        <button
+          type="button"
+          data-testid="diy-single-use-safe-cap"
+          onClick={() => updateDropTarget(n(singleSaltSafeCap.safeCapTarget, 2), dropBasis)}
+          className="rounded-lg border border-cyan-300/35 bg-cyan-400/15 px-3 py-1.5 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-400/25"
+        >
+          Use safe cap {n(singleSaltSafeCap.safeCapTarget, 2)} {dropBasis === 'caco3' ? 'mg/L as CaCO₃' : 'mg/L'}
+        </button>
+        <HelpTip
+          testId="diy-single-safe-cap-reason"
+          label="Safe cap explanation"
+          text={`Safe cap ${n(singleSaltSafeCap.safeCapTarget, 2)} — ${singleSaltSafeCap.limitingReason}. Limits assume about 20 °C; a cold bottle can form crystals.`}
+        />
       </div>}
+      {targetPlan?.valid && targetPlan.lowered && <p role="status" className="mt-2 text-xs text-amber-200">Lowered to the highest safe value.</p>}
+      {targetError && <p role="alert" className="mt-2 text-xs text-amber-200">{targetError}</p>}
     </section>}
 
-    </div>
-    <div className="space-y-4 lg:sticky lg:top-4" data-testid="mass-diy-preparation">
-    <section ref={preparationCardRef} className="rounded-2xl border border-emerald-300/25 bg-gradient-to-br from-emerald-400/[0.08] via-slate-800/75 to-slate-800/70 p-4 shadow-xl sm:p-5" data-testid="mass-stock-preparation-card">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-200/75">
-          <ListChecks className="h-4 w-4 text-emerald-200/80" aria-hidden="true" />
-          <span>Preparation</span>
+    <section ref={preparationCardRef} className="rounded-2xl border border-emerald-300/25 bg-gradient-to-br from-emerald-400/[0.07] via-slate-900/70 to-slate-900/60 p-4 shadow-xl sm:p-5" data-testid="mass-stock-preparation-card" data-concentrate-section="make">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {singleSectionLabel('Make', { testId: `mass-make-help-${state.id}`, text: CONCENTRATE_WEIGHT_NOTE })}
+        <div className="flex items-center gap-2" data-diy-preparation-export-ignore>
+          <label className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700/60 bg-slate-950/30 px-2.5 text-[11px] font-semibold text-amber-100" data-testid="mass-single-scale-toggle">
+            <input type="checkbox" checked={scaleReadsTenth} onChange={event => onUpdate({ scaleReadsTenth: event.target.checked })} className="h-3.5 w-3.5 accent-amber-300" aria-label="My scale reads 0.1 g" />
+            0.1 g scale
+          </label>
+          <button type="button" onClick={savePreparationJpg} disabled={jpgStatus === 'saving'}
+            className="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-emerald-200/25 bg-slate-950/25 px-2.5 text-[11px] font-semibold text-emerald-100 hover:border-emerald-200/55 hover:bg-emerald-400/10 disabled:cursor-wait disabled:opacity-70"
+            aria-label="Save preparation card as JPG">{jpgStatus === 'saving' ? 'Saving…' : jpgStatus === 'saved' ? 'Saved JPG' : jpgStatus === 'error' ? 'Try again' : 'Save JPG'}</button>
         </div>
-        <button type="button" onClick={savePreparationJpg} disabled={jpgStatus === 'saving'} data-diy-preparation-export-ignore
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-200/25 bg-slate-950/25 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-100 hover:border-emerald-200/55 hover:bg-emerald-400/10 disabled:cursor-wait disabled:opacity-70"
-          aria-label="Save preparation card as JPG">{jpgStatus === 'saving' ? 'Saving…' : jpgStatus === 'saved' ? 'Saved JPG' : jpgStatus === 'error' ? 'Try again' : 'Save JPG'}</button>
       </div>
-      <h2 className="mt-1 text-base font-semibold text-white">Make this concentrate</h2>
-      {diySingleSalt && <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] px-3 py-2 text-xs font-semibold text-amber-100" data-testid="mass-single-scale-toggle">
-        <input
-          type="checkbox"
-          checked={scaleReadsTenth}
-          onChange={event => onUpdate({ scaleReadsTenth: event.target.checked })}
-          className="h-4 w-4 accent-amber-300"
-          aria-label="My scale reads 0.1 g"
-        />
-        My scale reads 0.1 g
-      </label>}
-      {scaleReadsTenth && singleSaltScalePlan && <p className="mt-2 rounded-lg border border-amber-300/15 bg-amber-400/[0.04] px-3 py-2 text-xs text-amber-100" data-testid="mass-single-scale-summary">
-        Batch size: {n(singleSaltScalePlan.totalStockMassG, 1)} g total stock · largest salt difference from recipe: {n(singleSaltScalePlan.largestDifferencePercent, 2)}%.
+      {scaleReadsTenth && singleSaltScalePlan && <p className="mt-2 text-[11px] text-amber-100/80" data-testid="mass-single-scale-summary">
+        Batch {n(singleSaltScalePlan.totalStockMassG, 1)} g · within {n(singleSaltScalePlan.largestDifferencePercent, 2)}% of the recipe.
       </p>}
       {!blocked && preparedMass && <div className="mt-3">
         <ConcentratePreparationSteps
@@ -1789,14 +1703,10 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
           waterMassG={preparedMass.waterMassG}
           saltLabel={saltLabel}
           weightPrecision={scaleReadsTenth ? 1 : 3}
+          compact
         />
       </div>}
-      {showDropperPrecisionTip && !blocked && (
-        <p className="mt-2 rounded-lg border border-sky-300/20 bg-sky-400/[0.06] px-3 py-2 text-xs text-sky-100" data-testid="mass-dropper-precision-tip">
-          A weaker bottle is easier to dose precisely.
-        </p>
-      )}
-      <div data-testid="mass-stock-dissolving-status" className={`mt-3 flex items-center justify-between gap-3 rounded-xl border px-3 py-3 ${isSolubilityUnknown ? 'border-amber-300/25 bg-amber-400/[0.08] text-amber-50' : willDissolve ? 'border-emerald-300/25 bg-emerald-400/[0.08] text-emerald-50' : 'border-rose-300/30 bg-rose-400/[0.08] text-rose-50'}`}>
+      <div data-testid="mass-stock-dissolving-status" className={`mt-3 flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs ${isSolubilityUnknown ? 'border-amber-300/25 bg-amber-400/[0.08] text-amber-50' : willDissolve ? 'border-emerald-300/20 bg-emerald-400/[0.06] text-emerald-50' : 'border-rose-300/30 bg-rose-400/[0.08] text-rose-50'}`}>
         <span className="flex items-center gap-2">
           {willDissolve
             ? <Check className="h-4 w-4 text-emerald-300" aria-hidden="true" />
@@ -1811,10 +1721,10 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
             : `${Number.isFinite(saltGPer100MlWater) ? saltGPer100MlWater.toFixed(2) : '—'} / ${safeDissolvingLimitGPer100Ml == null ? '—' : safeDissolvingLimitGPer100Ml.toFixed(2)} g per 100 g water`}
         </strong>
       </div>
-      {warnings.map((warning, i) => isSolidFormingPairWarning(warning)
+      {shownWarnings.map((warning, i) => isSolidFormingPairWarning(warning)
         ? <SolidFormingPairWarningCard key={i} message={warning.message} testId={`mass-solid-warning-${state.id}-${i}`} />
         : <p key={i} role={warning.severity === 'error' ? 'alert' : undefined}
-          className={`mt-2 text-xs ${warning.severity === 'error' ? 'text-red-200' : warning.severity === 'warning' ? 'text-amber-200' : 'text-slate-400'}`}>{warning.message}</p>)}
+          className={`mt-2 text-xs ${warning.severity === 'error' ? 'text-red-200' : 'text-amber-200'}`}>{warning.message}</p>)}
     </section>
 
     <ConcentrateDoseSection
@@ -1824,8 +1734,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
       brewVolumeValueTestId="diy-single-brew-volume-value"
       brewVolumeSliderTestId="diy-single-brew-volume-slider"
       volumeUnitsAriaLabel="DIY single salt brew volume units"
-      subtitle="Enter drops from this concentrate bottle. Starts at zero."
-      dropperSetup={dropperSetup}
+      subtitle="Drops of this bottle into your brewing water."
       beforeMixer={
         <div className="space-y-2">
           {state.calibration && measured.basis === 'unavailable' && (
@@ -1833,27 +1742,6 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
               The stock composition or tip changed. Recalibrate this finished stock before using measured drops.
             </p>
           )}
-          <details className="rounded-xl border border-sky-300/20 bg-slate-950/35 p-3" data-testid="mass-stock-calibration">
-            <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-sky-100 marker:hidden">
-              <span>Weigh drops from this bottle (optional)</span>
-              <span className="text-[10px] font-normal text-slate-400">
-                {measured.basis === 'stock' ? 'Measured' : 'Drop figures are estimates'}
-              </span>
-            </summary>
-            <p className="mt-2 text-xs text-slate-400">
-              Tare a receiving cup, hold the dropper vertically, and weigh counted drops of this finished concentrate. Separate from water-tip calibration.
-            </p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="text-xs">Counted stock drops<input aria-label={`${name} counted stock drops`} className={inputClass} value={dropsInput} onChange={event => setDropsInput(event.target.value)} /></label>
-              <label className="text-xs">Measured stock weight (g)<input aria-label={`${name} measured stock weight`} className={inputClass} value={weighedInput} onChange={event => setWeighedInput(event.target.value)} /></label>
-            </div>
-            <button type="button" className={`${buttonClass} mt-3`} onClick={() => {
-              if (![Number(dropsInput), Number(weighedInput)].every(value => Number.isFinite(value) && value > 0)) { setCalibrationError('Enter a positive drop count and actual stock weight.'); return; }
-              onUpdate({ calibration: { basis: 'stock', drops: Number(dropsInput), massG: Number(weighedInput), compositionKey, tipKey } });
-              setCalibrationError('');
-            }}>Use measured stock calibration</button>
-            {calibrationError && <p role="status" className="mt-2 text-xs text-amber-200">{calibrationError}</p>}
-          </details>
         </div>
       }
       brewVolumeMl={singleBrewVolumeMl}
@@ -1887,26 +1775,52 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters,
 
     <details className="rounded-2xl border border-slate-700/60 bg-slate-900/50 p-4 shadow-lg sm:p-5" data-testid="mass-stock-advanced-strength" data-concentrate-section="details">
       <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 marker:hidden">
-        <div>
-          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Details</span>
-          <span className="mt-0.5 block text-xs text-slate-400">Bottle strength, per-drop figures, solubility, and advanced settings</span>
-        </div>
+        <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Details</span>
         <span className="text-[11px] font-semibold text-slate-400">Show</span>
       </summary>
-      <div className="mt-3 space-y-3">
-        {!percentMode && <label className="block text-xs">Recipe strength (× one-liter equivalents)
+      <div className="mt-3 space-y-3 text-xs text-slate-300">
+        {!blocked && Number.isFinite(doseMassG) && doseMassG > 0 && <div className="space-y-2" data-testid="mass-stock-dose-summary">
+          {diyPpmCaCo3PerDrop !== null && <p data-testid="mass-diy-per-drop-equivalent">
+            Each drop: <strong className="tabular-nums text-emerald-200">+{n(diyPpmCaCo3PerDrop)} mg/L as CaCO₃</strong> in {n(finalLiters)} L
+            <span className="text-slate-500"> · {measured.basis === 'stock' ? 'measured stock' : 'estimate'}</span>
+          </p>}
+          {Number.isFinite(exactDrops) && <p data-testid={`mass-stock-dose-details-${state.id}`}>Exact: {n(exactDrops)} drops · Rounded: {roundedDrops} drops → {n(physicalDeliveredMg)} mg of salt ({n(physicalDeliveredMg / finalWaterMassKg)} mg/L of salt).</p>}
+          {recipeDeliveredIons && <p className="text-slate-400">Rounded-drop ions: {recipeDeliveredIons}</p>}
+          {doseMassG > resultStockMassG && <p className="text-amber-200">This dose needs more than one prepared bottle.</p>}
+        </div>}
+        {showDropperPrecisionTip && !blocked && <p className="text-sky-100" data-testid="mass-dropper-precision-tip">A weaker bottle is easier to dose precisely.</p>}
+          <details className="rounded-xl border border-slate-700/60 bg-slate-950/30 p-3" data-testid="mass-stock-calibration">
+            <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-sky-100 marker:hidden">
+              <span>Weigh drops from this bottle (optional)</span>
+              <span className="text-[10px] font-normal text-slate-400">
+                {measured.basis === 'stock' ? 'Measured' : 'Drop figures are estimates'}
+              </span>
+            </summary>
+            <p className="mt-2 text-xs text-slate-400">
+              Tare a receiving cup, hold the dropper vertically, and weigh counted drops of this finished concentrate. Separate from water-tip calibration.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="text-xs">Counted stock drops<input aria-label={`${name} counted stock drops`} className={inputClass} value={dropsInput} onChange={event => setDropsInput(event.target.value)} /></label>
+              <label className="text-xs">Measured stock weight (g)<input aria-label={`${name} measured stock weight`} className={inputClass} value={weighedInput} onChange={event => setWeighedInput(event.target.value)} /></label>
+            </div>
+            <button type="button" className={`${buttonClass} mt-3`} onClick={() => {
+              if (![Number(dropsInput), Number(weighedInput)].every(value => Number.isFinite(value) && value > 0)) { setCalibrationError('Enter a positive drop count and actual stock weight.'); return; }
+              onUpdate({ calibration: { basis: 'stock', drops: Number(dropsInput), massG: Number(weighedInput), compositionKey, tipKey } });
+              setCalibrationError('');
+            }}>Use measured stock calibration</button>
+            {calibrationError && <p role="status" className="mt-2 text-xs text-amber-200">{calibrationError}</p>}
+          </details>
+
+        {!percentMode && <label className="block">Recipe strength (× one-liter equivalents)
           <input aria-label={`${name} recipe strength`} className={inputClass} inputMode="decimal" value={strengthInput}
             onChange={e => { setStrengthInput(e.target.value); onUpdate({ strength: e.target.value.trim() ? Number(e.target.value) : NaN, batchScale: 1, physicalSaltPpmPerDrop: undefined, caCo3PpmPerDrop: undefined }); }} />
         </label>}
-        {!percentMode && <div className="space-y-2">
-          <button className={buttonClass} disabled={recommendedStrength === null} onClick={() => onUpdate({ strength: recommendedStrength!, batchScale: 1, physicalSaltPpmPerDrop: undefined, caCo3PpmPerDrop: undefined })}>
-            {recommendedStrength === null ? 'No concern-free recommendation at this weight' : `Use conservative recommendation ×${recommendedStrength}`}
-          </button>
-          <p className="text-xs text-slate-400">Uses the 85% dissolving limit at ~20 °C, reactive-pair checks, and the ×500 model cap. A cold bottle can form crystals.</p>
-        </div>}
+        {!percentMode && <button className={buttonClass} disabled={recommendedStrength === null} onClick={() => onUpdate({ strength: recommendedStrength!, batchScale: 1, physicalSaltPpmPerDrop: undefined, caCo3PpmPerDrop: undefined })}>
+          {recommendedStrength === null ? 'No concern-free recommendation at this weight' : `Use conservative recommendation ×${recommendedStrength}`}
+        </button>}
+        {infoWarnings.map((warning, i) => <p key={i} className="text-slate-500">{warning.message}</p>)}
       </div>
     </details>
-    </div>
     </div>
   </div>;
   return <article className="space-y-4" data-testid="mass-stock-card">

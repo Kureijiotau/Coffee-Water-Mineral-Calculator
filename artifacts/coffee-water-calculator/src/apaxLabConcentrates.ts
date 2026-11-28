@@ -48,7 +48,7 @@ export type ApaxConcentrateStrength = {
 export const APAX_LAB_RECIPES: ApaxLabRecipe[] = [
   {
     id: 'apax-lab-tonik',
-    name: 'Tonik',
+    name: 'Tony',
     ingredients: [
       { kind: 'salt', saltId: 'mgcl2', bottleMgPer100Ml: 3288.4, labScaleAnhydrousMgPerL: 1540, formIdx: 1 },
       { kind: 'salt', saltId: 'cacl2', bottleMgPer100Ml: 768.3, labScaleAnhydrousMgPerL: 580, formIdx: 1 },
@@ -59,7 +59,7 @@ export const APAX_LAB_RECIPES: ApaxLabRecipe[] = [
   },
   {
     id: 'apax-lab-jamm',
-    name: 'Jamm',
+    name: 'Jamie',
     ingredients: [
       { kind: 'salt', saltId: 'mgcl2', bottleMgPer100Ml: 1751, labScaleAnhydrousMgPerL: 820, formIdx: 1 },
       { kind: 'salt', saltId: 'cacl2', bottleMgPer100Ml: 887.5, labScaleAnhydrousMgPerL: 670, formIdx: 1 },
@@ -70,7 +70,7 @@ export const APAX_LAB_RECIPES: ApaxLabRecipe[] = [
   },
   {
     id: 'apax-lab-lylac',
-    name: 'Lylac',
+    name: 'Lily',
     ingredients: [
       { kind: 'salt', saltId: 'mgso4', bottleMgPer100Ml: 1843, labScaleAnhydrousMgPerL: 900, formIdx: 1, rulePicked: true },
       { kind: 'salt', saltId: 'mgcl2', bottleMgPer100Ml: 1601.5, labScaleAnhydrousMgPerL: 750, formIdx: 1, rulePicked: true },
@@ -82,7 +82,7 @@ export const APAX_LAB_RECIPES: ApaxLabRecipe[] = [
   },
   {
     id: 'apax-lab-konflux',
-    name: 'Konflux',
+    name: 'Connie',
     ingredients: [
       { kind: 'salt', saltId: 'cacl2', bottleMgPer100Ml: 1046.5, labScaleAnhydrousMgPerL: 790, formIdx: 1 },
       { kind: 'salt', saltId: 'kcl', bottleMgPer100Ml: 560, labScaleAnhydrousMgPerL: 560, formIdx: 0, rulePicked: true },

@@ -113,7 +113,7 @@ export function DropperCalibrationDialog({ fallbackStraightDropsPerMl }: { fallb
           </div>
 
           <p className="mt-3 text-[11px] text-slate-500">
-            You can reopen this any time from the dropper chip at the top of DIY, Lotus drops or Apax Lab.
+            You can reopen this any time from the dropper chip at the top of DIY, Lotus drops or Peak Kitchen.
           </p>
           <div className="mt-3 flex justify-end">
             <DialogPrimitive.Close asChild>
@@ -154,7 +154,7 @@ export function DropperTipChip({
             type="button"
             aria-pressed={style === option}
             onClick={() => onStyleChange(option)}
-            className={`min-h-8 rounded-md px-2 text-[11px] font-semibold transition ${style === option ? 'bg-sky-400/15 text-sky-100' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`min-h-10 rounded-md px-2 text-[11px] font-semibold transition sm:min-h-8 ${style === option ? 'bg-sky-400/15 text-sky-100' : 'text-slate-400 hover:text-slate-200'}`}
           >
             {TIP_LABEL[option]}
           </button>
@@ -165,7 +165,7 @@ export function DropperTipChip({
         data-testid="dropper-calibration-open"
         aria-label={`Dropper calibration: ${dropper.rates[style].toFixed(1)} drops per mL, ${measured ? 'measured' : 'default'}`}
         onClick={openDropperCalibration}
-        className={`flex min-h-8 items-center gap-1 rounded-md px-2 text-[10px] font-semibold tabular-nums hover:bg-white/5 ${measured ? 'text-emerald-200' : 'text-amber-200'}`}
+        className={`flex min-h-10 items-center gap-1 rounded-md px-2 text-[10px] font-semibold tabular-nums hover:bg-white/5 sm:min-h-8 ${measured ? 'text-emerald-200' : 'text-amber-200'}`}
       >
         <Pipette className="h-3 w-3" aria-hidden="true" />
         <span data-testid="dropper-tip-chip-rate">{dropper.rates[style].toFixed(1)}/mL · {measured ? 'measured' : 'default'}</span>

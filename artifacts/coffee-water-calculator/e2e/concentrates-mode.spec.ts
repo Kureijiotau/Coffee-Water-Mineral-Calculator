@@ -61,7 +61,10 @@ test('shows three goal cards and offers the recipe workflow first', async ({ pag
   await expect(page.getByTestId('concentrate-workspace-recipe')).toHaveCount(0);
   await expect(page.getByTestId('concentrate-workspace-heading')).toHaveText('DIY');
   const diyModes = page.getByRole('tablist', { name: 'DIY workflow mode' }).getByRole('tab');
-  expect((await diyModes.allTextContents()).map(label => label.trim())).toEqual(['From a recipe', 'Single salt']);
+  // Each mode tab shows its name and a short hint underneath.
+  const diyModeTexts = (await diyModes.allTextContents()).map(label => label.trim());
+  expect(diyModeTexts[0]).toMatch(/^From a recipe/);
+  expect(diyModeTexts[1]).toMatch(/^Single salt/);
 
   await page.getByTestId('concentrate-diy-mode-recipe').click();
   await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
@@ -83,7 +86,10 @@ test('uses the shared workspace header and names DIY modes by the task', async (
   const modes = page.getByRole('tablist', { name: 'DIY workflow mode' });
   await expect(modes.getByRole('tab', { name: 'From a recipe' })).toBeVisible();
   await expect(modes.getByRole('tab', { name: 'Single salt' })).toBeVisible();
-  expect((await modes.getByRole('tab').allTextContents()).map(label => label.trim())).toEqual(['From a recipe', 'Single salt']);
+  const modeTexts = (await modes.getByRole('tab').allTextContents()).map(label => label.trim());
+  expect(modeTexts).toHaveLength(2);
+  expect(modeTexts[0]).toMatch(/^From a recipe/);
+  expect(modeTexts[1]).toMatch(/^Single salt/);
 });
 
 test('keeps the three goal screens in the same width frame without phone overflow', async ({ page }) => {
@@ -96,7 +102,7 @@ test('keeps the three goal screens in the same width frame without phone overflo
   for (const [goal, heading] of [
     ['diy', 'DIY'],
     ['lotus', 'Lotus drops'],
-    ['apax', 'Apax Lab'],
+    ['apax', 'Peak Kitchen'],
   ] as const) {
     await page.getByTestId(`concentrate-goal-${goal}`).click();
     await expect(titleRow).toBeVisible();
@@ -203,13 +209,19 @@ test('offers five Lotus and four Apax recipe tiles', async ({ page }) => {
   await expect(page.getByTestId('apax-recipe-choice-konflux')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('aligns DIY mode controls at the right edge without a save button', async ({ page }) => {
+test('shows the DIY modes as a full-width choice under the title, with tools at the right edge', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
 
   const header = page.getByTestId('concentrate-shared-title-row');
   const actions = page.getByTestId('concentrate-header-actions');
-  await expect(actions.getByRole('tablist', { name: 'DIY workflow mode' })).toBeVisible();
+  const modes = header.getByRole('tablist', { name: 'DIY workflow mode' });
+  await expect(modes).toBeVisible();
+  await expect(actions.getByRole('tablist', { name: 'DIY workflow mode' })).toHaveCount(0);
+  const modesBox = await modes.boundingBox();
+  const titleBox = await header.boundingBox();
+  expect(modesBox!.width).toBeGreaterThan(titleBox!.width * 0.8);
+  await expect(actions.getByTestId('dropper-tip-chip')).toBeVisible();
   await expect(actions.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
 
   const headerBox = await header.boundingBox();
@@ -412,6 +424,7 @@ test('matches the first-open Single salt preparation to its displayed per-drop t
 
   const target = page.getByRole('textbox', { name: 'DIY mg/L as CaCO3 per drop' });
   await expect(target).toHaveValue('5');
+  await page.getByTestId('mass-stock-advanced-strength').locator(':scope > summary').click();
   const perDrop = page.getByTestId('mass-diy-per-drop-equivalent');
   await expect(perDrop).toBeVisible();
   await expect(perDrop).toContainText('+5 mg/L as CaCO₃');

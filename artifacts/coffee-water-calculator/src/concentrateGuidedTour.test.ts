@@ -41,7 +41,7 @@ describe('getConcentrateTourSteps', () => {
     const steps = getConcentrateTourSteps('apax', true);
 
     expect(steps.map(step => [step.targetTestId, step.title])).toEqual([
-      ['apax-concentrate-setup', 'Choose an Apax bottle'],
+      ['apax-concentrate-setup', 'Choose a Peak Kitchen bottle'],
       ['apax-bottle', 'Make your bottle'],
       ['apax-dose-section', 'Dose your brewing water'],
     ]);

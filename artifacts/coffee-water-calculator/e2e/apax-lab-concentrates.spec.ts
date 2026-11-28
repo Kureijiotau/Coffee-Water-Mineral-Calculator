@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { acceptDefaultTip, calibrateTip, chooseTip, dropperChipRate, openDropperWindow, closeDropperWindow } from './helpers/dropper';
 
 async function openAppWithoutFirstRunTours(page: import('@playwright/test').Page) {
   await page.addInitScript(() => {
@@ -24,11 +25,11 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(apaxCard).toBeVisible();
   await apaxCard.click();
 
-  await expect(page.getByTestId('concentrate-shared-title-row')).toContainText('Apax Lab');
+  await expect(page.getByTestId('concentrate-shared-title-row')).toContainText('Peak Kitchen');
   await expect(page.getByTestId('apax-reconstruction-note')).toHaveCount(0);
   await expect(page.getByText('Inspired by popular commercial concentrates', { exact: false })).toHaveCount(0);
   await expect(page.getByTestId('apax-recipe-choice-tonik')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('apax-bottle')).toContainText('Tonik');
+  await expect(page.getByTestId('apax-bottle')).toContainText('Tony');
   await expect(page.getByTestId('apax-bottle')).toContainText('Magnesium Chloride');
   await expect(page.getByTestId('apax-bottle')).toContainText('Calcium Chloride');
   await expect(page.getByTestId('apax-ingredient-mgcl2')).not.toContainText('anhydrous cross-check');
@@ -55,7 +56,7 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(page.getByTestId('apax-reference-dose')).toContainText('3 g/L reference dose');
 
   await chooseApaxRecipe(page, 'apax-lab-lylac');
-  await expect(page.getByTestId('apax-bottle')).toContainText('Lylac');
+  await expect(page.getByTestId('apax-bottle')).toContainText('Lily');
   await expect(page.getByTestId('apax-ingredient-mgso4')).toBeVisible();
 
   await chooseApaxRecipe(page, 'apax-lab-konflux');
@@ -80,7 +81,7 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('26.25 drops');
 });
 
-test('shows the chalk warning on Apax Tonik, Jamm, and Konflux bottles', async ({ page }) => {
+test('shows the chalk warning on Apax Tony, Jamie, and Connie bottles', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-goal-apax').click();
@@ -94,7 +95,7 @@ test('shows the chalk warning on Apax Tonik, Jamm, and Konflux bottles', async (
   }
 });
 
-test('shows density-based Apax weigh steps and saves the editable Konflux silica drop amount', async ({ page }) => {
+test('shows density-based Apax weigh steps and saves the editable Connie silica drop amount', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-goal-apax').click();
@@ -165,35 +166,24 @@ test('supports a validated custom Apax bottle size while preserving its fixed-st
   await expect(page.getByTestId('apax-bottle')).toContainText('120 mL bottle');
 });
 
-test('accepts a default Apax rate without saving it as a measured calibration', async ({ page }) => {
+test('accepts a default Peak Kitchen rate without saving it as a measured calibration', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-goal-apax').click();
 
-  const warning = page.getByTestId('apax-calibration-warning');
-  await expect(warning).toBeVisible();
-  const calibrationCard = page.getByTestId('apax-dropper-calibration');
-  await expect(calibrationCard).toHaveAttribute('open', '');
-  await page.getByTestId('apax-use-default').click();
-
-  await expect(calibrationCard).not.toHaveAttribute('open', '');
-  await expect(warning).toHaveCount(0);
-  await expect(page.getByTestId('apax-selected-calibration-status'))
-    .toContainText('Straight tip · 20.0 drops/mL · default');
+  await expect(dropperChipRate(page)).toContainText('20.0/mL · default');
+  await acceptDefaultTip(page, 'straight');
+  await expect(dropperChipRate(page)).toContainText('20.0/mL · default');
   await expect(page.getByTestId('apax-bottle')).toContainText('Weigh each ingredient, then add water');
   await expect(page.getByTestId('apax-chalk-warning')).toContainText('Shake before each dose');
-  await calibrationCard.locator('summary').click();
-  await expect(calibrationCard).toHaveAttribute('open', '');
+  await openDropperWindow(page);
   await expect(page.getByRole('textbox', { name: 'Straight tip measured drops' })).toHaveValue('');
   await expect(page.getByRole('textbox', { name: 'Straight tip water weight in grams' })).toHaveValue('');
+  await expect(page.getByTestId('dropper-calibration-straight-rate')).toContainText('default (accepted)');
+  await closeDropperWindow(page);
 
-  await page.getByRole('group', { name: 'Apax dropper tip style' }).getByRole('button', { name: 'round' }).click();
-  await expect(warning).toHaveCount(0);
-  await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('Round tip');
-  await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('default');
-  await page.getByTestId('apax-use-default').click();
-  await expect(calibrationCard).not.toHaveAttribute('open', '');
-  await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('default');
+  await chooseTip(page, 'round');
+  await expect(dropperChipRate(page)).toContainText('default');
 });
 
 test('updates the 3 g reference drop count from the selected measured calibration', async ({ page }) => {
@@ -201,41 +191,29 @@ test('updates the 3 g reference drop count from the selected measured calibratio
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-goal-apax').click();
 
-  await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('50');
-  await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('2');
-  await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('25.0 drops/mL');
+  await calibrateTip(page, 'straight', '50', '2');
+  await expect(dropperChipRate(page)).toContainText('25.0/mL · measured');
   await expect(page.getByTestId('apax-reference-dose')).toContainText('73.6 drops');
 });
 
-test('collapses Apax dropper setup while keeping its active rate visible', async ({ page }) => {
+test('keeps the Peak Kitchen dropper choice in a small title-row switch', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-goal-apax').click();
 
-  const setup = page.getByTestId('apax-dropper-setup');
-  const summary = setup.locator(':scope > summary');
-  const status = page.getByTestId('apax-selected-calibration-status');
   const tipStyle = page.getByRole('group', { name: 'Apax dropper tip style' });
-
-  await expect(setup).toHaveAttribute('open', '');
-  await expect(status).toContainText('Straight tip · 20.0 drops/mL · default');
-  await expect(tipStyle).toBeVisible();
-  await summary.click();
-  await expect(setup).not.toHaveAttribute('open', '');
-  await expect(status).toBeVisible();
-  await expect(status).toContainText('Straight tip · 20.0 drops/mL · default');
-  await expect(tipStyle).toBeHidden();
-  await summary.click();
-  await expect(setup).toHaveAttribute('open', '');
-  await expect(tipStyle).toBeVisible();
+  await expect(page.getByTestId('concentrate-shared-title-row').getByTestId('dropper-tip-chip')).toBeVisible();
+  await expect(tipStyle.getByRole('button', { name: 'Straight', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dropperChipRate(page)).toContainText('20.0/mL · default');
+  await expect(page.getByTestId('apax-dropper-setup')).toHaveCount(0);
+  await expect(page.getByTestId('apax-calibration-warning')).toHaveCount(0);
 });
 
-test('keeps Konflux silica out of per-drop and blended-mix TDS', async ({ page }) => {
+test('keeps Connie silica out of per-drop and blended-mix TDS', async ({ page }) => {
   await openAppWithoutFirstRunTours(page);
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-goal-apax').click();
-  await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('50');
-  await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('2');
+  await calibrateTip(page, 'straight', '50', '2');
   await chooseApaxRecipe(page, 'apax-lab-konflux');
   await page.getByTestId('apax-mix-water-volume').fill('1000');
   await page.getByTestId('apax-mix-drop-count-apax-lab-konflux').fill('74');
@@ -263,11 +241,11 @@ test('adjusts each Apax mixer dose with bounded plus and minus controls', async 
   const tonikDrops = mixer.getByTestId('apax-mix-drop-count-apax-lab-tonik');
   await expect(tonikDrops).toHaveValue('0');
 
-  await mixer.getByRole('button', { name: 'Increase drops of Tonik' }).click();
+  await mixer.getByRole('button', { name: 'Increase drops of Tony' }).click();
   await expect(tonikDrops).toHaveValue('1');
-  await mixer.getByRole('button', { name: 'Decrease drops of Tonik' }).click();
+  await mixer.getByRole('button', { name: 'Decrease drops of Tony' }).click();
   await expect(tonikDrops).toHaveValue('0');
-  await mixer.getByRole('button', { name: 'Decrease drops of Tonik' }).click();
+  await mixer.getByRole('button', { name: 'Decrease drops of Tony' }).click();
   await expect(tonikDrops).toHaveValue('0');
 });
 
@@ -277,7 +255,7 @@ test('centres each Apax mixer dose value between its stepper buttons on desktop 
   await page.getByTestId('concentrate-goal-apax').click();
 
   const mixer = page.getByTestId('apax-concentrate-mixer');
-  const tonikDose = mixer.getByRole('group', { name: 'Dose of Tonik' });
+  const tonikDose = mixer.getByRole('group', { name: 'Dose of Tony' });
   const tonikDrops = tonikDose.getByTestId('apax-mix-drop-count-apax-lab-tonik');
   // The Concentrates tab loads on demand, so wait for the mixer before measuring it.
   await expect(tonikDrops).toBeVisible();
@@ -289,10 +267,10 @@ test('centres each Apax mixer dose value between its stepper buttons on desktop 
         '[data-testid="apax-mix-drop-count-apax-lab-tonik"]',
       );
       const minus = document.querySelector<HTMLButtonElement>(
-        'button[aria-label="Decrease drops of Tonik"]',
+        'button[aria-label="Decrease drops of Tony"]',
       );
       const plus = document.querySelector<HTMLButtonElement>(
-        'button[aria-label="Increase drops of Tonik"]',
+        'button[aria-label="Increase drops of Tony"]',
       );
       if (!input || !minus || !plus) throw new Error('Apax dose stepper is missing a control');
       const centerY = (element: HTMLElement) => {
@@ -325,7 +303,7 @@ test('keeps the Apax bottle separate from a DIY recipe', async ({ page }) => {
   await page.getByTestId('concentrate-goal-apax').click();
 
   await expect(page.getByTestId('apax-recipe-choice-tonik')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('apax-bottle')).toContainText('Tonik');
+  await expect(page.getByTestId('apax-bottle')).toContainText('Tony');
   await expect(page.getByTestId('apax-ingredient-mgcl2')).toBeVisible();
   await expect(page.getByTestId('apax-ingredient-mgso4')).toHaveCount(0);
 });
@@ -335,26 +313,12 @@ test('shows dropper calibration, per-drop ions, and a mixer for Apax bottles', a
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-goal-apax').click();
 
-  const warning = page.getByTestId('apax-calibration-warning');
-  await expect(warning).toContainText('Calibrate your dropper');
-  await expect(warning).toContainText('Straight tip');
-  await expect(warning).toContainText('20.0 drops/mL');
-  await expect(warning).toContainText('default');
-
-  const details = page.getByTestId('apax-dropper-calibration');
-  if (!await details.evaluate(element => (element as HTMLDetailsElement).open)) {
-    await details.locator('summary').click();
-  }
-  await page.getByRole('textbox', { name: 'Straight tip measured drops' }).fill('100');
-  await page.getByRole('textbox', { name: 'Straight tip water weight in grams' }).fill('6.25');
-  await expect(warning).toHaveCount(0);
-  await expect(page.getByTestId('apax-selected-calibration-status'))
-    .toContainText('Straight tip · 16.0 drops/mL · measured');
-
-  await page.getByRole('group', { name: 'Apax dropper tip style' }).getByRole('button', { name: 'round' }).click();
-  await expect(warning).toHaveCount(0);
-  await expect(page.getByTestId('apax-selected-calibration-status')).toContainText('default');
-  await page.getByRole('group', { name: 'Apax dropper tip style' }).getByRole('button', { name: 'straight' }).click();
+  await expect(dropperChipRate(page)).toContainText('20.0/mL · default');
+  await calibrateTip(page, 'straight', '100', '6.25');
+  await expect(dropperChipRate(page)).toContainText('16.0/mL · measured');
+  await chooseTip(page, 'round');
+  await expect(dropperChipRate(page)).toContainText('default');
+  await chooseTip(page, 'straight');
 
   await page.getByTestId('apax-mix-water-volume').fill('1000');
   await page.getByTestId('apax-details-section').locator(':scope > summary').click();

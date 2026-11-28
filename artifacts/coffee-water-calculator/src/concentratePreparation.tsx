@@ -1,9 +1,15 @@
 export const WATER_MASS_NOTE = 'For plain water at room temperature, 1 mL ≈ 1 g, so you can weigh your water. This approximation does not apply to finished concentrate.';
 export const CONCENTRATE_WEIGHT_NOTE = 'A scale is more precise than bottle markings. 1 g of water is about 1 mL; concentrate is a little heavier, so follow the grams shown.';
-type PreparationInput = { totalStockMassG: number; waterMassG: number; saltLabel: string; doseGPerLiter?: number; weightPrecision?: number };
+type PreparationInput = { totalStockMassG: number; waterMassG: number; saltLabel: string; doseGPerLiter?: number; weightPrecision?: number; compact?: boolean };
 const grams = (value: number, precision: number) => Number(value.toFixed(precision)).toString();
-export function buildConcentratePreparationSteps({ totalStockMassG, waterMassG, saltLabel, doseGPerLiter, weightPrecision = 3 }: PreparationInput): string[] {
+export function buildConcentratePreparationSteps({ totalStockMassG, waterMassG, saltLabel, doseGPerLiter, weightPrecision = 3, compact = false }: PreparationInput): string[] {
   if (![totalStockMassG, waterMassG].every(v => Number.isFinite(v) && v > 0) || waterMassG > totalStockMassG) return [];
+  if (compact) return [
+    'Tare the empty bottle.',
+    `Add ${saltLabel}.`,
+    `Add water to ${grams(totalStockMassG, weightPrecision)} g total.`,
+    'Cap and shake until dissolved.',
+  ];
   return [
     ...(Number.isFinite(doseGPerLiter) && doseGPerLiter! > 0
       ? [`For 1 L of brewing water, add ${grams(doseGPerLiter!, weightPrecision)} g of this bottle.`]
@@ -21,6 +27,6 @@ export function ConcentratePreparationSteps(input: PreparationInput) {
   if (!steps.length) return <p role="alert">Enter a valid stock weight and water amount before preparing this stock.</p>;
   return <div className="space-y-3 text-sm text-slate-300" data-testid="mass-stock-preparation">
     <ol className="list-decimal space-y-2 pl-5">{steps.map(step => <li key={step}>{step}</li>)}</ol>
-    <p className="text-xs text-slate-400">{CONCENTRATE_WEIGHT_NOTE}</p>
+    {!input.compact && <p className="text-xs text-slate-400">{CONCENTRATE_WEIGHT_NOTE}</p>}
   </div>;
 }

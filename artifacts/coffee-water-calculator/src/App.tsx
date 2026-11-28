@@ -5304,7 +5304,8 @@ function App() {
               volumeUnit={volumeUnit}
               onToggleVolumeUnit={() => setVolumeUnit(unit => unit === 'liters' ? 'gallons' : 'liters')}
               recipeHandoff={concentrateWorkspaceState.selectedGoal === 'diy' && concentrateWorkspaceState.diyMode === 'recipe' ? concentrateRecipeHandoff : null}
-              savedRecipes={concentrateRecipePickerOptions}
+              savedRecipes={savedRecipes}
+              builtInRecipes={BUILT_IN_SALT_RECIPES}
               selectedRecipeId={concentrateWorkspaceState.diyRecipe.selectedRecipeId}
               onSelectedRecipeIdChange={selectDiySavedRecipe}
               onDiyModeChange={changeDiyConcentrateMode}

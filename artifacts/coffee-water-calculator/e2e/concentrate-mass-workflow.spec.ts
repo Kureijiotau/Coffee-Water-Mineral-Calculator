@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { calibrateTip, chooseTip, dropperChipRate, openDropperWindow, closeDropperWindow } from './helpers/dropper';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -32,26 +33,23 @@ async function chooseRecipeLayout(page: import('@playwright/test').Page, layout:
   await page.getByTestId(`diy-layout-${layout}`).click();
 }
 
-test('places DIY stock controls beside preparation on desktop and stacks them on phones', async ({ page }) => {
+test('lays out Single salt as one column: choose, drop target, make, mixer, details', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-diy-mode-stock-builder').click();
 
-  const controls = page.getByTestId('mass-diy-controls');
-  const preparation = page.getByTestId('mass-diy-preparation');
-  await expect(controls).toBeVisible();
-  await expect(preparation).toBeVisible();
-  const desktop = await Promise.all([controls.boundingBox(), preparation.boundingBox()]);
-  expect(desktop[0]).not.toBeNull();
-  expect(desktop[1]).not.toBeNull();
-  expect(desktop[1]!.x).toBeGreaterThan(desktop[0]!.x);
-
-  await page.setViewportSize({ width: 402, height: 874 });
-  const mobile = await Promise.all([controls.boundingBox(), preparation.boundingBox()]);
-  expect(mobile[0]).not.toBeNull();
-  expect(mobile[1]).not.toBeNull();
-  expect(mobile[1]!.y).toBeGreaterThan(mobile[0]!.y);
+  const ids = ['mass-diy-controls', 'mass-stock-dose', 'mass-stock-preparation-card', 'diy-single-dose-section', 'mass-stock-advanced-strength'];
+  for (const width of [1280, 402]) {
+    await page.setViewportSize({ width, height: 900 });
+    const boxes = await Promise.all(ids.map(id => page.getByTestId(id).boundingBox()));
+    boxes.forEach(box => expect(box).not.toBeNull());
+    for (let index = 1; index < boxes.length; index += 1) {
+      expect(boxes[index]!.y).toBeGreaterThan(boxes[index - 1]!.y);
+      expect(Math.abs(boxes[index]!.x - boxes[0]!.x)).toBeLessThanOrEqual(2);
+    }
+  }
+  await expect(page.getByTestId('mass-stock-advanced-strength')).not.toHaveAttribute('open', '');
 });
 
 test('shows the simplified DIY flow in salt-to-preparation order', async ({ page }) => {
@@ -62,20 +60,19 @@ test('shows the simplified DIY flow in salt-to-preparation order', async ({ page
   await expect(page.getByTestId('concentrate-workspace-heading')).toHaveText('DIY');
   await expect(page.getByTestId('concentrate-diy-mode-stock-builder')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Advanced stock targets', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Recipe target (anhydrous-equivalent mg/L)', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Stock strength percent w/w')).toHaveCount(0);
-  await expect(page.getByLabel('Stock dropper tip')).toBeVisible();
+  await expect(page.getByTestId('dropper-tip-chip')).toBeVisible();
   await expect(page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'mg/L of salt per drop', exact: true })).toBeVisible();
 
   const ordered = await page.evaluate(() => {
-    const selectors = document.querySelector('[aria-label="DIY concentrate salt"]')?.closest('section');
-    const stock = document.querySelector('[data-testid="mass-stock-setup"]');
-    const dose = document.querySelector('[data-testid="mass-stock-dose"]');
+    const salt = document.querySelector('[aria-label="DIY concentrate salt"]');
+    const weight = document.querySelector('[aria-label="DIY single-salt concentrate target stock weight in grams"]');
+    const target = document.querySelector('[aria-label="DIY mg/L as CaCO3 per drop"]');
+    const basis = document.querySelector('[aria-label="Drop target basis"]');
     const preparation = document.querySelector('[data-testid="mass-stock-preparation-card"]');
-    const calibration = document.querySelector('[data-testid="mass-shared-calibration"]');
-    const tip = document.querySelector('[data-testid="mass-dosing-tip-selection"]');
-    const elements = [selectors, stock, dose, preparation, calibration, tip];
+    const mixer = document.querySelector('[data-testid="diy-single-dose-section"]');
+    const elements = [salt, weight, target, basis, preparation, mixer];
     return elements.every(Boolean) && elements.slice(0, -1).every((element, index) =>
       Boolean(element!.compareDocumentPosition(elements[index + 1]!) & Node.DOCUMENT_POSITION_FOLLOWING));
   });
@@ -95,7 +92,9 @@ test('shows the shared scale note and keeps DIY single-salt preparation on 0.1 g
 
   await expect(page.getByTestId('mass-single-scale-summary')).toBeVisible();
   const preparation = preparationCard.getByTestId('mass-stock-preparation');
-  await expect(preparation).toContainText('A scale is more precise than bottle markings.');
+  const scaleNote = page.locator('[data-testid^="mass-make-help-"]');
+  await scaleNote.getByRole('button').focus();
+  await expect(scaleNote.getByRole('tooltip')).toContainText('A scale is more precise than bottle markings.');
   await expect(preparation).not.toContainText('For 1 L of brewing water, add');
   await expect(preparationCard).not.toContainText(/Dose .* g stock for .* L brewing water/);
   const displayedWeights = await preparation.locator('li').allTextContents();
@@ -109,29 +108,25 @@ test('shows the shared scale note and keeps DIY single-salt preparation on 0.1 g
   await expect(page.getByTestId('mass-single-scale-toggle').getByRole('checkbox')).toBeChecked();
 });
 
-test('simplified DIY flow calibrates both tips independently and collapses after reload', async ({ page }) => {
+test('simplified DIY flow calibrates both tips independently and keeps the choice after reload', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-diy-mode-stock-builder').click();
 
-  const panel = page.getByTestId('mass-shared-calibration');
-  await expect(panel).toHaveAttribute('open', '');
-  await expect(panel).toContainText('Estimated');
-  await page.getByLabel('Round tip measured drops').fill('60');
-  await page.getByLabel('Round tip water weight in grams').fill('5');
-  await expect(panel).toContainText('measured');
-  await expect(panel).toHaveAttribute('open', '');
-
-  await page.getByLabel('Stock dropper tip').selectOption('straight');
-  await expect(page.getByTestId('mass-selected-dropper-rate')).toContainText('Estimated');
+  await calibrateTip(page, 'round', '60', '5');
+  await chooseTip(page, 'round');
+  await expect(dropperChipRate(page)).toContainText('12.0/mL · measured');
+  await chooseTip(page, 'straight');
+  await expect(dropperChipRate(page)).toContainText('default');
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-diy-mode-stock-builder').click();
-  await expect(page.getByLabel('Stock dropper tip')).toHaveValue('straight');
-  await expect(page.getByTestId('mass-selected-dropper-rate')).toContainText('Estimated');
-  const reopenedPanel = page.getByTestId('mass-shared-calibration');
-  await expect(reopenedPanel).not.toHaveAttribute('open', '');
-  await expect(reopenedPanel).toContainText('measured');
+  await expect(page.getByRole('group', { name: 'Dropper tip style' }).getByRole('button', { name: 'Straight', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dropperChipRate(page)).toContainText('default');
+  await expect(page.getByTestId('dropper-calibration-dialog')).toHaveCount(0);
+  await openDropperWindow(page);
+  await expect(page.getByTestId('dropper-calibration-round-rate')).toContainText('measured');
+  await closeDropperWindow(page);
 });
 
 test('resets the legacy DIY plan once while preserving measured dropper calibration', async ({ page }) => {
@@ -179,13 +174,13 @@ test('keeps supporting explanations tucked away and dose math collapsed', async 
   const waterHelp = page.locator('[data-testid^="mass-water-volume-help-"]').first();
   await expect(waterHelp.getByRole('tooltip')).toBeHidden();
   await waterHelp.getByRole('button').click();
-  await expect(waterHelp.getByRole('tooltip')).toContainText('finished brewing-water amount');
+  await expect(waterHelp.getByRole('tooltip')).toContainText('brewing-water amount');
 
-  const calibrationHelp = page.getByTestId('mass-shared-calibration-help');
-  await expect(calibrationHelp.getByRole('tooltip')).toBeHidden();
-  await calibrationHelp.getByRole('button').focus();
-  await expect(calibrationHelp.getByRole('tooltip')).toContainText('holding the dropper vertically');
-  await expect(page.locator('[data-testid^="mass-stock-dose-details-"]')).not.toHaveAttribute('open', '');
+  const doseHelp = page.locator('[data-testid^="mass-dose-help-"]').first();
+  await expect(doseHelp.getByRole('tooltip')).toBeHidden();
+  await doseHelp.getByRole('button').focus();
+  await expect(doseHelp.getByRole('tooltip')).toContainText('dropper calibration');
+  await expect(page.getByTestId('mass-stock-advanced-strength')).not.toHaveAttribute('open', '');
 });
 
 test('resets the legacy volume plan but keeps measured calibration inputs', async ({ page }) => {
@@ -399,19 +394,12 @@ test('automatically applies the DIY CaCO3-equivalent target to preparation and p
   await expect(preparation).not.toContainText('Place the bottle on the scale');
   await targetInput.fill('2');
   await expect(targetError).toHaveCount(0);
-  const doseDetails = page.locator('[data-testid^="mass-stock-dose-details-"]').first();
-  await expect(page.getByTestId('mass-stock-card')).toContainText('Pinned target: 2 mg/L as CaCO₃ per drop');
-  await expect(doseDetails).not.toHaveAttribute('open', '');
-  await doseDetails.locator('summary').click();
-  await expect(doseDetails).toContainText('Pinned planning target: 2 mg/L as CaCO₃ per drop');
-  await expect(doseDetails).toContainText('not an additional ion or independent GH/KH target');
+  await expect(page.getByTestId('mass-diy-per-drop-equivalent')).toContainText('+2 mg/L as CaCO₃');
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
   await expect(page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('DIY mg/L as CaCO3 per drop')).toHaveValue('2');
-  const reloadedDoseDetails = page.locator('[data-testid^="mass-stock-dose-details-"]').first();
-  await reloadedDoseDetails.locator('summary').click();
-  await expect(reloadedDoseDetails).toContainText('Pinned planning target: 2 mg/L as CaCO₃ per drop');
+  await expect(page.getByTestId('mass-diy-per-drop-equivalent')).toContainText('+2 mg/L as CaCO₃');
 });
 
 test('explains salt mass and CaCO3 hardness for the selected Single salt target', async ({ page }) => {
@@ -425,8 +413,8 @@ test('explains salt mass and CaCO3 hardness for the selected Single salt target'
   await expect(explainer).toContainText('Crystals per drop');
   await expect(explainer).toContainText('2.0 mg');
   await expect(explainer).toContainText('0.8 mg/L as CaCO3');
-  await expect(explainer).toContainText('Salt per drop: counts the crystals you weigh.');
-  await expect(explainer).toContainText('Hardness is shown as CaCO3. For bicarbonate salts, the same yardstick measures KH.');
+  await expect(explainer).toContainText('Salt per drop');
+  await expect(explainer).toHaveAttribute('title', 'Hardness is shown as CaCO3. For bicarbonate salts, the same yardstick measures KH.');
   await expect(page.getByTestId('single-salt-target-bar-salt-mg-typed')).toHaveCount(1);
 
   await page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true }).click();
@@ -445,9 +433,8 @@ test('shows the real water-based dissolving ratio and never offers a bigger bott
   await page.getByTestId('concentrate-diy-mode-stock-builder').click();
   await page.getByLabel('DIY concentrate salt').selectOption('mgso4');
   await page.getByLabel('DIY single-salt concentrate target stock weight in grams').fill('100');
-  await page.getByLabel('Stock dropper tip').selectOption('straight');
-  await page.getByLabel('Straight tip measured drops').fill('160');
-  await page.getByLabel('Straight tip water weight in grams').fill('4');
+  await chooseTip(page, 'straight');
+  await calibrateTip(page, 'straight', '160', '4');
   await page.getByRole('button', { name: 'mg/L of salt per drop', exact: true }).click();
   await page.getByLabel('DIY mg/L of salt per drop').fill('15');
 
@@ -500,19 +487,20 @@ test('shows live DIY CaCO3-equivalent mg/L per drop using finished-stock calibra
   await page.getByTestId('tab-concentrates').click();
   await page.getByRole('button', { name: 'mg/L as CaCO₃', exact: true }).click();
 
+  await page.getByTestId('mass-stock-advanced-strength').locator(':scope > summary').click();
   const perDrop = page.getByTestId('mass-diy-per-drop-equivalent');
   await expect(perDrop).toBeVisible();
-  await expect(perDrop).toContainText('CaCO₃-equivalent per drop');
+  await expect(perDrop).toContainText('Each drop');
   await expect(perDrop).toContainText('5 mg/L as CaCO₃');
-  await expect(perDrop).toContainText('Estimated');
+  await expect(perDrop).toContainText('estimate');
 
-  await page.getByLabel('Stock dropper tip').selectOption('straight');
+  await chooseTip(page, 'straight');
   const stockCalibration = page.getByTestId('mass-stock-calibration');
   await stockCalibration.locator('summary').click();
   await stockCalibration.locator('input').nth(0).fill('100');
   await stockCalibration.locator('input').nth(1).fill('4');
   await stockCalibration.getByRole('button', { name: 'Use measured stock calibration' }).click();
-  await expect(perDrop).toContainText('Measured');
+  await expect(perDrop).toContainText('measured stock');
   await expect(perDrop).toContainText('4 mg/L as CaCO₃');
 });
 

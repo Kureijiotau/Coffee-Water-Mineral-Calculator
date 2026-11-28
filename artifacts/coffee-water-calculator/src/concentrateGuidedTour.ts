@@ -50,7 +50,7 @@ const RECIPE_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'diy-recipe-dose-section',
     title: 'Dose your brewing water',
-    description: 'Calibrate your dropper at the top of Dose, then use the drop mixer to check finished GH, KH, TDS, and ions. Open Details at the bottom for solubility and advanced figures.',
+    description: 'Pick your dropper tip at the top (tap its rate to calibrate), then use the drop mixer to check finished GH, KH, TDS, and ions. Open Details at the bottom for solubility and advanced figures.',
     illustrationKey: 'lotus-volume',
   },
 ];
@@ -71,7 +71,7 @@ const STOCK_BUILDER_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'diy-single-dose-section',
     title: 'Dose your brewing water',
-    description: 'Calibrate your dropper, optionally weigh drops from this bottle, and dial drops into your brewing water. Open Details below for bottle strength, solubility, and advanced settings.',
+    description: 'Pick your dropper tip at the top (tap its rate to calibrate) and dial drops into your brewing water. Open Details below for bottle strength, solubility, and advanced settings.',
     illustrationKey: 'lotus-volume',
   },
 ];
@@ -92,7 +92,7 @@ const LOTUS_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'lotus-dose-section',
     title: 'Dose your brewing water',
-    description: 'Calibrate your dropper tip at the top of Dose, optionally weigh drops from a finished bottle, and mix drops into brewing water. Open Details below for bottle strength and per-drop ion breakdowns.',
+    description: 'Pick your dropper tip at the top (tap its rate to calibrate), optionally weigh drops from a finished bottle, and mix drops into brewing water. Open Details below for bottle strength and per-drop ion breakdowns.',
     illustrationKey: 'lotus-volume',
   },
 ];
@@ -100,8 +100,8 @@ const LOTUS_STEPS: ConcentrateTourStep[] = [
 const APAX_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'apax-concentrate-setup',
-    title: 'Choose an Apax bottle',
-    description: 'Pick Tonik, Jamm, Lylac, or Konflux to prepare a fixed-strength bottle.',
+    title: 'Choose a Peak Kitchen bottle',
+    description: 'Pick Tony, Jamie, Lily, or Connie to prepare a fixed-strength bottle.',
     illustrationKey: 'lotus-stock-preparation',
   },
   {
@@ -113,7 +113,7 @@ const APAX_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'apax-dose-section',
     title: 'Dose your brewing water',
-    description: 'Calibrate your dropper at the top of Dose, review the 3 g/L reference dose, and mix drops into brewing water. Open Details below for bottle strength and per-drop ion contents.',
+    description: 'Pick your dropper tip at the top (tap its rate to calibrate), review the 3 g/L reference dose, and mix drops into brewing water. Open Details below for bottle strength and per-drop ion contents.',
     illustrationKey: 'lotus-volume',
   },
 ];
@@ -127,7 +127,7 @@ export function getConcentrateTourSteps(
       {
         targetTestId: 'concentrate-goal-cards',
         title: 'Choose a concentrate card',
-        description: 'Pick DIY for your own recipes or single salts, Lotus drops for fixed-strength mineral bottles, or Apax Lab for inspired blends.',
+        description: 'Pick DIY for your own recipes or single salts, Lotus drops for fixed-strength mineral bottles, or Peak Kitchen for ready-made blends.',
       },
       {
         targetTestId: 'concentrate-empty-state',

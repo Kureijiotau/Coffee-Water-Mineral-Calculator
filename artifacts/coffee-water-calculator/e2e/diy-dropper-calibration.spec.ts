@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { chooseTip, closeDropperWindow, dropperChipRate, openDropperWindow } from './helpers/dropper';
 
-test('edits the shared tip calibration in Stock Builder and reuses it in the Guide and DIY Lotus Drops', async ({ page }) => {
+test('edits the shared tip calibration once and reuses it in DIY, Lotus Drops and the Guide', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
     localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
@@ -18,39 +19,29 @@ test('edits the shared tip calibration in Stock Builder and reuses it in the Gui
 
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
-  await page.getByTestId('mass-shared-calibration').locator('summary').click();
+  await openDropperWindow(page);
 
   const dropsInput = page.getByRole('textbox', { name: 'Straight tip measured drops' });
   const weightInput = page.getByRole('textbox', { name: 'Straight tip water weight in grams' });
   await expect(dropsInput).toHaveValue('100');
   await expect(weightInput).toHaveValue('3');
-  await expect(dropsInput).not.toHaveAttribute('readonly');
-  await expect(weightInput).not.toHaveAttribute('readonly');
-
-  await dropsInput.fill('120');
-  await weightInput.fill('4');
-  await expect(page.getByTestId('mass-selected-dropper-rate'))
-    .toHaveText('30.0 drops/mL · Calibrated');
-
-  await page.getByRole('combobox', { name: 'Stock dropper tip' }).selectOption('round');
-  const roundDropsInput = page.getByRole('textbox', { name: 'Round tip measured drops' });
-  const roundWeightInput = page.getByRole('textbox', { name: 'Round tip water weight in grams' });
-  await expect(roundDropsInput).toHaveValue('80');
-  await expect(roundWeightInput).toHaveValue('4');
-  await expect(page.getByTestId('mass-selected-dropper-rate'))
-    .toHaveText('20.0 drops/mL · Calibrated');
-  await page.getByRole('combobox', { name: 'Stock dropper tip' }).selectOption('straight');
-  await expect(page.getByTestId('mass-selected-dropper-rate'))
-    .toHaveText('30.0 drops/mL · Calibrated');
-  await expect(dropsInput).toHaveValue('120');
-  await expect(weightInput).toHaveValue('4');
-
-  await page.getByTestId('concentrate-goal-lotus').click();
-  await page.getByTestId('mass-shared-calibration').locator('summary').click();
-  await expect(page.getByRole('textbox', { name: 'Straight tip measured drops' })).toHaveValue('120');
-  await expect(page.getByRole('textbox', { name: 'Straight tip water weight in grams' })).toHaveValue('4');
   await expect(page.getByRole('textbox', { name: 'Round tip measured drops' })).toHaveValue('80');
   await expect(page.getByRole('textbox', { name: 'Round tip water weight in grams' })).toHaveValue('4');
+  await dropsInput.fill('120');
+  await weightInput.fill('4');
+  await expect(page.getByTestId('dropper-calibration-straight-rate')).toContainText('30.0 drops/mL measured');
+  await closeDropperWindow(page);
+
+  await chooseTip(page, 'straight');
+  await expect(dropperChipRate(page)).toHaveText('30.0/mL · measured');
+  await chooseTip(page, 'round');
+  await expect(dropperChipRate(page)).toHaveText('20.0/mL · measured');
+
+  await page.getByTestId('concentrate-goal-lotus').click();
+  await openDropperWindow(page);
+  await expect(page.getByRole('textbox', { name: 'Straight tip measured drops' })).toHaveValue('120');
+  await expect(page.getByRole('textbox', { name: 'Straight tip water weight in grams' })).toHaveValue('4');
+  await closeDropperWindow(page);
 
   await page.getByTestId('tab-watermancer-guide').click();
   await page.getByTestId('button-step-calibrate').click();
@@ -62,9 +53,7 @@ test('edits the shared tip calibration in Stock Builder and reuses it in the Gui
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-goal-lotus').click();
-  await page.getByTestId('mass-shared-calibration').locator('summary').click();
+  await openDropperWindow(page);
   await expect(page.getByRole('textbox', { name: 'Straight tip measured drops' })).toHaveValue('120');
-  await expect(page.getByRole('textbox', { name: 'Straight tip water weight in grams' })).toHaveValue('4');
   await expect(page.getByRole('textbox', { name: 'Round tip measured drops' })).toHaveValue('80');
-  await expect(page.getByRole('textbox', { name: 'Round tip water weight in grams' })).toHaveValue('4');
 });

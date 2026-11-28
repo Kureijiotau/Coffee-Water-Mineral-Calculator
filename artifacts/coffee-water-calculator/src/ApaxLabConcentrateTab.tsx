@@ -9,6 +9,7 @@ import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
 import { ConcentrateChoiceTile } from './ConcentrateChoiceTile';
 import { ConcentrateDoseSection, DEFAULT_MIXER_BREW_VOLUME_ML } from './ConcentrateDoseSection';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
+import { saveElementAsJpg } from './cardImageExport';
 import { DropperTipChip } from './DropperCalibrationDialog';
 import { useDropperCalibrationOpen, useSharedDropperCalibration } from './dropperCalibration';
 import {
@@ -314,13 +315,9 @@ export default function ApaxLabConcentrateTab({
     if (!preparationCardRef.current) return;
     setJpgStatus('saving');
     try {
-      const { default: html2canvas } = await import('html2canvas');
-      const canvas = await html2canvas(preparationCardRef.current, { backgroundColor: '#0f172a', scale: 2 });
-      const anchor = document.createElement('a');
-      anchor.href = canvas.toDataURL('image/jpeg', 0.92);
-      anchor.download = `apax-${recipe.name.toLowerCase()}-preparation.jpg`;
-      anchor.click();
+      await saveElementAsJpg(preparationCardRef.current, `peak-kitchen-${recipe.name.toLowerCase()}-preparation.jpg`);
       setJpgStatus('saved');
+      window.setTimeout(() => setJpgStatus('idle'), 2200);
     } catch {
       setJpgStatus('error');
     }
@@ -328,8 +325,8 @@ export default function ApaxLabConcentrateTab({
 
   return <div className="space-y-4" data-testid="apax-concentrate-workspace">
     <ConcentrateWorkspaceHeader
-      title="Apax Lab"
-      subtitle="Tonik · Jamm · Konflux · Lylac"
+      title="Peak Kitchen"
+      subtitle="Tony · Jamie · Connie · Lily"
       actions={<>
       <DropperTipChip
         style={dropperStyle}
@@ -457,6 +454,7 @@ export default function ApaxLabConcentrateTab({
           <button
             type="button"
             onClick={savePreparationJpg}
+            data-export-ignore
             disabled={jpgStatus === 'saving' || !preparationPlan.valid}
             data-testid="apax-preparation-image-download"
             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-200/25 bg-slate-950/25 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-100 hover:border-emerald-200/55 hover:bg-emerald-400/10 disabled:cursor-wait disabled:opacity-70"
