@@ -430,6 +430,28 @@ test('explains mg of salt and ppm per drop for the mixer brew volume', async ({ 
   await expect(page.getByRole('button', { name: 'ppm per drop', exact: true })).toHaveCount(0);
 });
 
+test('scales each yardstick row on its own, mg against mg and ppm against ppm', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
+  await page.getByRole('button', { name: 'mg of salt per drop', exact: true }).click();
+  await page.getByLabel('DIY mg of salt per drop').fill('1');
+
+  const fill = (panel: 'caco3' | 'salt-mg', row: 'typed' | 'derived') => page
+    .getByTestId(`single-salt-target-bar-${panel}-${row}`)
+    .locator('[aria-hidden="true"]')
+    .evaluate(element => Number.parseFloat((element as HTMLElement).style.width));
+  // Typing mg: the ppm panel's crystals (derived) and GH (typed) are both the bigger value of their row.
+  const ppmCrystals = await fill('caco3', 'derived');
+  const ppmHardness = await fill('caco3', 'typed');
+  const mgCrystals = await fill('salt-mg', 'typed');
+  const mgHardness = await fill('salt-mg', 'derived');
+  expect(Math.max(ppmCrystals, mgCrystals)).toBeCloseTo(100, 0);
+  expect(Math.max(ppmHardness, mgHardness)).toBeCloseTo(100, 0);
+  // Both rows compare the same two bottles, so their ratios match.
+  expect(mgCrystals / ppmCrystals).toBeCloseTo(mgHardness / ppmHardness, 2);
+});
+
 test('shows the real water-based dissolving ratio and never offers a bigger bottle for a pinned target', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();

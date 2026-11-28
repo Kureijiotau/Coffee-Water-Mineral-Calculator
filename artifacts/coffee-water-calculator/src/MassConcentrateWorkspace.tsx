@@ -171,7 +171,9 @@ function SingleSaltTargetIllustration({
 
   const crystalsColor = getSaltColorTokens(salt).primary;
   const hardnessColor = ION_MAP[saltBasis.hardnessKind === 'GH' ? 'calcium' : 'bicarbonate'].color.foreground;
-  const maximum = Math.max(saltBasis.saltMassMg, saltBasis.hardnessCaCo3Mg, caco3Basis.saltMassMg, caco3Basis.hardnessCaCo3Mg, 0.1);
+  // Each row has its own yardstick (mg against mg, ppm against ppm), so the bars compare the two choices.
+  const crystalsMaximum = Math.max(saltBasis.saltMassMg, caco3Basis.saltMassMg, 0.1);
+  const hardnessMaximum = Math.max(saltBasis.hardnessCaCo3Mg, caco3Basis.hardnessCaCo3Mg, 0.1);
   // Same order as the basis toggle above: CaCO3 on the left, salt on the right.
   const panels = [
     {
@@ -199,8 +201,8 @@ function SingleSaltTargetIllustration({
         <h4 className={`text-xs font-semibold ${basis === panel.basis ? 'text-cyan-100' : 'text-slate-300'}`}>{panel.title}</h4>
         <div className="mt-3 space-y-2.5">
           {[
-            { label: 'Crystals per drop', value: panel.saltMassMg, unit: 'mg', color: crystalsColor, isTypedTarget: panel.basis === 'salt-mg' },
-            { label: `${saltBasis.hardnessKind} added to ${n(brewVolumeMl, 0)} mL`, value: panel.hardnessMg, unit: 'ppm', color: hardnessColor, isTypedTarget: panel.basis === 'caco3' },
+            { label: 'Crystals per drop', value: panel.saltMassMg, unit: 'mg', maximum: crystalsMaximum, color: crystalsColor, isTypedTarget: panel.basis === 'salt-mg' },
+            { label: `${saltBasis.hardnessKind} added to ${n(brewVolumeMl, 0)} mL`, value: panel.hardnessMg, unit: 'ppm', maximum: hardnessMaximum, color: hardnessColor, isTypedTarget: panel.basis === 'caco3' },
           ].map(row => <div
             key={row.label}
             data-testid={`single-salt-target-bar-${panel.basis}-${row.isTypedTarget ? 'typed' : 'derived'}`}
@@ -214,7 +216,7 @@ function SingleSaltTargetIllustration({
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-800">
               <div
                 className="h-full rounded-full transition-[width] duration-200"
-                style={{ width: `${Math.max(6, Math.min(100, row.value / maximum * 100))}%`, backgroundColor: row.color }}
+                style={{ width: `${Math.max(6, Math.min(100, row.value / row.maximum * 100))}%`, backgroundColor: row.color }}
                 aria-hidden="true"
               />
             </div>
