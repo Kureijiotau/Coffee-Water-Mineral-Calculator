@@ -87,7 +87,7 @@ test('keeps Watermancer Guide separate, keyboard-accessible, and locally navigab
   await expect(watermancerGuideTab).toHaveAttribute('aria-selected', 'false');
   await weekOneGuideTab.click();
   await expect(weekOneGuideTab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('heading', { name: "Robert Asami's 7-day water crash course" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Rasami’s week 1 filter recipes' })).toBeVisible();
   await expect(watermancerGuideTab).toHaveAttribute('aria-selected', 'false');
 
   await watermancerGuideTab.focus();
@@ -149,7 +149,7 @@ test('keeps Watermancer Guide separate, keyboard-accessible, and locally navigab
   await page.getByTestId('button-step-set-targets').click();
   await expect(page.getByTestId('text-current-step')).toHaveText('Step 5 of 7');
   await weekOneGuideTab.click();
-  await expect(page.getByRole('heading', { name: "Robert Asami's 7-day water crash course" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Rasami’s week 1 filter recipes' })).toBeVisible();
   await watermancerGuideTab.click();
   await expect(page.getByTestId('text-current-step')).toHaveText('Step 1 of 7');
 

@@ -1943,10 +1943,34 @@ function App() {
     setActiveRecipeId('custom');
     setExternalRecipeId('custom');
     setBrewerRecipeHandoffToken(token => token + 1);
+    if (recipe.liters && Number.isFinite(recipe.liters) && recipe.liters > 0) {
+      setLiters(String(Number(recipe.liters.toFixed(3))));
+    }
     setRows(SALTS.map(salt => ({
       target: recipe.targets[salt.id] ? String(recipe.targets[salt.id]) : '',
       formIdx: recipe.formIdx[salt.id] ?? salt.defaultFormIdx ?? 0,
     })));
+  };
+  // Opens Concentrates > DIY > From a recipe with a Week 1 day ready to bottle.
+  const handleMakeWeek1Concentrate = (recipe: Week1Recipe) => {
+    const salts = Object.fromEntries(Object.entries(recipe.targets)
+      .filter(([, target]) => target > 0)
+      .map(([saltId, target]) => [saltId, {
+        target: String(target),
+        formIdx: recipe.formIdx[saltId] ?? SALTS.find(salt => salt.id === saltId)?.defaultFormIdx ?? 0,
+      }]));
+    updateConcentrateWorkspaceState(previous => ({
+      ...previous,
+      selectedGoal: 'diy',
+      diyMode: 'recipe',
+      diyRecipe: {
+        selectedRecipeId: null,
+        handoff: { name: recipe.name ?? 'Week 1 recipe', salts, finalLiters: 1 },
+        plan: null,
+      },
+    }));
+    setConcentrateSnapshot(previous => ({ ...previous, recipeConcentratePlan: null }));
+    setAppTab('concentrates');
   };
   // Weighted-average concentrations across all bottled water sources. Base
   // water and addition water are both part of the final batch composition.
@@ -5269,11 +5293,7 @@ function App() {
           <div className="app-page-stack flex w-full max-w-6xl flex-col">
             {appHeader}
             <main ref={guideExportRef} className="app-card overflow-hidden rounded-2xl border border-emerald-300/20 shadow-2xl shadow-emerald-950/20">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200/10 bg-slate-950/35 px-4 py-3 sm:px-6">
-                <div>
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/75">Guided tasting</div>
-                  <h1 className="mt-1 text-lg font-semibold text-white">Robert Asami&apos;s 7-day water crash course</h1>
-                </div>
+              <div className="flex flex-wrap items-center justify-end gap-3 border-b border-emerald-200/10 bg-slate-950/35 px-4 py-3 sm:px-6">
                 <button
                   type="button"
                   onClick={() => setAppTab('calculator')}
@@ -5286,6 +5306,7 @@ function App() {
               <Suspense fallback={<div className="p-6 text-center text-sm text-emerald-100/80">Loading the guide…</div>}>
                 <Week1Guide
                   onApplyRecipe={handleApplyWeek1Recipe}
+                  onMakeConcentrate={handleMakeWeek1Concentrate}
                 />
               </Suspense>
               <div className="border-t border-emerald-200/10 bg-slate-950/30 px-4 py-5 sm:px-6" data-guide-export-ignore>

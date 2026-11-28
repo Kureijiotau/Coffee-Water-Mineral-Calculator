@@ -3,6 +3,7 @@ import { computeGH, computeIonTotals, computeKH, SALTS } from './waterData';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Week1Guide, { DAYS, equivalentSaltTarget } from './Week1Guide';
+import { WEEK1_NEXT_STEPS } from './week1GuideRecipes';
 
 describe('Robert Asami published Week 1 recipes', () => {
   const officialCopy = [
@@ -22,29 +23,34 @@ describe('Robert Asami published Week 1 recipes', () => {
       expect(day.subtitle).toBe('Pourover/Filter');
       expect(day.description).toBe(officialCopy[index]);
     });
-    expect(DAYS[6].learningNote).toBe(officialNextSteps);
+    const nextSteps = `${WEEK1_NEXT_STEPS.opinions} ${WEEK1_NEXT_STEPS.thingsToTryLead} ${WEEK1_NEXT_STEPS.thingsToTry.join(' ')}`;
+    expect(nextSteps).toBe(officialNextSteps);
   });
 
-  it('asks users to record cup changes tied to each recipe ion change', () => {
-    expect(DAYS.map(day => day.prompt)).toEqual([
-      'For this baseline with magnesium sulfate and bicarbonate, what do you notice in the cup?',
-      'Compared with Day 1, what changes do you notice with calcium chloride replacing magnesium sulfate and GH dropping from 60 to 40?',
-      'Compared with Day 2, what changes do you notice as magnesium sulfate is added, calcium chloride decreases, and GH rises from 40 to 60?',
-      'Compared with Day 3, what changes do you notice as GH shifts from magnesium sulfate toward calcium chloride?',
-      'If you try the MgCl₂ swap for MgSO₄, what changes do you notice in this cup?',
-      'Compared with Day 5, what changes do you notice after adding MgCl₂ and NaCl, lowering GH, and splitting KH between NaHCO₃ and KHCO₃?',
-      'Compared with Day 6, what changes do you notice as GH/KH fall to 30/10, MgCl₂ is removed, and NaCl rises from 15 to 20 ppm?',
+  it('carries every published header, per-salt line, remark and source link', () => {
+    expect(DAYS.map(day => day.header)).toEqual([
+      '60GH/15KH', '40GH/15KH', '60GH/15KH', '60GH/15KH', '60GH/15KH', '45GH/15KH/15ppm NaCl', '30GH/10KH, 20ppm NaCl',
+    ]);
+    expect(DAYS[0].ingredients[0].remark).toBe('(ehh, call it 0.15g)');
+    expect(DAYS[0].source?.href).toBe('https://www.robertasami.com/water');
+    expect(DAYS[1].source?.href).toBe('https://www.robertasami.com/coffee/water-you-doing');
+    expect(DAYS.slice(2).every(day => !day.source)).toBe(true);
+    expect(DAYS[5].doseNote).toBe('(good luck measuring these tiny doses)');
+    expect(DAYS[6].doseNote).toBe('(good luck measuring these tiny doses)');
+    expect(DAYS[5].ingredients.map(item => `${item.breakdown} ${item.name}`)).toEqual([
+      '15ppm GH magnesium chloride', '15ppm GH epsom salt', '15ppm GH calcium chloride anhydrous',
+      '10ppm KH sodium bicarbonate', '5ppm KH potassium bicarbonate', '15ppm sodium chloride',
     ]);
   });
 
-  it('keeps the source quote, tasting prompt, and app notes in one block', () => {
+  it('shows Robert’s words and leaves out the old app prompts', () => {
     const html = renderToStaticMarkup(createElement(Week1Guide, { onApplyRecipe: () => {} }));
-    expect(html.match(/class="week1-card week1-learning"/g)).toHaveLength(1);
-    expect(html).not.toContain('week1-card week1-note');
-    expect(html).toContain('ROBERT ASAMI&#x27;S ORIGINAL GUIDE');
-    expect(html).toContain('WATERMANCER TASTING PROMPT');
-    expect(html).toContain('WATERMANCER NOTE');
-    expect(html).toContain(DAYS[0].note);
+    expect(html).toContain('Rasami’s week 1 filter recipes');
+    expect(html).toContain('60GH/15KH');
+    expect(html).toContain('(ehh, call it 0.15g)');
+    expect(html).toContain('Based off of Holy Water');
+    expect(html).not.toContain('WATERMANCER TASTING PROMPT');
+    expect(html).not.toContain('WATERMANCER NOTE');
   });
 
   const publishedMasses = [
@@ -71,9 +77,9 @@ describe('Robert Asami published Week 1 recipes', () => {
 
   it('keeps Day 5 on the published potassium buffer and labels Day 6 contributions correctly', () => {
     expect(DAYS[4].targets.nahco3).toBeUndefined();
-    expect(DAYS[4].displayTargets.khco3).toBe('15 KH');
-    expect(DAYS[5].displayTargets.mgcl2).toBe('15 GH');
-    expect(DAYS[5].displayTargets.nahco3).toBe('10 KH');
+    expect(DAYS[4].displayTargets.khco3).toBe('15ppm KH');
+    expect(DAYS[5].displayTargets.mgcl2).toBe('15ppm GH');
+    expect(DAYS[5].displayTargets.nahco3).toBe('10ppm KH');
   });
 });
 

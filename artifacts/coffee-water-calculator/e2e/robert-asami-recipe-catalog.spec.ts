@@ -15,11 +15,11 @@ async function openGuideDay(page: import('@playwright/test').Page, day: number) 
   await page.goto('/');
   await page.getByTestId('mode-alchemist').click();
   await page.getByRole('tab', { name: 'R. Asami Guide', exact: true }).click();
-  await page.getByRole('button', { name: new RegExp(`DAY ${day}`) }).click();
+  await page.getByRole('tab', { name: new RegExp(`^Day ${day}\\b`) }).click();
 }
 
 async function applyGuideRecipe(page: import('@playwright/test').Page) {
-  await page.getByRole('button', { name: 'Use this recipe', exact: true }).click();
+  await page.getByRole('button', { name: 'Use in Calculator', exact: true }).click();
   await expect(page.getByRole('tab', { name: 'Calculator', exact: true }))
     .toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tab', { name: 'R. Asami Guide', exact: true }))
@@ -32,7 +32,7 @@ test('keeps mineral-preparation controls out of the Guide page', async ({ page }
 
   await expect(page.getByText('Choose how you’ll measure minerals', { exact: true }))
     .toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Use this recipe', exact: true }))
+  await expect(page.getByRole('button', { name: 'Use in Calculator', exact: true }))
     .toBeVisible();
 });
 
@@ -156,3 +156,35 @@ for (const swap of [
     })).toHaveValue(swap.includedForm);
   });
 }
+
+test('switches days with tabs and arrow keys, scales the batch, and remembers the day', async ({ page }) => {
+  await openGuideDay(page, 1);
+  const panel = page.getByRole('tabpanel');
+  await expect(panel).toContainText('Day 1 pourover recipe');
+  await expect(panel).toContainText('(ehh, call it 0.15g)');
+  await expect(panel.getByTestId('week1-source')).toHaveAttribute('href', 'https://www.robertasami.com/water');
+
+  await page.getByRole('tab', { name: /^Day 1\b/ }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: /^Day 2\b/ })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('End');
+  await expect(page.getByTestId('week1-next-steps')).toContainText('Some things to try from here:');
+  await page.getByRole('tab', { name: /^Day 7\b/ }).click();
+  await expect(panel).toContainText('(good luck measuring these tiny doses)');
+
+  await page.getByRole('group', { name: 'Batch size' }).getByRole('button', { name: '2 L' }).click();
+  await expect(page.getByTestId('week1-batch-mgso4')).toHaveText('0.074 g');
+
+  await page.reload();
+  await page.getByRole('tab', { name: 'R. Asami Guide', exact: true }).click();
+  await expect(page.getByRole('tab', { name: /^Day 7\b/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('week1-batch-mgso4')).toHaveText('0.074 g');
+});
+
+test('opens a guide day in Concentrates, ready to bottle', async ({ page }) => {
+  await openGuideDay(page, 6);
+  await page.getByRole('button', { name: 'Make a concentrate', exact: true }).click();
+  await expect(page.getByTestId('concentrate-recipe-picker')).toContainText('Day 6 pourover recipe');
+  await expect(page.getByTestId('diy-recipe-drinking-water')).toContainText('GH');
+  await expect(page.getByTestId('diy-layout-separate-salts')).toContainText('6 bottles');
+});
