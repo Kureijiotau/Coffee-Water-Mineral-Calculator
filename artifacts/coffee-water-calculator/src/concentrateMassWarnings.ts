@@ -542,6 +542,22 @@ export function buildDiyRecipeDilutionPlan(input: {
       }));
       const cannotDissolve = group.salts.reduce((sum, salt) => sum + salt.physicalMassMg, 0) / 1000 >= baseStockMassG;
       let nominalBatchMassG = roundTenth(baseStockMassG);
+      // Everything checked below depends on the batch only through each salt's
+      // 100 mg rounding, so the next batch worth checking is the next 0.1 g step
+      // where one of those roundings changes. Walking every 0.1 g instead could
+      // take 100 000+ steps for a recipe with tiny salt amounts.
+      const nextRoundingChangeBatchMassG = (currentMassG: number) => {
+        const nextStepTenths = Math.round(currentMassG * 10) + 1;
+        let changeTenths = Number.POSITIVE_INFINITY;
+        for (const salt of group.salts) {
+          if (!(salt.physicalMassMg > 0)) continue;
+          const hundreds = Math.round(salt.physicalMassMg * (currentMassG / baseStockMassG) / 100);
+          // Math.round moves up once mass * scale / 100 reaches hundreds + 0.5.
+          const changeMassG = (hundreds + 0.5) * 100 * baseStockMassG / salt.physicalMassMg;
+          changeTenths = Math.min(changeTenths, Math.ceil(changeMassG * 10 - 1e-9));
+        }
+        return Math.max(nextStepTenths, Number.isFinite(changeTenths) ? changeTenths : nextStepTenths) / 10;
+      };
 
       // Grow the usual batch in measurable 0.1 g steps until every rounded
       // salt can be delivered within 2% using a 0.1 g dose.
@@ -604,7 +620,7 @@ export function buildDiyRecipeDilutionPlan(input: {
           };
           return { group: preparedGroup, batchScale, differencePercent: selectedDifferencePercent };
         }
-        nominalBatchMassG = roundTenth(nominalBatchMassG + 0.1);
+        nominalBatchMassG = nextRoundingChangeBatchMassG(nominalBatchMassG);
       }
     };
     if (!input.scaleSmallSaltBatch) {
