@@ -1,0 +1,363 @@
+// Part of the calculator screen, moved out of App.tsx unchanged.
+import type { ReactNode, Dispatch, SetStateAction, RefObject } from 'react';
+import { Plus, Minus } from 'lucide-react';
+import { GiSaltShaker } from 'react-icons/gi';
+import { SALTS, MEME_SALT_IDS, computeSaltMg } from '@/waterData';
+import { SectionHeader as SharedSectionHeader } from './components/SectionHeader';
+import { StableNumberInput } from './components/StableNumberInput';
+import MilligramTooltip, { MilligramTooltipText, formatMilligramsAsGrams } from './MilligramTooltip';
+import { formatWatermancerSaltDoseMg } from './watermancerSolver';
+import { watermancerSilicaDoseMg } from './watermancerSilica';
+import { SaltIonBadges } from './calculatorShared';
+import { HoldStepperButton } from './calculatorControls';
+import { MemeSaltToggle } from './calculatorReadings';
+
+export type WatermancerSaltTableProps = {
+  activeWatermancerSaltTargets: Record<string, number>;
+  adjustWatermancerDose: (saltId: string, currentMg: number, deltaMg: number) => void;
+  batchMl: number;
+  changeWatermancerSilicaDrops: (delta: number) => void;
+  enterWatermancerManualMode: () => void;
+  handleWatermancerSilicaTargetToggle: (enabled: boolean) => void;
+  L: number;
+  resetWatermancerSaltTable: () => void;
+  rows: import("./calculatorShared").SaltRow[];
+  setRows: Dispatch<SetStateAction<import("./calculatorShared").SaltRow[]>>;
+  setShowWatermancerMemeSalts: Dispatch<SetStateAction<boolean>>;
+  setWatermancerDoseInputDrafts: Dispatch<SetStateAction<Record<string, string>>>;
+  setWatermancerDoseOverridesMg: Dispatch<SetStateAction<Record<string, number>>>;
+  setWatermancerMemeSaltFlashNonce: Dispatch<SetStateAction<number>>;
+  setWatermancerUsedSaltIds: Dispatch<SetStateAction<string[]>>;
+  showWatermancer: boolean;
+  showWatermancerMemeSalts: boolean;
+  spotlightWatermancerIons: (ionIds: import("./waterData").IonId[]) => void;
+  watermancerDoseInputDrafts: Record<string, string>;
+  watermancerDoseInputRefs: RefObject<Record<string, HTMLInputElement | null>>;
+  watermancerDoseOverridesMg: Record<string, number>;
+  watermancerMemeSaltFlashNonce: number;
+  watermancerSaltRows: { salt: import("./waterData").SaltInfo; index: number; option: { salt: import("./waterData").SaltInfo; form: import("./waterData").HydrationForm; targetPpm: number; mg: number; }; }[];
+  watermancerSilicaConcentrationPpm: number;
+  watermancerSilicaDrops: number;
+  watermancerSilicaTargetEnabled: boolean;
+  watermancerUsedSaltIds: string[];
+};
+
+export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWatermancerDose, batchMl, changeWatermancerSilicaDrops, enterWatermancerManualMode, handleWatermancerSilicaTargetToggle, L, resetWatermancerSaltTable, rows, setRows, setShowWatermancerMemeSalts, setWatermancerDoseInputDrafts, setWatermancerDoseOverridesMg, setWatermancerMemeSaltFlashNonce, setWatermancerUsedSaltIds, showWatermancer, showWatermancerMemeSalts, spotlightWatermancerIons, watermancerDoseInputDrafts, watermancerDoseInputRefs, watermancerDoseOverridesMg, watermancerMemeSaltFlashNonce, watermancerSaltRows, watermancerSilicaConcentrationPpm, watermancerSilicaDrops, watermancerSilicaTargetEnabled, watermancerUsedSaltIds }: WatermancerSaltTableProps): ReactNode {
+  return (
+    <>{showWatermancer && batchMl > 0 && (
+           <div className="app-card app-panel-surface order-3 scroll-mt-4 outline-none bg-slate-800/70 backdrop-blur rounded-2xl shadow-xl border border-indigo-400/25 overflow-hidden" data-testid="watermancer-salts" data-watermancer-stage="salts" tabIndex={-1}>
+            <SharedSectionHeader
+              icon={<GiSaltShaker className="w-4 h-4" />}
+             title="3. Choose salts"
+            />
+             <div className="app-card-body space-y-4">
+
+                <div className="watermancer-salt-table mt-2 overflow-hidden rounded-xl border border-slate-700/60">
+                   <div className="watermancer-salt-table__header hidden bg-slate-950/50 text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:grid">
+                     <span className="text-left">Salt</span>
+                      <span>Form / strength</span>
+                      <div className="flex items-center justify-center gap-1.5">
+                        <span>Dose</span>
+                        <button
+                          type="button"
+                          onClick={resetWatermancerSaltTable}
+                          className="rounded border border-slate-600/70 bg-slate-900/60 px-1.5 py-0.5 text-[9px] font-semibold normal-case tracking-normal text-slate-400 transition hover:border-indigo-300/50 hover:bg-indigo-500/15 hover:text-indigo-200"
+                          aria-label="Reset salt doses"
+                          title="Reset adjusted salt doses and return all salts to zero"
+                        >
+                          Reset
+                        </button>
+                      </div>
+                    <div className="flex items-center justify-center gap-1.5">
+                      <span>Use</span>
+                      <button
+                        type="button"
+                         onClick={() => {
+                          enterWatermancerManualMode();
+                            const enabledSalts = SALTS.filter(
+                              salt => showWatermancerMemeSalts || !MEME_SALT_IDS.has(salt.id),
+                            );
+                            setWatermancerUsedSaltIds(enabledSalts.map(salt => salt.id));
+                        }}
+                        className="rounded border border-indigo-300/25 bg-indigo-500/10 px-1.5 py-0.5 text-[9px] font-semibold normal-case tracking-normal text-indigo-200 transition hover:border-indigo-200/50 hover:bg-indigo-500/20 hover:text-indigo-100"
+                        aria-label="Use all salts"
+                        title="Enable all salts"
+                      >
+                        All
+                      </button>
+                    </div>
+                  </div>
+                  <div className="divide-y divide-slate-700/50">
+                     {watermancerSaltRows.map(({ salt, index, option }) => {
+                       if (MEME_SALT_IDS.has(salt.id) && !showWatermancerMemeSalts) return null;
+                      const used = watermancerUsedSaltIds.includes(salt.id);
+                       const doseIsAdjusted = Object.prototype.hasOwnProperty.call(watermancerDoseOverridesMg, salt.id);
+                        const activePpm = used ? Math.max(0, Number(activeWatermancerSaltTargets[salt.id] ?? 0)) : 0;
+                       const activeMg = activePpm > 0
+                         ? computeSaltMg(activePpm, L, option.form.molarMass, salt.anhydrousMass)
+                        : 0;
+                       const doseInputValue = Object.prototype.hasOwnProperty.call(watermancerDoseInputDrafts, salt.id)
+                         ? watermancerDoseInputDrafts[salt.id]
+                          : (used ? formatWatermancerSaltDoseMg(activeMg) : '0');
+                       const updateDoseInput = (
+                         value: string,
+                         selectionStart: number | null,
+                         selectionEnd: number | null,
+                       ) => {
+                         setWatermancerDoseInputDrafts(current => ({ ...current, [salt.id]: value }));
+                         enterWatermancerManualMode();
+                         const parsed = Number(value);
+                          const previous = Number(doseInputValue);
+                           if (Number.isFinite(parsed) && Number.isFinite(previous) && parsed !== previous) {
+                            spotlightWatermancerIons(
+                              salt.ions.map(contribution => contribution.ionId),
+                            );
+                          }
+                         setWatermancerDoseOverridesMg(current => ({
+                           ...current,
+                           [salt.id]: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
+                         }));
+                         if (selectionStart !== null && selectionEnd !== null) {
+                           window.requestAnimationFrame(() => {
+                             const input = watermancerDoseInputRefs.current[salt.id];
+                             if (!input || input.value !== value) return;
+                             input.setSelectionRange(selectionStart, selectionEnd);
+                           });
+                         }
+                       };
+                      return (
+                             <div
+                               key={`${salt.id}-${MEME_SALT_IDS.has(salt.id) ? watermancerMemeSaltFlashNonce : 0}`}
+                                className={`watermancer-salt-table__row bg-slate-900/25 ${
+                                  used ? 'watermancer-salt-table__row--used' : ''
+                                } ${
+                                 MEME_SALT_IDS.has(salt.id) && watermancerMemeSaltFlashNonce > 0 ? 'meme-salt-row-flash' : ''
+                               }`}
+                             >
+                            <div className="watermancer-salt-table__salt flex items-center gap-2 text-left sm:justify-start">
+                              <span
+                                className={`h-2 w-2 shrink-0 rounded-full transition ${
+                                  used
+                                    ? 'bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,0.8)]'
+                                    : 'bg-slate-700'
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <div className="min-w-0">
+                              <div
+                                 className="watermancer-salt-table__salt-name text-xs font-semibold text-slate-100"
+                              >
+                                {salt.name}
+                              </div>
+                              <SaltIonBadges salt={salt} className="mt-0.5 text-[10px]" />
+                              </div>
+                          </div>
+                           <label className="watermancer-salt-table__hydration flex items-center gap-2">
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:hidden">Hydration form</span>
+                            <select
+                              value={rows[index]?.formIdx ?? salt.defaultFormIdx ?? 0}
+                              onChange={event => {
+                                enterWatermancerManualMode();
+                                const formIdx = Number(event.target.value);
+                                setRows(current => current.map((row, rowIndex) => (
+                                  rowIndex === index ? { ...row, formIdx } : row
+                                )));
+                              }}
+                               className="min-w-0 flex-1 cursor-pointer rounded-lg border border-cyan-300/20 bg-slate-950/70 px-2 py-1.5 text-[11px] font-medium text-slate-200 outline-none transition hover:border-cyan-300/45 focus:border-cyan-300/70 focus:ring-2 focus:ring-cyan-400/20"
+                              aria-label={`${salt.name} hydration form`}
+                            >
+                              {salt.hydrationForms.map((form, formIdx) => (
+                                <option key={`${salt.id}-${formIdx}`} value={formIdx}>{form.label}</option>
+                              ))}
+                            </select>
+                          </label>
+                            <div className="watermancer-salt-table__dose">
+                             <span className="watermancer-salt-table__dose-label text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:hidden">Dose</span>
+                             <div className="watermancer-salt-table__dose-controls">
+                            <HoldStepperButton
+                              onStep={() => adjustWatermancerDose(salt.id, activeMg, -1)}
+                              disabled={!used || activeMg <= 0}
+                              label={`Decrease ${salt.name} dose by 1 mg`}
+                               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/60 text-slate-300 transition hover:border-cyan-300/50 hover:bg-cyan-500/10 active:scale-90 disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </HoldStepperButton>
+                            <div className="watermancer-salt-table__dose-value">
+                              <StableNumberInput
+                                ref={input => { watermancerDoseInputRefs.current[salt.id] = input; }}
+                                inputMode="decimal"
+                                min="0"
+                                step="0.1"
+                                value={doseInputValue}
+                                onFocus={() => setWatermancerDoseInputDrafts(current => ({
+                                  ...current,
+                                  [salt.id]: doseInputValue,
+                                }))}
+                                onBlur={() => setWatermancerDoseInputDrafts(current => {
+                                  const next = { ...current };
+                                  delete next[salt.id];
+                                  return next;
+                                })}
+                                onChange={event => updateDoseInput(
+                                  event.target.value,
+                                  event.target.selectionStart,
+                                  event.target.selectionEnd,
+                                )}
+                                onKeyDown={event => {
+                                  if (event.key === '-' || event.key === '+' || event.key === 'e' || event.key === 'E') {
+                                    event.preventDefault();
+                                  }
+                                }}
+                                disabled={!used}
+                                placeholder="0"
+                                title={doseInputValue.trim() ? formatMilligramsAsGrams(Number(doseInputValue)) : undefined}
+                                className="min-w-0 w-16 rounded-lg border border-cyan-400/30 bg-slate-950/70 px-1.5 py-1.5 text-center text-xs font-semibold tabular-nums text-cyan-100 outline-none transition focus:border-cyan-300/80 focus:ring-2 focus:ring-cyan-400/20 disabled:cursor-not-allowed disabled:opacity-40"
+                                aria-label={`${salt.name} dose in milligrams`}
+                              />
+                              <span className={`watermancer-salt-table__dose-status text-[9px] font-semibold uppercase tracking-wider ${doseIsAdjusted ? 'text-amber-300' : 'text-slate-600'}`}>
+                                {used ? (doseIsAdjusted ? 'Adjusted' : 'Suggested') : ''}
+                              </span>
+                            </div>
+                              <span
+                                className="watermancer-salt-table__dose-unit text-[10px] font-semibold uppercase tracking-wider text-slate-500"
+                                title={doseInputValue.trim() ? formatMilligramsAsGrams(Number(doseInputValue)) : undefined}
+                              >
+                                mg
+                              </span>
+                            <HoldStepperButton
+                              onStep={() => adjustWatermancerDose(salt.id, activeMg, 1)}
+                              disabled={!used}
+                              label={`Increase ${salt.name} dose by 1 mg`}
+                               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cyan-400/35 bg-cyan-500/10 text-cyan-200 transition hover:border-cyan-200/60 hover:bg-cyan-500/20 active:scale-90"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </HoldStepperButton>
+                             </div>
+                          </div>
+                           <div className="watermancer-salt-table__use">
+                           <button
+                            type="button"
+                            onClick={() => {
+                              enterWatermancerManualMode();
+                              setWatermancerUsedSaltIds(current => used
+                                ? current.filter(id => id !== salt.id)
+                                : [...current, salt.id]);
+                            }}
+                            aria-pressed={used}
+                             className={`rounded-lg border px-3 py-1.5 text-[11px] font-semibold shadow-sm transition active:scale-95 ${
+                              used
+                                ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                                : 'border-slate-700 bg-slate-950/40 text-slate-500 hover:border-indigo-300/50 hover:bg-indigo-500/10 hover:text-indigo-200'
+                            }`}
+                          >
+                             {used ? 'Use' : 'Not used'}
+                          </button>
+                           </div>
+                        </div>
+                      );
+                    })}
+                  <div
+                    className={`watermancer-salt-table__row watermancer-salt-table__row--silica bg-slate-900/25 ${
+                      watermancerSilicaDrops > 0 ? 'watermancer-salt-table__row--silica-active' : ''
+                    }`}
+                    role="group"
+                    aria-label="Silica supplement dose"
+                    data-testid="watermancer-silica-row"
+                  >
+                    <div className="watermancer-salt-table__salt flex items-center gap-2 text-left sm:justify-start">
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full transition ${
+                          watermancerSilicaDrops > 0
+                            ? 'bg-violet-300 shadow-[0_0_10px_rgba(196,181,253,0.55)]'
+                            : 'bg-slate-700'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <div className="watermancer-salt-table__salt-name text-xs font-semibold text-slate-100">
+                          Eidon Ionic Minerals Silica
+                        </div>
+                        <div className="watermancer-salt-table__salt-formula mt-0.5 text-[10px]">SiO₂ </div>
+                      </div>
+                    </div>
+                    <div className="watermancer-salt-table__hydration watermancer-salt-table__silica-strength">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:hidden">
+                        Form / strength
+                      </span>
+                      <span className="text-[11px] font-medium text-slate-300">
+                        <MilligramTooltipText text="Liquid · 12.5 mg SiO₂/drop" />
+                      </span>
+                    </div>
+                    <div className="watermancer-salt-table__dose">
+                      <span className="watermancer-salt-table__dose-label text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:hidden">
+                        Dose
+                      </span>
+                      <div className="watermancer-salt-table__dose-controls">
+                        <button
+                          type="button"
+                          onClick={() => changeWatermancerSilicaDrops(-1)}
+                          disabled={watermancerSilicaDrops <= 0}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/60 text-slate-300 transition hover:border-violet-300/50 hover:bg-violet-500/10 active:scale-90 disabled:cursor-not-allowed disabled:opacity-30"
+                          aria-label="Decrease silica dose by one drop"
+                          data-testid="watermancer-silica-decrease"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <div className="watermancer-salt-table__dose-value" aria-live="polite" data-testid="watermancer-silica-dose">
+                          <span className="whitespace-nowrap text-[11px] font-semibold tabular-nums text-violet-100">
+                            {watermancerSilicaDrops} {watermancerSilicaDrops === 1 ? 'drop' : 'drops'} ·{' '}
+                            <MilligramTooltip amountMg={watermancerSilicaDoseMg(watermancerSilicaDrops)}>
+                              {watermancerSilicaDoseMg(watermancerSilicaDrops).toFixed(1)} mg
+                            </MilligramTooltip>
+                          </span>
+                          <span className="text-[9px] font-semibold tabular-nums text-violet-200/70">
+                            {watermancerSilicaConcentrationPpm.toFixed(2)} mg/L
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => changeWatermancerSilicaDrops(1)}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-violet-400/35 bg-violet-500/10 text-violet-200 transition hover:border-violet-200/60 hover:bg-violet-500/20 active:scale-90"
+                          aria-label="Increase silica dose by one drop"
+                          data-testid="watermancer-silica-increase"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="watermancer-salt-table__use">
+                      <button
+                        type="button"
+                        onClick={() => handleWatermancerSilicaTargetToggle(!watermancerSilicaTargetEnabled)}
+                        aria-pressed={watermancerSilicaTargetEnabled}
+                        aria-label={watermancerSilicaTargetEnabled ? 'Mark silica target not used' : 'Use silica target'}
+                        data-testid="watermancer-silica-target-toggle"
+                        className={`rounded-lg border px-3 py-1.5 text-[11px] font-semibold shadow-sm transition active:scale-95 ${
+                          watermancerSilicaTargetEnabled
+                            ? 'border-violet-300/50 bg-violet-500/15 text-violet-100 hover:bg-violet-500/25'
+                            : 'border-slate-700 bg-slate-950/40 text-slate-500 hover:border-violet-300/50 hover:bg-violet-500/10 hover:text-violet-200'
+                        }`}
+                      >
+                        {watermancerSilicaTargetEnabled ? 'Use' : 'Not used'}
+                      </button>
+                    </div>
+                  </div>
+                  </div>
+                   <p className="border-t border-slate-700/50 px-3 py-2 text-[10px] leading-relaxed text-slate-500">
+                    The calculator uses its suggested dose until you edit it. After that, your Dose value is held fixed while Watermancer adjusts the other selected salts around it.
+                 </p>
+                </div>
+                 <div className="flex items-center justify-start">
+                   <MemeSaltToggle
+                     showMemeSalts={showWatermancerMemeSalts}
+                     onToggle={() => {
+                       if (!showWatermancerMemeSalts) setWatermancerMemeSaltFlashNonce(value => value + 1);
+                       setShowWatermancerMemeSalts(value => !value);
+                     }}
+                   />
+                 </div>
+            </div>
+          </div>
+        )}</>
+  );
+}
