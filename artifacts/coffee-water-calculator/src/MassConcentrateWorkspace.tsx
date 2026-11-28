@@ -208,8 +208,7 @@ function SingleSaltTargetIllustration({
             key={row.label}
             data-testid={`single-salt-target-bar-${panel.basis}-${row.isTypedTarget ? 'typed' : 'derived'}`}
             data-typed-target={row.isTypedTarget}
-            // Only the chosen mode marks the number you typed; the other panel fades as a whole.
-            className={`rounded-md px-1.5 py-1 ${row.isTypedTarget && basis === panel.basis ? 'ring-1 ring-cyan-200/35' : ''}`}
+            className="px-1.5 py-1"
           >
             <div className="flex items-center justify-between gap-2 text-[10px]">
               <span className="text-slate-400">{row.label}</span>
