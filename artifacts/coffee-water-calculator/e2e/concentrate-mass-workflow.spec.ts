@@ -452,6 +452,29 @@ test('scales each yardstick row on its own, mg against mg and ppm against ppm', 
   expect(mgCrystals / ppmCrystals).toBeCloseTo(mgHardness / ppmHardness, 2);
 });
 
+test('moves the yardstick highlight to the chosen mode when swapping', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-stock-builder').click();
+
+  const ppmPanel = page.getByTestId('single-salt-target-panel-caco3');
+  const mgPanel = page.getByTestId('single-salt-target-panel-salt-mg');
+  const ringed = page.getByTestId('single-salt-target-explainer').locator('.ring-1');
+
+  await page.getByRole('button', { name: 'ppm per drop', exact: true }).click();
+  await expect(ppmPanel).toHaveAttribute('data-selected', 'true');
+  await expect(mgPanel).toHaveClass(/opacity-55/);
+  await expect(ringed).toHaveCount(1);
+  await expect(ppmPanel.locator('.ring-1')).toHaveAttribute('data-testid', 'single-salt-target-bar-caco3-typed');
+
+  await page.getByRole('button', { name: 'mg of salt per drop', exact: true }).click();
+  await expect(mgPanel).toHaveAttribute('data-selected', 'true');
+  await expect(ppmPanel).toHaveClass(/opacity-55/);
+  await expect(mgPanel).not.toHaveClass(/opacity-55/);
+  await expect(ringed).toHaveCount(1);
+  await expect(mgPanel.locator('.ring-1')).toHaveAttribute('data-testid', 'single-salt-target-bar-salt-mg-typed');
+});
+
 test('shows the real water-based dissolving ratio and never offers a bigger bottle for a pinned target', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();

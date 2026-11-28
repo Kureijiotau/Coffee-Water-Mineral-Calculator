@@ -195,8 +195,9 @@ function SingleSaltTargetIllustration({
     <div className="grid gap-2 sm:grid-cols-2">
       {panels.map(panel => <div
         key={panel.basis}
-        className={`min-w-0 rounded-xl border p-3 ${basis === panel.basis ? 'border-cyan-200/45 bg-cyan-300/[0.09]' : 'border-slate-700/70 bg-slate-950/25'}`}
+        className={`min-w-0 rounded-xl border p-3 transition-[opacity,background-color,border-color] duration-200 ${basis === panel.basis ? 'border-cyan-200/45 bg-cyan-300/[0.09]' : 'border-slate-700/70 bg-slate-950/25 opacity-55'}`}
         data-testid={`single-salt-target-panel-${panel.basis}`}
+        data-selected={basis === panel.basis}
       >
         <h4 className={`text-xs font-semibold ${basis === panel.basis ? 'text-cyan-100' : 'text-slate-300'}`}>{panel.title}</h4>
         <div className="mt-3 space-y-2.5">
@@ -207,7 +208,8 @@ function SingleSaltTargetIllustration({
             key={row.label}
             data-testid={`single-salt-target-bar-${panel.basis}-${row.isTypedTarget ? 'typed' : 'derived'}`}
             data-typed-target={row.isTypedTarget}
-            className={`rounded-md px-1.5 py-1 ${row.isTypedTarget ? 'ring-1 ring-cyan-200/35' : 'opacity-70'}`}
+            // Only the chosen mode marks the number you typed; the other panel fades as a whole.
+            className={`rounded-md px-1.5 py-1 ${row.isTypedTarget && basis === panel.basis ? 'ring-1 ring-cyan-200/35' : ''}`}
           >
             <div className="flex items-center justify-between gap-2 text-[10px]">
               <span className="text-slate-400">{row.label}</span>
