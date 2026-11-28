@@ -808,3 +808,32 @@ test('Strength card: bottle size, safe cap note and tucked-away explanation', as
   await expect(page.getByTestId('diy-recipe-batch-size')).toContainText('250 g total stock');
   await expect(page.getByTestId('diy-recipe-dose-summary')).toContainText(dose);
 });
+
+test('0.1 g scale mode grows the batch without changing the chosen bottle size', async ({ page }) => {
+  await openDiyRecipe(page, {
+    id: 'scale-bottle-size-recipe',
+    name: 'Scale bottle size recipe',
+    salts: { nacl: { target: '1', formIdx: 0 }, mgso4: { target: '2', formIdx: 1 } },
+  });
+  await chooseRecipeLayout(page, 'all-in-one');
+  const bottleSize = page.getByTestId('diy-recipe-bottle-size');
+  const batch = page.getByTestId('diy-recipe-batch-size');
+  await bottleSize.fill('100');
+  await bottleSize.blur();
+  await expect(batch).toContainText('100 g total stock');
+
+  const scale = page.getByRole('checkbox', { name: 'My scale reads 0.1 g' });
+  await scale.check();
+  await expect(batch).not.toContainText(/· 100 g total stock/);
+  await expect(bottleSize).toHaveValue('100');
+
+  await scale.uncheck();
+  await expect(bottleSize).toHaveValue('100');
+  await expect(batch).toContainText('1× batch · 100 g total stock');
+
+  await scale.check();
+  await page.reload();
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByTestId('concentrate-diy-mode-recipe').click();
+  await expect(page.getByTestId('diy-recipe-bottle-size')).toHaveValue('100');
+});

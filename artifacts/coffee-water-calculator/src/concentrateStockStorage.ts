@@ -9,7 +9,7 @@ export type MassConcentratePlanSnapshot = {
   percentWw?: number;
   recipe?: Record<string, { target: number; formIdx: number }>;
   legacyVolumePlan?: Record<string, unknown>;
-  groups: Array<{ id: string; totalStockMassG: number; strength: number; batchScale?: number; scaleReadsTenth?: boolean; desiredSaltMassMg?: number; physicalSaltPpmPerDrop?: number; caCo3PpmPerDrop?: number; saltIds: string[]; calibration: StockDropCalibration | null }>;
+  groups: Array<{ id: string; totalStockMassG: number; strength: number; batchScale?: number; bottleMassG?: number; scaleReadsTenth?: boolean; desiredSaltMassMg?: number; physicalSaltPpmPerDrop?: number; caCo3PpmPerDrop?: number; saltIds: string[]; calibration: StockDropCalibration | null }>;
 };
 export const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -36,12 +36,14 @@ export function readConcentrateStockRecord(value: unknown):
       || (g.calibration !== null && !isStockDropCalibration(g.calibration)))
       return { kind: 'invalid', reason: 'Invalid stock group, calibration, or mixed mass/volume units.' };
     if (g.batchScale !== undefined && !positive(g.batchScale)) return { kind: 'invalid', reason: 'Invalid prepared stock batch scale.' };
+    if (g.bottleMassG !== undefined && !positive(g.bottleMassG)) return { kind: 'invalid', reason: 'Invalid bottle size.' };
     if (g.desiredSaltMassMg !== undefined && !positive(g.desiredSaltMassMg)) return { kind: 'invalid', reason: 'Invalid desired salt dose.' };
     if (g.physicalSaltPpmPerDrop !== undefined && !positive(g.physicalSaltPpmPerDrop)) return { kind: 'invalid', reason: 'Invalid physical-salt drop target.' };
     if (g.caCo3PpmPerDrop !== undefined && (!positive(g.caCo3PpmPerDrop) || g.physicalSaltPpmPerDrop !== undefined))
       return { kind: 'invalid', reason: 'Invalid or conflicting CaCO3-equivalent drop target.' };
     groups.push({ id: g.id, totalStockMassG: g.totalStockMassG, strength: g.strength, saltIds: g.saltIds, calibration: g.calibration,
       ...(positive(g.batchScale) ? { batchScale: g.batchScale } : {}),
+      ...(positive(g.bottleMassG) ? { bottleMassG: g.bottleMassG } : {}),
       ...(typeof g.scaleReadsTenth === 'boolean' ? { scaleReadsTenth: g.scaleReadsTenth } : {}),
       ...(positive(g.desiredSaltMassMg) ? { desiredSaltMassMg: g.desiredSaltMassMg } : {}),
       ...(positive(g.physicalSaltPpmPerDrop) ? { physicalSaltPpmPerDrop: g.physicalSaltPpmPerDrop } : {}),

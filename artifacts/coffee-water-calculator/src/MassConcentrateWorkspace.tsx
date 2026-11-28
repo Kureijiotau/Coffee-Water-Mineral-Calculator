@@ -135,6 +135,9 @@ function singleSaltPpmWaterKg(brewVolumeMl: number | undefined): number {
   return Number.isFinite(brewVolumeMl) && brewVolumeMl! > 0 ? brewVolumeMl! / 1000 : DEFAULT_MIXER_BREW_VOLUME_ML / 1000;
 }
 const emptyGroup = (id: string): Group => ({ id, totalStockMassG: 100, strength: 20, saltIds: [], calibration: null });
+/** The bottle size the user chose. Older saves without one fall back to the batch divided by its scale. */
+const nominalBottleMassG = (group: Group): number =>
+  group.bottleMassG ?? group.totalStockMassG / Math.max(1, group.batchScale ?? 1);
 
 /** Short names where the formula is too long to print under a bottle. */
 const BOTTLE_CAPTIONS: Record<string, string> = {
@@ -398,7 +401,7 @@ export function MassConcentrateWorkspace(props: Props) {
         groups: layoutGroups.map((group, index) => ({
           id: group.id,
           saltIds: group.saltIds,
-          totalStockMassG: settings[index].totalStockMassG / Math.max(1, settings[index].batchScale ?? 1),
+          totalStockMassG: nominalBottleMassG(settings[index]),
         })),
         dilutionParts: 100,
         scaleSmallSaltBatch: settings.some(setting => setting.scaleReadsTenth ?? (setting.batchScale ?? 1) > 1),
@@ -418,6 +421,8 @@ export function MassConcentrateWorkspace(props: Props) {
         const current = previous[planned.id] ?? emptyGroup(planned.id);
         return [planned.id, {
           ...current,
+          // The prepared batch may grow in 0.1 g scale mode; the chosen bottle size stays put.
+          bottleMassG: nominalBottleMassG(current),
           strength: planned.strength,
           batchScale: planned.batchScale,
           scaleReadsTenth: plan.scaleSmallSaltBatch,
@@ -771,6 +776,7 @@ export function MassConcentrateWorkspace(props: Props) {
             return {
               ...group,
               totalStockMassG: state.totalStockMassG,
+              bottleMassG: nominalBottleMassG(state),
               strength: state.strength,
               batchScale: state.batchScale ?? 1,
               scaleReadsTenth: state.scaleReadsTenth,
@@ -783,6 +789,7 @@ export function MassConcentrateWorkspace(props: Props) {
             ...Object.fromEntries(activeGroups.map(group => [group.id, {
               ...(previous[group.id] ?? emptyGroup(group.id)),
               totalStockMassG: massG,
+              bottleMassG: massG,
               batchScale: 1,
             }])),
           }))}
@@ -858,6 +865,8 @@ type DiyRecipeGroupSetting = {
   name: string;
   saltIds: string[];
   totalStockMassG: number;
+  /** The bottle size the user chose; 0.1 g scale mode may prepare a bigger batch without changing it. */
+  bottleMassG: number;
   strength: number;
   batchScale: number;
   scaleReadsTenth?: boolean;
@@ -918,7 +927,7 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
   }));
   const [ratioDraft, setRatioDraft] = useState<string | null>(null);
   const [bottleDraft, setBottleDraft] = useState<string | null>(null);
-  const bottleMassG = groups.length ? groups[0].totalStockMassG / Math.max(1, groups[0].batchScale || 1) : 100;
+  const bottleMassG = groups.length ? groups[0].bottleMassG : 100;
   const [scaleSmallSaltBatch, setScaleSmallSaltBatch] = useState(() => groups.some(group => group.scaleReadsTenth ?? group.batchScale > 1));
   const plan = buildDiyRecipeDilutionPlan({
     saltTargets,
@@ -926,7 +935,7 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
     groups: groups.map(group => ({
       id: group.id,
       saltIds: group.saltIds,
-      totalStockMassG: group.totalStockMassG / Math.max(1, group.batchScale || 1),
+      totalStockMassG: group.bottleMassG,
     })),
     dilutionParts,
     scaleSmallSaltBatch,
