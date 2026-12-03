@@ -12,6 +12,7 @@ import { type SaltRow, num } from './calculatorShared';
 import { Layers, AlertTriangle } from 'lucide-react';
 import { MilligramTooltipText } from './MilligramTooltip';
 
+import { SaltName } from './ChemColor';
 const TRAFFIC_STYLES: Record<TrafficLevel, { dot: string; text: string; border: string; bg: string; label: string }> = {
   green:  { dot: 'bg-emerald-400', text: 'text-emerald-300', border: 'border-emerald-500/40', bg: 'bg-emerald-500/10', label: 'In range' },
   yellow: { dot: 'bg-amber-400',   text: 'text-amber-300',   border: 'border-amber-500/40',   bg: 'bg-amber-500/10',   label: 'Elevated' },
@@ -513,7 +514,7 @@ export function SplitStockCard({
           const formLabel = salt.hydrationForms.length > 1 ? ` (${form.label})` : '';
           return (
             <div key={saltId} className="flex items-baseline justify-between gap-2">
-              <span className="text-xs text-slate-300">{salt.name}{formLabel}</span>
+              <span className="text-xs text-slate-300"><SaltName saltId={salt.id} className="font-semibold" />{formLabel}</span>
               <span className="text-xs font-mono text-emerald-300 shrink-0">
                 <MilligramTooltipText text={mg > 0 ? massLabel : '—'} />
               </span>

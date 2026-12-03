@@ -11,6 +11,7 @@ import { MemeSaltToggle, IonWatchDisclosure } from './calculatorReadings';
 import { computeRecipeStockSaltMassMg } from './calculatorScreenShared';
 import type { SaltTableEntry } from './waterComparisonSource';
 
+import { saltColor } from './ChemColor';
 export type MineralRecipeCardProps = {
   activeProfile: import("./waterData").WaterProfile;
   activeRecipe: import("./waterData").SaltRecipe | undefined;
@@ -322,7 +323,7 @@ export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId,
                  }`}
                >
                  <div className="mineral-recipe-table__salt-cell col-span-2 sm:col-span-1 flex min-w-0 flex-col items-center gap-1 text-center">
-                    <span className="text-sm font-semibold text-slate-100">
+                    <span className="text-sm font-semibold" style={{ color: saltColor(salt.id) }}>
                      {salt.name}
                    </span>
                    <SaltIonBadges salt={salt} className="text-xs" />

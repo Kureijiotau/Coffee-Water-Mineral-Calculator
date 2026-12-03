@@ -50,6 +50,7 @@ import { LotusMassPreparationPanel } from './LotusMassPreparationPanel';
 import { LOTUS_DROPPER_DEFINITIONS, getDiyDropperRateForStyle, hasAnyDiyDropperCalibration, type LotusDropperId, type LotusStockDropMeasurement, } from './lotusConcentrate';
 import type { ConcentrateMixerState, FixedBottleVolumeMl } from './concentrateWorkspaceState';
 import type { WaterPlanConcentrateSnapshot } from './waterPlans';
+import { saltColor } from './ChemColor';
 import {
   createVolumeInputValues,
   updateVolumeInputValue,
@@ -1178,7 +1179,7 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
             data-testid={`diy-recipe-bottle-${group.id}`}
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <h4 className="min-w-0 text-xs font-semibold text-fuchsia-100">{source?.name ?? group.id}</h4>
+              <h4 className="min-w-0 text-xs font-semibold text-fuchsia-100" style={group.salts.length === 1 ? { color: saltColor(group.salts[0].saltId) } : undefined}>{source?.name ?? group.id}</h4>
               <span className="shrink-0 rounded-full border border-slate-700/60 bg-slate-900/60 px-2 py-1 text-[10px] tabular-nums text-slate-300">
                 {n(group.totalStockMassG, weighPrecision)} g total stock
               </span>
@@ -1314,6 +1315,7 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
             return {
               id: group.id,
               label: source?.name ?? group.id,
+              color: group.salts.length === 1 ? saltColor(group.salts[0].saltId) : undefined,
               gramsPerDrop: resolved.gramsPerDrop,
               measured: resolved.measured,
               rowTestId: `diy-recipe-mixer-bottle-${group.id}`,
@@ -1818,6 +1820,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
       bottles={[{
         id: activeSingleSaltId || 'single',
         label: SALTS.find(item => item.id === activeSingleSaltId)?.name ?? name,
+        color: saltColor(activeSingleSaltId),
         gramsPerDrop: dropMass ?? (waterEstimate.massG / waterEstimate.drops),
         measured: measured.basis === 'stock',
         rowTestId: 'diy-single-mixer-bottle',

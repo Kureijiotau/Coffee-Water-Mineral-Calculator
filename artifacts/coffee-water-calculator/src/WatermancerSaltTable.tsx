@@ -12,6 +12,7 @@ import { SaltIonBadges } from './calculatorShared';
 import { HoldStepperButton } from './calculatorControls';
 import { MemeSaltToggle } from './calculatorReadings';
 
+import { saltColor } from './ChemColor';
 export type WatermancerSaltTableProps = {
   activeWatermancerSaltTargets: Record<string, number>;
   adjustWatermancerDose: (saltId: string, currentMg: number, deltaMg: number) => void;
@@ -145,7 +146,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                               />
                               <div className="min-w-0">
                               <div
-                                 className="watermancer-salt-table__salt-name text-xs font-semibold text-slate-100"
+                                 className="watermancer-salt-table__salt-name text-xs font-semibold" style={{ color: saltColor(salt.id) }}
                               >
                                 {salt.name}
                               </div>

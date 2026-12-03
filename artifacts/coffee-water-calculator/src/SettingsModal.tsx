@@ -194,7 +194,7 @@ export function SettingsModal({
               return (
                 <div key={id} className="grid grid-cols-[1.4fr_1fr_1fr_1fr] gap-3 py-1.5 items-center border-b border-slate-700/20 last:border-b-0">
                   <div className="flex flex-col group relative">
-                    <span className="text-sm font-medium text-slate-200 cursor-help">{ion.name}</span>
+                    <span className="text-sm font-medium cursor-help" style={{ color: ion.color.foreground }}>{ion.name}</span>
                     <span className="text-xs text-slate-500">{ion.formula}</span>
                     <Tooltip text={ion.tasteNote} />
                   </div>

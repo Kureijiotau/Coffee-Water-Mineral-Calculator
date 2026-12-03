@@ -14,6 +14,8 @@ const ML_PER_GALLON = 3785.411784;
 export type ConcentrateDoseBottleRow = {
   id: string;
   label: string;
+  /** Salt or ion color for single-salt bottles; mixed bottles stay neutral. */
+  color?: string;
   sublabel?: string;
   gramsPerDrop: number;
   measured?: boolean;
@@ -328,7 +330,7 @@ export function ConcentrateDoseSection({
                 data-testid={bottle.rowTestId}
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-xs font-medium text-slate-200">{bottle.label}</span>
+                  <span className="block truncate text-xs font-semibold text-slate-200" style={bottle.color ? { color: bottle.color } : undefined}>{bottle.label}</span>
                   {bottle.sublabel && <span className="block text-[9px] text-amber-200/70">{bottle.sublabel}</span>}
                   {overFiftyLabel && (
                     <span

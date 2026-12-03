@@ -2,6 +2,7 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ArrowLeft, ArrowRight, CircleHelp, Droplets, X } from 'lucide-react';
 import { getSaltColorTokens, ION_MAP, SALTS, type IonId } from './waterData';
+import { saltColor } from './ChemColor';
 import {
   buildSaltUnitsExplainerModel,
   type SaltUnitsExplainerModel,
@@ -143,7 +144,7 @@ function SaltRecipeRow({ row }: { row: SaltUnitsSaltRow }) {
         <div className="flex min-w-0 items-center gap-2">
           <SaltIcon saltId={row.saltId} />
           <div className="min-w-0">
-            <div className="truncate text-xs font-semibold text-slate-100">{row.saltName}</div>
+            <div className="truncate text-xs font-semibold" style={{ color: saltColor(row.saltId) }}>{row.saltName}</div>
             <div className="truncate text-[10px] text-slate-400">
               {row.form.label}
             </div>
@@ -255,7 +256,7 @@ function HydrationComparison({ model }: { model: SaltUnitsExplainerModel }) {
   return (
     <div data-testid="salt-units-hydration-comparison" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-        <span className="font-semibold text-slate-100">{model.hydration.saltName}</span>
+        <span className="font-semibold" style={{ color: saltColor(model.hydration.saltId) }}>{model.hydration.saltName}</span>
         <span>Same ion amount</span>
         {model.hydration.forms[0]?.ions.map(ion => (
           <IonToken

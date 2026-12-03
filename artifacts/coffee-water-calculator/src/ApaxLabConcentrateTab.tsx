@@ -44,6 +44,7 @@ import { APAX_PRAY_STEP, buildApaxPreparationPlan } from './apaxLabPreparation';
 import { CONCENTRATE_WEIGHT_NOTE } from './concentratePreparation';
 import prayingFrog from './assets/frog-pray.png';
 
+import { colorizeSaltNames, saltColor } from './ChemColor';
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-300';
 const tourButtonClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-200/20 bg-cyan-300/[0.06] px-3 py-1.5 text-[11px] font-semibold text-cyan-100 transition hover:border-cyan-200/40 hover:bg-cyan-300/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200';
 const APAX_TOUR_STEPS = getConcentrateTourSteps('apax', true);
@@ -476,7 +477,7 @@ export default function ApaxLabConcentrateTab({
             className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-slate-600/50 bg-slate-950/35 px-3 py-2.5"
           >
             <span className="min-w-0">
-              <span className="block truncate text-sm font-medium text-slate-100">
+              <span className="block truncate text-sm font-semibold text-slate-100" style={{ color: saltColor(ingredient.saltId) }}>
                 {ingredient.name}
               </span>
               {ingredient.formLabel && (
@@ -517,7 +518,7 @@ export default function ApaxLabConcentrateTab({
         {preparationPlan.valid ? <>
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-slate-200" data-testid="apax-preparation-steps">
             {preparationPlan.steps.map((step, index) => <li key={`${index}-${step}`}>
-              {step}
+              {colorizeSaltNames(step)}
               {step === APAX_PRAY_STEP && <img src={prayingFrog} width={28} height={28} alt="Praying frog" className="ml-1.5 inline-block h-7 w-7 align-middle" />}
             </li>)}
           </ol>

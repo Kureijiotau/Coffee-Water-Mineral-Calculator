@@ -11,6 +11,7 @@ import { ionVisualStyle } from './WatermancerIonProfileCard';
 import { SaltIonBadges, saltVisualStyle, num } from './calculatorShared';
 import { WATERMANCER_ION_SOURCE_OPTIONS } from './calculatorScreenShared';
 
+import { IonName } from './ChemColor';
 export type WatermancerMatchCardProps = {
   activeWatermancerSaltTargets: Record<string, number>;
   additionWaters: import("./watermancerSolver").MineralWaterEntry[];
@@ -275,7 +276,7 @@ export function WatermancerMatchCard({ activeWatermancerSaltTargets, additionWat
                             {watermancerBestMatchPreview.route.deviations.filter(deviation => deviation.delta < -0.05).length > 0 ? (
                               watermancerBestMatchPreview.route.deviations.filter(deviation => deviation.delta < -0.05).map(deviation => (
                                 <div key={deviation.id} className="text-[10px] text-rose-200">
-                                  {ION_MAP[deviation.id].name}: {Math.abs(deviation.delta).toFixed(1)} ppm below
+                                  <IonName ionId={deviation.id} className="font-semibold" />: {Math.abs(deviation.delta).toFixed(1)} ppm below
                                 </div>
                               ))
                             ) : (
@@ -289,7 +290,7 @@ export function WatermancerMatchCard({ activeWatermancerSaltTargets, additionWat
                             {watermancerBestMatchPreview.route.overshoots.length > 0 ? (
                               watermancerBestMatchPreview.route.overshoots.map(overshoot => (
                                 <div key={overshoot.id} className="text-[10px] text-amber-200">
-                                  {ION_MAP[overshoot.id].name}: {overshoot.amount.toFixed(1)} ppm over
+                                  <IonName ionId={overshoot.id} className="font-semibold" />: {overshoot.amount.toFixed(1)} ppm over
                                 </div>
                               ))
                             ) : (

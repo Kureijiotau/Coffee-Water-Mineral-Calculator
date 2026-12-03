@@ -38,6 +38,7 @@ import { buildRecipeShareCardSvg, embedWaterRecipeJsonInPng, rasterizeRecipeShar
 import { recipeFilenameSlug } from './recipes';
 import { StableNumberInput } from './components/StableNumberInput';
 
+import { IonName, saltColor } from './ChemColor';
 export type WaterMixerDatabaseWater = {
   id: string | number;
   name: string;
@@ -208,7 +209,7 @@ function IonReading({ id, value, compact = false, testId }: { id: IonId; value: 
     >
       <span className="flex min-w-0 items-center gap-2 text-slate-400">
         <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: ion.color.foreground }} />
-        <span className="truncate">{ion.name}</span>
+        <span className="truncate" style={{ color: ion.color.foreground }}>{ion.name}</span>
       </span>
       <span className="shrink-0 font-mono tabular-nums text-slate-200">{formatReading(value)} <small className="text-[9px] text-slate-500">mg/L</small></span>
     </div>
@@ -234,7 +235,7 @@ function MixerLiveReadings({ result, sideRail = false }: { result: WaterMixResul
             <div key={id} className={sideRail ? 'min-w-0 border-b border-slate-800/80 px-2 py-2.5 xl:flex xl:flex-1 xl:flex-col xl:justify-center xl:py-4' : 'min-w-[6.4rem] px-3 py-2.5 first:pl-4 last:pr-4'}>
               <div className="flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: ION_MAP[id].color.foreground }} aria-hidden="true" />
-                <span className="truncate text-[9px] uppercase tracking-wider text-slate-500">{ION_MAP[id].name}</span>
+                <span className="truncate text-[9px] uppercase tracking-wider" style={{ color: ION_MAP[id].color.foreground }}>{ION_MAP[id].name}</span>
               </div>
               <div className="mt-1 flex items-baseline gap-1">
                 <strong className="font-mono text-sm tabular-nums text-cyan-100" data-testid={`text-mixer-live-ion-${id}`}>
@@ -497,7 +498,7 @@ function SourceCard({
             {ACTIVE_ION_IDS.map(id => (
               <label key={id} className="min-w-0 text-[10px] text-slate-500">
                 <span className="flex items-center justify-between gap-1">
-                  <span className="truncate">{ION_MAP[id].name}</span><span className="font-mono text-[9px] text-slate-600">mg/L</span>
+                  <span className="truncate" style={{ color: ION_MAP[id].color.foreground }}>{ION_MAP[id].name}</span><span className="font-mono text-[9px] text-slate-600">mg/L</span>
                 </span>
                 <StableNumberInput
                   inputMode="decimal"
@@ -646,11 +647,11 @@ function MixerSaltTable({
                 <div className="watermancer-salt-table__salt flex items-center gap-2 text-left sm:justify-start">
                   <span className={`h-2 w-2 shrink-0 rounded-full transition ${used ? 'bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,0.8)]' : 'bg-slate-700'}`} aria-hidden="true" />
                   <div className="min-w-0">
-                    <div className="watermancer-salt-table__salt-name text-xs font-semibold text-slate-100">{salt.name}</div>
+                    <div className="watermancer-salt-table__salt-name text-xs font-semibold" style={{ color: saltColor(salt.id) }}>{salt.name}</div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-500">
-                      <span>{salt.formula}</span>
+                      <span style={{ color: saltColor(salt.id) }}>{salt.formula}</span>
                       <span>·</span>
-                      <span>{salt.ions.map(contribution => ION_MAP[contribution.ionId]?.name).filter(Boolean).join(' + ')}</span>
+                      <span>{salt.ions.map((contribution, index) => <span key={contribution.ionId}>{index > 0 ? ' + ' : ''}<IonName ionId={contribution.ionId} /></span>)}</span>
                     </div>
                   </div>
                 </div>

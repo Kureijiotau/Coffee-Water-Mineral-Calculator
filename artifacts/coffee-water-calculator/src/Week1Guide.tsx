@@ -4,6 +4,7 @@ import robertAsamiLogo from '@assets/robert-asami-logo-transparent.png';
 import { SALTS, getSaltColorTokens } from './waterData';
 import { HelpTip } from './HelpTip';
 import { US_GALLON_IN_LITERS } from './volumeUnits';
+import { SaltIonBadges } from './calculatorShared';
 import {
   DAYS,
   DAY5_MGCL2_TARGET,
@@ -262,7 +263,7 @@ export default function Week1Guide({ onApplyRecipe, onMakeConcentrate, onOpenRec
                         >
                           {salt.hydrationForms.map((form, index) => <option key={form.label} value={index}>{shortFormLabel(form.label)}</option>)}
                         </select>
-                        : <span className="text-[11px] text-slate-500">{salt.formula}</span>}
+                        : <SaltIonBadges salt={salt} className="text-[11px]" />}
                       {row.swappable && <button type="button" aria-label={swapLabel} title={swapLabel}
                         onClick={() => (row.swappable === 'magnesium' ? setMagnesiumSwapped : setBufferSwapped)(previous => !previous)}
                         className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition ${row.swapped

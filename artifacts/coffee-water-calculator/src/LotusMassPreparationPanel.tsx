@@ -29,6 +29,7 @@ import {
 import { LOTUS_RECIPES } from './lotusRecipes';
 import { computeGH, computeKH, SALTS } from './waterData';
 import type { ConcentrateMixerState, FixedBottleVolumeMl } from './concentrateWorkspaceState';
+import { IonName, SaltName, ionColor } from './ChemColor';
 import {
   MAX_CONCENTRATE_BOTTLE_VOLUME_ML,
   MIN_CONCENTRATE_BOTTLE_VOLUME_ML,
@@ -270,7 +271,7 @@ export function LotusMassPreparationPanel({
                 <strong className="mt-1 block text-xl font-semibold tabular-nums text-white" data-testid="lotus-stock-salt-mass">
                   {preparedStockPlan.saltMassG.toFixed(3)} <span className="text-xs font-medium text-slate-400">g</span>
                 </strong>
-                <div className="text-[9px] text-slate-500">{hydrationForm.label} {salt.name}</div>
+                <div className="text-[9px] text-slate-500">{hydrationForm.label} <SaltName saltId={salt.id} className="font-semibold" /></div>
               </div>
               <div className="rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2.5">
                 <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Water to add</div>
@@ -418,7 +419,7 @@ export function LotusMassPreparationPanel({
                         className="flex items-center justify-between gap-3 rounded-xl border border-slate-700/60 bg-slate-950/35 px-3 py-2.5"
                         data-testid={`lotus-recipe-dose-row-${dropper.id}`}
                       >
-                        <span className="text-xs font-medium text-slate-300">{dropper.label}</span>
+                        <IonName ionId={dropper.ionId} className="text-xs font-semibold">{dropper.label}</IonName>
                         <div className="text-right">
                           <strong
                             className="block text-sm font-semibold tabular-nums text-white"
@@ -477,6 +478,7 @@ export function LotusMassPreparationPanel({
         bottles={bottleMetrics.map(({ dropper: stock, gramsPerDrop, measured }) => ({
           id: stock.id,
           label: stock.label,
+          color: ionColor(stock.ionId),
           sublabel: stock.isBonus ? 'Optional · not Lotus' : undefined,
           gramsPerDrop,
           measured,
@@ -538,7 +540,7 @@ export function LotusMassPreparationPanel({
                   {dropper.isBonus ? 'Optional Epsom reference · not Lotus' : 'Lotus source reference'}
                 </div>
                 <div className="mt-1 text-sm font-semibold tabular-nums text-slate-100">
-                  +{sourceIonPpm.toFixed(3)} mg/L added {ionLabel} per drop
+                  +{sourceIonPpm.toFixed(3)} mg/L added <IonName ionId={dropper.ionId}>{ionLabel}</IonName> per drop
                 </div>
                 <div className="mt-0.5 text-[9px] text-slate-500">Published source model · {volumeText} final water</div>
               </div>
@@ -547,7 +549,7 @@ export function LotusMassPreparationPanel({
                   Your {style} dropper · {isCalibrated ? 'calibrated' : 'estimate'}
                 </div>
                 <div className="mt-1 text-sm font-semibold tabular-nums text-cyan-100">
-                  +{calibratedIonPpm.toFixed(3)} mg/L added {ionLabel} per drop
+                  +{calibratedIonPpm.toFixed(3)} mg/L added <IonName ionId={dropper.ionId}>{ionLabel}</IonName> per drop
                 </div>
                 <div className="mt-0.5 text-[9px] text-slate-500">
                   {calibratedPlan.dropsPerMl.toFixed(1)} drops/mL · {volumeText} final water
