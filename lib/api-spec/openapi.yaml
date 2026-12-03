@@ -341,6 +341,7 @@ components:
         desiredSaltMassMg: { type: number, exclusiveMinimum: 0 }
         physicalSaltPpmPerDrop: { type: number, exclusiveMinimum: 0 }
         caCo3PpmPerDrop: { type: number, exclusiveMinimum: 0 }
+        saltMgPerStockG: { type: number, exclusiveMinimum: 0 }
         saltIds:
           type: array
           maxItems: 40

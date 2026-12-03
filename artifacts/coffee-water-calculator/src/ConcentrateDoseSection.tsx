@@ -22,7 +22,14 @@ export type ConcentrateDoseBottleRow = {
   rowTestId?: string;
   inputTestId?: string;
   gramsTestId?: string;
+  /** Grams of the bottle instead of drops (single salt dosed by weight). */
+  doseUnit?: 'drops' | 'grams';
+  /** Second line under the label, e.g. what this dose adds. */
+  note?: string;
+  noteTestId?: string;
 };
+
+const GRAM_STEP = 0.1;
 
 export type ConcentrateDoseFinishedStockItem = {
   id: string;
@@ -120,6 +127,11 @@ export function ConcentrateDoseSection({
     const current = Number(dropInputs[bottleId] ?? '0');
     const safeCurrent = Number.isFinite(current) && current >= 0 ? Math.floor(current) : 0;
     onChangeDropInput(bottleId, String(Math.max(0, safeCurrent + delta)));
+  };
+  const adjustGrams = (bottleId: string, delta: number) => {
+    const current = Number(dropInputs[bottleId] ?? '0');
+    const safeCurrent = Number.isFinite(current) && current >= 0 ? current : 0;
+    onChangeDropInput(bottleId, String(Math.max(0, Math.round((safeCurrent + delta) * 10) / 10)));
   };
 
   const anyMeasuredStock = (finishedStockItems ?? []).some(item => parsePositiveDropMeasurement(item.measurement) !== null);
@@ -315,9 +327,11 @@ export function ConcentrateDoseSection({
         <div className="grid gap-2 sm:grid-cols-2">
           {bottles.map(bottle => {
             const rawValue = dropInputs[bottle.id] ?? '0';
+            const byGrams = bottle.doseUnit === 'grams';
+            const unitWord = byGrams ? 'grams' : 'drops';
             const numericDrops = Number(rawValue);
             const safeDrops = Number.isFinite(numericDrops) && numericDrops > 0 ? numericDrops : 0;
-            const overFiftyLabel = safeDrops > 50
+            const overFiftyLabel = !byGrams && safeDrops > 50
               ? formatDropCountWithOptionalGrams({
                   drops: safeDrops,
                   gramsPerDrop: bottle.gramsPerDrop,
@@ -340,31 +354,40 @@ export function ConcentrateDoseSection({
                       {overFiftyLabel}
                     </span>
                   )}
+                  {bottle.note && (
+                    <span className="mt-0.5 block text-[10px] font-semibold tabular-nums text-cyan-200" data-testid={bottle.noteTestId}>
+                      {bottle.note}
+                    </span>
+                  )}
                 </span>
                 <span className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-1" role="group" aria-label={`Dose of ${bottle.label}`}>
                   <button
                     type="button"
-                    aria-label={`Decrease drops of ${bottle.label}`}
+                    aria-label={`Decrease ${unitWord} of ${bottle.label}`}
                     className="h-11 rounded-lg border border-slate-600/70 bg-slate-900/70 text-lg font-semibold text-slate-200 hover:border-violet-300/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-                    onClick={() => adjustDrops(bottle.id, -1)}
+                    onClick={() => byGrams ? adjustGrams(bottle.id, -GRAM_STEP) : adjustDrops(bottle.id, -1)}
                   >
                     −
                   </button>
-                  <input
-                    aria-label={`Drops of ${bottle.label}`}
-                    data-testid={bottle.inputTestId}
-                    className="h-11 min-w-0 rounded-lg border border-slate-700/70 bg-slate-900/70 px-2 text-center text-sm font-semibold tabular-nums text-white outline-none focus:border-violet-300 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={rawValue}
-                    onChange={event => onChangeDropInput(bottle.id, event.target.value)}
-                  />
+                  <span className="relative min-w-0">
+                    <input
+                      aria-label={`${byGrams ? 'Grams' : 'Drops'} of ${bottle.label}`}
+                      data-testid={bottle.inputTestId}
+                      className={`h-11 w-full min-w-0 rounded-lg border border-slate-700/70 bg-slate-900/70 px-2 text-center text-sm font-semibold tabular-nums text-white outline-none focus:border-violet-300 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${byGrams ? 'pr-5' : ''}`}
+                      type="number"
+                      min="0"
+                      step={byGrams ? String(GRAM_STEP) : '1'}
+                      inputMode={byGrams ? 'decimal' : 'numeric'}
+                      value={rawValue}
+                      onChange={event => onChangeDropInput(bottle.id, event.target.value)}
+                    />
+                    {byGrams && <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400" aria-hidden="true">g</span>}
+                  </span>
                   <button
                     type="button"
-                    aria-label={`Increase drops of ${bottle.label}`}
+                    aria-label={`Increase ${unitWord} of ${bottle.label}`}
                     className="h-11 rounded-lg border border-slate-600/70 bg-slate-900/70 text-lg font-semibold text-slate-200 hover:border-violet-300/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-                    onClick={() => adjustDrops(bottle.id, 1)}
+                    onClick={() => byGrams ? adjustGrams(bottle.id, GRAM_STEP) : adjustDrops(bottle.id, 1)}
                   >
                     +
                   </button>

@@ -9,7 +9,7 @@ export type MassConcentratePlanSnapshot = {
   percentWw?: number;
   recipe?: Record<string, { target: number; formIdx: number }>;
   legacyVolumePlan?: Record<string, unknown>;
-  groups: Array<{ id: string; totalStockMassG: number; strength: number; batchScale?: number; bottleMassG?: number; desiredSaltMassMg?: number; physicalSaltPpmPerDrop?: number; caCo3PpmPerDrop?: number; saltIds: string[]; calibration: StockDropCalibration | null }>;
+  groups: Array<{ id: string; totalStockMassG: number; strength: number; batchScale?: number; bottleMassG?: number; desiredSaltMassMg?: number; physicalSaltPpmPerDrop?: number; caCo3PpmPerDrop?: number; /** Single salt dosed by weight: mg of anhydrous salt in each gram of the bottle. */ saltMgPerStockG?: number; saltIds: string[]; calibration: StockDropCalibration | null }>;
 };
 export const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -41,12 +41,15 @@ export function readConcentrateStockRecord(value: unknown):
     if (g.physicalSaltPpmPerDrop !== undefined && !positive(g.physicalSaltPpmPerDrop)) return { kind: 'invalid', reason: 'Invalid physical-salt drop target.' };
     if (g.caCo3PpmPerDrop !== undefined && (!positive(g.caCo3PpmPerDrop) || g.physicalSaltPpmPerDrop !== undefined))
       return { kind: 'invalid', reason: 'Invalid or conflicting CaCO3-equivalent drop target.' };
+    if (g.saltMgPerStockG !== undefined && (!positive(g.saltMgPerStockG) || g.physicalSaltPpmPerDrop !== undefined || g.caCo3PpmPerDrop !== undefined))
+      return { kind: 'invalid', reason: 'Invalid or conflicting salt-per-gram target.' };
     groups.push({ id: g.id, totalStockMassG: g.totalStockMassG, strength: g.strength, saltIds: g.saltIds, calibration: g.calibration,
       ...(positive(g.batchScale) ? { batchScale: g.batchScale } : {}),
       ...(positive(g.bottleMassG) ? { bottleMassG: g.bottleMassG } : {}),
       ...(positive(g.desiredSaltMassMg) ? { desiredSaltMassMg: g.desiredSaltMassMg } : {}),
       ...(positive(g.physicalSaltPpmPerDrop) ? { physicalSaltPpmPerDrop: g.physicalSaltPpmPerDrop } : {}),
-      ...(positive(g.caCo3PpmPerDrop) ? { caCo3PpmPerDrop: g.caCo3PpmPerDrop } : {}) });
+      ...(positive(g.caCo3PpmPerDrop) ? { caCo3PpmPerDrop: g.caCo3PpmPerDrop } : {}),
+      ...(positive(g.saltMgPerStockG) ? { saltMgPerStockG: g.saltMgPerStockG } : {}) });
   }
   if (new Set(groups.map(g => g.id)).size !== groups.length) return { kind: 'invalid', reason: 'Duplicate stock groups.' };
   const plan: MassConcentratePlanSnapshot = { version: 2, basis: 'mass', strategy: value.strategy as MassConcentratePlanSnapshot['strategy'], finalLiters: value.finalLiters, groups };

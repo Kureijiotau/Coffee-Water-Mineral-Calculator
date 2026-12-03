@@ -4,10 +4,14 @@ import {
   checkMassConcentrate,
   computeMinimumWaterAndBottleG,
   computeSingleSaltSafeCap,
+  defaultSaltMgPerStockG,
   isSolidFormingPairWarning,
+  maxSaltMgPerStockG,
   planSingleSaltDropTarget,
   recommendMassConcentrateStrength,
+  strengthForSaltMgPerStockG,
 } from './concentrateMassWarnings';
+import { recipeStockSaltMasses } from './concentrateMass';
 import { getMassStockDissolvingLimit, RECIPES, SALTS, splitIntoStockGroups } from './waterData';
 import type { StockDropCalibration } from './concentrateMass';
 
@@ -432,4 +436,43 @@ it('makes the finished cup (brewing water plus dose) match the recipe at any str
       expect(anhydrousInDose / (1 + group.doseGPerLiter / 1000)).toBeCloseTo(saltTargets[salt.saltId], 6);
     }
   }
+});
+
+
+it('a per-gram bottle holds a round mg of anhydrous salt per gram; hydrated crystals only weigh more', () => {
+  // 100 g bottle at 10 mg MgCl2 per g: 1,000 mg MgCl2, weighed as 2.135 g of hexahydrate flakes.
+  const strength = strengthForSaltMgPerStockG({ targetMgPerL: 30, saltMgPerStockG: 10, totalStockMassG: 100 });
+  const [hexahydrate] = recipeStockSaltMasses({ mgcl2: 30 }, { mgcl2: 1 }, strength);
+  expect(hexahydrate.physicalMassMg / 1000).toBeCloseTo(2.135, 3);
+  const [anhydrous] = recipeStockSaltMasses({ mgcl2: 30 }, { mgcl2: 0 }, strength);
+  expect(anhydrous.physicalMassMg).toBeCloseTo(1000, 6);
+  // The amount per gram does not depend on the bottle size or the recipe target used to carry it.
+  const bigger = strengthForSaltMgPerStockG({ targetMgPerL: 7, saltMgPerStockG: 10, totalStockMassG: 250 });
+  expect(recipeStockSaltMasses({ mgcl2: 7 }, { mgcl2: 0 }, bigger)[0].physicalMassMg / 250).toBeCloseTo(10, 9);
+  expect(strengthForSaltMgPerStockG({ targetMgPerL: 30, saltMgPerStockG: 10, totalStockMassG: Number.NaN })).toBeNaN();
+});
+
+it('per-gram presets stop at 85% of the dissolving limit', () => {
+  // Gypsum dissolves to about 0.17 g per 100 g water, so even 10 mg per g is far too strong.
+  const gypsumMax = maxSaltMgPerStockG('caso4', 1)!;
+  expect(gypsumMax).toBeGreaterThan(1);
+  expect(gypsumMax).toBeLessThan(2);
+  expect(defaultSaltMgPerStockG(gypsumMax)).toBe(1);
+  // The common salts all reach the 50 mg per g preset.
+  for (const [saltId, formIdx] of [['mgcl2', 1], ['nahco3', 0], ['nacl', 0], ['khco3', 0]] as const) {
+    expect(maxSaltMgPerStockG(saltId, formIdx)!).toBeGreaterThan(50);
+  }
+  // At the limit the existing hard check agrees; just above it, it fails.
+  const atMax = (mgPerG: number) => checkMassConcentrate({
+    strength: mgPerG * 100, saltTargets: { caso4: 1 }, formIdxBySaltId: { caso4: 1 }, totalStockMassG: 100, fixedConcentration: true,
+  }).some(warning => warning.severity === 'error');
+  expect(atMax(gypsumMax * 0.999)).toBe(false);
+  expect(atMax(gypsumMax * 1.01)).toBe(true);
+});
+
+it('the per-gram default is 10 when it fits, otherwise a round amount under the limit', () => {
+  expect(defaultSaltMgPerStockG(75)).toBe(10);
+  expect(defaultSaltMgPerStockG(7.9)).toBe(7);
+  expect(defaultSaltMgPerStockG(0.37)).toBe(0.3);
+  expect(defaultSaltMgPerStockG(null)).toBeNull();
 });

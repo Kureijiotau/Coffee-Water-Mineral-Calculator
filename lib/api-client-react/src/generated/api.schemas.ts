@@ -187,6 +187,8 @@ export interface MassStockGroup {
   physicalSaltPpmPerDrop?: number;
   /** @exclusiveMinimum 0 */
   caCo3PpmPerDrop?: number;
+  /** @exclusiveMinimum 0 */
+  saltMgPerStockG?: number;
   /**
      * @maxItems 40
      * @items.maxLength 200

@@ -24,6 +24,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Concentrate mass workflow](concentrate-mass-workflow.md) — Owner-required mass basis and preparation sequence for all concentrate tools and explanations.
 - [Concentrate preparation precision](concentrate-preparation-precision.md) — Combined DIY bottle dosing and the owner's 0.1 g scale policy.
 - [Conservative concentrate strength](conservative-aio-strength.md) — Product rule for recommending and overriding precipitation-aware concentrate strengths.
+- [DIY single salt dosed by weight](diy-salt-per-gram.md) — Single-salt bottles at a round mg of anhydrous salt per gram, dosed in grams
 - [DIY spreadsheet concentrate basis](diy-spreadsheet-concentrate.md) — The top-level DIY concentrate follows the workbook's CaCO3-equivalent ppm-per-drop model.
 - [Editable drop contribution](editable-drop-contribution.md) — The all-in-one concentrate can pin physical salt ppm per drop and solve stock strength around that target.
 - [Empirical reference waters](empirical-reference-waters.md) — Modeling published Empirical Water mineral profiles

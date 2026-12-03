@@ -240,6 +240,59 @@ export function computeSingleSaltSafeCap(input: {
   };
 }
 
+/** Quick picks for a single-salt bottle dosed by weight: mg of anhydrous salt in each gram of the bottle. */
+export const SALT_PER_GRAM_PRESETS = [10, 20, 50] as const;
+
+/**
+ * Strength (one-liter recipe equivalents) that puts `saltMgPerStockG` mg of anhydrous salt in each
+ * gram of the bottle. The anhydrous amount is what stays round; hydrated crystals only weigh more.
+ */
+export function strengthForSaltMgPerStockG(input: {
+  targetMgPerL: number;
+  saltMgPerStockG: number;
+  totalStockMassG: number;
+}): number {
+  const { targetMgPerL, saltMgPerStockG, totalStockMassG } = input;
+  if (![targetMgPerL, saltMgPerStockG, totalStockMassG].every(value => Number.isFinite(value) && value > 0)) {
+    return Number.NaN;
+  }
+  return saltMgPerStockG * totalStockMassG / targetMgPerL;
+}
+
+/**
+ * Strongest salt-per-gram bottle (mg of anhydrous salt per gram) that passes the hard checks,
+ * chiefly 85% of the dissolving limit. The bottle size does not matter: the concentration is fixed.
+ * Returns null when no strength passes.
+ */
+export function maxSaltMgPerStockG(saltId: string, formIdx: number): number | null {
+  const bottleG = 100;
+  const passes = (saltMgPerStockG: number) => !checkMassConcentrate({
+    strength: saltMgPerStockG * bottleG,
+    saltTargets: { [saltId]: 1 },
+    formIdxBySaltId: { [saltId]: formIdx },
+    totalStockMassG: bottleG,
+    fixedConcentration: true,
+  }).some(warning => warning.severity === 'error');
+  let low = 0;
+  let high = 1000;
+  if (!passes(0.001)) return null;
+  for (let index = 0; index < 48; index += 1) {
+    const middle = (low + high) / 2;
+    if (passes(middle)) low = middle;
+    else high = middle;
+  }
+  return low;
+}
+
+/** A round default that fits under `max`: 10 when it fits, else the largest whole (or one-digit) amount. */
+export function defaultSaltMgPerStockG(max: number | null): number | null {
+  if (max === null || !(max > 0)) return null;
+  if (max >= SALT_PER_GRAM_PRESETS[0]) return SALT_PER_GRAM_PRESETS[0];
+  if (max >= 1) return Math.floor(max);
+  const magnitude = 10 ** Math.floor(Math.log10(max));
+  return Number((Math.floor(max / magnitude) * magnitude).toPrecision(1));
+}
+
 export const DISSOLVING_SAFETY_FACTOR = 0.85;
 export const SLOW_DISSOLVE_THRESHOLD_FACTOR = 0.5;
 
