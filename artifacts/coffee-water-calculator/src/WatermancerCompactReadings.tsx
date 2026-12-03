@@ -70,6 +70,7 @@ export function WatermancerCompactReadings({
   const previousReadingsRef = useRef({ actualIons, targetIons, ratios });
   const changeTimerRef = useRef<number | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
+  const dockRef = useRef<HTMLElement | null>(null);
   const visibleIonIds = ACTIVE_ION_IDS.filter(id => (
     id !== 'citrates' || (actualIons[id] ?? 0) > 0 || (targetIons[id] ?? 0) > 0
   ));
@@ -116,12 +117,35 @@ export function WatermancerCompactReadings({
     if (changeTimerRef.current !== null) window.clearTimeout(changeTimerRef.current);
   }, []);
 
+  // While pinned, the dock covers the bottom of the screen. Reserve that space as
+  // scroll padding so focusing or scrolling to a control stops above the dock
+  // instead of leaving it underneath (font sizes vary by device, so measure).
+  useEffect(() => {
+    const dock = dockRef.current;
+    if (!followEnabled || !dock) return;
+    const root = document.documentElement;
+    const reserveDockSpace = () => {
+      const covered = Math.max(0, window.innerHeight - dock.getBoundingClientRect().top);
+      root.style.scrollPaddingBottom = `${Math.ceil(covered) + 12}px`;
+    };
+    reserveDockSpace();
+    const observer = new ResizeObserver(reserveDockSpace);
+    observer.observe(dock);
+    window.addEventListener('resize', reserveDockSpace);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', reserveDockSpace);
+      root.style.removeProperty('scroll-padding-bottom');
+    };
+  }, [followEnabled]);
+
   const updateSummary = changedIonIds.length > 0
     ? `Updated ${changedIonIds.map(id => `${ION_MAP[id].formula} ${formatPpm(actualIons[id] ?? 0)}/${formatPpm(targetIons[id] ?? 0)}`).join(' · ')}`
     : changedRatioIds.length > 0 ? 'Ratios updated' : 'Live';
 
   return (
     <section
+      ref={dockRef}
       aria-label="Current ion readings"
       className={`${followEnabled
         ? 'fixed inset-x-3 bottom-3 z-[65] mx-auto w-[calc(100%-1.5rem)] max-w-[1500px] shadow-2xl shadow-slate-950/50'
