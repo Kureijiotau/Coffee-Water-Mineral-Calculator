@@ -53,7 +53,8 @@ jobs:
 
       - name: Browser tests
         working-directory: artifacts/coffee-water-calculator
-        run: pnpm exec playwright test --reporter=line
+        # "github" also posts each failing test on the run page, readable without signing in.
+        run: pnpm exec playwright test --reporter=line,github
 
       - name: Keep the browser test report
         if: failure()
