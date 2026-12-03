@@ -39,7 +39,7 @@ const allowedOrigins = new Set(
     "https://www.watermancer.quest",
     "https://watermancer.quest",
     process.env.FRONTEND_ORIGIN,
-    process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}` : undefined,
+    "http://localhost:3000",
     "http://localhost:5173",
   ].filter((origin): origin is string => Boolean(origin)),
 );

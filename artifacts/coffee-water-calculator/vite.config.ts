@@ -2,10 +2,7 @@ import path from 'path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
-
-// PORT and BASE_PATH are injected by Replit's workflow runner.
-// Fall back to safe defaults for static builds (e.g. Vercel, local dev).
+// Optional overrides: PORT (dev server, default 3000) and BASE_PATH (default '/').
 const rawPort = process.env.PORT;
 const port = rawPort ? Number(rawPort) : 3000;
 const basePath = process.env.BASE_PATH ?? '/';
@@ -20,36 +17,11 @@ export default defineConfig({
       ],
     },
   },
-  plugins: [
-    react(),
-    // Replit-only plugins — skipped in non-Replit environments (Vercel, local dev, CI)
-    ...(process.env.REPL_ID !== undefined
-      ? [
-          runtimeErrorOverlay(),
-          ...(process.env.NODE_ENV !== 'production'
-            ? [
-                await import('@replit/vite-plugin-cartographer').then((m) =>
-                  m.cartographer({
-                    root: path.resolve(import.meta.dirname, '..'),
-                  }),
-                ),
-                await import('@replit/vite-plugin-dev-banner').then((m) =>
-                  m.devBanner(),
-                ),
-              ]
-            : []),
-        ]
-      : []),
-  ],
+  plugins: [react()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),
-      '@assets': path.resolve(
-        import.meta.dirname,
-        '..',
-        '..',
-        'attached_assets',
-      ),
+      '@assets': path.resolve(import.meta.dirname, '..', '..', 'assets'),
     },
     dedupe: ['react', 'react-dom'],
   },

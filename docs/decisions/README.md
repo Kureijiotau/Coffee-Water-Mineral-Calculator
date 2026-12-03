@@ -1,0 +1,112 @@
+# Product and engineering decisions
+
+Durable rules agreed with the owner while building Watermancer. Read the relevant note before changing that area; add a new note (same frontmatter) when a new rule is agreed.
+
+- [Added-water mineral-first matching](added-water-mineral-first.md) — Quality-first Watermancer strategy that adjusts Added waters before tightly constrained salt finishing.
+- [Aiki hover reference range](aiki-hover-reference-range.md) — Watermancer coverage bars reveal Aiki’s fixed range comparison only on hover or focus
+- [Alchemist and Watermancer language](alchemist-watermancer-language.md) — Alchemist labels should use Watermancer vocabulary for waters, hydration forms, salt choice, and dose
+- [API health route](api-health-route.md) — The calculator API exposes health at the versioned /api/healthz endpoint.
+- [Archived optional workspaces](archived-optional-workspaces.md) — Product boundary for retired Brewer, assistant, scanner, and guide/profile features
+- [Attention animation dismissal](attention-animation-dismissal.md) — Interactive nudges should stop after the user acts or the prompted state is achieved, with reduced-motion support.
+- [Base water final mixture](base-water-final-mixture.md) — Keep base salt recipe metrics separate from final configured-water mixture metrics.
+- [Brewer Week 1 guide integration](brewer-week1-guide-integration.md) — The approved Week 1 learning panel and its recipe handoff boundary
+- [Builder dosing methods](builder-dosing-methods.md) — The Builder presents dry-salt and dropper-stock workflows without changing the shared chemistry calculations.
+- [Builder dropper strength](builder-dropper-strength.md) — Builder dropper stocks use a conservative 500× strength with user-selected small bottle volume.
+- [Builder research boundary](builder-research-boundary.md) — Research-inspired builder UX may evolve independently while established chemistry calculations remain the source of truth.
+- [Calcium Lactate boundary](calcium-lactate-boundary.md) — Calcium Lactate contributes calcium to the core model while lactate stays a display-only supplemental ion.
+- [Calculation confidence](calculation-confidence.md) — The product's priority for precise and trustworthy numerical outputs.
+- [Citrate alkalinity estimate](citrate-alkalinity-estimate.md) — Keep citrate's estimated bicarbonate-equivalent contribution separate from KH and solver targets.
+- [Citrate ratio eligibility](citrate-ratio-eligibility.md) — When Citrates belongs in the custom Watermancer ion ratio.
+- [Clerk CNAME host normalization for www](clerk-www-cname-key-host.md) — Host-derived Clerk keys must match the verified custom Frontend API CNAME exactly.
+- [Coffee-water amounts and balance](coffee-water-amounts-boundary.md) — Quantitative research boundary for ion unpleasantness thresholds, ratios, and total mineral balance
+- [Commercial water research boundary](commercial-water-research.md) — Commercial mineral-water research is stored as structured candidates and only independently verified entries are promoted to the live catalog.
+- [Community water share feedback](community-water-share-feedback.md) — Community-water sharing must surface request state and refresh the catalog after success.
+- [Concentrate mass workflow](concentrate-mass-workflow.md) — Owner-required mass basis and preparation sequence for all concentrate tools and explanations.
+- [Concentrate preparation precision](concentrate-preparation-precision.md) — Combined DIY bottle dosing and the owner's 0.1 g scale policy.
+- [Conservative concentrate strength](conservative-aio-strength.md) — Product rule for recommending and overriding precipitation-aware concentrate strengths.
+- [DIY spreadsheet concentrate basis](diy-spreadsheet-concentrate.md) — The top-level DIY concentrate follows the workbook's CaCO3-equivalent ppm-per-drop model.
+- [Editable drop contribution](editable-drop-contribution.md) — The all-in-one concentrate can pin physical salt ppm per drop and solve stock strength around that target.
+- [Empirical reference waters](empirical-reference-waters.md) — Modeling published Empirical Water mineral profiles
+- [Finished-water export readings](finished-water-export-readings.md) — Why recipe exports need final ion readings instead of only salt targets
+- [Gemini recipe image reading](gemini-recipe-image-reading.md) — Multimodal recipe screenshots need a dedicated recipe-analysis prompt rather than the label scanner
+- [Gemini water assistant constraints](gemini-water-assistant-constraints.md) — Durable billing, latency, and model-selection constraints for the natural-language water planner
+- [Ion deviation reporting](ion-deviation-reporting.md) — Show final mixed-water under- and over-target ions using the currently selected Watermancer salt doses.
+- [Ion guidance profile toggle](ion-guidance-profile-toggle.md) — Relationship between Aiki and Watermancer Sensory flag profiles
+- [Ion overshoot reporting](ion-overshoot-reporting.md) — Final-mixture overshoot warnings must include all modeled ions, including co-ions with zero recipe targets.
+- [Ion profile draft editing](ion-profile-draft-editing.md) — Ion target cards share one draft session so several values can be changed before one save.
+- [Ion profile view model](ion-profile-view-model.md) — Ion Profile must distinguish the original salt recipe from the final mixture with configured base water.
+- [Ion ratio import boundary](ion-ratio-import-boundary.md) — The accepted relationship editor behavior and its safe Watermancer handoff.
+- [Ion ratio swap persistence](ion-ratio-swap-persistence.md) — Preserve row orientation while editing ratios after a user swaps the two ions.
+- [Ion tooltip research boundary](ion-tooltip-research-boundary.md) — Research-backed sensory guidance for Watermancer ion cards must remain presentation-only.
+- [Large JSX patch boundaries](large-jsx-patch-boundaries.md) — Safe editing guidance for the calculator's large App.tsx JSX tree
+- [Legacy payload migrations](legacy-payload-migrations.md) — Rules for recovering historical water recipe data safely across persistence and import boundaries
+- [Live unused-code validation](live-unused-code-check.md) — Scope unused import and CSS checks to active calculator workflows while preserving archived source compatibility.
+- [Lotus shared calibration](lotus-shared-calibration.md) — One dropper calibration window shared by DIY, Lotus drops and Peak Kitchen; each card picks its tip in the title row.
+- [Magnesium Glycinate label basis](magnesium-glycinate-label-basis.md) — The uploaded magnesium glycinate product is calibrated from its elemental-magnesium label and exposes its remaining carrier mass separately.
+- [Magnesium Malate reference basis](magnesium-malate-reference-basis.md) — Experimental reference stoichiometry and display boundary for Magnesium Malate
+- [Meme salts visibility](meme-salts-visibility.md) — Calcium Lactate and Magnesium Glycinate are intentionally hidden from the default salt table and revealed through the meme control.
+- [Mixer picker cleanup](mixer-picker-cleanup.md) — Mixer finished-water cleanup must not delete the source sessions or profiles that feed the picker.
+- [Mode identity language](mode-identity-language.md) — The three workspaces need distinct user-facing roles
+- [Mode switch reset boundary](mode-switch-reset-boundary.md) — Entering Brewer starts a lightweight default recipe and pauses Watermancer work without deleting persistent user preferences.
+- [Mode workspace hierarchy](mode-workspace-hierarchy.md) — Durable UX boundaries for the Alchemist and Watermancer workspaces
+- [Optimized practical coverage](optimized-practical-coverage.md) — Optimized matching uses percentile coverage, GH/KH balance, then a small absolute ion margin
+- [Profile picker sorting](profile-picker-order.md) — Shared sort behavior for saved profile and recipe picker entries
+- [Profile-seeded ion ratios](profile-seeded-ion-ratios.md) — Product boundary for initializing the standalone ratio editor from Watermancer targets.
+- [Ratio preview usefulness](ratio-preview-usefulness.md) — User feedback on the role of colored ion ratios in recipe comprehension.
+- [Recipe-card recovery QR](recipe-card-recovery-qr.md) — Product boundary for presenting recovery and share QR codes on exported recipe cards.
+- [Recipe-card salt import boundary](recipe-card-salt-import.md) — Rules for restoring Watermancer salts from structured or Gemini-read recipe cards
+- [Recipe concentrate stock mass](recipe-concentrate-bottle-volume.md) — Recipe equivalents and total stock weight are separate; historical mL stocks must not become grams.
+- [Recipe image export](recipe-image-export.md) — The stable approach for exporting a deterministic recipe share card without capturing modal layout
+- [Recipe picker personal section](recipe-picker-personal-section.md) — How saved recipes and Watermancer profiles are grouped with catalog sources
+- [Salt-mass stock-weight anchor](salt-mass-bottle-volume-anchor.md) — Separate-salt mass edits preserve potency while scaling target stock weight and prepared recipe equivalents.
+- [Saved water picker](saved-water-picker.md) — Idempotent behavior for saved and community water selection
+- [Shared water fallback catalog](shared-water-fallback-catalog.md) — Keep the public bundled water catalog synchronized with shared database entries.
+- [Silica target scope](silica-target-scope.md) — Product boundary for editable Watermancer targets and Use/Not used behavior.
+- [Sodium NaCl correction](sodium-nacl-correction.md) — Optional sodium-gap correction adds NaCl and reports its coupled chloride effect.
+- [Stale linked worktree metadata](stale-linked-worktree-metadata.md) — Safe cleanup when a linked worktree path loses its .git pointer.
+- [Standalone concentrate workspace](standalone-concentrate-workspace.md) — Concentrate creation is an independent one-stock-at-a-time app workspace.
+- [Taste profile mini triangle](taste-profile-mini-triangle.md) — Brewer-only interaction behavior for the Taste Profile card
+- [Taste starting recipe boundary](taste-starting-recipe-boundary.md) — The coffee-preference questionnaire's intended scope and promise
+- [TDS meter versus modeled ion total](tds-meter-vs-ion-total.md) — The recipe's summed ion ppm is not guaranteed to match a conductivity-based TDS meter.
+- [Vercel monorepo API deployment](vercel-monorepo-api-deploy.md) — Vercel API deployments in this workspace must avoid the root recursive build.
+- [Vercel static assets](vercel-static-assets.md) — Keep Vite-imported image assets available to Vercel's Git-based production builds.
+- [Visual polish direction](visual-polish-direction.md) — The calculator's approved visual language for future UI polish passes
+- [Vite env var inlining](vite-env-inlining.md) — Rules for VITE_* env vars to be inlined correctly in production builds
+- [Vite worker ES format](vite-worker-es-format.md) — Vite workers that import code-split application modules require ES output format
+- [Water auto-fill constraints](water-auto-fill-constraints.md) — Auto-fill must mix source waters under all recipe-ion ceilings rather than greedily filling one source at a time.
+- [WATER recipe files](water-recipe-files.md) — File naming and compatibility rule for exported coffee-water recipes
+- [Water recipe share and image import](water-recipe-share-import.md) — Rules for share-link payloads and QR-versus-PNG metadata precedence.
+- [WATER QR capacity](water-recovery-qr-capacity.md) — Constraints for keeping large recipe recovery and share-link QRs exportable
+- [Water tasting hidden fields](water-tasting-hidden-fields.md) — Preserve historical tasting data while simplifying the active Water Tasting form
+- [Water Tasting sync and scales](water-tasting-sync-and-scales.md) — User-approved boundaries for cross-device saved tastings, sensory intensity wording, and notes.
+- [Watermancer active-set minimum doses](watermancer-active-set-minimum-dose.md) — Practical salt-dose floors must compete with omitting the salt during coupled optimization
+- [Watermancer best-match dimensions](watermancer-best-match-dimensions.md) — Best-match search varies strategy, salt objective, built-in priority preset, and tolerance while preserving added-water volumes.
+- [Watermancer best-match sweep](watermancer-best-match-sweep.md) — Watermancer can explicitly benchmark all strategy and tolerance combinations before applying the lowest-deviation winner.
+- [SodaStream bicarbonate salt model](watermancer-carbonated-salt-model.md) — The Watermancer magnesium hydroxide and calcium carbonate entries represent the fully carbonated bicarbonate products in final water.
+- [Watermancer coverage disclosure](watermancer-coverage-disclosure.md) — Mineral-water coverage details are hidden behind a visible disclosure arrow
+- [Watermancer direct downloads](watermancer-direct-downloads.md) — Interaction rule for exporting Watermancer profiles on desktop and mobile
+- [Watermancer dose overrides](watermancer-dose-overrides.md) — How the unified salt Dose control interacts with automatic matching
+- [Watermancer GH-only strength](watermancer-gh-only-strength.md) — Keep GH-only strength paused until the user revisits its ion-balance behavior.
+- [Glacial-style matching strategy](watermancer-glacial-placeholder.md) — Watermancer has a dedicated phased matcher for the user's Glacial-style workflow.
+- [Watermancer ion source preferences](watermancer-ion-source-preferences.md) — User-facing per-ion source priorities for Watermancer matching
+- [Watermancer live result](watermancer-live-volume-card.md) — Automatic-match result cards must recalculate from edited visible water volumes and salt doses.
+- [Watermancer match diagnostics](watermancer-match-diagnostics.md) — Structured explanations expose why the ranked primary route wins without re-running chemistry in the UI
+- [Watermancer one-mg-drop guide](watermancer-one-mg-drop-guide.md) — The Watermancer Guide teaches the owner's one-salt-per-dropper method at 1 mg salt per drop.
+- [Watermancer unified plan model](watermancer-plan-model.md) — Shared orchestration contract for Watermancer water-fill and salt-match actions
+- [Watermancer precision assistant](watermancer-precision-assistant.md) — Watermancer should guide precision preparation without adding another workflow step.
+- [Watermancer profile comparison](watermancer-profile-comparison.md) — Product boundary for comparing Watermancer target profiles
+- [Watermancer profile seeding](watermancer-profile-seeding.md) — Product rule for creating a saved Watermancer profile from the current mixture
+- [React-free Watermancer solver](watermancer-react-free-solver.md) — The route matcher must stay isolated from the React application so all environments can use the worker.
+- [Watermancer recalculation control](watermancer-recalculate-control.md) — Advanced matching changes can be explicitly applied through a full primary-plan recalculation.
+- [Watermancer recipe-card TDS](watermancer-recipe-card-tds.md) — Keep recipe-card TDS aligned with Watermancer dose overrides in salt-only batches
+- [Watermancer result card default](watermancer-result-default.md) — Automatic match results remain in normal document flow by default, with viewport following available as an explicit toggle.
+- [Watermancer visible water baseline](watermancer-route-switch-baseline.md) — The automatic Watermancer result must use the last user-controlled visible water volumes.
+- [Watermancer salt selection](watermancer-salt-inventory.md) — The durable interaction model for selecting salts and hydration forms in Watermancer
+- [Watermancer salt row order](watermancer-salt-order.md) — The Watermancer salt table groups rows by anion while keeping citrate salts last.
+- [Watermancer salt reset](watermancer-salt-reset.md) — The salt table has a compact reset action for clearing salt selection state.
+- [Watermancer single-flight actions](watermancer-single-flight-actions.md) — Matching buttons must reject duplicate clicks and commit only one captured input snapshot at a time.
+- [Watermancer compact live dock](watermancer-sticky-ui.md) — Keep compact final-ion readings visible across the Watermancer tab while inputs change.
+- [Watermancer target source persistence](watermancer-target-source-persistence.md) — Remember the last selected Watermancer ion target source across refreshes.
+- [Watermancer whole-milligram doses](watermancer-whole-milligram-doses.md) — Physical salt amounts shown and applied after matching
+- [Windows Rollup dependency](windows-rollup-optional-dependency.md) — Cross-platform pnpm CI behavior for Rollup's optional native package
+- [Workframe profile handoff](workframe-profile-handoff.md) — The approved boundary between the relationship-first Workframe builder and Watermancer target matching

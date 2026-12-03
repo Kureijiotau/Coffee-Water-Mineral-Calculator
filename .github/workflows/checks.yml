@@ -1,0 +1,66 @@
+name: Checks
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: true
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        run: pnpm run typecheck
+
+      - name: Unit tests
+        working-directory: artifacts/coffee-water-calculator
+        run: pnpm test
+
+      - name: Unused live code check
+        working-directory: artifacts/coffee-water-calculator
+        run: pnpm run check:unused-live
+
+      - name: Install Playwright browser
+        working-directory: artifacts/coffee-water-calculator
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Browser tests
+        working-directory: artifacts/coffee-water-calculator
+        run: pnpm exec playwright test --reporter=line
+
+      - name: Keep the browser test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            artifacts/coffee-water-calculator/playwright-report
+            artifacts/coffee-water-calculator/test-results
+          retention-days: 7

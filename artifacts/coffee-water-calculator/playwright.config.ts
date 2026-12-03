@@ -25,15 +25,15 @@ function browserLaunchOptions(
 
 const chromiumOptions = browserLaunchOptions(
   chromium,
-  ['PLAYWRIGHT_CHROMIUM_EXECUTABLE', 'REPLIT_PLAYWRIGHT_CHROMIUM_EXECUTABLE'],
+  ['PLAYWRIGHT_CHROMIUM_EXECUTABLE'],
 );
 const firefoxOptions = browserLaunchOptions(
   firefox,
-  ['PLAYWRIGHT_FIREFOX_EXECUTABLE', 'REPLIT_PLAYWRIGHT_FIREFOX_EXECUTABLE'],
+  ['PLAYWRIGHT_FIREFOX_EXECUTABLE'],
 );
 const webkitOptions = browserLaunchOptions(
   webkit,
-  ['PLAYWRIGHT_WEBKIT_EXECUTABLE', 'REPLIT_PLAYWRIGHT_WEBKIT_EXECUTABLE'],
+  ['PLAYWRIGHT_WEBKIT_EXECUTABLE'],
 );
 const projects: NonNullable<PlaywrightTestConfig['projects']> = [];
 
@@ -110,7 +110,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: `PORT=${port} BASE_PATH=/ pnpm run dev`,
+    // Same on Windows, macOS and Linux: the port and base path are passed as environment variables.
+    command: 'pnpm run dev',
+    env: { PORT: String(port), BASE_PATH: '/' },
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

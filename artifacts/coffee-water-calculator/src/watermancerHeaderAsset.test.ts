@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 const appSource = readFileSync(new URL('./App.tsx', import.meta.url), 'utf8');
 const headerAssetUrl = new URL(
-  '../../../attached_assets/watermancer-header-256.webp',
+  '../../../assets/watermancer-header-256.webp',
   import.meta.url,
 );
 
