@@ -52,8 +52,8 @@ export const APAX_LAB_RECIPES: ApaxLabRecipe[] = [
     ingredients: [
       { kind: 'salt', saltId: 'mgcl2', bottleMgPer100Ml: 3288.4, labScaleAnhydrousMgPerL: 1540, formIdx: 1 },
       { kind: 'salt', saltId: 'cacl2', bottleMgPer100Ml: 768.3, labScaleAnhydrousMgPerL: 580, formIdx: 1 },
-      { kind: 'salt', saltId: 'nacl', bottleMgPer100Ml: 400, labScaleAnhydrousMgPerL: 400, formIdx: 0, rulePicked: true },
-      { kind: 'salt', saltId: 'nahco3', bottleMgPer100Ml: 200, labScaleAnhydrousMgPerL: 200, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'nacl', bottleMgPer100Ml: 340, labScaleAnhydrousMgPerL: 340, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'nahco3', bottleMgPer100Ml: 290, labScaleAnhydrousMgPerL: 290, formIdx: 0, rulePicked: true },
       { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 110, labScaleAnhydrousMgPerL: 110, formIdx: 0 },
     ],
   },
@@ -63,8 +63,8 @@ export const APAX_LAB_RECIPES: ApaxLabRecipe[] = [
     ingredients: [
       { kind: 'salt', saltId: 'mgcl2', bottleMgPer100Ml: 1751, labScaleAnhydrousMgPerL: 820, formIdx: 1 },
       { kind: 'salt', saltId: 'cacl2', bottleMgPer100Ml: 887.5, labScaleAnhydrousMgPerL: 670, formIdx: 1 },
-      { kind: 'salt', saltId: 'kcl', bottleMgPer100Ml: 460, labScaleAnhydrousMgPerL: 460, formIdx: 0, rulePicked: true },
-      { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 380, labScaleAnhydrousMgPerL: 380, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'kcl', bottleMgPer100Ml: 430, labScaleAnhydrousMgPerL: 430, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 420, labScaleAnhydrousMgPerL: 420, formIdx: 0, rulePicked: true },
       { kind: 'salt', saltId: 'nahco3', bottleMgPer100Ml: 230, labScaleAnhydrousMgPerL: 230, formIdx: 0 },
     ],
   },
@@ -72,10 +72,10 @@ export const APAX_LAB_RECIPES: ApaxLabRecipe[] = [
     id: 'apax-lab-lylac',
     name: 'Lily',
     ingredients: [
-      { kind: 'salt', saltId: 'mgso4', bottleMgPer100Ml: 1843, labScaleAnhydrousMgPerL: 900, formIdx: 1, rulePicked: true },
-      { kind: 'salt', saltId: 'mgcl2', bottleMgPer100Ml: 1601.5, labScaleAnhydrousMgPerL: 750, formIdx: 1, rulePicked: true },
-      { kind: 'salt', saltId: 'kcl', bottleMgPer100Ml: 560, labScaleAnhydrousMgPerL: 560, formIdx: 0, rulePicked: true },
-      { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 390, labScaleAnhydrousMgPerL: 390, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'mgso4', bottleMgPer100Ml: 1699.6, labScaleAnhydrousMgPerL: 830, formIdx: 1, rulePicked: true },
+      { kind: 'salt', saltId: 'mgcl2', bottleMgPer100Ml: 1708.3, labScaleAnhydrousMgPerL: 800, formIdx: 1, rulePicked: true },
+      { kind: 'salt', saltId: 'kcl', bottleMgPer100Ml: 500, labScaleAnhydrousMgPerL: 500, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 470, labScaleAnhydrousMgPerL: 470, formIdx: 0, rulePicked: true },
       { kind: 'salt', saltId: 'nahco3', bottleMgPer100Ml: 320, labScaleAnhydrousMgPerL: 320, formIdx: 0, rulePicked: true },
       { kind: 'salt', saltId: 'nacl', bottleMgPer100Ml: 50, labScaleAnhydrousMgPerL: 50, formIdx: 0, rulePicked: true },
     ],
@@ -85,20 +85,20 @@ export const APAX_LAB_RECIPES: ApaxLabRecipe[] = [
     name: 'Connie',
     ingredients: [
       { kind: 'salt', saltId: 'cacl2', bottleMgPer100Ml: 1046.5, labScaleAnhydrousMgPerL: 790, formIdx: 1 },
-      { kind: 'salt', saltId: 'kcl', bottleMgPer100Ml: 560, labScaleAnhydrousMgPerL: 560, formIdx: 0, rulePicked: true },
+      { kind: 'salt', saltId: 'kcl', bottleMgPer100Ml: 500, labScaleAnhydrousMgPerL: 500, formIdx: 0, rulePicked: true },
       { kind: 'salt', saltId: 'nacl', bottleMgPer100Ml: 490, labScaleAnhydrousMgPerL: 490, formIdx: 0, rulePicked: true },
-      { kind: 'silica', bottleMgPer100Ml: 437.5, rulePicked: true },
-      { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 390, labScaleAnhydrousMgPerL: 390, formIdx: 0, rulePicked: true },
+      { kind: 'silica', bottleMgPer100Ml: 475, rulePicked: true },
+      { kind: 'salt', saltId: 'khco3', bottleMgPer100Ml: 470, labScaleAnhydrousMgPerL: 470, formIdx: 0, rulePicked: true },
       { kind: 'salt', saltId: 'nahco3', bottleMgPer100Ml: 310, labScaleAnhydrousMgPerL: 310, formIdx: 0, rulePicked: true },
     ],
   },
 ];
 
 export const APAX_CONCENTRATE_DENSITY_G_PER_ML: Record<string, number> = {
-  'apax-lab-tonik': 1.0192,
-  'apax-lab-jamm': 1.0161,
-  'apax-lab-konflux': 1.0151,
-  'apax-lab-lylac': 1.0208,
+  'apax-lab-tonik': 1.0194,
+  'apax-lab-jamm': 1.0162,
+  'apax-lab-konflux': 1.0152,
+  'apax-lab-lylac': 1.0207,
 };
 
 export function getApaxReferenceDose(recipe: ApaxLabRecipe, dropsPerMl: number) {

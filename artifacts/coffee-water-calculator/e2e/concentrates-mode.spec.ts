@@ -206,7 +206,7 @@ test('offers five Lotus and four Apax recipe tiles', async ({ page }) => {
   const apaxChoices = page.locator('[data-testid^="apax-recipe-choice-"]');
   await expect(apaxChoices).toHaveCount(4);
   await expect(page.getByTestId('apax-recipe-choice-tonik')).toContainText('GH 63');
-  await expect(page.getByTestId('apax-recipe-choice-tonik')).toContainText('KH 5');
+  await expect(page.getByTestId('apax-recipe-choice-tonik')).toContainText('KH 7');
   await page.getByTestId('apax-recipe-choice-konflux').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('apax-recipe-choice-konflux')).toHaveAttribute('aria-pressed', 'true');

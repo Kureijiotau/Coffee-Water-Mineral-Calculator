@@ -7,7 +7,7 @@ describe('Apax preparation plan', () => {
     const tonik = APAX_LAB_RECIPES.find(recipe => recipe.id === 'apax-lab-tonik')!;
     const plan = buildApaxPreparationPlan(tonik, 100, 12.5);
 
-    expect(plan.targetBottleMassG).toBeCloseTo(101.92, 2);
+    expect(plan.targetBottleMassG).toBeCloseTo(101.94, 2);
     expect(plan.waterMassG).toBeCloseTo(
       plan.targetBottleMassG - getApaxBatchIngredients(tonik, 100).reduce((sum, item) => sum + item.massMg / 1000, 0),
       8,
@@ -29,9 +29,9 @@ describe('Apax preparation plan', () => {
     const plan = buildApaxPreparationPlan(konflux, 100, 25);
     const silica = getApaxBatchIngredients(konflux, 100, 25).find(item => item.saltId === 'silica');
 
-    expect(silica?.massMg).toBeCloseTo(437.5, 6);
-    expect(silica?.formLabel).toContain('17.5 drops at 25 mg SiO₂/drop');
-    expect(plan.steps.find(step => step.includes('Eidon Ionic Minerals'))).toContain('17.5 drops');
+    expect(silica?.massMg).toBeCloseTo(475, 6);
+    expect(silica?.formLabel).toContain('19 drops at 25 mg SiO₂/drop');
+    expect(plan.steps.find(step => step.includes('Eidon Ionic Minerals'))).toContain('19 drops');
     expect(plan.steps).toContain('Add water until the total contents weigh 101.5 g.');
   });
 });

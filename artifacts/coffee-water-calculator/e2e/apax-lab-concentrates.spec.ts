@@ -61,10 +61,10 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
 
   await chooseApaxRecipe(page, 'apax-lab-konflux');
   const bottle = page.getByTestId('apax-bottle');
-  await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('35 drops at 12.5 mg SiO₂/drop');
-  await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('437.5 mg');
-  await expect(page.getByTestId('apax-strength-tds')).toContainText('25,400');
-  await expect(page.getByTestId('apax-strength-tds-including-silica')).toContainText('29,775');
+  await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('38 drops at 12.5 mg SiO₂/drop');
+  await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('475.0 mg');
+  await expect(page.getByTestId('apax-strength-tds')).toContainText('25,600');
+  await expect(page.getByTestId('apax-strength-tds-including-silica')).toContainText('30,350');
   const ingredientOrder = await bottle.locator('[data-testid^="apax-ingredient-"]')
     .evaluateAll(elements => elements.map(element => element.getAttribute('data-testid')));
   expect(ingredientOrder).toEqual([
@@ -77,8 +77,8 @@ test('builds an Apax-inspired concentrate with recipe-specific bottle volume and
   ]);
   await page.getByTestId('apax-bottle-volume-custom').click();
   await page.getByTestId('apax-custom-bottle-volume-input').fill('75');
-  await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('328.1 mg');
-  await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('26.25 drops');
+  await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('356.3 mg');
+  await expect(bottle.getByTestId('apax-ingredient-silica')).toContainText('28.5 drops');
 });
 
 test('shows the chalk warning on Apax Tony, Jamie, and Connie bottles', async ({ page }) => {
@@ -106,7 +106,7 @@ test('shows density-based Apax weigh steps and saves the editable Connie silica 
   const silicaDose = page.getByTestId('apax-silica-mg-per-drop');
   await expect(silicaDose).toHaveValue('12.5');
   await silicaDose.fill('25');
-  await expect(page.getByTestId('apax-ingredient-silica')).toContainText('17.5 drops at 25 mg SiO₂/drop');
+  await expect(page.getByTestId('apax-ingredient-silica')).toContainText('19 drops at 25 mg SiO₂/drop');
 
   const preparation = page.getByTestId('apax-preparation-card');
   const steps = preparation.getByRole('listitem');
@@ -117,7 +117,7 @@ test('shows density-based Apax weigh steps and saves the editable Connie silica 
   await expect(steps.nth(4)).toContainText('Sodium Chloride');
   await expect(steps.nth(5)).toContainText('Potassium Bicarbonate');
   await expect(steps.nth(6)).toContainText('Sodium Bicarbonate');
-  await expect(steps.nth(7)).toContainText('17.5 drops of Eidon Ionic Minerals Silica');
+  await expect(steps.nth(7)).toContainText('19 drops of Eidon Ionic Minerals Silica');
   await expect(steps.nth(8)).toContainText('101.5 g');
   await expect(steps.nth(9)).toContainText('Pray it all dissolves');
   // The frog is a small inline emote at the end of the prayer step.
@@ -218,18 +218,18 @@ test('keeps Connie silica out of per-drop and blended-mix TDS', async ({ page })
   await page.getByTestId('apax-mix-water-volume').fill('1000');
   await page.getByTestId('apax-mix-drop-count-apax-lab-konflux').fill('74');
   await page.getByTestId('apax-details-section').locator(':scope > summary').click();
-  await expect(page.getByTestId('apax-per-drop-results')).toContainText('1.016 mg/L added per drop');
+  await expect(page.getByTestId('apax-per-drop-results')).toContainText('1.024 mg/L added per drop');
   const results = page.getByTestId('apax-mixed-strength').locator(':scope > div');
   await expect(results.nth(0)).toContainText('21.1');
-  await expect(results.nth(1)).toContainText('11.2');
-  await expect(results.nth(2)).toContainText('75.2');
+  await expect(results.nth(1)).toContainText('12.4');
+  await expect(results.nth(2)).toContainText('75.8');
   await page.getByTestId('apax-per-drop-ion-breakdown').locator('summary').click();
-  await expect(page.getByTestId('apax-per-drop-silica')).toContainText('0.175 mg/drop · not counted in TDS');
+  await expect(page.getByTestId('apax-per-drop-silica')).toContainText('0.190 mg/drop · not counted in TDS');
   await expect(page.getByTestId('concentrate-ion-breakdown')).toHaveAttribute('open', ''); // opens by itself once drops are added
-  await expect(page.getByTestId('apax-mixed-silica')).toContainText('13.0 mg/L · not counted in TDS');
+  await expect(page.getByTestId('apax-mixed-silica')).toContainText('14.1 mg/L · not counted in TDS');
   await page.getByTestId('apax-mix-drop-count-apax-lab-tonik').fill('10');
-  await expect(results.nth(2)).toContainText('86.5');
-  await expect(page.getByTestId('apax-mixed-silica')).toContainText('13.0 mg/L');
+  await expect(results.nth(2)).toContainText('87.2');
+  await expect(page.getByTestId('apax-mixed-silica')).toContainText('14.1 mg/L');
 });
 
 test('adjusts each Apax mixer dose with bounded plus and minus controls', async ({ page }) => {
