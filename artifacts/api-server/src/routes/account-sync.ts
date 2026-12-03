@@ -1,6 +1,6 @@
 import { getAuth } from "@clerk/express";
 import { and, eq, sql } from "drizzle-orm";
-import { Router } from "express";
+import { Router, type Request } from "express";
 import {
   accountSyncDataTable,
   db,
@@ -9,9 +9,15 @@ import {
   SaveAccountSyncDataBody,
   type AccountSyncData,
 } from "@workspace/api-zod";
+import { isClerkConfigured } from "../lib/clerk";
 import { logger } from "../lib/logger";
 
 const router = Router();
+
+/** The signed-in user's id; null for guests and wherever Clerk is not set up. */
+function signedInUserId(req: Request): string | null {
+  return isClerkConfigured() ? getAuth(req).userId : null;
+}
 
 function emptyAccountData(): AccountSyncData {
   return {
@@ -50,7 +56,7 @@ async function readAccountData(userId: string): Promise<AccountSyncData> {
 }
 
 router.get("/account/sync", async (req, res) => {
-  const userId = getAuth(req).userId;
+  const userId = signedInUserId(req);
   if (!userId) {
     res.status(401).json({ error: "Authentication required" });
     return;
@@ -69,7 +75,7 @@ router.get("/account/sync", async (req, res) => {
 });
 
 router.put("/account/sync", async (req, res) => {
-  const userId = getAuth(req).userId;
+  const userId = signedInUserId(req);
   if (!userId) {
     res.status(401).json({ error: "Authentication required" });
     return;

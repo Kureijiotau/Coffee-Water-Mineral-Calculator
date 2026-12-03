@@ -4,6 +4,7 @@ import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
 import router from "./routes";
+import { isClerkConfigured } from "./lib/clerk";
 import { logger } from "./lib/logger";
 import {
   CLERK_PROXY_PATH,
@@ -58,12 +59,14 @@ app.use(cors({
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
-app.use(clerkMiddleware(req => ({
-  publishableKey: publishableKeyFromHost(
-    getClerkProxyHost(req)?.replace(/^www\./i, "") ?? "",
-    process.env.CLERK_PUBLISHABLE_KEY,
-  ),
-})));
+if (isClerkConfigured()) {
+  app.use(clerkMiddleware(req => ({
+    publishableKey: publishableKeyFromHost(
+      getClerkProxyHost(req)?.replace(/^www\./i, "") ?? "",
+      process.env.CLERK_PUBLISHABLE_KEY,
+    ),
+  })));
+}
 
 app.use("/api", router);
 

@@ -39,7 +39,7 @@ Coffee-water chemistry app: mineral recipes, Watermancer ion matching, concentra
 ## Data and secrets
 
 - Production API data is in Neon (Vercel integration). Preview deployments and local API work use the Neon **dev** branch, never the production database.
-- Production-only secrets on Vercel: Clerk keys, `GEMINI_API_KEY`, `VITE_API_URL`, `VITE_CLERK_*`. Previews therefore run guest-only and without label scanning.
+- Production-only secrets on Vercel: Clerk keys, `GEMINI_API_KEY`, `VITE_API_URL`, `VITE_CLERK_*`. Previews and local API work therefore run guest-only and without label scanning: without `CLERK_SECRET_KEY` the API skips Clerk and account sync answers 401.
 - Local API work: run `pnpm --filter @workspace/api-server run dev` (port 8080) with `DATABASE_URL` for the Neon dev branch set in the shell, and point the app at it with `VITE_API_URL=http://localhost:8080`. Never put secrets in the repo.
 - Sign-in uses a Clerk app created through Replit's managed auth; its settings were managed in Replit's Auth pane.
 - Clerk's Frontend API CNAME is on the apex domain: strip `www.` before deriving host-based keys (see `docs/decisions/clerk-www-cname-key-host.md`).
