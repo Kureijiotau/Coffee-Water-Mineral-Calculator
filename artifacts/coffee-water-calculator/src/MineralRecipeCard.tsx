@@ -119,7 +119,7 @@ export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId,
               {activeRecipeId === 'custom' && (
                 <button
                   onClick={handleSaveRecipe}
-                   className="flex items-center gap-1.5 text-xs text-violet-200 hover:text-violet-100 bg-violet-500/10 hover:bg-violet-500/20 border border-violet-400/25 hover:border-violet-300/45 rounded-lg px-2.5 py-1.5 transition"
+                   className="flex items-center gap-1.5 text-xs text-violet-200 hover:text-violet-100 bg-violet-500/10 hover:bg-violet-500/20 border border-violet-400/25 hover:border-violet-300/45 min-h-9 rounded-lg px-3 py-1.5 transition sm:min-h-0 sm:px-2.5"
                   title="Save the current salts as a named recipe on this device"
                 >
                   <Save className="w-3.5 h-3.5" />
@@ -129,7 +129,7 @@ export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId,
               {isSavedRecipeActive && (
                 <button
                   onClick={() => handleDeleteRecipe()}
-                   className="flex items-center gap-1.5 text-xs text-rose-300 hover:text-rose-100 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 hover:border-rose-300/45 rounded-lg px-2.5 py-1.5 transition"
+                   className="flex items-center gap-1.5 text-xs text-rose-300 hover:text-rose-100 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 hover:border-rose-300/45 min-h-9 rounded-lg px-3 py-1.5 transition sm:min-h-0 sm:px-2.5"
                   title="Delete this saved recipe"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -137,7 +137,7 @@ export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId,
               )}
               <button
                 onClick={handleExportRecipe}
-                 className="flex items-center gap-1.5 text-xs text-emerald-200 hover:text-emerald-100 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 hover:border-emerald-300/45 rounded-lg px-2.5 py-1.5 transition"
+                 className="flex items-center gap-1.5 text-xs text-emerald-200 hover:text-emerald-100 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 hover:border-emerald-300/45 min-h-9 rounded-lg px-3 py-1.5 transition sm:min-h-0 sm:px-2.5"
                  title="Download the current profile"
               >
                  <Download className="w-3.5 h-3.5" />
@@ -156,7 +156,7 @@ export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId,
               )}
               <button
                 onClick={() => importInputRef.current?.click()}
-                 className="flex items-center gap-1.5 text-xs text-sky-200 hover:text-sky-100 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-400/25 hover:border-sky-300/45 rounded-lg px-2.5 py-1.5 transition"
+                 className="flex items-center gap-1.5 text-xs text-sky-200 hover:text-sky-100 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-400/25 hover:border-sky-300/45 min-h-9 rounded-lg px-3 py-1.5 transition sm:min-h-0 sm:px-2.5"
                 title="Import water profile"
               >
                  <Import className="w-3.5 h-3.5" />
@@ -164,7 +164,7 @@ export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId,
               </button>
               <button
                 onClick={() => setShowResetConfirm(true)}
-                 className="flex items-center gap-1.5 text-xs text-amber-200 hover:text-amber-100 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/25 hover:border-amber-300/45 rounded-lg px-2.5 py-1.5 transition"
+                 className="flex items-center gap-1.5 text-xs text-amber-200 hover:text-amber-100 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/25 hover:border-amber-300/45 min-h-9 rounded-lg px-3 py-1.5 transition sm:min-h-0 sm:px-2.5"
                 title="Reset all inputs to defaults"
               >
                 <RotateCcw className="w-3.5 h-3.5" />

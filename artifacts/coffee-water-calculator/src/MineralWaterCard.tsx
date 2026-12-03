@@ -206,7 +206,7 @@ export function MineralWaterCard({ addMineralWater, alchemistMineralWaterOpen, b
                   My waters ({localWaters.length})
                   <button
                     onClick={e => { e.preventDefault(); e.stopPropagation(); openCommunityModal(); }}
-                    className="ml-1 flex items-center gap-0.5 text-[11px] text-sky-400 hover:text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 rounded-lg px-2 py-0.5 transition shrink-0"
+                    className="ml-1 flex min-h-8 items-center gap-0.5 text-[11px] text-sky-400 hover:text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 rounded-lg px-2 py-0.5 transition shrink-0 sm:min-h-0"
                     title="Browse community waters"
                   >
                     <Plus className="w-3 h-3" />

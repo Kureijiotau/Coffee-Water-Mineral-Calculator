@@ -454,14 +454,14 @@ export function MassConcentrateWorkspace(props: Props) {
   const diyControls = !isRecipe && toolMode !== 'lotus' ? <>
     <label className="rounded-xl border border-slate-700/60 bg-slate-950/30 px-3 py-2.5 text-xs" data-testid="mass-stock-composition" style={{ color: getSaltColorTokens(salt).primary }}>
       <span className="block text-[10px] font-semibold uppercase tracking-wider">Salt</span>
-      <select aria-label="DIY concentrate salt" className="mt-1 w-full bg-transparent text-sm font-semibold outline-none" value={salt.id}
+      <select aria-label="DIY concentrate salt" className="mt-1 min-h-8 w-full bg-transparent text-sm font-semibold outline-none" value={salt.id}
         onChange={event => { setSaltId(event.target.value); setTargetInput(String(props.diySaltTargets[event.target.value] || 30)); }}>
         {SALTS.filter(item => !['mgoh2', 'caco3'].includes(item.id)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
     </label>
     <label className="rounded-xl border border-slate-700/60 bg-slate-950/30 px-3 py-2.5 text-xs">
       <span className="block text-[10px] font-semibold uppercase tracking-wider text-emerald-200">Form</span>
-      <select aria-label="DIY concentrate hydration form" className="mt-1 w-full bg-transparent text-sm font-semibold text-emerald-100 outline-none"
+      <select aria-label="DIY concentrate hydration form" className="mt-1 min-h-8 w-full bg-transparent text-sm font-semibold text-emerald-100 outline-none"
         value={selectedForm} onChange={event => setForms(previous => ({ ...previous, [salt.id]: Number(event.target.value) }))}>
         {salt.hydrationForms.map((form, index) => <option key={form.label} value={index}>{form.label}</option>)}
       </select>
@@ -530,7 +530,7 @@ export function MassConcentrateWorkspace(props: Props) {
         </span>
         <span className="min-w-0">
           <span className={`block text-sm font-semibold ${selected ? 'text-white' : 'text-slate-300'}`}>{label}</span>
-          <span className="block truncate text-[11px] text-slate-400">{hint}</span>
+          <span className="block text-[11px] leading-snug text-slate-400">{hint}</span>
         </span>
       </button>;
     })}

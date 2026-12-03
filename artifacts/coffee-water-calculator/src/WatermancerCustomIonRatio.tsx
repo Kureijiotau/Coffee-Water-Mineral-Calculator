@@ -36,7 +36,7 @@ export function WatermancerCustomIonRatio({
         aria-label={`Cycle left ion in custom ratio, currently ${leftIon.name}`}
         title={`Click to cycle left ion · currently ${leftIon.name}`}
         data-testid="watermancer-custom-ion-ratio-left"
-        className="rounded px-0.5 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-200"
+        className="inline-flex h-7 min-w-6 items-center justify-center rounded px-1 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-200"
       >
         <span style={{ color: leftIon.color.foreground }}>{leftIon.formula}</span>
       </button>
@@ -47,7 +47,7 @@ export function WatermancerCustomIonRatio({
         aria-label={`Cycle right ion in custom ratio, currently ${rightIon.name}`}
         title={`Click to cycle right ion · currently ${rightIon.name}`}
         data-testid="watermancer-custom-ion-ratio-right"
-        className="rounded px-0.5 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-200"
+        className="inline-flex h-7 min-w-6 items-center justify-center rounded px-1 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-200"
       >
         <span style={{ color: rightIon.color.foreground }}>{rightIon.formula}</span>
       </button>

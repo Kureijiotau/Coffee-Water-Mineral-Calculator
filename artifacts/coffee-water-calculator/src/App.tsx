@@ -2828,6 +2828,15 @@ function App() {
       watermancerPlan,
     ],
   );
+  const openRecipeSteps = useCallback(() => {
+    setRecipeStepsPromptDismissed(true);
+    setShowBrewerSteps('dry');
+  }, []);
+  // On phones the pinned compact readings dock carries the Recipe steps button.
+  const watermancerDockHoldsRecipeSteps = Boolean(
+    showWatermancer && activeWatermancerRoute
+      && watermancerReadingsView === 'compact' && watermancerCompactFollowEnabled,
+  );
   const watermancerCurrentWaterIons = useMemo(
     () => computeWatermancerBottledIons(
       [...mineralWaters, ...additionWaters],
@@ -5464,6 +5473,7 @@ function App() {
                onToggleFollow={toggleWatermancerFollow}
                 swappedRatios={watermancerRatioSwaps}
                 onSwapRatio={swapWatermancerRatio}
+                onOpenRecipeSteps={openRecipeSteps}
             />
           </div>
         )}
@@ -5479,11 +5489,10 @@ function App() {
         <button
           type="button"
            data-testid={showBrewer ? 'brewer-recipe-steps' : showAlchemist ? 'alchemist-recipe-steps' : showWatermancer ? 'watermancer-recipe-steps' : undefined}
-          onClick={() => {
-            setRecipeStepsPromptDismissed(true);
-            setShowBrewerSteps('dry');
-          }}
+          onClick={openRecipeSteps}
           className={`fixed right-4 z-40 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold shadow-2xl backdrop-blur transition hover:-translate-y-0.5 active:translate-y-0 ${
+            watermancerDockHoldsRecipeSteps ? 'max-sm:hidden' : ''
+          } ${
             showWatermancer && watermancerFollowEnabled && watermancerResultDock === 'center'
               ? 'bottom-[calc(42vh_+_2rem)] sm:bottom-[calc(min(56vh,34rem)_+_2rem)] min-[1400px]:bottom-32'
               : showWatermancer

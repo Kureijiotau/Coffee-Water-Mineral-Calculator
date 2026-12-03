@@ -40,7 +40,7 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [];
 if (chromiumOptions) {
   projects.push({
     name: 'chromium',
-    testIgnore: '**/mobile-steppers.spec.ts',
+    testIgnore: '**/mobile-*.spec.ts',
     use: {
       ...devices['Desktop Chrome'],
       ...chromiumOptions,
@@ -48,7 +48,7 @@ if (chromiumOptions) {
   });
   projects.push({
     name: 'mobile-chromium',
-    testMatch: '**/mobile-steppers.spec.ts',
+    testMatch: '**/mobile-*.spec.ts',
     use: {
       ...devices['Pixel 7'],
       ...chromiumOptions,
@@ -63,7 +63,7 @@ if (chromiumOptions) {
 if (firefoxOptions) {
   projects.push({
     name: 'firefox',
-    testIgnore: '**/mobile-steppers.spec.ts',
+    testIgnore: '**/mobile-*.spec.ts',
     use: {
       ...devices['Desktop Firefox'],
       ...firefoxOptions,
@@ -74,7 +74,7 @@ if (firefoxOptions) {
 if (webkitOptions) {
   projects.push({
     name: 'webkit',
-    testIgnore: '**/mobile-steppers.spec.ts',
+    testIgnore: '**/mobile-*.spec.ts',
     use: {
       ...devices['Desktop Safari'],
       ...webkitOptions,

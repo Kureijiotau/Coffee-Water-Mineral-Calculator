@@ -281,7 +281,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                         <div className="watermancer-salt-table__salt-formula mt-0.5 text-[10px]">SiO₂ </div>
                       </div>
                     </div>
-                    <div className="watermancer-salt-table__hydration watermancer-salt-table__silica-strength">
+                    <div className="watermancer-salt-table__hydration watermancer-salt-table__silica-strength flex items-center gap-2">
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:hidden">
                         Form / strength
                       </span>

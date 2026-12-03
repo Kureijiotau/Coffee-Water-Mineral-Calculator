@@ -259,7 +259,7 @@ export default function Week1Guide({ onApplyRecipe, onMakeConcentrate, onOpenRec
                           onChange={event => setForms(previous => ({ ...previous, [row.saltId]: Number(event.target.value) }))}
                           aria-label={`${salt.name} form`}
                           data-testid={`week1-form-${row.saltId}`}
-                          className={`rounded-md border bg-slate-950/60 px-1 py-0.5 text-[11px] outline-none ${formChanged ? 'border-amber-300/50 text-amber-100' : 'border-slate-700/70 text-slate-400'}`}
+                          className={`min-h-8 rounded-md border bg-slate-950/60 px-1 py-0.5 text-[11px] outline-none sm:min-h-0 ${formChanged ? 'border-amber-300/50 text-amber-100' : 'border-slate-700/70 text-slate-400'}`}
                         >
                           {salt.hydrationForms.map((form, index) => <option key={form.label} value={index}>{shortFormLabel(form.label)}</option>)}
                         </select>
@@ -293,20 +293,20 @@ export default function Week1Guide({ onApplyRecipe, onMakeConcentrate, onOpenRec
                 const active = !customLiters && Math.abs(preset.liters - liters) < 1e-9;
                 return <button key={preset.label} type="button" aria-pressed={active}
                   onClick={() => { setLiters(preset.liters); setCustomLiters(''); }}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${active
+                  className={`min-h-9 rounded-lg border px-3 py-1.5 text-xs font-semibold transition sm:min-h-0 sm:px-2.5 ${active
                     ? 'border-cyan-200/60 bg-cyan-300/15 text-white'
                     : 'border-slate-700/70 text-slate-400 hover:border-slate-500 hover:text-slate-200'}`}>
                   {preset.label}
                 </button>;
               })}
-              <label className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-xs ${customLiters ? 'border-cyan-200/60 bg-cyan-300/15' : 'border-slate-700/70'}`}>
+              <label className={`flex min-h-9 items-center gap-1 rounded-lg border px-2 py-1 text-xs sm:min-h-0 ${customLiters ? 'border-cyan-200/60 bg-cyan-300/15' : 'border-slate-700/70'}`}>
                 <input value={customLiters} inputMode="decimal" placeholder="Other" aria-label="Batch size in liters"
                   onChange={event => {
                     setCustomLiters(event.target.value);
                     const next = Number(event.target.value);
                     if (Number.isFinite(next) && next > 0) setLiters(next);
                   }}
-                  className="w-12 bg-transparent text-white outline-none placeholder:text-slate-500" />
+                  className="w-14 self-stretch bg-transparent text-white outline-none placeholder:text-slate-500" />
                 <span className="text-slate-500">L</span>
               </label>
             </div>

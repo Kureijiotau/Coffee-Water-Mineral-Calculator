@@ -151,8 +151,12 @@ export function ConcentrateGuidedTour({
       onCloseRef.current('missing-target');
       return;
     }
-    const target = document.querySelector<HTMLElement>(`[data-testid="${currentStep.targetTestId}"]`);
-    if (!target || target.getClientRects().length === 0) {
+    // A control can have a stand-in for some screen sizes (data-tour-target), such as
+    // the phone dock's Steps button; spotlight whichever one is visible.
+    const targetId = currentStep.targetTestId;
+    const target = Array.from(document.querySelectorAll<HTMLElement>(`[data-testid="${targetId}"], [data-tour-target="${targetId}"]`))
+      .find(element => element.getClientRects().length > 0);
+    if (!target) {
       onCloseRef.current('missing-target');
       return;
     }

@@ -317,6 +317,7 @@ test('keeps Step 6 ranges and provides visible, expandable Step 7 screenshots', 
 });
 
 test('keeps the Watermancer recipe action clear of the pinned readings dock across screen sizes', async ({ page }) => {
+  // Wider screens float the action beside the dock; phones carry it inside the dock.
   await page.goto('/');
   await page.getByTestId('mode-watermancer').click();
 
@@ -333,7 +334,8 @@ test('keeps the Watermancer recipe action clear of the pinned readings dock acro
   ]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     const layout = await page.evaluate(() => {
-      const action = document.querySelector<HTMLElement>('[aria-label="Open recipe steps"]');
+      const action = Array.from(document.querySelectorAll<HTMLElement>('[aria-label="Open recipe steps"]'))
+        .find(element => element.getClientRects().length > 0);
       const dock = document.querySelector<HTMLElement>('[aria-label="Current ion readings"]');
       if (!action || !dock) return null;
 
@@ -350,11 +352,17 @@ test('keeps the Watermancer recipe action clear of the pinned readings dock acro
           actionRect.top < dockRect.bottom &&
           actionRect.bottom > dockRect.top,
         centerHitIsAction: Boolean(centerHit && action.contains(centerHit)),
+        insideDock: dock.contains(action),
       };
     });
 
     expect(layout, `${viewport.label} should have both the action and pinned dock`).not.toBeNull();
-    expect(layout?.overlapsDock, `${viewport.label} action should not overlap the dock`).toBe(false);
+    if (viewport.width < 640) {
+      expect(layout?.insideDock, `${viewport.label} should carry the action inside the dock`).toBe(true);
+    } else {
+      expect(layout?.insideDock, `${viewport.label} should float the action outside the dock`).toBe(false);
+      expect(layout?.overlapsDock, `${viewport.label} action should not overlap the dock`).toBe(false);
+    }
     expect(layout?.centerHitIsAction, `${viewport.label} action should own its center hit target`).toBe(true);
   }
 });

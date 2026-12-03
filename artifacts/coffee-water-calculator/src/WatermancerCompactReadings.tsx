@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Pin, PinOff } from 'lucide-react';
+import { ChevronDown, ListChecks, Pin, PinOff } from 'lucide-react';
 import { ACTIVE_ION_IDS, ION_MAP, type IonId } from './waterData';
 import { WatermancerMetricSummary, type WatermancerMetricSource } from './WatermancerMetricSummary';
 import { WatermancerIonRelationshipDisplay } from './WatermancerIonRelationshipDisplay';
@@ -42,6 +42,7 @@ export function WatermancerCompactReadings({
   onSwapRatio,
   expanded,
   onToggleExpanded,
+  onOpenRecipeSteps,
 }: {
   actualIons: Partial<Record<IonId, number>>;
   targetIons: Partial<Record<IonId, number>>;
@@ -64,6 +65,8 @@ export function WatermancerCompactReadings({
   onSwapRatio: (key: RatioSummary['id']) => void;
   expanded: boolean;
   onToggleExpanded: () => void;
+  /** Opens the recipe steps; shown in the pinned dock on phones. */
+  onOpenRecipeSteps?: () => void;
 }) {
   const [changedIonIds, setChangedIonIds] = useState<IonId[]>([]);
   const [changedRatioIds, setChangedRatioIds] = useState<RatioSummary['id'][]>([]);
@@ -148,7 +151,7 @@ export function WatermancerCompactReadings({
       ref={dockRef}
       aria-label="Current ion readings"
       className={`${followEnabled
-        ? 'fixed inset-x-3 bottom-3 z-[65] mx-auto w-[calc(100%-1.5rem)] max-w-[1500px] shadow-2xl shadow-slate-950/50'
+        ? 'fixed inset-x-3 bottom-3 z-[45] mx-auto w-[calc(100%-1.5rem)] max-w-[1500px] shadow-2xl shadow-slate-950/50'
         : 'relative'
       } app-card rounded-2xl border border-cyan-300/25 bg-slate-900/95 shadow-xl shadow-slate-950/30`}
     >
@@ -169,6 +172,21 @@ export function WatermancerCompactReadings({
           <span className="hidden truncate text-[9px] text-slate-500 lg:inline">Final mix · mg/L · {targetLabel} targets</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {followEnabled && onOpenRecipeSteps && (
+            // Phones only: the floating Recipe steps button moves into the pinned dock
+            // so it no longer covers the controls scrolling underneath it.
+            <button
+              type="button"
+              onClick={onOpenRecipeSteps}
+              aria-label="Open recipe steps"
+              data-testid="watermancer-dock-recipe-steps"
+              data-tour-target="watermancer-recipe-steps"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-cyan-300/45 bg-indigo-600/90 px-2 text-[10px] font-semibold text-white transition hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200 sm:hidden"
+            >
+              <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
+              Steps
+            </button>
+          )}
           <button
             type="button"
             onClick={onToggleFollow}

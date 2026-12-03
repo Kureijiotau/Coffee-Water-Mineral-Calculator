@@ -404,3 +404,30 @@ test('shows silica readings and recipe steps only after adding drops', async ({ 
   await expect(silicaStep).toContainText('3 drops · 37.5 mg');
   await expect(silicaStep).toContainText('37.50 mg/L');
 });
+
+test('on phones the pinned dock carries Recipe steps instead of the floating button', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const readings = await openWatermancer(page);
+
+  await expect(page.getByTestId('watermancer-recipe-steps')).toBeHidden();
+  const dockSteps = readings.getByTestId('watermancer-dock-recipe-steps');
+  await expect(dockSteps).toBeVisible();
+
+  await dockSteps.click();
+  await expect(page.getByRole('dialog').filter({ hasText: /step-by-step/i })).toBeVisible();
+  const dockBox = await readings.boundingBox();
+  expect(dockBox).not.toBeNull();
+  const dockOnTop = await page.evaluate(
+    ({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('section[aria-label="Current ion readings"]')),
+    { x: dockBox!.x + 12, y: dockBox!.y + 12 },
+  );
+  expect(dockOnTop).toBe(false);
+});
+
+test('on wide screens Recipe steps stays a floating button', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const readings = await openWatermancer(page);
+
+  await expect(page.getByTestId('watermancer-recipe-steps')).toBeVisible();
+  await expect(readings.getByTestId('watermancer-dock-recipe-steps')).toBeHidden();
+});

@@ -108,7 +108,7 @@ export function WatermancerMatchCard({ activeWatermancerSaltTargets, additionWat
                                       }));
                                       setWatermancerBestMatchMessage(null);
                                     }}
-                                    className={`rounded-md border px-1.5 py-1.5 text-[10px] font-medium leading-tight transition ${
+                                    className={`min-h-9 rounded-md border px-1.5 py-1.5 text-[11px] font-medium leading-tight transition sm:min-h-0 sm:text-[10px] ${
                                       selected
                                         ? 'border-cyan-300/70 bg-cyan-400/15 text-cyan-100 shadow-[0_0_10px_rgba(34,211,238,0.16)]'
                                         : 'border-slate-700/70 bg-slate-900/40 text-slate-500 hover:border-cyan-400/40 hover:text-cyan-200'

@@ -1537,7 +1537,7 @@ export function WatermancerIonProfileCard({
        )}
      </div>
       {/* Ion cards */}
-      <div className="app-card-body grid grid-cols-1 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+      <div className="app-card-body grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
          {ACTIVE_ION_IDS.map((id, idx) => {
           const ion = ION_MAP[id];
           const ppm = ions[id] ?? 0;
@@ -1555,7 +1555,7 @@ export function WatermancerIonProfileCard({
           return (
               <div
               key={id}
-                 className={`group/ion relative rounded-xl border px-4 py-3 transition ${aboveTarget ? 'border-amber-500/40 bg-amber-500/10' : 'border-emerald-500/40 bg-emerald-500/10'} ${cardCanOpenEditor ? 'cursor-pointer hover:border-indigo-300/60 hover:bg-indigo-500/10' : ''}`}
+                 className={`group/ion relative rounded-xl border px-3 py-2.5 transition sm:px-4 sm:py-3 ${aboveTarget ? 'border-amber-500/40 bg-amber-500/10' : 'border-emerald-500/40 bg-emerald-500/10'} ${cardCanOpenEditor ? 'cursor-pointer hover:border-indigo-300/60 hover:bg-indigo-500/10' : ''}`}
                  style={{ ...ionVisualStyle(id), boxShadow: 'inset 3px 0 0 var(--ion-border)' }}
                 role={cardCanOpenEditor ? 'button' : undefined}
                 tabIndex={cardCanOpenEditor ? 0 : -1}
@@ -1607,7 +1607,7 @@ export function WatermancerIonProfileCard({
                   </div>
                 </>
               )}
-              <span className={`pointer-events-none absolute left-0 w-56 z-10 rounded-lg bg-slate-900 border border-slate-600/60 px-3 py-2 text-xs text-slate-300 opacity-0 group-hover/ion:opacity-100 transition-opacity shadow-xl ${tooltipAbove ? 'bottom-full mb-2' : 'top-full mt-2'}`}>
+              <span className={`pointer-events-none absolute left-0 w-56 z-10 rounded-lg bg-slate-900 border border-slate-600/60 px-3 py-2 text-xs text-slate-300 opacity-0 group-hover/ion:opacity-100 transition-opacity shadow-xl [@media(hover:none)]:hidden ${tooltipAbove ? 'bottom-full mb-2' : 'top-full mt-2'}`}>
                 {renderIonTooltipText(ion.tasteNote)}
               </span>
             </div>
@@ -1623,7 +1623,7 @@ export function WatermancerIonProfileCard({
             <div
               key={`supplemental-${id}`}
               data-testid={isSilica ? 'watermancer-silica-ion-card' : undefined}
-              className="group/ion relative rounded-xl border border-violet-400/40 bg-violet-500/10 px-4 py-3"
+              className={`group/ion relative rounded-xl border border-violet-400/40 bg-violet-500/10 px-3 py-2.5 sm:px-4 sm:py-3 ${isSilica ? 'col-span-2 sm:col-span-1' : ''}`}
             >
               <div className="mb-1 flex items-center justify-between">
                 <span className="cursor-help text-sm font-medium text-slate-200">
@@ -1871,6 +1871,7 @@ export function WatermancerIonCoverageBars({
   onToggleFollow,
   swappedRatios,
   onSwapRatio,
+  onOpenRecipeSteps,
 }: {
   actualIons: Partial<Record<IonId, number>>;
   supplementalIons: Partial<Record<SupplementalIonId, number>>;
@@ -1898,6 +1899,7 @@ export function WatermancerIonCoverageBars({
   onToggleFollow: () => void;
   swappedRatios: Record<RatioSwapKey, boolean>;
   onSwapRatio: (key: RatioSwapKey) => void;
+  onOpenRecipeSteps?: () => void;
 }) {
   const followPositionClass = dockPosition === 'left'
     ? 'fixed inset-x-3 top-3 sm:left-3 sm:right-auto sm:w-[calc(100%-3rem)] sm:max-w-xl sm:translate-x-0'
@@ -2075,6 +2077,7 @@ export function WatermancerIonCoverageBars({
           onSwapRatio={onSwapRatio}
           expanded={compactBreakdownExpanded}
           onToggleExpanded={onToggleCompactBreakdown}
+          onOpenRecipeSteps={onOpenRecipeSteps}
         />
       )}
       {(readingsView === 'classic' || compactBreakdownExpanded) && (

@@ -34,7 +34,7 @@ export function SectionHeader({
       <div className="app-section-header__title flex min-w-0 items-center gap-2">
         {icon}
         <h2
-          className="truncate text-sm font-semibold uppercase tracking-wider"
+          className="min-w-0 text-sm font-semibold uppercase leading-snug tracking-wider"
           aria-label={title}
         >
           {numberedTitle ? numberedTitle[2] : title}
