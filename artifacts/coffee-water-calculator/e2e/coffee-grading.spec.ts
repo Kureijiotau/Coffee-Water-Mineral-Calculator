@@ -152,6 +152,29 @@ test('hovering explains a slider almost at once, and a flavor only after a long 
   await expect(page.getByTestId('tip-defect-potato')).toContainText('Takes 4 off the score.', { timeout: 5000 });
 });
 
+test('a graded cup saves as a label-style PNG', async ({ page }) => {
+  await openCoffeeGrading(page);
+  await page.getByTestId('input-coffee-name').fill('Ethiopia Guji');
+  await page.getByTestId('input-cva-overall').fill('9');
+  await page.getByTestId('button-flavor-floral').click();
+  await page.getByTestId('button-save-grade').click();
+  const [record] = (await storedGrades(page)).records;
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId(`button-image-coffee-grade-${record.id}`).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^ethiopia-guji-\d{4}-\d{2}-\d{2}-81\.75\.png$/);
+  await expect(page.getByTestId('coffee-grade-caption')).toHaveText('Image saved');
+
+  const path = await download.path();
+  const { readFile } = await import('node:fs/promises');
+  const png = await readFile(path);
+  expect(png.subarray(1, 4).toString('ascii')).toBe('PNG');
+  // 1080 px wide, taller than wide, like a card.
+  expect(png.readUInt32BE(16)).toBe(1080);
+  expect(png.readUInt32BE(20)).toBeGreaterThan(1080);
+});
+
 test('old water tastings are deleted for good when the app opens', async ({ page }) => {
   await page.addInitScript(gradesKey => {
     const seededFlag = '__coffee_grading_e2e_old_tastings__';

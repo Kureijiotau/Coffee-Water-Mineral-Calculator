@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
-import { Check, ChevronDown, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ImageDown, Pencil, Plus, Trash2, X } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -8,6 +8,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { HelpTip } from './HelpTip';
 import { ACCOUNT_SYNC_REMOTE_CHANGE_EVENT } from './accountSyncStorage';
+import { saveCoffeeGradeLabel } from './coffeeGradeLabel';
 import {
   BREW_METHODS,
   COFFEE_TEXT_LIMIT,
@@ -204,9 +205,9 @@ function ScoreBars({ scores }: { scores: CvaScores }) {
   );
 }
 
-// Slider tips come up almost at once. Chip tips wait about 6 seconds, so they
-// stay out of the way while picking and only show when the pointer lingers.
-const SLIDER_TIP_DELAY_MS = 300;
+// Slider and button tips come up almost at once. Chip tips wait about 6 seconds,
+// so they stay out of the way while picking and only show when the pointer lingers.
+const QUICK_TIP_DELAY_MS = 300;
 const CHIP_TIP_DELAY_MS = 6000;
 
 /**
@@ -249,6 +250,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
   const [feedback, setFeedback] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [justSavedId, setJustSavedId] = useState<string | null>(null);
   const [historySort, setHistorySort] = useState<'newest' | 'name'>('newest');
+  const [labelBusyId, setLabelBusyId] = useState<string | null>(null);
   const formTop = useRef<HTMLDivElement>(null);
 
   const editingRecord = editingId ? records.find(record => record.id === editingId) : undefined;
@@ -384,6 +386,18 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
     setCard(freshCard());
     setLastTouched(null);
     setFeedback({ kind: 'success', text: `${previous ? 'Updated' : 'Saved'} · ${formatScore(cvaScore(record.scores, record.defect))}` });
+  }
+
+  async function saveLabel(record: CoffeeGrade) {
+    setLabelBusyId(record.id);
+    try {
+      const result = await saveCoffeeGradeLabel(record);
+      if (result !== 'cancelled') setFeedback({ kind: 'success', text: result === 'shared' ? 'Image shared' : 'Image saved' });
+    } catch {
+      setFeedback({ kind: 'error', text: 'The image could not be made. Try again.' });
+    } finally {
+      setLabelBusyId(null);
+    }
   }
 
   function deleteRecord(record: CoffeeGrade) {
@@ -523,7 +537,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
                       '--cva-active': color,
                     } as CSSProperties;
                     return (
-                      <HoverTip key={id} text={SECTION_HINTS.get(id) ?? ''} delay={SLIDER_TIP_DELAY_MS} testId={`tip-cva-${id}`}>
+                      <HoverTip key={id} text={SECTION_HINTS.get(id) ?? ''} delay={QUICK_TIP_DELAY_MS} testId={`tip-cva-${id}`}>
                         <div data-testid={`row-cva-${id}`} className="grid grid-cols-[5.5rem_minmax(0,1fr)_1.5rem] items-center gap-x-3">
                           <label htmlFor={`cva-${id}`} className="text-sm font-semibold text-slate-200">{label}</label>
                           <input
@@ -741,7 +755,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
                       <p data-testid={`notes-coffee-grade-${record.id}`} className="line-clamp-2 whitespace-pre-wrap text-xs text-slate-300">{record.notes}</p>
                     )}
                   </div>
-                  <div className="flex shrink-0 flex-col gap-1">
+                  <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
                     <button
                       type="button"
                       onClick={() => openRecord(record)}
@@ -751,6 +765,18 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
                     >
                       <Pencil className="h-4 w-4" aria-hidden="true" />
                     </button>
+                    <HoverTip text="Save as an image" delay={QUICK_TIP_DELAY_MS} testId={`tip-image-coffee-grade-${record.id}`}>
+                      <button
+                        type="button"
+                        onClick={() => void saveLabel(record)}
+                        disabled={labelBusyId === record.id}
+                        aria-label={`Save ${name} as an image`}
+                        data-testid={`button-image-coffee-grade-${record.id}`}
+                        className={`${iconButton} disabled:cursor-wait disabled:opacity-50`}
+                      >
+                        <ImageDown className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </HoverTip>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <button

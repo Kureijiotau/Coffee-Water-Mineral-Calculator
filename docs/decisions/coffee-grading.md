@@ -15,6 +15,8 @@ The Water grading tab became Coffee grading (2026-12-04). It follows the SCA Cof
 
 The goal is a card someone can finish in about 30 seconds on a phone. The score and Save stay pinned at the top while scrolling, and the explanation lives in the "?" tip.
 
+Each graded cup saves as a PNG label (owner's request, 2026-12-04: not the app's look, but "pleasing to look at and easy to understand at a glance", like a coffee bag label). It is cream paper with a double frame: the coffee's name, a score seal, the eight parts as 1–9 gauges in card order, then tasting notes, the taster's notes, and a brew / water / date strip. A picked flavor word stands in for its family name ("Berry", not "Fruity"). The file is 1080 px wide, named like `ethiopia-guji-2026-12-04-90.25.png`. Phones get the share sheet so it can go straight to photos; elsewhere it downloads. It is drawn on a canvas in `coffeeGradeLabel.ts` with system fonts, so it needs no image library or network.
+
 Hovering explains each part in a line (owner's request, 2026-12-04). A slider row's tip shows after 0.3 seconds. Flavor and defect chips wait about 6 seconds, each one afresh, so tips stay out of the way while picking. Tips never take a click and close when the pointer leaves. Touch taps don't open them; keyboard focus does. The text lives with each section, flavor and defect in `coffeeGrading.ts`.
 
 All earlier water tastings, in both older formats, were deleted for good. The owner confirmed this, knowing it cannot be undone and that it covers every device, the synced account, and every other user's tastings. The app turns each one into a deletion marker when it loads them (from this device or from the account), so the deletion spreads through the normal sync.
