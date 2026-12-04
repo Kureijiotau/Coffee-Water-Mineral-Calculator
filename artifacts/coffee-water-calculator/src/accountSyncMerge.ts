@@ -9,11 +9,12 @@ import type {
   DiyConcentrateStoredInputs,
 } from "./accountSyncStorage";
 import { migrateConcentrateWorkspaceStateOnce } from "./concentrateWorkspaceState";
-import type {
-  WaterTastingCollection,
-  WaterTastingDeletionMarker,
-  WaterTastingRecord,
-} from "./waterTasting";
+import {
+  retireWaterTastings,
+  type CoffeeGrade,
+  type CoffeeGradeCollection,
+  type CoffeeGradeDeletionMarker,
+} from "./coffeeGrading";
 
 const EMPTY_ACCOUNT_DATA: AccountSyncData = {
   revision: 0,
@@ -32,11 +33,17 @@ export function accountSyncRemoteToLocal(data: AccountSyncData): AccountSyncLoca
     diyConcentrateInputs: data.diyConcentrateInputs
       ? migrateConcentrateWorkspaceStateOnce(data.diyConcentrateInputs as DiyConcentrateStoredInputs)
       : null,
-    waterTastingCollection: {
-      records: data.waterTastings as unknown as WaterTastingRecord[],
-      deletions: data.waterTastingDeletions as WaterTastingDeletionMarker[],
-    },
+    waterTastingCollection: remoteCoffeeGrades(data),
   };
+}
+
+/** The account's coffee grades, with water tastings from the retired formats turned into deletions. */
+function remoteCoffeeGrades(data: AccountSyncData): CoffeeGradeCollection {
+  const kept = retireWaterTastings(
+    data.waterTastings,
+    data.waterTastingDeletions as CoffeeGradeDeletionMarker[],
+  );
+  return { records: kept.records as CoffeeGrade[], deletions: kept.deletions };
 }
 
 function preserveLocalConcentrateMeasurements(
@@ -68,13 +75,13 @@ function preserveLocalConcentrateMeasurements(
   });
 }
 
-export function mergeWaterTastingCollections(
-  first: WaterTastingCollection,
-  second: WaterTastingCollection,
-): WaterTastingCollection {
+export function mergeCoffeeGradeCollections(
+  first: CoffeeGradeCollection,
+  second: CoffeeGradeCollection,
+): CoffeeGradeCollection {
   type Change =
-    | { kind: "record"; timestamp: number; value: WaterTastingRecord }
-    | { kind: "deletion"; timestamp: number; value: WaterTastingDeletionMarker };
+    | { kind: "record"; timestamp: number; value: CoffeeGrade }
+    | { kind: "deletion"; timestamp: number; value: CoffeeGradeDeletionMarker };
 
   const changes = new Map<string, Change>();
   const consider = (id: string, candidate: Change) => {
@@ -112,8 +119,8 @@ export function mergeWaterTastingCollections(
     }
   }
 
-  const records: WaterTastingRecord[] = [];
-  const deletions: WaterTastingDeletionMarker[] = [];
+  const records: CoffeeGrade[] = [];
+  const deletions: CoffeeGradeDeletionMarker[] = [];
   for (const change of changes.values()) {
     if (change.kind === "record") records.push(change.value);
     else deletions.push(change.value);
@@ -162,11 +169,11 @@ export function mergeAccountSyncWithRemote(
     // If the account already has DIY values, keep them authoritative when this
     // device has no saved baseline or when the remote value changed elsewhere.
     diyConcentrateInputs: preserveLocalConcentrateMeasurements(preferredDiy, fallbackDiy),
-    waterTastings: mergeWaterTastingCollections(
+    waterTastings: mergeCoffeeGradeCollections(
       localTastings ?? remoteTastings ?? { records: [], deletions: [] },
       remoteTastings ?? { records: [], deletions: [] },
     ).records as unknown as AccountSyncData["waterTastings"],
-    waterTastingDeletions: mergeWaterTastingCollections(
+    waterTastingDeletions: mergeCoffeeGradeCollections(
       localTastings ?? remoteTastings ?? { records: [], deletions: [] },
       remoteTastings ?? { records: [], deletions: [] },
     ).deletions as unknown as AccountSyncData["waterTastingDeletions"],
@@ -211,7 +218,7 @@ export function rebaseAccountSyncLocalChanges(
         ?? { records: [], deletions: [] };
       const remoteCollection = remoteLocal.waterTastingCollection
         ?? { records: [], deletions: [] };
-      const merged = mergeWaterTastingCollections(latestCollection, remoteCollection);
+      const merged = mergeCoffeeGradeCollections(latestCollection, remoteCollection);
       return {
         waterTastings: merged.records as unknown as AccountSyncData["waterTastings"],
         waterTastingDeletions: merged.deletions as unknown as AccountSyncData["waterTastingDeletions"],
@@ -271,7 +278,7 @@ export function mergeFirstDeviceAccountData(
       ? guest.waterTastingCollection
       : guest.waterTastingCollection === null
         ? account.waterTastingCollection
-        : mergeWaterTastingCollections(account.waterTastingCollection, guest.waterTastingCollection),
+        : mergeCoffeeGradeCollections(account.waterTastingCollection, guest.waterTastingCollection),
   };
 }
 

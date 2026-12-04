@@ -14,7 +14,7 @@ test('every tab, calculator mode and concentrate card opens without errors', asy
     await page.getByTestId(`mode-${mode}`).click();
     await expect(page.getByTestId(`mode-${mode}`)).toHaveAttribute('aria-pressed', 'true');
   }
-  for (const tab of ['Concentrates', 'Mixer', 'Water grading', 'R. Asami Guide', 'Watermancer Guide', 'Calculator']) {
+  for (const tab of ['Concentrates', 'Mixer', 'Coffee grading', 'R. Asami Guide', 'Watermancer Guide', 'Calculator']) {
     await page.getByRole('tab', { name: tab, exact: true }).click();
     await expect(page.getByRole('tab', { name: tab, exact: true })).toHaveAttribute('aria-selected', 'true');
     await page.waitForTimeout(300);

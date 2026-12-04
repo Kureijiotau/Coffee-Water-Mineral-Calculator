@@ -7,12 +7,12 @@ import {
   emptyAccountSyncData,
   mergeAccountSyncWithRemote,
   mergeFirstDeviceAccountData,
-  mergeWaterTastingCollections,
+  mergeCoffeeGradeCollections,
   rebaseAccountSyncLocalChanges,
 } from "./accountSyncMerge";
 import type { AccountSyncLocalData } from "./accountSyncStorage";
 import type { WatermancerProfile } from "./watermancerProfiles";
-import type { WaterTastingRecord } from "./waterTasting";
+import { createStartingScores, type CoffeeGrade } from "./coffeeGrading";
 import {
   deduplicateWatermancerProfiles,
   remapSavedWatermancerTargetSource,
@@ -49,17 +49,14 @@ function localData(overrides: Partial<AccountSyncLocalData> = {}): AccountSyncLo
   };
 }
 
-function tastingRecord(id: string, updatedAt: string, notes?: string): WaterTastingRecord {
+function tastingRecord(id: string, updatedAt: string, notes?: string): CoffeeGrade {
   return {
     id,
-    profileSourceId: "saved:water",
-    profileNameSnapshot: "Bright Water",
-    coffee: {},
-    descriptorIds: [],
+    scoringVersion: 3,
+    coffee: { name: "Ethiopia Guji" },
+    scores: createStartingScores(),
+    flavorTags: [],
     ...(notes ? { notes } : {}),
-    scoringVersion: 2,
-    descriptive: {},
-    affective: {},
     createdAt: "2026-09-28T09:00:00.000Z",
     updatedAt,
   };
@@ -562,18 +559,47 @@ describe("account sync merge", () => {
   it("keeps tombstones over stale offline records and lets a later edit supersede them", () => {
     const oldRecord = tastingRecord("deleted-tasting", "2026-09-28T10:00:00.000Z");
     const deletion = { id: oldRecord.id, deletedAt: "2026-09-28T11:00:00.000Z" };
-    const deleted = mergeWaterTastingCollections(
+    const deleted = mergeCoffeeGradeCollections(
       { records: [oldRecord], deletions: [] },
       { records: [], deletions: [deletion] },
     );
     expect(deleted).toEqual({ records: [], deletions: [deletion] });
 
     const laterEdit = tastingRecord("deleted-tasting", "2026-09-28T12:00:00.000Z", "edited later");
-    const restored = mergeWaterTastingCollections(
+    const restored = mergeCoffeeGradeCollections(
       { records: [], deletions: [deletion] },
       { records: [laterEdit], deletions: [] },
     );
     expect(restored).toEqual({ records: [laterEdit], deletions: [] });
+  });
+
+  it("turns water tastings the account still holds into deletions and sends them back", () => {
+    const grade = tastingRecord("coffee-grade", "2026-12-04T10:00:00.000Z");
+    const oldTasting = {
+      id: "water-tasting-old",
+      profileSourceId: "saved:water",
+      profileNameSnapshot: "Bright Water",
+      coffee: {},
+      descriptorIds: [],
+      scoringVersion: 2 as const,
+      descriptive: {},
+      affective: { overall: 7 },
+      createdAt: "2026-10-01T09:00:00.000Z",
+      updatedAt: "2026-10-01T09:00:00.000Z",
+    };
+    const retired = { id: "water-tasting-old", deletedAt: "2026-12-04T00:00:00.000Z" };
+    const remote = serverData({ revision: 3, waterTastings: [oldTasting, grade] });
+
+    expect(accountSyncRemoteToLocal(remote).waterTastingCollection)
+      .toEqual({ records: [grade], deletions: [retired] });
+
+    const merged = mergeAccountSyncWithRemote(
+      remote,
+      localData({ waterTastingCollection: { records: [grade], deletions: [] } }),
+      remote,
+    );
+    expect(merged.waterTastings).toEqual([grade]);
+    expect(merged.waterTastingDeletions).toEqual([retired]);
   });
 
   it("merges guest tastings on first-device sign-in and rebases a deletion made in flight", () => {

@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-type DeferredModule = 'WaterMixer' | 'WaterTastingTab' | 'IonRatioTable' | 'LabelScanner' | 'WatermancerGuide';
+type DeferredModule = 'WaterMixer' | 'CoffeeGradingTab' | 'IonRatioTable' | 'LabelScanner' | 'WatermancerGuide';
 
 function deferredModuleFromUrl(url: string): DeferredModule | null {
   const match = new URL(url).pathname.match(
-    /\/src\/(WaterMixer|WaterTastingTab|IonRatioTable|LabelScanner|WatermancerGuide)\.tsx$/,
+    /\/src\/(WaterMixer|CoffeeGradingTab|IonRatioTable|LabelScanner|WatermancerGuide)\.tsx$/,
   );
   return (match?.[1] as DeferredModule | undefined) ?? null;
 }
@@ -17,12 +17,12 @@ test('requests standalone workspace modules only when selected', async ({ page }
   });
 
   await page.goto('/');
-  await expect(page.getByTestId('tab-water-grading')).toBeVisible();
+  await expect(page.getByTestId('tab-coffee-grading')).toBeVisible();
   expect([...requestedModules]).toEqual([]);
 
-  await page.getByTestId('tab-water-grading').click();
-  await expect.poll(() => requestedModules.has('WaterTastingTab')).toBe(true);
-  await expect(page.getByTestId('water-tasting-tab')).toBeVisible();
+  await page.getByTestId('tab-coffee-grading').click();
+  await expect.poll(() => requestedModules.has('CoffeeGradingTab')).toBe(true);
+  await expect(page.getByTestId('coffee-grading-tab')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Mixer', exact: true }).click();
   await expect.poll(() => requestedModules.has('WaterMixer')).toBe(true);

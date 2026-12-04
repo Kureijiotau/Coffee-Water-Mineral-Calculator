@@ -18,6 +18,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Citrate alkalinity estimate](citrate-alkalinity-estimate.md) — Keep citrate's estimated bicarbonate-equivalent contribution separate from KH and solver targets.
 - [Citrate ratio eligibility](citrate-ratio-eligibility.md) — When Citrates belongs in the custom Watermancer ion ratio.
 - [Clerk CNAME host normalization for www](clerk-www-cname-key-host.md) — Host-derived Clerk keys must match the verified custom Frontend API CNAME exactly.
+- [Coffee grading](coffee-grading.md) — The Coffee grading tab uses the SCA CVA affective cupping form; water tastings were deleted for good.
 - [Coffee-water amounts and balance](coffee-water-amounts-boundary.md) — Quantitative research boundary for ion unpleasantness thresholds, ratios, and total mineral balance
 - [Commercial water research boundary](commercial-water-research.md) — Commercial mineral-water research is stored as structured candidates and only independently verified entries are promoted to the live catalog.
 - [Community water share feedback](community-water-share-feedback.md) — Community-water sharing must surface request state and refresh the catalog after success.
@@ -78,8 +79,6 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [WATER recipe files](water-recipe-files.md) — File naming and compatibility rule for exported coffee-water recipes
 - [Water recipe share and image import](water-recipe-share-import.md) — Rules for share-link payloads and QR-versus-PNG metadata precedence.
 - [WATER QR capacity](water-recovery-qr-capacity.md) — Constraints for keeping large recipe recovery and share-link QRs exportable
-- [Water tasting hidden fields](water-tasting-hidden-fields.md) — Preserve historical tasting data while simplifying the active Water Tasting form
-- [Water Tasting sync and scales](water-tasting-sync-and-scales.md) — User-approved boundaries for cross-device saved tastings, sensory intensity wording, and notes.
 - [Watermancer active-set minimum doses](watermancer-active-set-minimum-dose.md) — Practical salt-dose floors must compete with omitting the salt during coupled optimization
 - [Watermancer best-match dimensions](watermancer-best-match-dimensions.md) — Best-match search varies strategy, salt objective, built-in priority preset, and tolerance while preserving added-water volumes.
 - [Watermancer best-match sweep](watermancer-best-match-sweep.md) — Watermancer can explicitly benchmark all strategy and tolerance combinations before applying the lowest-deviation winner.

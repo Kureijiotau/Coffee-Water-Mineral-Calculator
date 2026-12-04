@@ -118,7 +118,7 @@ import { EMPIRICAL_WATERS } from './empiricalWaters';
 // would resolve to waterMixer.ts before WaterMixer.tsx.
 import type { WaterMixerDatabaseWater, WaterMixerSavedSource } from './WaterMixer.tsx';
 import { saltRecipeToWaterMixerSource } from './waterMixerRecipeSources';
-import { buildWaterTastingProfileOptions } from './waterTasting';
+import { buildCoffeeWaterOptions } from './coffeeGrading';
 import { readWaterMixerImportFile, type WaterMixerImportResult } from './waterMixerImport';
 import {
   recipeCardIonTargets,
@@ -239,7 +239,7 @@ import {
   watermancerSilicaPpm as calculateWatermancerSilicaPpm,
 } from './watermancerSilica';
 import { WatermancerIonCoverageBars, type RatioSwapKey, type RecipePickerGroup, OPTIONAL_SALT_RECIPE_PICKER_GROUP, sortProfilePickerGroups, type WatermancerTargetSourceId, type WatermancerComparisonProfile } from './WatermancerIonProfileCard';
-import { MineralAnalysisLabel, volumeUnitShortLabel, formatVolumeValue, num } from './calculatorShared';
+import { volumeUnitShortLabel, formatVolumeValue, num } from './calculatorShared';
 export { type SaltRow, mergeRecipeStepTargets, computeModeledTds } from './calculatorShared';
 import { type SaltRow, computeModeledTds } from './calculatorShared';
 import { BrewerRecipeStepsModal } from './BrewerRecipeStepsModal';
@@ -279,8 +279,8 @@ const CONCENTRATE_BUILT_IN_RECIPES: SaltRecipe[] = [...BUILT_IN_SALT_RECIPES, ..
 
 const WatermancerGuide = lazy(() => import('./WatermancerGuide'));
 const WaterMixer = lazy(() => import('./WaterMixer.tsx'));
-const WaterTastingTab = lazy(() => import('./WaterTastingTab').then(module => ({
-  default: module.WaterTastingTab,
+const CoffeeGradingTab = lazy(() => import('./CoffeeGradingTab').then(module => ({
+  default: module.CoffeeGradingTab,
 })));
 const IonRatioTable = lazy(() => import('./IonRatioTable').then(module => ({
   default: module.IonRatioTable,
@@ -430,7 +430,7 @@ type BrewerFlavorInput = {
   sweetness: number;
 };
 type MagnesiumPreference = 'original' | 'chlorides' | 'sulfates';
-type AppTab = 'calculator' | 'water-tasting' | 'guide' | 'watermancer-guide' | 'concentrates' | 'ion-ratios' | 'mixer';
+type AppTab = 'calculator' | 'coffee-grading' | 'guide' | 'watermancer-guide' | 'concentrates' | 'ion-ratios' | 'mixer';
 
 const DEFAULT_WATER_PLAN_CONCENTRATE: WaterPlanConcentrateSnapshot = {
   mode: 'builder',
@@ -3116,25 +3116,8 @@ function App() {
   const reviewFinalGh = reviewFinalMetricValues.gh;
   const reviewFinalKh = reviewFinalMetricValues.kh;
   const reviewFinalTds = reviewFinalMetricValues.tds;
-  const waterTastingProfileOptions = useMemo(() => {
-    const tastingSource = (
-      sourceId: string,
-      name: string,
-      ions: Partial<Record<IonId, number>>,
-      summary: { tds?: number; gh?: number; kh?: number } = {},
-    ) => ({
-      sourceId,
-      name,
-      readings: {
-        ions: Object.fromEntries(
-          ACTIVE_ION_IDS.map(id => [id, Number(ions[id] ?? 0)]),
-        ) as Partial<Record<IonId, number>>,
-        ...summary,
-      },
-    });
-    const profileIons = (profile: WaterProfile) => Object.fromEntries(
-      ACTIVE_ION_IDS.map(id => [id, profile.ranges[id].greenMax]),
-    ) as Partial<Record<IonId, number>>;
+  const coffeeWaterOptions = useMemo(() => {
+    const waterSource = (sourceId: string, name: string) => ({ sourceId, name });
     const eligibleProfiles = profiles.filter(profile => profile.id !== AIKI_DEFAULT_PROFILE.id
       && profile.id !== WATERMANCER_SENSORY_PROFILE.id);
     const externalTastingRecipes = ROBERT_ASAMI_RECIPES.filter(recipe => (
@@ -3146,101 +3129,31 @@ function App() {
       `${recipe.id === 'kimoi' ? '⭐ ' : ''}${recipe.name}`
     );
     const alchemistSources = [
-      tastingSource(
-        'alchemist:setup:current',
-        'Current setup',
-        reviewFinalIons,
-        { tds: reviewFinalTds, gh: reviewFinalGh, kh: reviewFinalKh },
-      ),
-      ...eligibleProfiles.map(profile => tastingSource(
-        `alchemist:${profile.id}`,
-        profile.name,
-        profileIons(profile),
-      )),
-      ...savedRecipes.map(recipe => tastingSource(
-        `alchemist:recipe:saved:${recipe.id}`,
-        `Recipe · ${recipe.name}`,
-        ionTotalsForSaltRecipe(recipe),
-        { tds: recipe.finishedWaterMetadata?.tds },
-      )),
-      ...RECIPES.map(recipe => tastingSource(
-        `alchemist:recipe:builtin:${recipe.id}`,
-        recipeName(recipe),
-        ionTotalsForSaltRecipe(recipe),
-        { tds: recipe.finishedWaterMetadata?.tds },
-      )),
-      ...externalTastingRecipes.map(recipe => tastingSource(
-        `alchemist:external:${recipe.id}`,
-        recipe.name,
-        ionTotalsForSaltRecipe(recipe),
-        { tds: recipe.finishedWaterMetadata?.tds },
-      )),
+      waterSource('alchemist:setup:current', 'Current setup'),
+      ...eligibleProfiles.map(profile => waterSource(`alchemist:${profile.id}`, profile.name)),
+      ...savedRecipes.map(recipe => waterSource(`alchemist:recipe:saved:${recipe.id}`, `Recipe · ${recipe.name}`)),
+      ...RECIPES.map(recipe => waterSource(`alchemist:recipe:builtin:${recipe.id}`, recipeName(recipe))),
+      ...externalTastingRecipes.map(recipe => waterSource(`alchemist:external:${recipe.id}`, recipe.name)),
     ];
     const watermancerSources = [
-      tastingSource(
-        'safe-profile',
-        `${AIKI_DEFAULT_PROFILE.name} safe profile`,
-        profileIons(AIKI_DEFAULT_PROFILE),
-      ),
-      tastingSource('salt-table', 'Current salt table', saltOnlyIons),
-      tastingSource(
-        'watermancer:sensory-profile',
-        WATERMANCER_SENSORY_PROFILE.name,
-        profileIons(WATERMANCER_SENSORY_PROFILE),
-      ),
-      ...wmProfiles.map(profile => tastingSource(
-        `saved:${profile.id}`,
-        `Profile · ${profile.name}`,
-        profile.finishedIons ?? profile.targets,
-      )),
-      ...savedRecipes.map(recipe => tastingSource(
-        `watermancer:recipe:saved:${recipe.id}`,
-        `Recipe · ${recipe.name}`,
-        ionTotalsForSaltRecipe(recipe),
-        { tds: recipe.finishedWaterMetadata?.tds },
-      )),
-      ...RECIPES.map(recipe => tastingSource(
-        `watermancer:recipe:builtin:${recipe.id}`,
-        recipeName(recipe),
-        ionTotalsForSaltRecipe(recipe),
-        { tds: recipe.finishedWaterMetadata?.tds },
-      )),
-      ...eligibleProfiles.map(profile => tastingSource(
+      waterSource('safe-profile', `${AIKI_DEFAULT_PROFILE.name} safe profile`),
+      waterSource('salt-table', 'Current salt table'),
+      waterSource('watermancer:sensory-profile', WATERMANCER_SENSORY_PROFILE.name),
+      ...wmProfiles.map(profile => waterSource(`saved:${profile.id}`, `Profile · ${profile.name}`)),
+      ...savedRecipes.map(recipe => waterSource(`watermancer:recipe:saved:${recipe.id}`, `Recipe · ${recipe.name}`)),
+      ...RECIPES.map(recipe => waterSource(`watermancer:recipe:builtin:${recipe.id}`, recipeName(recipe))),
+      ...eligibleProfiles.map(profile => waterSource(
         `watermancer:profile:${profile.id}`,
         profile.name
           .replace(/^Empirical Water — /, '')
           .replace(/ ionic profile$/, ''),
-        profileIons(profile),
       )),
-      ...externalTastingRecipes.map(recipe => tastingSource(
-        `watermancer:external:${recipe.id}`,
-        recipe.name,
-        ionTotalsForSaltRecipe(recipe),
-        { tds: recipe.finishedWaterMetadata?.tds },
-      )),
-      ...WATERING_HOLE_WATER_RECIPES.map(recipe => tastingSource(
-        `watermancer:watering-hole:${recipe.id}`,
-        recipe.name,
-        recipe.finishedWaterIons,
-        { tds: recipe.finishedWaterMetadata.tds },
-      )),
-      ...LOTUS_RECIPES.map(recipe => tastingSource(
-        `watermancer:lotus:${recipe.id}`,
-        recipe.name,
-        lotusIonTargetsForWatermancer(recipe),
-      )),
+      ...externalTastingRecipes.map(recipe => waterSource(`watermancer:external:${recipe.id}`, recipe.name)),
+      ...WATERING_HOLE_WATER_RECIPES.map(recipe => waterSource(`watermancer:watering-hole:${recipe.id}`, recipe.name)),
+      ...LOTUS_RECIPES.map(recipe => waterSource(`watermancer:lotus:${recipe.id}`, recipe.name)),
     ];
-    return buildWaterTastingProfileOptions(alchemistSources, watermancerSources);
-  }, [
-    profiles,
-    wmProfiles,
-    savedRecipes,
-    reviewFinalIons,
-    reviewFinalTds,
-    reviewFinalGh,
-    reviewFinalKh,
-    saltOnlyIons,
-  ]);
+    return buildCoffeeWaterOptions(alchemistSources, watermancerSources);
+  }, [profiles, wmProfiles, savedRecipes]);
   const reviewSaltGh = computeGH(reviewSaltIons);
   const reviewSaltKh = computeKH(reviewSaltIons);
   const reviewSaltTds = Object.values(reviewSaltIons).reduce((total, ppm) => total + ppm, 0);
@@ -4986,15 +4899,15 @@ function App() {
             <button
               type="button"
               role="tab"
-              id="water-tasting-tab-button"
-              aria-controls="water-tasting-panel"
-              aria-selected={appTab === 'water-tasting'}
-              data-testid="tab-water-grading"
-              onClick={() => setAppTab('water-tasting')}
-              className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/20 bg-black/15 px-3 py-2 text-xs font-semibold transition sm:min-h-0 sm:py-1.5 ${appTab === 'water-tasting' ? 'border-cyan-300/35 bg-cyan-300/10 text-cyan-100' : 'text-white/70 hover:border-white/40 hover:bg-white/10 hover:text-white'}`}
+              id="coffee-grading-tab-button"
+              aria-controls="coffee-grading-panel"
+              aria-selected={appTab === 'coffee-grading'}
+              data-testid="tab-coffee-grading"
+              onClick={() => setAppTab('coffee-grading')}
+              className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/20 bg-black/15 px-3 py-2 text-xs font-semibold transition sm:min-h-0 sm:py-1.5 ${appTab === 'coffee-grading' ? 'border-cyan-300/35 bg-cyan-300/10 text-cyan-100' : 'text-white/70 hover:border-white/40 hover:bg-white/10 hover:text-white'}`}
             >
-              <Coffee className="h-3.5 w-3.5 text-blue-300" aria-hidden="true" />
-              Water grading
+              <Coffee className="h-3.5 w-3.5 text-orange-300" aria-hidden="true" />
+              Coffee grading
             </button>
             <button
               type="button"
@@ -5031,38 +4944,15 @@ function App() {
        </div>
   );
 
-  if (appTab === 'water-tasting') {
+  if (appTab === 'coffee-grading') {
     return (
       <div className="app-shell min-h-screen bg-slate-900 font-sans text-slate-100">
         <div className="flex min-h-screen items-start justify-center p-4 sm:p-6">
           <div className="app-page-stack flex w-full max-w-5xl flex-col">
             {appHeader}
-            <DeferredPanelBoundary label="Water grading">
-              <Suspense fallback={<DeferredPanelFallback label="Water grading" />}>
-                <WaterTastingTab
-                  profileOptions={waterTastingProfileOptions}
-                  renderProfileAnalysis={sourceId => {
-                    const option = waterTastingProfileOptions.find(item => item.sourceId === sourceId);
-                    if (!option) return null;
-
-                    const finalIons = Object.fromEntries(
-                      ACTIVE_ION_IDS.map(id => [id, Number(option.readings.ions[id] ?? 0)]),
-                    ) as Record<IonId, number>;
-                    const totalIonPpm = Object.values(finalIons).reduce((total, value) => total + value, 0);
-                    return (
-                      <MineralAnalysisLabel
-                        recipeName={option.name}
-                        ionReadings={finalIons}
-                        tds={option.readings.tds ?? totalIonPpm}
-                        gh={option.readings.gh ?? computeGH(finalIons)}
-                        kh={option.readings.kh ?? computeKH(finalIons)}
-                      />
-                    );
-                  }}
-                  onOpenWatermancer={() => {
-                    handleCalculatorModeChange('watermancer');
-                  }}
-                />
+            <DeferredPanelBoundary label="Coffee grading">
+              <Suspense fallback={<DeferredPanelFallback label="Coffee grading" />}>
+                <CoffeeGradingTab waterOptions={coffeeWaterOptions} />
               </Suspense>
             </DeferredPanelBoundary>
           </div>

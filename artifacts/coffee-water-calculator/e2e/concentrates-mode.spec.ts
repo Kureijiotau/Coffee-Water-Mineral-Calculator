@@ -45,7 +45,7 @@ test('shows three goal cards and offers the recipe workflow first', async ({ pag
     'Calculator',
     'Concentrates',
     'Mixer',
-    'Water grading',
+    'Coffee grading',
     'R. Asami Guide',
     'Watermancer Guide',
   ]);

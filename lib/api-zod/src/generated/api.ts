@@ -372,6 +372,42 @@ export const getAccountSyncDataResponseWaterTastingsItemTwoAffectiveOverallMax =
 
 export const getAccountSyncDataResponseWaterTastingsItemTwoNotesMax = 2000;
 
+export const getAccountSyncDataResponseWaterTastingsItemThreeIdMax = 200;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeCoffeeNameMax = 200;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeCoffeeRoastMax = 200;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeCoffeeOriginMax = 200;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeCoffeeBrewMethodMax = 200;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeScoresFragranceMax = 9;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeScoresAromaMax = 9;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeScoresFlavorMax = 9;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeScoresAftertasteMax = 9;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeScoresAcidityMax = 9;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeScoresSweetnessMax = 9;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeScoresMouthfeelMax = 9;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeScoresOverallMax = 9;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeFlavorTagsItemMax = 100;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeFlavorTagsMax = 100;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeWaterSourceIdMax = 500;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeWaterNameMax = 500;
+
+export const getAccountSyncDataResponseWaterTastingsItemThreeNotesMax = 2000;
+
 export const getAccountSyncDataResponseWaterTastingDeletionsItemIdMax = 200;
 
 
@@ -653,7 +689,35 @@ export const GetAccountSyncDataResponse = zod.object({
   "notes": zod.string().max(getAccountSyncDataResponseWaterTastingsItemTwoNotesMax).optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-})])),
+}),zod.object({
+  "id": zod.string().min(1).max(getAccountSyncDataResponseWaterTastingsItemThreeIdMax),
+  "scoringVersion": zod.literal(3),
+  "coffee": zod.object({
+  "name": zod.string().max(getAccountSyncDataResponseWaterTastingsItemThreeCoffeeNameMax).optional(),
+  "roast": zod.string().max(getAccountSyncDataResponseWaterTastingsItemThreeCoffeeRoastMax).optional(),
+  "origin": zod.string().max(getAccountSyncDataResponseWaterTastingsItemThreeCoffeeOriginMax).optional(),
+  "brewMethod": zod.string().max(getAccountSyncDataResponseWaterTastingsItemThreeCoffeeBrewMethodMax).optional()
+}),
+  "scores": zod.object({
+  "fragrance": zod.number().min(1).max(getAccountSyncDataResponseWaterTastingsItemThreeScoresFragranceMax),
+  "aroma": zod.number().min(1).max(getAccountSyncDataResponseWaterTastingsItemThreeScoresAromaMax),
+  "flavor": zod.number().min(1).max(getAccountSyncDataResponseWaterTastingsItemThreeScoresFlavorMax),
+  "aftertaste": zod.number().min(1).max(getAccountSyncDataResponseWaterTastingsItemThreeScoresAftertasteMax),
+  "acidity": zod.number().min(1).max(getAccountSyncDataResponseWaterTastingsItemThreeScoresAcidityMax),
+  "sweetness": zod.number().min(1).max(getAccountSyncDataResponseWaterTastingsItemThreeScoresSweetnessMax),
+  "mouthfeel": zod.number().min(1).max(getAccountSyncDataResponseWaterTastingsItemThreeScoresMouthfeelMax),
+  "overall": zod.number().min(1).max(getAccountSyncDataResponseWaterTastingsItemThreeScoresOverallMax)
+}).describe('The eight 9-point sections of the SCA CVA affective form.'),
+  "defect": zod.enum(['moldy', 'phenolic', 'potato']).optional(),
+  "flavorTags": zod.array(zod.string().min(1).max(getAccountSyncDataResponseWaterTastingsItemThreeFlavorTagsItemMax)).max(getAccountSyncDataResponseWaterTastingsItemThreeFlavorTagsMax),
+  "water": zod.object({
+  "sourceId": zod.string().min(1).max(getAccountSyncDataResponseWaterTastingsItemThreeWaterSourceIdMax),
+  "name": zod.string().min(1).max(getAccountSyncDataResponseWaterTastingsItemThreeWaterNameMax)
+}).optional(),
+  "notes": zod.string().max(getAccountSyncDataResponseWaterTastingsItemThreeNotesMax).optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A coffee graded on the SCA CVA affective form. Kept with the older water tastings so the account needs no new column.')])),
   "waterTastingDeletions": zod.array(zod.object({
   "id": zod.string().min(1).max(getAccountSyncDataResponseWaterTastingDeletionsItemIdMax),
   "deletedAt": zod.coerce.date()
@@ -1016,6 +1080,42 @@ export const saveAccountSyncDataBodyWaterTastingsItemTwoAffectiveOverallMax = 9;
 
 export const saveAccountSyncDataBodyWaterTastingsItemTwoNotesMax = 2000;
 
+export const saveAccountSyncDataBodyWaterTastingsItemThreeIdMax = 200;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeCoffeeNameMax = 200;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeCoffeeRoastMax = 200;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeCoffeeOriginMax = 200;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeCoffeeBrewMethodMax = 200;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeScoresFragranceMax = 9;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeScoresAromaMax = 9;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeScoresFlavorMax = 9;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeScoresAftertasteMax = 9;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeScoresAcidityMax = 9;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeScoresSweetnessMax = 9;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeScoresMouthfeelMax = 9;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeScoresOverallMax = 9;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeFlavorTagsItemMax = 100;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeFlavorTagsMax = 100;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeWaterSourceIdMax = 500;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeWaterNameMax = 500;
+
+export const saveAccountSyncDataBodyWaterTastingsItemThreeNotesMax = 2000;
+
 export const saveAccountSyncDataBodyWaterTastingDeletionsItemIdMax = 200;
 
 
@@ -1296,7 +1396,35 @@ export const SaveAccountSyncDataBody = zod.object({
   "notes": zod.string().max(saveAccountSyncDataBodyWaterTastingsItemTwoNotesMax).optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-})])),
+}),zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataBodyWaterTastingsItemThreeIdMax),
+  "scoringVersion": zod.literal(3),
+  "coffee": zod.object({
+  "name": zod.string().max(saveAccountSyncDataBodyWaterTastingsItemThreeCoffeeNameMax).optional(),
+  "roast": zod.string().max(saveAccountSyncDataBodyWaterTastingsItemThreeCoffeeRoastMax).optional(),
+  "origin": zod.string().max(saveAccountSyncDataBodyWaterTastingsItemThreeCoffeeOriginMax).optional(),
+  "brewMethod": zod.string().max(saveAccountSyncDataBodyWaterTastingsItemThreeCoffeeBrewMethodMax).optional()
+}),
+  "scores": zod.object({
+  "fragrance": zod.number().min(1).max(saveAccountSyncDataBodyWaterTastingsItemThreeScoresFragranceMax),
+  "aroma": zod.number().min(1).max(saveAccountSyncDataBodyWaterTastingsItemThreeScoresAromaMax),
+  "flavor": zod.number().min(1).max(saveAccountSyncDataBodyWaterTastingsItemThreeScoresFlavorMax),
+  "aftertaste": zod.number().min(1).max(saveAccountSyncDataBodyWaterTastingsItemThreeScoresAftertasteMax),
+  "acidity": zod.number().min(1).max(saveAccountSyncDataBodyWaterTastingsItemThreeScoresAcidityMax),
+  "sweetness": zod.number().min(1).max(saveAccountSyncDataBodyWaterTastingsItemThreeScoresSweetnessMax),
+  "mouthfeel": zod.number().min(1).max(saveAccountSyncDataBodyWaterTastingsItemThreeScoresMouthfeelMax),
+  "overall": zod.number().min(1).max(saveAccountSyncDataBodyWaterTastingsItemThreeScoresOverallMax)
+}).describe('The eight 9-point sections of the SCA CVA affective form.'),
+  "defect": zod.enum(['moldy', 'phenolic', 'potato']).optional(),
+  "flavorTags": zod.array(zod.string().min(1).max(saveAccountSyncDataBodyWaterTastingsItemThreeFlavorTagsItemMax)).max(saveAccountSyncDataBodyWaterTastingsItemThreeFlavorTagsMax),
+  "water": zod.object({
+  "sourceId": zod.string().min(1).max(saveAccountSyncDataBodyWaterTastingsItemThreeWaterSourceIdMax),
+  "name": zod.string().min(1).max(saveAccountSyncDataBodyWaterTastingsItemThreeWaterNameMax)
+}).optional(),
+  "notes": zod.string().max(saveAccountSyncDataBodyWaterTastingsItemThreeNotesMax).optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A coffee graded on the SCA CVA affective form. Kept with the older water tastings so the account needs no new column.')])),
   "waterTastingDeletions": zod.array(zod.object({
   "id": zod.string().min(1).max(saveAccountSyncDataBodyWaterTastingDeletionsItemIdMax),
   "deletedAt": zod.coerce.date()
@@ -1655,6 +1783,42 @@ export const saveAccountSyncDataResponseWaterTastingsItemTwoAffectiveOverallMax 
 
 export const saveAccountSyncDataResponseWaterTastingsItemTwoNotesMax = 2000;
 
+export const saveAccountSyncDataResponseWaterTastingsItemThreeIdMax = 200;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeCoffeeNameMax = 200;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeCoffeeRoastMax = 200;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeCoffeeOriginMax = 200;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeCoffeeBrewMethodMax = 200;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeScoresFragranceMax = 9;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeScoresAromaMax = 9;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeScoresFlavorMax = 9;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeScoresAftertasteMax = 9;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeScoresAcidityMax = 9;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeScoresSweetnessMax = 9;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeScoresMouthfeelMax = 9;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeScoresOverallMax = 9;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeFlavorTagsItemMax = 100;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeFlavorTagsMax = 100;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeWaterSourceIdMax = 500;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeWaterNameMax = 500;
+
+export const saveAccountSyncDataResponseWaterTastingsItemThreeNotesMax = 2000;
+
 export const saveAccountSyncDataResponseWaterTastingDeletionsItemIdMax = 200;
 
 
@@ -1936,7 +2100,35 @@ export const SaveAccountSyncDataResponse = zod.object({
   "notes": zod.string().max(saveAccountSyncDataResponseWaterTastingsItemTwoNotesMax).optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-})])),
+}),zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataResponseWaterTastingsItemThreeIdMax),
+  "scoringVersion": zod.literal(3),
+  "coffee": zod.object({
+  "name": zod.string().max(saveAccountSyncDataResponseWaterTastingsItemThreeCoffeeNameMax).optional(),
+  "roast": zod.string().max(saveAccountSyncDataResponseWaterTastingsItemThreeCoffeeRoastMax).optional(),
+  "origin": zod.string().max(saveAccountSyncDataResponseWaterTastingsItemThreeCoffeeOriginMax).optional(),
+  "brewMethod": zod.string().max(saveAccountSyncDataResponseWaterTastingsItemThreeCoffeeBrewMethodMax).optional()
+}),
+  "scores": zod.object({
+  "fragrance": zod.number().min(1).max(saveAccountSyncDataResponseWaterTastingsItemThreeScoresFragranceMax),
+  "aroma": zod.number().min(1).max(saveAccountSyncDataResponseWaterTastingsItemThreeScoresAromaMax),
+  "flavor": zod.number().min(1).max(saveAccountSyncDataResponseWaterTastingsItemThreeScoresFlavorMax),
+  "aftertaste": zod.number().min(1).max(saveAccountSyncDataResponseWaterTastingsItemThreeScoresAftertasteMax),
+  "acidity": zod.number().min(1).max(saveAccountSyncDataResponseWaterTastingsItemThreeScoresAcidityMax),
+  "sweetness": zod.number().min(1).max(saveAccountSyncDataResponseWaterTastingsItemThreeScoresSweetnessMax),
+  "mouthfeel": zod.number().min(1).max(saveAccountSyncDataResponseWaterTastingsItemThreeScoresMouthfeelMax),
+  "overall": zod.number().min(1).max(saveAccountSyncDataResponseWaterTastingsItemThreeScoresOverallMax)
+}).describe('The eight 9-point sections of the SCA CVA affective form.'),
+  "defect": zod.enum(['moldy', 'phenolic', 'potato']).optional(),
+  "flavorTags": zod.array(zod.string().min(1).max(saveAccountSyncDataResponseWaterTastingsItemThreeFlavorTagsItemMax)).max(saveAccountSyncDataResponseWaterTastingsItemThreeFlavorTagsMax),
+  "water": zod.object({
+  "sourceId": zod.string().min(1).max(saveAccountSyncDataResponseWaterTastingsItemThreeWaterSourceIdMax),
+  "name": zod.string().min(1).max(saveAccountSyncDataResponseWaterTastingsItemThreeWaterNameMax)
+}).optional(),
+  "notes": zod.string().max(saveAccountSyncDataResponseWaterTastingsItemThreeNotesMax).optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A coffee graded on the SCA CVA affective form. Kept with the older water tastings so the account needs no new column.')])),
   "waterTastingDeletions": zod.array(zod.object({
   "id": zod.string().min(1).max(saveAccountSyncDataResponseWaterTastingDeletionsItemIdMax),
   "deletedAt": zod.coerce.date()

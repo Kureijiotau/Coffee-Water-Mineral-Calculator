@@ -2,55 +2,84 @@
 @tailwind components;
 @tailwind utilities;
 
-.water-tasting-affective-range {
+/* Coffee grading sliders: a section-coloured fill up to the thumb, and a big
+   thumb for thumbs on a phone. */
+.cva-range {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
 }
 
-.water-tasting-affective-range::-webkit-slider-runnable-track {
+.cva-range::-webkit-slider-runnable-track {
   height: 0.5rem;
   border-radius: 9999px;
   background: linear-gradient(
     90deg,
-    var(--water-tasting-muted) 0%,
-    var(--water-tasting-active) var(--water-tasting-progress),
-    rgb(51 65 85 / 0.9) var(--water-tasting-progress),
+    var(--cva-muted) 0%,
+    var(--cva-active) var(--cva-progress),
+    rgb(51 65 85 / 0.9) var(--cva-progress),
     rgb(51 65 85 / 0.9) 100%
   );
 }
 
-.water-tasting-affective-range::-moz-range-track {
+.cva-range::-moz-range-track {
   height: 0.5rem;
   border-radius: 9999px;
   background: rgb(51 65 85 / 0.9);
 }
 
-.water-tasting-affective-range::-moz-range-progress {
+.cva-range::-moz-range-progress {
   height: 0.5rem;
   border-radius: 9999px;
-  background: linear-gradient(90deg, var(--water-tasting-muted), var(--water-tasting-active));
+  background: linear-gradient(90deg, var(--cva-muted), var(--cva-active));
 }
 
-.water-tasting-affective-range::-webkit-slider-thumb {
-  width: 1.125rem;
-  height: 1.125rem;
-  margin-top: -0.3125rem;
+.cva-range::-webkit-slider-thumb {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: -0.5rem;
   border: 2px solid rgb(226 232 240 / 0.95);
   border-radius: 50%;
-  background: var(--water-tasting-active);
+  background: var(--cva-active);
   box-shadow: 0 0 0 3px rgb(15 23 42 / 0.9);
   -webkit-appearance: none;
   appearance: none;
 }
 
-.water-tasting-affective-range::-moz-range-thumb {
-  width: 0.875rem;
-  height: 0.875rem;
+.cva-range::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
   border: 2px solid rgb(226 232 240 / 0.95);
   border-radius: 50%;
-  background: var(--water-tasting-active);
+  background: var(--cva-active);
   box-shadow: 0 0 0 3px rgb(15 23 42 / 0.9);
+}
+
+/* No box around the slider; the keyboard focus ring hugs the track instead,
+   and a tap on a phone leaves no glow behind. */
+.app-shell input.cva-range,
+.app-shell input.cva-range:focus {
+  box-shadow: none;
+}
+
+.app-shell input.cva-range:focus-visible {
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px rgb(103 232 249 / 0.6);
+}
+
+@keyframes cva-score-pop {
+  from { transform: scale(1.18); }
+  to { transform: scale(1); }
+}
+
+.cva-score-pop {
+  animation: cva-score-pop 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cva-score-pop {
+    animation: none;
+  }
 }
 
 /* Dramatic instrument-console treatment: the existing cyan, emerald, indigo,
@@ -89,6 +118,9 @@ body {
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  /* Where supported, clip trims the glow the same way without making a scroll
+     box, so the coffee grading score bar can stay pinned while you scroll. */
+  overflow: clip;
   background:
     radial-gradient(circle at 8% -8%, rgb(14 165 233 / 0.2), transparent 32rem),
     radial-gradient(circle at 92% 0%, rgb(99 102 241 / 0.18), transparent 30rem),

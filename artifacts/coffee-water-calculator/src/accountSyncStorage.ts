@@ -1,6 +1,6 @@
 import type { WaterProfile } from "@/waterData";
 import type { WatermancerProfile } from "./watermancerProfiles";
-import type { WaterTastingCollection } from "./waterTasting";
+import type { CoffeeGradeCollection } from "./coffeeGrading";
 import type {
   LotusDropperCalibration,
   LotusDropperStyle,
@@ -41,7 +41,7 @@ export type AccountSyncLocalData = {
   alchemistProfiles: WaterProfile[];
   watermancerProfiles: WatermancerProfile[];
   diyConcentrateInputs: DiyConcentrateStoredInputs | null;
-  waterTastingCollection: WaterTastingCollection | null;
+  waterTastingCollection: CoffeeGradeCollection | null;
 };
 
 let activeAccountId: string | null = null;

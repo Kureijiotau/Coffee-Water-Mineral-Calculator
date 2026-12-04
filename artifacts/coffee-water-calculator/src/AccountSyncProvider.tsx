@@ -23,7 +23,7 @@ import {
   deduplicateWatermancerProfiles,
   remapSavedWatermancerTargetSource,
 } from "./profileSync";
-import { loadWaterTastingCollection, replaceWaterTastingCollection } from "./waterTasting";
+import { loadCoffeeGradeCollection, replaceCoffeeGradeCollection } from "./coffeeGrading";
 import {
   accountSyncDataMatchesRemote,
   accountSyncLocalDataMatchesRemote,
@@ -31,7 +31,7 @@ import {
   emptyAccountSyncData,
   mergeAccountSyncWithRemote,
   mergeFirstDeviceAccountData,
-  mergeWaterTastingCollections,
+  mergeCoffeeGradeCollections,
 } from "./accountSyncMerge";
 import {
   ACCOUNT_SYNC_BASELINE_KEY,
@@ -60,7 +60,7 @@ const AccountSyncContext = createContext<AccountSyncContextValue>({
 });
 
 function readLocalData(): AccountSyncLocalData {
-  const waterTastings = loadWaterTastingCollection();
+  const waterTastings = loadCoffeeGradeCollection();
   return {
     alchemistProfiles: loadUserCreatedProfiles(),
     watermancerProfiles: loadWatermancerProfiles(),
@@ -93,10 +93,10 @@ function writeLocalData(data: AccountSyncLocalData, userId: string): void {
     saveDiyConcentrateInputs(data.diyConcentrateInputs, false);
   }
   if (data.waterTastingCollection) {
-    const current = loadWaterTastingCollection();
+    const current = loadCoffeeGradeCollection();
     if (current.ok) {
-      replaceWaterTastingCollection(
-        mergeWaterTastingCollections(data.waterTastingCollection, current.collection),
+      replaceCoffeeGradeCollection(
+        mergeCoffeeGradeCollections(data.waterTastingCollection, current.collection),
         undefined,
         false,
       );

@@ -46,3 +46,36 @@ it('retains versioned mass stocks and water-calibration provenance through the a
     concentrateWorkspaceState,
   });
 });
+
+it('keeps a coffee grade whole through the account API contract, beside the older tasting kinds', () => {
+  const grade = {
+    id: 'coffee-grade-1',
+    scoringVersion: 3,
+    coffee: { name: 'Ethiopia Guji', brewMethod: 'Pour-over' },
+    scores: { fragrance: 7, aroma: 8, flavor: 7, aftertaste: 6, acidity: 8, sweetness: 7, mouthfeel: 6, overall: 8 },
+    defect: 'potato',
+    flavorTags: ['fruity', 'berry'],
+    water: { sourceId: 'saved:abc', name: 'Bright Water' },
+    notes: 'Jammy as it cooled.',
+    createdAt: '2026-12-04T10:00:00.000Z',
+    updatedAt: '2026-12-04T10:05:00.000Z',
+  };
+  const oldTasting = {
+    id: 'water-tasting-old',
+    profileSourceId: 'saved:water',
+    profileNameSnapshot: 'Bright Water',
+    coffee: {},
+    descriptorIds: [],
+    scoringVersion: 2,
+    descriptive: {},
+    affective: { overall: 7 },
+    createdAt: '2026-10-01T09:00:00.000Z',
+    updatedAt: '2026-10-01T09:00:00.000Z',
+  };
+  const result = SaveAccountSyncDataBody.parse({ expectedRevision: 0, alchemistProfiles: [], watermancerProfiles: [],
+    diyConcentrateInputs: null, waterTastings: [oldTasting, grade], waterTastingDeletions: [] });
+  expect(JSON.parse(JSON.stringify(result.waterTastings))).toEqual([oldTasting, grade]);
+  expect(SaveAccountSyncDataBody.safeParse({ expectedRevision: 0, alchemistProfiles: [], watermancerProfiles: [],
+    diyConcentrateInputs: null, waterTastings: [{ ...grade, scores: { ...grade.scores, overall: 10 } }], waterTastingDeletions: [] }).success)
+    .toBe(false);
+});

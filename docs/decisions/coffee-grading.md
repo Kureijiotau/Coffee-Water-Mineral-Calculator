@@ -1,0 +1,28 @@
+---
+name: Coffee grading
+description: The Coffee grading tab uses the SCA CVA affective cupping form; water tastings were deleted for good.
+---
+
+The Water grading tab became Coffee grading (2026-12-04). It follows the SCA Coffee Value Assessment (CVA) affective form, the format the SCA moved Q grading to in 2025:
+
+- Eight 9-point sliders in card order (Fragrance, Aroma, Flavor, Aftertaste, Acidity, Sweetness, Mouthfeel, Overall), all starting at 5, so a fresh card reads 79.
+- Score = 0.65625 × the sum + 52.75, rounded to the nearest 0.25 (SCA-104 section 5.5). All 1s give 58, all 9s give 100.
+- One home cup has no non-uniform cups. A defect (Moldy, Phenolic, Potato) takes off 4.
+- Extras per grade: coffee name, brew method, the CVA flavor check-all-that-apply list (families open their own words), water used, and notes (folded away, up to 2,000 characters).
+- The last brew method and water are remembered on the device for the next card.
+- No grade words for score bands: the old 2004 bands do not apply to CVA scores.
+- The history lists newest first, with an A–Z sort by coffee name.
+
+The goal is a card someone can finish in about 30 seconds on a phone. The score and Save stay pinned at the top while scrolling, and the explanation lives in the "?" tip.
+
+All earlier water tastings, in both older formats, were deleted for good. The owner confirmed this, knowing it cannot be undone and that it covers every device, the synced account, and every other user's tastings. The app turns each one into a deletion marker when it loads them (from this device or from the account), so the deletion spreads through the normal sync.
+
+**Why:** The owner asked (2026-12-04) to replace water grading with "actual coffee grading with simple sliders", matching what cupping cards look like without clutter, in "the most recent and used format by graders/roasters". They chose to remove the old tastings and to start the sliders at 5.
+
+**How to apply:**
+
+- Grades are `scoringVersion: 3` records stored under the old `cwm.waterTastings.v1` key and the account's `waterTastings` field, so the database needed no new column.
+- Keep the older record kinds in the API schema so stale clients still sync; the client retires them.
+- Deletion markers are dated just after the tasting's last edit and never before 2026-12-04, so every device makes the same marker.
+- Only saved grades sync; an unsaved card stays on screen only. Records merge by ID with the newest change winning, and a deletion beats an older copy.
+- An account nobody opens after the change still holds its old tastings in the database until that person next opens the app. Removing those needs a one-off database cleanup.

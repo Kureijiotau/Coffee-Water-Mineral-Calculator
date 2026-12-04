@@ -573,7 +573,108 @@ export interface WaterTastingCvaRecord {
   updatedAt: string;
 }
 
-export type WaterTastingRecord = WaterTastingLegacyRecord | WaterTastingCvaRecord;
+/**
+ * The eight 9-point sections of the SCA CVA affective form.
+ */
+export interface CoffeeGradeScores {
+  /**
+     * @minimum 1
+     * @maximum 9
+     */
+  fragrance: number;
+  /**
+     * @minimum 1
+     * @maximum 9
+     */
+  aroma: number;
+  /**
+     * @minimum 1
+     * @maximum 9
+     */
+  flavor: number;
+  /**
+     * @minimum 1
+     * @maximum 9
+     */
+  aftertaste: number;
+  /**
+     * @minimum 1
+     * @maximum 9
+     */
+  acidity: number;
+  /**
+     * @minimum 1
+     * @maximum 9
+     */
+  sweetness: number;
+  /**
+     * @minimum 1
+     * @maximum 9
+     */
+  mouthfeel: number;
+  /**
+     * @minimum 1
+     * @maximum 9
+     */
+  overall: number;
+}
+
+export interface CoffeeGradeWater {
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  sourceId: string;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  name: string;
+}
+
+export type CoffeeGradeRecordScoringVersion = typeof CoffeeGradeRecordScoringVersion[keyof typeof CoffeeGradeRecordScoringVersion];
+
+
+export const CoffeeGradeRecordScoringVersion = {
+  NUMBER_3: 3,
+} as const;
+
+export type CoffeeGradeRecordDefect = typeof CoffeeGradeRecordDefect[keyof typeof CoffeeGradeRecordDefect];
+
+
+export const CoffeeGradeRecordDefect = {
+  moldy: 'moldy',
+  phenolic: 'phenolic',
+  potato: 'potato',
+} as const;
+
+/**
+ * A coffee graded on the SCA CVA affective form. Kept with the older water tastings so the account needs no new column.
+ */
+export interface CoffeeGradeRecord {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  id: string;
+  scoringVersion: CoffeeGradeRecordScoringVersion;
+  coffee: WaterTastingCoffeeDetails;
+  scores: CoffeeGradeScores;
+  defect?: CoffeeGradeRecordDefect;
+  /**
+     * @maxItems 100
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  flavorTags: string[];
+  water?: CoffeeGradeWater;
+  /** @maxLength 2000 */
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type WaterTastingRecord = WaterTastingLegacyRecord | WaterTastingCvaRecord | CoffeeGradeRecord;
 
 export interface WaterTastingDeletion {
   /**

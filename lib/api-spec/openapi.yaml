@@ -582,10 +582,100 @@ components:
           format: date-time
       required: [id, profileSourceId, profileNameSnapshot, coffee, descriptorIds, scoringVersion, descriptive, affective, createdAt, updatedAt]
       additionalProperties: false
+    CoffeeGradeScores:
+      description: The eight 9-point sections of the SCA CVA affective form.
+      type: object
+      properties:
+        fragrance:
+          type: integer
+          minimum: 1
+          maximum: 9
+        aroma:
+          type: integer
+          minimum: 1
+          maximum: 9
+        flavor:
+          type: integer
+          minimum: 1
+          maximum: 9
+        aftertaste:
+          type: integer
+          minimum: 1
+          maximum: 9
+        acidity:
+          type: integer
+          minimum: 1
+          maximum: 9
+        sweetness:
+          type: integer
+          minimum: 1
+          maximum: 9
+        mouthfeel:
+          type: integer
+          minimum: 1
+          maximum: 9
+        overall:
+          type: integer
+          minimum: 1
+          maximum: 9
+      required: [fragrance, aroma, flavor, aftertaste, acidity, sweetness, mouthfeel, overall]
+      additionalProperties: false
+    CoffeeGradeWater:
+      type: object
+      properties:
+        sourceId:
+          type: string
+          minLength: 1
+          maxLength: 500
+        name:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required: [sourceId, name]
+      additionalProperties: false
+    CoffeeGradeRecord:
+      description: A coffee graded on the SCA CVA affective form. Kept with the older water tastings so the account needs no new column.
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 200
+        scoringVersion:
+          type: integer
+          enum: [3]
+        coffee:
+          $ref: "#/components/schemas/WaterTastingCoffeeDetails"
+        scores:
+          $ref: "#/components/schemas/CoffeeGradeScores"
+        defect:
+          type: string
+          enum: [moldy, phenolic, potato]
+        flavorTags:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+        water:
+          $ref: "#/components/schemas/CoffeeGradeWater"
+        notes:
+          type: string
+          maxLength: 2000
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, scoringVersion, coffee, scores, flavorTags, createdAt, updatedAt]
+      additionalProperties: false
     WaterTastingRecord:
       oneOf:
         - $ref: "#/components/schemas/WaterTastingLegacyRecord"
         - $ref: "#/components/schemas/WaterTastingCvaRecord"
+        - $ref: "#/components/schemas/CoffeeGradeRecord"
     WaterTastingDeletion:
       type: object
       properties:

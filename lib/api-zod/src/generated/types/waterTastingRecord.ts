@@ -5,7 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CoffeeGradeRecord } from './coffeeGradeRecord';
 import type { WaterTastingCvaRecord } from './waterTastingCvaRecord';
 import type { WaterTastingLegacyRecord } from './waterTastingLegacyRecord';
 
-export type WaterTastingRecord = WaterTastingLegacyRecord | WaterTastingCvaRecord;
+export type WaterTastingRecord = WaterTastingLegacyRecord | WaterTastingCvaRecord | CoffeeGradeRecord;
