@@ -82,6 +82,12 @@
   }
 }
 
+/* Coffee grading hover tips only explain: a click goes through them, even while one fades out. */
+[data-radix-popper-content-wrapper]:has(> .cva-hover-tip),
+.cva-hover-tip {
+  pointer-events: none;
+}
+
 /* Dramatic instrument-console treatment: the existing cyan, emerald, indigo,
    and violet accents stay in charge; these layers give them a composed surface
    to glow against without changing the calculator's information architecture. */

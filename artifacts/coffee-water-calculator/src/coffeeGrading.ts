@@ -6,16 +6,19 @@ import { getAccountSyncStorageKey, notifyAccountSyncLocalChange } from './accoun
  */
 export const COFFEE_GRADE_STORAGE_KEY = 'cwm.waterTastings.v1';
 
-/** The eight sections of the SCA Coffee Value Assessment affective form, in card order. */
+/**
+ * The eight sections of the SCA Coffee Value Assessment affective form, in card order.
+ * Each hint is the short explanation shown when hovering the section's slider.
+ */
 export const CVA_SECTIONS = [
-  { id: 'fragrance', label: 'Fragrance' },
-  { id: 'aroma', label: 'Aroma' },
-  { id: 'flavor', label: 'Flavor' },
-  { id: 'aftertaste', label: 'Aftertaste' },
-  { id: 'acidity', label: 'Acidity' },
-  { id: 'sweetness', label: 'Sweetness' },
-  { id: 'mouthfeel', label: 'Mouthfeel' },
-  { id: 'overall', label: 'Overall' },
+  { id: 'fragrance', label: 'Fragrance', hint: 'The smell of the dry grounds, before any water touches them.' },
+  { id: 'aroma', label: 'Aroma', hint: 'The smell of the wet coffee: the crust when cupping, or the brewed cup.' },
+  { id: 'flavor', label: 'Flavor', hint: 'Taste and smell together while the coffee is in your mouth.' },
+  { id: 'aftertaste', label: 'Aftertaste', hint: 'The flavor that stays after you swallow or spit.' },
+  { id: 'acidity', label: 'Acidity', hint: 'The brightness or tang. Rate how pleasant it is, not how strong.' },
+  { id: 'sweetness', label: 'Sweetness', hint: 'How sweet the coffee seems. Rate how pleasant it is, not how strong.' },
+  { id: 'mouthfeel', label: 'Mouthfeel', hint: 'How it feels in your mouth: body, weight and texture.' },
+  { id: 'overall', label: 'Overall', hint: 'Your impression of the whole cup.' },
 ] as const;
 
 export type CvaSectionId = typeof CVA_SECTIONS[number]['id'];
@@ -35,9 +38,9 @@ export const CVA_QUALITY_WORDS = [
 ] as const;
 
 export const CVA_DEFECTS = [
-  { id: 'moldy', label: 'Moldy' },
-  { id: 'phenolic', label: 'Phenolic' },
-  { id: 'potato', label: 'Potato' },
+  { id: 'moldy', label: 'Moldy', hint: 'A musty, damp or mildewy taint. Takes 4 off the score.' },
+  { id: 'phenolic', label: 'Phenolic', hint: 'A medicinal, plasticky or iodine-like taint. Takes 4 off the score.' },
+  { id: 'potato', label: 'Potato', hint: 'A raw potato or pea-shell smell, often from insect-damaged beans. Takes 4 off the score.' },
 ] as const;
 
 export type CvaDefectId = typeof CVA_DEFECTS[number]['id'];
@@ -45,63 +48,71 @@ export type CvaDefectId = typeof CVA_DEFECTS[number]['id'];
 export interface CvaFlavorTag {
   id: string;
   label: string;
-  children?: readonly { id: string; label: string }[];
+  /** The short explanation shown when hovering the tag. */
+  hint: string;
+  children?: readonly { id: string; label: string; hint: string }[];
 }
 
 /** The flavor check-all-that-apply list from the CVA descriptive form, in form order. */
 export const CVA_FLAVOR_TAGS: readonly CvaFlavorTag[] = [
-  { id: 'floral', label: 'Floral' },
+  { id: 'floral', label: 'Floral', hint: 'Flowers and blossoms: jasmine, rose, chamomile, black tea.' },
   {
     id: 'fruity',
     label: 'Fruity',
+    hint: 'Fresh or cooked fruit of any kind.',
     children: [
-      { id: 'berry', label: 'Berry' },
-      { id: 'dried-fruit', label: 'Dried fruit' },
-      { id: 'citrus-fruit', label: 'Citrus fruit' },
+      { id: 'berry', label: 'Berry', hint: 'Blackberry, raspberry, blueberry, strawberry.' },
+      { id: 'dried-fruit', label: 'Dried fruit', hint: 'Raisin, prune, date, fig.' },
+      { id: 'citrus-fruit', label: 'Citrus fruit', hint: 'Lemon, lime, orange, grapefruit.' },
     ],
   },
   {
     id: 'sour-fermented',
     label: 'Sour / fermented',
+    hint: 'A sharp sourness, or a winey, boozy ferment.',
     children: [
-      { id: 'sour', label: 'Sour' },
-      { id: 'fermented', label: 'Fermented' },
+      { id: 'sour', label: 'Sour', hint: 'Sharp and tart, like vinegar or unripe fruit.' },
+      { id: 'fermented', label: 'Fermented', hint: 'Winey, boozy or overripe fruit.' },
     ],
   },
-  { id: 'green-vegetative', label: 'Green / vegetative' },
+  { id: 'green-vegetative', label: 'Green / vegetative', hint: 'Fresh grass, peapod, herbs, hay, or raw beany notes.' },
   {
     id: 'other',
     label: 'Other',
+    hint: 'Off notes and taints.',
     children: [
-      { id: 'chemical', label: 'Chemical' },
-      { id: 'musty-earthy', label: 'Musty / earthy' },
-      { id: 'woody', label: 'Woody' },
+      { id: 'chemical', label: 'Chemical', hint: 'Rubber, medicine, petrol or a harsh chemical edge.' },
+      { id: 'musty-earthy', label: 'Musty / earthy', hint: 'Damp earth, dust, a cellar or mildew.' },
+      { id: 'woody', label: 'Woody', hint: 'Dry wood, paper or cardboard.' },
     ],
   },
   {
     id: 'roasted',
     label: 'Roasted',
+    hint: 'Notes that come from the roast.',
     children: [
-      { id: 'cereal', label: 'Cereal' },
-      { id: 'burnt', label: 'Burnt' },
-      { id: 'tobacco', label: 'Tobacco' },
+      { id: 'cereal', label: 'Cereal', hint: 'Grain, malt, toast or bread crust.' },
+      { id: 'burnt', label: 'Burnt', hint: 'Smoky, ashy, charred or acrid.' },
+      { id: 'tobacco', label: 'Tobacco', hint: 'Pipe tobacco or dry tobacco leaf.' },
     ],
   },
   {
     id: 'nutty-cocoa',
     label: 'Nutty / cocoa',
+    hint: 'Nuts and chocolate.',
     children: [
-      { id: 'nutty', label: 'Nutty' },
-      { id: 'cocoa', label: 'Cocoa' },
+      { id: 'nutty', label: 'Nutty', hint: 'Almond, hazelnut, peanut.' },
+      { id: 'cocoa', label: 'Cocoa', hint: 'Chocolate, dark chocolate, cocoa powder.' },
     ],
   },
-  { id: 'spice', label: 'Spice' },
+  { id: 'spice', label: 'Spice', hint: 'Cinnamon, clove, nutmeg, anise, black pepper.' },
   {
     id: 'sweet',
     label: 'Sweet',
+    hint: 'Sweet-smelling notes.',
     children: [
-      { id: 'vanilla', label: 'Vanilla / vanillin' },
-      { id: 'brown-sugar', label: 'Brown sugar' },
+      { id: 'vanilla', label: 'Vanilla / vanillin', hint: 'Vanilla bean or vanilla extract.' },
+      { id: 'brown-sugar', label: 'Brown sugar', hint: 'Caramel, molasses, maple syrup, honey.' },
     ],
   },
 ];

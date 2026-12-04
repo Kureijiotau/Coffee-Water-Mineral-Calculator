@@ -120,6 +120,38 @@ test('grades a coffee on the CVA card, then edits and deletes it', async ({ page
   expect(afterDelete.deletions.map((marker: { id: string }) => marker.id)).toEqual([record.id]);
 });
 
+test('hovering explains a slider almost at once, and a flavor only after a long pause', async ({ page }) => {
+  await openCoffeeGrading(page);
+
+  await page.getByTestId('row-cva-acidity').hover();
+  await expect(page.getByTestId('tip-cva-acidity')).toContainText('Rate how pleasant it is, not how strong.', { timeout: 1500 });
+
+  // The Aroma tip sits over the Fragrance slider, yet a click there still moves that slider.
+  await page.getByTestId('row-cva-aroma').hover();
+  const aromaTip = page.getByTestId('tip-cva-aroma');
+  await expect(aromaTip).toBeVisible({ timeout: 1500 });
+  const tip = await aromaTip.boundingBox();
+  const slider = await page.getByTestId('input-cva-fragrance').boundingBox();
+  if (!tip || !slider) throw new Error('The tip or the Fragrance slider is not on screen');
+  const x = Math.max(tip.x, slider.x) + 4;
+  const y = slider.y + slider.height / 2;
+  expect(x).toBeLessThan(Math.min(tip.x + tip.width, slider.x + slider.width));
+  expect(y).toBeGreaterThan(tip.y);
+  expect(y).toBeLessThan(tip.y + tip.height);
+  await page.mouse.click(x, y);
+  await expect(page.getByTestId('value-cva-fragrance')).not.toHaveText('5');
+
+  await page.getByTestId('button-flavor-floral').hover();
+  await page.waitForTimeout(3000);
+  await expect(page.getByTestId('tip-flavor-floral')).toHaveCount(0);
+  await expect(page.getByTestId('tip-flavor-floral')).toContainText('jasmine', { timeout: 5000 });
+
+  await page.getByTestId('button-defect-potato').hover();
+  await page.waitForTimeout(3000);
+  await expect(page.getByTestId('tip-defect-potato')).toHaveCount(0);
+  await expect(page.getByTestId('tip-defect-potato')).toContainText('Takes 4 off the score.', { timeout: 5000 });
+});
+
 test('old water tastings are deleted for good when the app opens', async ({ page }) => {
   await page.addInitScript(gradesKey => {
     const seededFlag = '__coffee_grading_e2e_old_tastings__';

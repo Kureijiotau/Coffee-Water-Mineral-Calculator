@@ -15,6 +15,8 @@ The Water grading tab became Coffee grading (2026-12-04). It follows the SCA Cof
 
 The goal is a card someone can finish in about 30 seconds on a phone. The score and Save stay pinned at the top while scrolling, and the explanation lives in the "?" tip.
 
+Hovering explains each part in a line (owner's request, 2026-12-04). A slider row's tip shows after 0.3 seconds. Flavor and defect chips wait about 6 seconds, each one afresh, so tips stay out of the way while picking. Tips never take a click and close when the pointer leaves. Touch taps don't open them; keyboard focus does. The text lives with each section, flavor and defect in `coffeeGrading.ts`.
+
 All earlier water tastings, in both older formats, were deleted for good. The owner confirmed this, knowing it cannot be undone and that it covers every device, the synced account, and every other user's tastings. The app turns each one into a deletion marker when it loads them (from this device or from the account), so the deletion spreads through the normal sync.
 
 **Why:** The owner asked (2026-12-04) to replace water grading with "actual coffee grading with simple sliders", matching what cupping cards look like without clutter, in "the most recent and used format by graders/roasters". They chose to remove the old tastings and to start the sliders at 5.

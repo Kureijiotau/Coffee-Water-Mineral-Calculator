@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { Check, ChevronDown, Pencil, Plus, Trash2, X } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { HelpTip } from './HelpTip';
 import { ACCOUNT_SYNC_REMOTE_CHANGE_EVENT } from './accountSyncStorage';
 import {
@@ -50,6 +51,7 @@ const SECTION_PAIRS: [CvaSectionId, CvaSectionId][] = [
 ];
 
 const SECTION_LABELS = new Map<CvaSectionId, string>(CVA_SECTIONS.map(section => [section.id, section.label]));
+const SECTION_HINTS = new Map<CvaSectionId, string>(CVA_SECTIONS.map(section => [section.id, section.hint]));
 
 const SECTION_HUES: Record<CvaSectionId, number> = {
   fragrance: 278,
@@ -199,6 +201,33 @@ function ScoreBars({ scores }: { scores: CvaScores }) {
         </span>
       ))}
     </div>
+  );
+}
+
+// Slider tips come up almost at once. Chip tips wait about 6 seconds, so they
+// stay out of the way while picking and only show when the pointer lingers.
+const SLIDER_TIP_DELAY_MS = 300;
+const CHIP_TIP_DELAY_MS = 6000;
+
+/**
+ * A short hover explanation. Touch taps never open it; keyboard focus does.
+ * Each tip has its own provider, so moving to the next chip waits the full delay again.
+ * The tip closes as soon as the pointer leaves, so it never blocks the slider or chip beneath it.
+ */
+function HoverTip({ text, delay, testId, children }: { text: string; delay: number; testId: string; children: ReactElement }) {
+  return (
+    <TooltipProvider delayDuration={delay} disableHoverableContent>
+      <Tooltip>
+        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <TooltipContent
+          side="top"
+          data-testid={testId}
+          className="cva-hover-tip z-[60] max-w-64 rounded-lg border border-cyan-200/25 bg-slate-950 px-3 py-2 text-xs font-normal leading-relaxed text-slate-100 shadow-xl"
+        >
+          {text}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 
@@ -494,30 +523,32 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
                       '--cva-active': color,
                     } as CSSProperties;
                     return (
-                      <div key={id} className="grid grid-cols-[5.5rem_minmax(0,1fr)_1.5rem] items-center gap-x-3">
-                        <label htmlFor={`cva-${id}`} className="text-sm font-semibold text-slate-200">{label}</label>
-                        <input
-                          id={`cva-${id}`}
-                          type="range"
-                          min={1}
-                          max={9}
-                          step={1}
-                          value={value}
-                          onChange={event => setSectionScore(id, Number(event.currentTarget.value))}
-                          aria-valuetext={`${value}, ${CVA_QUALITY_WORDS[value - 1]}`}
-                          data-testid={`input-cva-${id}`}
-                          className="cva-range h-10 w-full cursor-pointer"
-                          style={style}
-                        />
-                        <output
-                          htmlFor={`cva-${id}`}
-                          data-testid={`value-cva-${id}`}
-                          className="text-right font-mono text-lg font-bold tabular-nums"
-                          style={{ color }}
-                        >
-                          {value}
-                        </output>
-                      </div>
+                      <HoverTip key={id} text={SECTION_HINTS.get(id) ?? ''} delay={SLIDER_TIP_DELAY_MS} testId={`tip-cva-${id}`}>
+                        <div data-testid={`row-cva-${id}`} className="grid grid-cols-[5.5rem_minmax(0,1fr)_1.5rem] items-center gap-x-3">
+                          <label htmlFor={`cva-${id}`} className="text-sm font-semibold text-slate-200">{label}</label>
+                          <input
+                            id={`cva-${id}`}
+                            type="range"
+                            min={1}
+                            max={9}
+                            step={1}
+                            value={value}
+                            onChange={event => setSectionScore(id, Number(event.currentTarget.value))}
+                            aria-valuetext={`${value}, ${CVA_QUALITY_WORDS[value - 1]}`}
+                            data-testid={`input-cva-${id}`}
+                            className="cva-range h-10 w-full cursor-pointer"
+                            style={style}
+                          />
+                          <output
+                            htmlFor={`cva-${id}`}
+                            data-testid={`value-cva-${id}`}
+                            className="text-right font-mono text-lg font-bold tabular-nums"
+                            style={{ color }}
+                          >
+                            {value}
+                          </output>
+                        </div>
+                      </HoverTip>
                     );
                   })}
                 </div>
@@ -527,21 +558,22 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
             <div className="space-y-1.5">
               <div className={fieldLabel} id="coffee-defect-label">Defect</div>
               <div role="group" aria-labelledby="coffee-defect-label" className="flex flex-wrap gap-1.5">
-                {[{ id: undefined, label: 'None' }, ...CVA_DEFECTS].map(defect => {
+                {[{ id: undefined, label: 'None', hint: 'No defect in the cup.' }, ...CVA_DEFECTS].map(defect => {
                   const selected = card.defect === defect.id;
                   return (
-                    <button
-                      key={defect.label}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => update({ defect: defect.id })}
-                      data-testid={`button-defect-${defect.id ?? 'none'}`}
-                      className={`${chipBase} ${selected
-                        ? defect.id ? 'border-rose-300/70 bg-rose-400/15 text-rose-100' : chipOn
-                        : chipOff}`}
-                    >
-                      {defect.label}
-                    </button>
+                    <HoverTip key={defect.label} text={defect.hint} delay={CHIP_TIP_DELAY_MS} testId={`tip-defect-${defect.id ?? 'none'}`}>
+                      <button
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => update({ defect: defect.id })}
+                        data-testid={`button-defect-${defect.id ?? 'none'}`}
+                        className={`${chipBase} ${selected
+                          ? defect.id ? 'border-rose-300/70 bg-rose-400/15 text-rose-100' : chipOn
+                          : chipOff}`}
+                      >
+                        {defect.label}
+                      </button>
+                    </HoverTip>
                   );
                 })}
               </div>
@@ -553,35 +585,37 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
                 {CVA_FLAVOR_TAGS.flatMap(tag => {
                   const selected = card.flavorTags.includes(tag.id);
                   const chips = [
-                    <button
-                      key={tag.id}
-                      type="button"
-                      aria-pressed={selected}
-                      aria-expanded={tag.children ? selected : undefined}
-                      onClick={() => toggleTag(tag.id, tag.children)}
-                      data-testid={`button-flavor-${tag.id}`}
-                      className={`${chipBase} ${selected ? chipOn : chipOff}`}
-                    >
-                      {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                      {tag.label}
-                      {tag.children && !selected && <ChevronDown className="h-3 w-3 text-slate-500" aria-hidden="true" />}
-                    </button>,
+                    <HoverTip key={tag.id} text={tag.hint} delay={CHIP_TIP_DELAY_MS} testId={`tip-flavor-${tag.id}`}>
+                      <button
+                        type="button"
+                        aria-pressed={selected}
+                        aria-expanded={tag.children ? selected : undefined}
+                        onClick={() => toggleTag(tag.id, tag.children)}
+                        data-testid={`button-flavor-${tag.id}`}
+                        className={`${chipBase} ${selected ? chipOn : chipOff}`}
+                      >
+                        {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                        {tag.label}
+                        {tag.children && !selected && <ChevronDown className="h-3 w-3 text-slate-500" aria-hidden="true" />}
+                      </button>
+                    </HoverTip>,
                   ];
                   if (selected && tag.children) {
                     chips.push(...tag.children.map(child => {
                       const childSelected = card.flavorTags.includes(child.id);
                       return (
-                        <button
-                          key={child.id}
-                          type="button"
-                          aria-pressed={childSelected}
-                          onClick={() => toggleTag(child.id)}
-                          data-testid={`button-flavor-${child.id}`}
-                          className={`${chipBase} border-dashed ${childSelected ? chipOn : chipOff}`}
-                        >
-                          {childSelected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                          {child.label}
-                        </button>
+                        <HoverTip key={child.id} text={child.hint} delay={CHIP_TIP_DELAY_MS} testId={`tip-flavor-${child.id}`}>
+                          <button
+                            type="button"
+                            aria-pressed={childSelected}
+                            onClick={() => toggleTag(child.id)}
+                            data-testid={`button-flavor-${child.id}`}
+                            className={`${chipBase} border-dashed ${childSelected ? chipOn : chipOff}`}
+                          >
+                            {childSelected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                            {child.label}
+                          </button>
+                        </HoverTip>
                       );
                     }));
                   }
