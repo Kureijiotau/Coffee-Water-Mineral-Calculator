@@ -1,3 +1,5 @@
+import watermancerHeaderImage from '@assets/watermancer-header-256.webp';
+import { LOWEST_SCORE, scoreColor, sectionColor } from './coffeeGradeColors';
 import {
   CVA_DEFECTS,
   CVA_FLAVOR_TAGS,
@@ -8,48 +10,44 @@ import {
 } from './coffeeGrading';
 
 /**
- * A graded cup drawn as a PNG that reads like a roaster's bag label: the coffee's
- * name, a score seal, the eight CVA parts as 1–9 gauges, the tasting notes, then
- * brew, water and date. It deliberately does not copy the app's dark look; it is
- * made to be kept and shared.
+ * A graded cup drawn as a PNG. It is laid out like a cupping card or a bag label
+ * (the coffee's name, the score, the eight parts, the tasting notes, then brew,
+ * water and date) in Watermancer's own look: the night-blue backdrop and its
+ * glows, the logo and wordmark, slate panels with cyan edges, the app's fonts,
+ * and the grading tab's score ring and section colors.
  */
 
 /** Layout units across; the image is drawn at twice this (1080 px). */
 const WIDTH = 540;
 const SCALE = 2;
-const SIDE = 50;
-const CONTENT = WIDTH - SIDE * 2;
+const CARD_INSET = 20;
+const PAD = 22;
+const LEFT = CARD_INSET + PAD;
+const CONTENT = WIDTH - LEFT * 2;
+const HEADER_HEIGHT = 76;
 
-const SERIF = "Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', 'Times New Roman', serif";
-const SANS = "'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif";
-/** Scores need lining figures; Georgia's old-style ones sink and make 0 look like o. */
-const FIGURES = SANS;
+// The app's own font stacks (Tailwind's defaults).
+const SANS = 'ui-sans-serif, system-ui, sans-serif';
+const MONO = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace";
 
-const PAPER = '#f4ecdf';
-const INK = '#2b211a';
-const MUTED = '#7d6b5b';
-const RULE = '#cdb9a0';
-const EMPTY = '#e4d8c6';
-const SEAL = '#a14e2b';
-const SEAL_TEXT = '#f8efe2';
-const DEFECT = '#9a2e28';
+const WHITE = '#ffffff';
+const SLATE_100 = '#f1f5f9';
+const SLATE_200 = '#e2e8f0';
+const SLATE_300 = '#cbd5e1';
+const SLATE_400 = '#94a3b8';
+const TRACK = 'rgba(51, 65, 85, 0.8)';
+const PANEL = 'rgba(15, 23, 42, 0.55)';
+const PANEL_EDGE = 'rgba(71, 85, 105, 0.45)';
+const CYAN_EDGE = 'rgba(103, 232, 249, 0.22)';
+const CYAN_RULE = 'rgba(103, 232, 249, 0.15)';
+const CYAN_TEXT = '#67e8f9';
 
-/** Earthy inks for each part's gauge, so the eight read apart at a glance. */
-const SECTION_INK: Record<CvaSectionId, string> = {
-  fragrance: '#7a5c8e',
-  aroma: '#97587b',
-  flavor: '#b0563a',
-  aftertaste: '#ad7733',
-  acidity: '#9c8628',
-  sweetness: '#b0596a',
-  mouthfeel: '#4f6d8f',
-  overall: '#3f7a6a',
-};
-
-/** Card order, read down the left column, then the right. */
-const PROFILE_COLUMNS: CvaSectionId[][] = [
-  ['fragrance', 'aroma', 'flavor', 'aftertaste'],
-  ['acidity', 'sweetness', 'mouthfeel', 'overall'],
+/** The grading tab's boxes: each pairs two parts, in card order. */
+const SECTION_PAIRS: [CvaSectionId, CvaSectionId][] = [
+  ['fragrance', 'aroma'],
+  ['flavor', 'aftertaste'],
+  ['acidity', 'sweetness'],
+  ['mouthfeel', 'overall'],
 ];
 
 const SECTION_LABELS = new Map<CvaSectionId, string>(CVA_SECTIONS.map(section => [section.id, section.label]));
@@ -130,7 +128,7 @@ export function wrapText(text: string, maxWidth: number, maxLines: number, measu
   return wrapItems(words, ' ', maxWidth, maxLines, measure);
 }
 
-/** A small seeded random source, so the paper grain is the same every time for a grade. */
+/** A small seeded random source, so a grade's starfield is the same every time. */
 function seededRandom(seed: string): () => number {
   let state = 1779033703 ^ seed.length;
   for (let index = 0; index < seed.length; index += 1) {
@@ -147,8 +145,8 @@ function seededRandom(seed: string): () => number {
 
 type Ctx = CanvasRenderingContext2D;
 
-function setFont(ctx: Ctx, style: string, size: number, family: string) {
-  ctx.font = `${style} ${size}px ${family}`;
+function setFont(ctx: Ctx, weight: number, size: number, family: string) {
+  ctx.font = `${weight} ${size}px ${family}`;
 }
 
 function roundedRect(ctx: Ctx, x: number, y: number, width: number, height: number, radius: number) {
@@ -180,7 +178,7 @@ function spacedWidth(ctx: Ctx, text: string, spacing: number): number {
     + spacing * Math.max(0, characters.length - 1);
 }
 
-/** Letter-spaced small caps, drawn a character at a time so every browser spaces them alike. */
+/** Letter-spaced caps, drawn a character at a time so every browser spaces them alike. */
 function drawSpaced(ctx: Ctx, text: string, x: number, y: number, spacing: number, align: 'left' | 'center' | 'right'): number {
   const width = spacedWidth(ctx, text, spacing);
   let cursor = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x;
@@ -192,139 +190,178 @@ function drawSpaced(ctx: Ctx, text: string, x: number, y: number, spacing: numbe
   return width;
 }
 
-function drawArcText(ctx: Ctx, text: string, cx: number, cy: number, radius: number, side: 'top' | 'bottom', spacing: number) {
-  const characters = [...text];
-  const widths = characters.map(character => ctx.measureText(character).width);
-  const total = widths.reduce((sum, width) => sum + width, 0) + spacing * (characters.length - 1);
-  const direction = side === 'top' ? 1 : -1;
-  let angle = (side === 'top' ? -Math.PI / 2 : Math.PI / 2) - direction * (total / radius) / 2;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  characters.forEach((character, index) => {
-    const at = angle + direction * (widths[index] / 2 / radius);
-    ctx.save();
-    ctx.translate(cx + radius * Math.cos(at), cy + radius * Math.sin(at));
-    ctx.rotate(at + direction * Math.PI / 2);
-    ctx.fillText(character, 0, 0);
-    ctx.restore();
-    angle += direction * ((widths[index] + spacing) / radius);
-  });
-}
-
-function drawPaper(ctx: Ctx, height: number, seed: string) {
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(0, 0, WIDTH, height);
-  const glow = ctx.createRadialGradient(WIDTH / 2, height * 0.38, 40, WIDTH / 2, height / 2, Math.max(WIDTH, height) * 0.75);
-  glow.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
-  glow.addColorStop(1, 'rgba(120, 88, 56, 0.12)');
+function fillGlow(ctx: Ctx, height: number, x: number, y: number, radius: number, color: string) {
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  glow.addColorStop(0, color);
+  glow.addColorStop(1, 'rgba(2, 6, 23, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, WIDTH, height);
+}
+
+/** The app's backdrop: night blue at 145°, sky, indigo and emerald glows, and faint stars like the logo's sky. */
+function drawBackdrop(ctx: Ctx, height: number, seed: string) {
+  const angle = (145 * Math.PI) / 180;
+  const dx = Math.sin(angle);
+  const dy = -Math.cos(angle);
+  const half = (Math.abs(WIDTH * dx) + Math.abs(height * dy)) / 2;
+  const base = ctx.createLinearGradient(WIDTH / 2 - dx * half, height / 2 - dy * half, WIDTH / 2 + dx * half, height / 2 + dy * half);
+  base.addColorStop(0, '#020617');
+  base.addColorStop(0.48, '#0f172a');
+  base.addColorStop(1, '#020617');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, WIDTH, height);
+  fillGlow(ctx, height, WIDTH * 0.08, -height * 0.05, 340, 'rgba(14, 165, 233, 0.24)');
+  fillGlow(ctx, height, WIDTH * 0.92, 0, 320, 'rgba(99, 102, 241, 0.22)');
+  fillGlow(ctx, height, WIDTH * 0.5, height * 1.08, 380, 'rgba(16, 185, 129, 0.14)');
+
   const random = seededRandom(seed);
-  for (let index = 0; index < 700; index += 1) {
-    ctx.fillStyle = `rgba(92, 66, 42, ${(0.03 + random() * 0.07).toFixed(3)})`;
-    circle(ctx, random() * WIDTH, random() * height, 0.25 + random() * 0.7);
+  for (let index = 0; index < 110; index += 1) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${(0.06 + random() * 0.22).toFixed(3)})`;
+    circle(ctx, random() * WIDTH, random() * height, 0.3 + random() * 0.7);
     ctx.fill();
   }
 }
 
-function drawFrame(ctx: Ctx, height: number) {
-  ctx.strokeStyle = INK;
-  ctx.globalAlpha = 0.78;
-  ctx.lineWidth = 1.4;
-  roundedRect(ctx, 14, 14, WIDTH - 28, height - 28, 12);
-  ctx.stroke();
-  ctx.lineWidth = 0.6;
-  roundedRect(ctx, 19.5, 19.5, WIDTH - 39, height - 39, 8);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-}
-
-/** A small-caps heading with a rule running out to each side. */
+/** A centered small-caps heading with faint cyan rules, like the tab's field labels. */
 function drawHeading(ctx: Ctx, text: string, y: number) {
-  setFont(ctx, '600', 8.5, SANS);
-  ctx.fillStyle = MUTED;
+  setFont(ctx, 600, 8.5, SANS);
+  ctx.fillStyle = SLATE_400;
   ctx.textBaseline = 'middle';
-  const width = drawSpaced(ctx, text, WIDTH / 2, y, 2.6, 'center');
-  ctx.strokeStyle = RULE;
-  ctx.lineWidth = 0.75;
-  line(ctx, SIDE, y, WIDTH / 2 - width / 2 - 12, y);
-  line(ctx, WIDTH / 2 + width / 2 + 12, y, WIDTH - SIDE, y);
+  const width = drawSpaced(ctx, text, WIDTH / 2, y, 1.8, 'center');
+  ctx.strokeStyle = CYAN_RULE;
+  ctx.lineWidth = 1;
+  line(ctx, LEFT, y, WIDTH / 2 - width / 2 - 12, y);
+  line(ctx, WIDTH / 2 + width / 2 + 12, y, WIDTH - LEFT, y);
 }
 
-function drawSeal(ctx: Ctx, cx: number, cy: number, radius: number, score: number) {
-  ctx.fillStyle = SEAL;
+function drawHeader(ctx: Ctx, logo: CanvasImageSource | null) {
+  const top = CARD_INSET;
+  ctx.save();
+  roundedRect(ctx, CARD_INSET, CARD_INSET, WIDTH - CARD_INSET * 2, 400, 18);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+  ctx.fillRect(CARD_INSET, top, WIDTH - CARD_INSET * 2, HEADER_HEIGHT);
+  ctx.restore();
+  ctx.strokeStyle = CYAN_RULE;
+  ctx.lineWidth = 1;
+  line(ctx, CARD_INSET, top + HEADER_HEIGHT, WIDTH - CARD_INSET, top + HEADER_HEIGHT);
+
+  let textX = LEFT;
+  if (logo) {
+    const size = 48;
+    const y = top + (HEADER_HEIGHT - size) / 2;
+    ctx.save();
+    roundedRect(ctx, LEFT, y, size, size, 12);
+    ctx.clip();
+    ctx.drawImage(logo, LEFT, y, size, size);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    roundedRect(ctx, LEFT, y, size, size, 12);
+    ctx.stroke();
+    textX = LEFT + size + 12;
+  }
+  ctx.fillStyle = WHITE;
+  ctx.textBaseline = 'alphabetic';
+  setFont(ctx, 600, 16, SANS);
+  drawSpaced(ctx, 'WATERMANCER', textX, top + 37, 1.3, 'left');
+  ctx.fillStyle = 'rgba(203, 213, 225, 0.75)';
+  ctx.textAlign = 'left';
+  setFont(ctx, 400, 10.5, SANS);
+  ctx.fillText('Coffee grading', textX, top + 54);
+
+  ctx.fillStyle = CYAN_TEXT;
+  setFont(ctx, 700, 8.5, SANS);
+  ctx.textBaseline = 'middle';
+  drawSpaced(ctx, 'CUPPING CARD', WIDTH - LEFT, top + HEADER_HEIGHT / 2, 2, 'right');
+}
+
+/** The grading tab's score ring: the arc fills from the lowest score to 100, in the score's color. */
+function drawScoreRing(ctx: Ctx, cx: number, cy: number, radius: number, score: number) {
+  const color = scoreColor(score);
+  const filled = Math.max(0, Math.min(1, (score - LOWEST_SCORE) / (100 - LOWEST_SCORE)));
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
   circle(ctx, cx, cy, radius);
   ctx.fill();
-  ctx.strokeStyle = SEAL_TEXT;
-  ctx.globalAlpha = 0.85;
-  ctx.lineWidth = 1;
-  circle(ctx, cx, cy, radius - 5);
+  ctx.lineWidth = 9;
+  ctx.strokeStyle = TRACK;
+  circle(ctx, cx, cy, radius);
   ctx.stroke();
-  ctx.lineWidth = 0.7;
-  circle(ctx, cx, cy, radius - 21);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-
-  ctx.fillStyle = SEAL_TEXT;
-  setFont(ctx, '700', 7, SANS);
-  drawArcText(ctx, 'COFFEE VALUE ASSESSMENT', cx, cy, radius - 13, 'top', 1.35);
-  drawArcText(ctx, 'POINTS', cx, cy, radius - 13, 'bottom', 2.4);
-  for (const angle of [Math.PI * 0.18, Math.PI * 0.82]) {
-    circle(ctx, cx + (radius - 13) * Math.cos(angle), cy + (radius - 13) * Math.sin(angle), 1.3);
-    ctx.fill();
+  if (filled > 0) {
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 14;
+    ctx.strokeStyle = color;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * filled);
+    ctx.stroke();
+    ctx.restore();
   }
 
   const whole = String(Math.trunc(score));
   const fraction = score.toFixed(2).slice(-3);
-  setFont(ctx, '700', 36, FIGURES);
+  setFont(ctx, 700, 30, MONO);
   const wholeWidth = ctx.measureText(whole).width;
-  setFont(ctx, '700', 16, FIGURES);
+  setFont(ctx, 700, 13, MONO);
   const fractionWidth = ctx.measureText(fraction).width;
   const left = cx - (wholeWidth + fractionWidth) / 2;
+  ctx.fillStyle = color;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  setFont(ctx, '700', 36, FIGURES);
-  ctx.fillText(whole, left, cy + 12);
-  setFont(ctx, '700', 16, FIGURES);
-  ctx.fillText(fraction, left + wholeWidth, cy + 12);
+  setFont(ctx, 700, 30, MONO);
+  ctx.fillText(whole, left, cy + 10);
+  setFont(ctx, 700, 13, MONO);
+  ctx.fillText(fraction, left + wholeWidth, cy + 10);
 }
 
-function drawDefectStamp(ctx: Ctx, x: number, y: number, label: string) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(-0.14);
-  const top = 'DEFECT';
-  const bottom = `${label.toUpperCase()} −4`;
-  setFont(ctx, '700', 8, SANS);
-  const topWidth = spacedWidth(ctx, top, 2);
-  setFont(ctx, '700', 11, SANS);
-  const bottomWidth = spacedWidth(ctx, bottom, 1.2);
-  const width = Math.max(topWidth, bottomWidth) + 22;
-  ctx.strokeStyle = DEFECT;
-  ctx.fillStyle = DEFECT;
-  ctx.lineWidth = 1.5;
-  roundedRect(ctx, -width / 2, -19, width, 38, 4);
+/** A pill like the app's chips; returns its width. */
+function pillWidth(ctx: Ctx, text: string): number {
+  setFont(ctx, 600, 11.5, SANS);
+  return ctx.measureText(text).width + 26;
+}
+
+function drawPill(ctx: Ctx, text: string, x: number, y: number, tone: 'cyan' | 'rose') {
+  const width = pillWidth(ctx, text);
+  roundedRect(ctx, x, y, width, 26, 13);
+  ctx.fillStyle = tone === 'cyan' ? 'rgba(103, 232, 249, 0.15)' : 'rgba(251, 113, 133, 0.12)';
+  ctx.fill();
+  ctx.strokeStyle = tone === 'cyan' ? 'rgba(103, 232, 249, 0.7)' : 'rgba(253, 164, 175, 0.55)';
+  ctx.lineWidth = 1;
   ctx.stroke();
-  ctx.lineWidth = 0.6;
-  roundedRect(ctx, -width / 2 + 3, -16, width - 6, 32, 2.5);
-  ctx.stroke();
+  ctx.fillStyle = tone === 'cyan' ? '#cffafe' : '#fecdd3';
+  ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  setFont(ctx, '700', 8, SANS);
-  drawSpaced(ctx, top, 0, -6, 2, 'center');
-  setFont(ctx, '700', 11, SANS);
-  drawSpaced(ctx, bottom, 0, 7, 1.2, 'center');
-  ctx.restore();
+  ctx.fillText(text, x + width / 2, y + 13.5);
 }
 
-function drawGauge(ctx: Ctx, x: number, y: number, width: number, value: number, color: string) {
+/** One part, as on the tab: name, a 1–9 gauge in its colors, and the value. */
+function drawPart(ctx: Ctx, id: CvaSectionId, value: number, x: number, y: number, width: number) {
+  ctx.fillStyle = SLATE_200;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  setFont(ctx, 600, 11.5, SANS);
+  ctx.fillText(SECTION_LABELS.get(id) ?? id, x, y + 11);
+  ctx.fillStyle = sectionColor(id, value);
+  ctx.textAlign = 'right';
+  setFont(ctx, 700, 14, MONO);
+  ctx.fillText(String(value), x + width, y + 12);
   const count = 9;
   const gap = 3;
   const segment = (width - gap * (count - 1)) / count;
   for (let index = 0; index < count; index += 1) {
-    ctx.fillStyle = index < value ? color : EMPTY;
-    roundedRect(ctx, x + index * (segment + gap), y, segment, 8, 2);
+    ctx.fillStyle = index < value ? sectionColor(id, index + 1) : TRACK;
+    roundedRect(ctx, x + index * (segment + gap), y + 19, segment, 7, 2.5);
     ctx.fill();
   }
+}
+
+function panel(ctx: Ctx, x: number, y: number, width: number, height: number, radius: number) {
+  roundedRect(ctx, x, y, width, height, radius);
+  ctx.fillStyle = PANEL;
+  ctx.fill();
+  ctx.strokeStyle = PANEL_EDGE;
+  ctx.lineWidth = 1;
+  ctx.stroke();
 }
 
 function formatLabelDate(value: string): string {
@@ -332,162 +369,167 @@ function formatLabelDate(value: string): string {
 }
 
 /**
- * Draws the label at layout scale and returns its height. Pass height 0 to only
- * measure: the paper and frame need the final height, so callers draw twice.
+ * Draws the card at layout scale and returns its height. Pass height 0 to only
+ * measure: the backdrop needs the final height, so callers draw twice.
  */
-function drawCoffeeGradeLabel(ctx: Ctx, record: CoffeeGrade, height: number): number {
+function drawCoffeeGradeLabel(ctx: Ctx, record: CoffeeGrade, height: number, logo: CanvasImageSource | null): number {
   const measure: Measure = text => ctx.measureText(text).width;
   const score = cvaScore(record.scores, record.defect);
   if (height) {
-    drawPaper(ctx, height, record.id);
-    drawFrame(ctx, height);
+    drawBackdrop(ctx, height, record.id);
+    roundedRect(ctx, CARD_INSET, CARD_INSET, WIDTH - CARD_INSET * 2, height - CARD_INSET * 2, 18);
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.7)';
+    ctx.fill();
+    ctx.strokeStyle = CYAN_EDGE;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    drawHeader(ctx, logo);
   }
-
-  // Header
-  let y = 48;
-  setFont(ctx, '600', 8.5, SANS);
-  ctx.fillStyle = MUTED;
-  ctx.textBaseline = 'middle';
-  const headerWidth = drawSpaced(ctx, 'CUPPING CARD', WIDTH / 2, y, 3, 'center');
-  ctx.strokeStyle = RULE;
-  ctx.lineWidth = 0.75;
-  line(ctx, WIDTH / 2 - headerWidth / 2 - 40, y, WIDTH / 2 - headerWidth / 2 - 12, y);
-  line(ctx, WIDTH / 2 + headerWidth / 2 + 12, y, WIDTH / 2 + headerWidth / 2 + 40, y);
 
   // Coffee name: as large as fits on two lines.
   const name = record.coffee.name ?? 'Unnamed coffee';
-  let size = 38;
-  for (; size > 24; size -= 2) {
-    setFont(ctx, '700', size, SERIF);
+  let size = 32;
+  for (; size > 22; size -= 2) {
+    setFont(ctx, 700, size, SANS);
     if (wrapText(name, CONTENT, Number.POSITIVE_INFINITY, measure).length <= 2) break;
   }
-  setFont(ctx, '700', size, SERIF);
-  const nameLines = wrapText(name, CONTENT, 2, measure);
-  const nameLineHeight = Math.round(size * 1.14);
-  y = 68;
-  ctx.fillStyle = INK;
+  setFont(ctx, 700, size, SANS);
+  const lineHeight = Math.round(size * 1.18);
+  let y = CARD_INSET + HEADER_HEIGHT + 24;
+  ctx.fillStyle = record.coffee.name ? WHITE : SLATE_400;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  for (const text of nameLines) {
+  for (const text of wrapText(name, CONTENT, 2, measure)) {
     ctx.fillText(text, WIDTH / 2, y);
-    y += nameLineHeight;
+    y += lineHeight;
   }
 
-  // Score seal, with a stamp beside it for a defective cup.
-  const sealRadius = 68;
-  const sealY = y + 22 + sealRadius;
-  drawSeal(ctx, WIDTH / 2, sealY, sealRadius, score);
+  // Score ring, with a defect pill beside it.
+  const ringRadius = 56;
+  const ringY = y + 16 + ringRadius;
+  drawScoreRing(ctx, WIDTH / 2, ringY, ringRadius, score);
   const defect = CVA_DEFECTS.find(item => item.id === record.defect);
-  if (defect) drawDefectStamp(ctx, WIDTH / 2 + sealRadius + 64, sealY + 18, defect.label);
-  y = sealY + sealRadius + 30;
+  if (defect) drawPill(ctx, `${defect.label} −4`, WIDTH / 2 + ringRadius + 22, ringY - 13, 'rose');
+  ctx.fillStyle = SLATE_400;
+  ctx.textBaseline = 'middle';
+  setFont(ctx, 700, 8, SANS);
+  drawSpaced(ctx, 'CVA SCORE', WIDTH / 2, ringY + ringRadius + 16, 2, 'center');
+  y = ringY + ringRadius + 44;
 
-  // The eight parts as 1–9 gauges, in two columns.
+  // The eight parts, in the tab's paired boxes.
   drawHeading(ctx, 'CUP PROFILE', y);
-  y += 22;
-  const columnGap = 40;
-  const columnWidth = (CONTENT - columnGap) / 2;
-  PROFILE_COLUMNS.forEach((column, columnIndex) => {
-    const x = SIDE + columnIndex * (columnWidth + columnGap);
-    column.forEach((id, rowIndex) => {
-      const rowY = y + rowIndex * 40;
-      const value = record.scores[id];
-      ctx.fillStyle = MUTED;
-      ctx.textBaseline = 'alphabetic';
-      setFont(ctx, '600', 8.5, SANS);
-      drawSpaced(ctx, (SECTION_LABELS.get(id) ?? id).toUpperCase(), x, rowY + 11, 1.6, 'left');
-      ctx.fillStyle = INK;
-      ctx.textAlign = 'right';
-      setFont(ctx, '700', 14, FIGURES);
-      ctx.fillText(String(value), x + columnWidth, rowY + 12);
-      drawGauge(ctx, x, rowY + 18, columnWidth, value, SECTION_INK[id]);
-    });
+  y += 16;
+  const boxGap = 10;
+  const boxWidth = (CONTENT - boxGap) / 2;
+  const boxHeight = 84;
+  SECTION_PAIRS.forEach((pair, index) => {
+    const x = LEFT + (index % 2) * (boxWidth + boxGap);
+    const top = y + Math.floor(index / 2) * (boxHeight + boxGap);
+    panel(ctx, x, top, boxWidth, boxHeight, 12);
+    pair.forEach((id, row) => drawPart(ctx, id, record.scores[id], x + 13, top + 12 + row * 36, boxWidth - 26));
   });
-  y += 3 * 40 + 26 + 28;
+  y += boxHeight * 2 + boxGap + 28;
 
-  // Tasting notes, the way a bag lists them.
+  // Tasting notes as chips, like the picked flavors on the tab.
   const notes = labelTastingNotes(record.flavorTags);
   if (notes.length) {
     drawHeading(ctx, 'TASTING NOTES', y);
-    y += 18;
-    setFont(ctx, 'italic 400', 21, SERIF);
-    ctx.fillStyle = INK;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    for (const text of wrapItems(notes, '  ·  ', CONTENT, 2, measure)) {
-      ctx.fillText(text, WIDTH / 2, y);
-      y += 27;
-    }
     y += 16;
+    const rows: string[][] = [];
+    let rowWidth = 0;
+    for (const note of notes) {
+      const width = pillWidth(ctx, note);
+      if (rows.length && rowWidth + 8 + width <= CONTENT) {
+        rows[rows.length - 1].push(note);
+        rowWidth += 8 + width;
+      } else {
+        rows.push([note]);
+        rowWidth = width;
+      }
+    }
+    for (const row of rows) {
+      const widths = row.map(note => pillWidth(ctx, note));
+      let x = WIDTH / 2 - (widths.reduce((sum, width) => sum + width, 0) + 8 * (row.length - 1)) / 2;
+      row.forEach((note, index) => {
+        drawPill(ctx, note, x, y, 'cyan');
+        x += widths[index] + 8;
+      });
+      y += 34;
+    }
+    y += 12;
   }
 
   // The taster's own words.
   if (record.notes) {
-    setFont(ctx, 'italic 400', 12.5, SERIF);
-    ctx.fillStyle = MUTED;
-    ctx.textAlign = 'center';
+    setFont(ctx, 400, 12.5, SANS);
+    const lines = wrapText(record.notes.replace(/\s+/g, ' ').trim(), CONTENT - 26, 4, measure);
+    const boxHeight = 34 + lines.length * 18;
+    panel(ctx, LEFT, y, CONTENT, boxHeight, 12);
+    ctx.fillStyle = SLATE_400;
+    ctx.textBaseline = 'middle';
+    setFont(ctx, 600, 8.5, SANS);
+    drawSpaced(ctx, 'NOTES', LEFT + 13, y + 16, 1.8, 'left');
+    ctx.fillStyle = SLATE_300;
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    const quoted = `“${record.notes.replace(/\s+/g, ' ').trim()}”`;
-    for (const text of wrapText(quoted, CONTENT - 30, 4, measure)) {
-      ctx.fillText(text, WIDTH / 2, y);
-      y += 18;
-    }
-    y += 16;
+    setFont(ctx, 400, 12.5, SANS);
+    lines.forEach((text, index) => ctx.fillText(text, LEFT + 13, y + 27 + index * 18));
+    y += boxHeight + 12;
   }
 
-  // Brew, water and date, in a strip like a bag's origin and process line.
-  const cells: [string, string][] = [
+  // Brew, water and date as three tiles.
+  const tiles: [string, string][] = [
     ['BREW', record.coffee.brewMethod ?? '—'],
     ['WATER', record.water?.name ?? '—'],
     ['GRADED', formatLabelDate(record.createdAt)],
   ];
-  const cellWidth = CONTENT / 3;
-  ctx.strokeStyle = RULE;
-  ctx.lineWidth = 0.75;
-  line(ctx, SIDE, y, WIDTH - SIDE, y);
-  line(ctx, SIDE, y + 54, WIDTH - SIDE, y + 54);
-  cells.forEach(([label, value], index) => {
-    const center = SIDE + cellWidth * (index + 0.5);
-    if (index > 0) line(ctx, SIDE + cellWidth * index, y + 12, SIDE + cellWidth * index, y + 42);
-    ctx.fillStyle = MUTED;
-    ctx.textBaseline = 'alphabetic';
-    setFont(ctx, '600', 7.5, SANS);
-    drawSpaced(ctx, label, center, y + 21, 2, 'center');
-    ctx.fillStyle = INK;
+  const tileGap = 8;
+  const tileWidth = (CONTENT - tileGap * 2) / 3;
+  tiles.forEach(([label, value], index) => {
+    const x = LEFT + index * (tileWidth + tileGap);
+    panel(ctx, x, y, tileWidth, 50, 10);
+    ctx.fillStyle = SLATE_400;
+    ctx.textBaseline = 'middle';
+    setFont(ctx, 700, 8, SANS);
+    drawSpaced(ctx, label, x + tileWidth / 2, y + 17, 1.6, 'center');
+    ctx.fillStyle = SLATE_100;
     ctx.textAlign = 'center';
-    setFont(ctx, '400', 13.5, SERIF);
-    ctx.fillText(withEllipsis(value, cellWidth - 14, measure), center, y + 40);
+    setFont(ctx, 600, 12.5, SANS);
+    ctx.fillText(withEllipsis(value, tileWidth - 16, measure), x + tileWidth / 2, y + 34);
   });
-  y += 54 + 26;
-
-  ctx.fillStyle = MUTED;
-  ctx.globalAlpha = 0.85;
-  ctx.textBaseline = 'middle';
-  setFont(ctx, '600', 7.5, SANS);
-  drawSpaced(ctx, 'GRADED WITH WATERMANCER', WIDTH / 2, y, 2.4, 'center');
-  ctx.globalAlpha = 1;
-  return Math.ceil(y + 38);
+  y += 50;
+  return Math.ceil(y + PAD + CARD_INSET);
 }
 
-/** The grade's label as a PNG, 1080 px wide. */
+function loadImage(url: string): Promise<HTMLImageElement | null> {
+  return new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = url;
+  });
+}
+
+/** The grade's card as a PNG, 1080 px wide. */
 export async function renderCoffeeGradeLabel(record: CoffeeGrade): Promise<Blob> {
-  await document.fonts?.ready;
+  const [logo] = await Promise.all([loadImage(watermancerHeaderImage), document.fonts?.ready]);
   const canvas = document.createElement('canvas');
   const measuring = canvas.getContext('2d');
   if (!measuring) throw new Error('This browser cannot draw images.');
-  const height = drawCoffeeGradeLabel(measuring, record, 0);
+  const height = drawCoffeeGradeLabel(measuring, record, 0, logo);
   canvas.width = WIDTH * SCALE;
   canvas.height = height * SCALE;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('This browser cannot draw images.');
   ctx.scale(SCALE, SCALE);
-  drawCoffeeGradeLabel(ctx, record, height);
+  drawCoffeeGradeLabel(ctx, record, height, logo);
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('The image could not be created.');
   return blob;
 }
 
 /**
- * Saves the label. Phones get the share sheet, where "Save image" puts it in the
+ * Saves the card. Phones get the share sheet, where "Save image" puts it in the
  * photos; everywhere else it downloads as a PNG.
  */
 export async function saveCoffeeGradeLabel(record: CoffeeGrade): Promise<'shared' | 'downloaded' | 'cancelled'> {

@@ -8,6 +8,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { HelpTip } from './HelpTip';
 import { ACCOUNT_SYNC_REMOTE_CHANGE_EVENT } from './accountSyncStorage';
+import { LOWEST_SCORE, scoreColor, sectionColor } from './coffeeGradeColors';
 import { saveCoffeeGradeLabel } from './coffeeGradeLabel';
 import {
   BREW_METHODS,
@@ -53,36 +54,6 @@ const SECTION_PAIRS: [CvaSectionId, CvaSectionId][] = [
 
 const SECTION_LABELS = new Map<CvaSectionId, string>(CVA_SECTIONS.map(section => [section.id, section.label]));
 const SECTION_HINTS = new Map<CvaSectionId, string>(CVA_SECTIONS.map(section => [section.id, section.hint]));
-
-const SECTION_HUES: Record<CvaSectionId, number> = {
-  fragrance: 278,
-  aroma: 300,
-  flavor: 16,
-  aftertaste: 32,
-  acidity: 48,
-  sweetness: 334,
-  mouthfeel: 212,
-  overall: 172,
-};
-
-function sectionColor(id: CvaSectionId, value: number): string {
-  const position = Math.max(0, Math.min(1, (value - 1) / 8));
-  return `hsl(${SECTION_HUES[id]} ${Math.round(22 + position * 68)}% ${Math.round(72 - position * 13)}%)`;
-}
-
-// Red at the floor, amber at a neutral 79, then green, cyan and violet towards 100.
-const SCORE_HUE_STOPS: [number, number][] = [[54, 0], [79, 42], [85, 150], [90, 190], [100, 280]];
-
-function scoreColor(score: number): string {
-  const upper = SCORE_HUE_STOPS.findIndex(([at]) => score <= at);
-  if (upper <= 0) return `hsl(${SCORE_HUE_STOPS[Math.max(upper, 0)][1]} 85% 64%)`;
-  const [fromScore, fromHue] = SCORE_HUE_STOPS[upper - 1];
-  const [toScore, toHue] = SCORE_HUE_STOPS[upper];
-  const hue = fromHue + ((score - fromScore) / (toScore - fromScore)) * (toHue - fromHue);
-  return `hsl(${Math.round(hue)} 85% 64%)`;
-}
-
-const LOWEST_SCORE = 54;
 
 function formatScore(score: number): string {
   return score.toFixed(2);

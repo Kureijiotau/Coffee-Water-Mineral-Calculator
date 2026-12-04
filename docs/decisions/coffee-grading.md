@@ -15,7 +15,11 @@ The Water grading tab became Coffee grading (2026-12-04). It follows the SCA Cof
 
 The goal is a card someone can finish in about 30 seconds on a phone. The score and Save stay pinned at the top while scrolling, and the explanation lives in the "?" tip.
 
-Each graded cup saves as a PNG label (owner's request, 2026-12-04: not the app's look, but "pleasing to look at and easy to understand at a glance", like a coffee bag label). It is cream paper with a double frame: the coffee's name, a score seal, the eight parts as 1–9 gauges in card order, then tasting notes, the taster's notes, and a brew / water / date strip. A picked flavor word stands in for its family name ("Berry", not "Fruity"). The file is 1080 px wide, named like `ethiopia-guji-2026-12-04-90.25.png`. Phones get the share sheet so it can go straight to photos; elsewhere it downloads. It is drawn on a canvas in `coffeeGradeLabel.ts` with system fonts, so it needs no image library or network.
+Each graded cup saves as a PNG card (owner's request, 2026-12-04): laid out like a coffee bag label, "pleasing to look at and easy to understand at a glance", rather than a screenshot of the form. The layout runs: the coffee's name, the score ring, the eight parts as 1–9 gauges in the tab's paired boxes, the tasting notes as chips, the taster's notes, then brew / water / date tiles. A picked flavor word stands in for its family name ("Berry", not "Fruity").
+
+It wears Watermancer's look, not a look of its own. A first cream-paper, serif version was turned down because it looked nothing like the app. The card uses the app's backdrop gradient and glows, the logo and wordmark, slate panels with cyan edges, and the app's sans and mono fonts. The score ring and section colors come from `coffeeGradeColors.ts`, shared with the tab.
+
+The file is 1080 px wide, named like `ethiopia-guji-2026-12-04-90.25.png`. Phones get the share sheet so it can go straight to photos; elsewhere it downloads. It is drawn on a canvas in `coffeeGradeLabel.ts`, so it needs no image library or network.
 
 Hovering explains each part in a line (owner's request, 2026-12-04). A slider row's tip shows after 0.3 seconds. Flavor and defect chips wait about 6 seconds, each one afresh, so tips stay out of the way while picking. Tips never take a click and close when the pointer leaves. Touch taps don't open them; keyboard focus does. The text lives with each section, flavor and defect in `coffeeGrading.ts`.
 
