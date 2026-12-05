@@ -15,7 +15,7 @@ Saved blends keep a snapshot of every row, appear in the Recipe picker under "Sa
 
 **Why:** The owner said losing a half-built mix would be worse than having to start over, and Reset already covers starting over.
 
-The recipe card is the standard card (pour, bottles, top up), with the final readings and the target's closeness. Its PNG embeds the whole mix: importing a Mixer card restores every row, and any other recipe file is added as one recipe row.
+The recipe card is the standard card, with the final readings and the target's closeness. Like the other recipe cards, it lists the 0 TDS top-up first among the waters to pour ("RO / distilled water · Add purified water" with its amount), then the mineral waters and recipes, then the bottle doses; there is no separate top-up step. Its PNG embeds the whole mix: importing a Mixer card restores every row, and any other recipe file is added as one recipe row.
 
 Saved blends sync with the account inside the Concentrates record (`diyConcentrateInputs.mixerBlends`), next to My bottles, and merge one blend at a time with deletion markers.
 

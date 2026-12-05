@@ -178,7 +178,17 @@ test('saves the recipe card and opens every row from it again', async ({ page },
   await page.getByTestId('mixer-blend-name').fill('Card blend');
 
   await page.getByTestId('mixer-open-card').click();
-  await expect(page.getByTestId('mixer-card-steps')).toContainText(SPRING);
+  const steps = page.getByTestId('mixer-card-steps');
+  await expect(steps).toContainText(SPRING);
+  // The 0 TDS top-up is poured first with the other waters: 1 L − 0.5 L − 0.2 g of bottle, shown to 0.01 L.
+  await expect(steps.getByTestId('mixer-card-purified-water')).toContainText('RO / distilled water');
+  await expect(steps.getByTestId('mixer-card-purified-water')).toContainText('0.5 L');
+  const cardSvg = decodeURIComponent((await page.getByAltText(/Mixer recipe card preview/).getAttribute('src'))!);
+  // Water labels print in capitals on every recipe card.
+  expect(cardSvg.indexOf('RO / DISTILLED WATER')).toBeGreaterThan(-1);
+  expect(cardSvg.indexOf('RO / DISTILLED WATER')).toBeLessThan(cardSvg.indexOf(SPRING));
+  expect(cardSvg).toContain('Add purified water');
+  expect(cardSvg).not.toContain('Top up with');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('button-save-mixer-recipe-image').click(),

@@ -525,10 +525,12 @@ function bottleDoseLabel(part: MixerBottlePart): string {
     : `${grams} g (≈${drops} ${drops === '1' ? 'drop' : 'drops'})`;
 }
 
-function topUpSentence(result: MixerBlendResult, volume: (ml: number) => string): string {
-  return result.topUpMl > 0
-    ? `Top up with ${volume(result.topUpMl)} of 0 TDS water to make ${volume(result.finishedMl)}. Stir and check it is clear before brewing.`
-    : `The parts fill ${volume(result.finishedMl)} on their own. Stir and check it is clear before brewing.`;
+/** The 0 TDS top-up, named as the other recipe cards name it. */
+const PURIFIED_WATER_LABEL = 'RO / distilled water';
+const PURIFIED_WATER_NAME = 'Add purified water';
+
+function finishSentence(result: MixerBlendResult, volume: (ml: number) => string): string {
+  return `Stir and check it is clear before brewing. Makes ${volume(result.finishedMl)}.`;
 }
 
 function buildMixerCardInput(
@@ -545,11 +547,17 @@ function buildMixerCardInput(
   return {
     recipeName: mix.name.trim() || 'Mixer blend',
     batchLabel: `${volume(result.finishedMl)} finished water`,
-    waterSteps: liquids.map(part => ({
-      label: part.kind === 'water' ? 'Mineral water' : 'Recipe, from the jug',
-      name: part.source.name,
-      amount: volume(part.volumeMl),
-    })),
+    // The top-up comes first with the other waters, as on the other recipe cards.
+    waterSteps: [
+      ...(result.topUpMl > 0
+        ? [{ label: PURIFIED_WATER_LABEL, name: PURIFIED_WATER_NAME, amount: volume(result.topUpMl) }]
+        : []),
+      ...liquids.map(part => ({
+        label: part.kind === 'water' ? 'Mineral water' : 'Recipe, from the jug',
+        name: part.source.name,
+        amount: volume(part.volumeMl),
+      })),
+    ],
     saltTitle: bottles.length > 0 ? 'Add from your bottles' : 'No bottles in this mix',
     saltIntro: bottles.length > 0 ? 'Add each bottle dose after pouring.' : '',
     emptySaltText: 'This mix uses only poured waters and recipes.',
@@ -564,7 +572,7 @@ function buildMixerCardInput(
       contributionLabel: 'mg/L added',
     })),
     finalStep: [
-      topUpSentence(result, volume),
+      finishSentence(result, volume),
       mix.target ? `Aimed for ${mix.target.name}${closeness !== null ? `: ${formatPercent(closeness)} close` : ''}.` : '',
     ].filter(Boolean).join(' '),
     tdsTarget: mix.target ? modeledTds(mix.target.ions) : 0,
@@ -669,12 +677,18 @@ function MixerRecipeCardModal({
           <div className="grid items-start gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
             <div className="min-w-0">
               <ol className="space-y-2.5" data-testid="mixer-card-steps">
-                {liquids.length > 0 && (
+                {(liquids.length > 0 || result.topUpMl > 0) && (
                   <li className="flex gap-3 rounded-xl border border-sky-400/15 bg-slate-900/35 p-3">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-xs font-bold text-sky-100">{++stepNumber}</span>
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium text-slate-200">Pour</div>
                       <div className="mt-2 space-y-1.5">
+                        {result.topUpMl > 0 && (
+                          <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-300/25 bg-emerald-400/[0.07] px-2 py-1.5 text-emerald-100" data-testid="mixer-card-purified-water">
+                            <span className="min-w-0 truncate text-xs font-semibold">{PURIFIED_WATER_LABEL}</span>
+                            <span className="shrink-0 font-mono text-sm font-bold">{volume(result.topUpMl)}</span>
+                          </div>
+                        )}
                         {liquids.map(part => (
                           <div key={part.id} className="flex items-center justify-between gap-2 rounded-lg border border-cyan-300/25 bg-cyan-400/[0.07] px-2 py-1.5 text-cyan-100">
                             <span className="min-w-0 truncate text-xs font-semibold">{part.source.name}</span>
@@ -704,8 +718,8 @@ function MixerRecipeCardModal({
                 <li className="flex gap-3 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] p-3">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-xs font-bold text-emerald-100">{++stepNumber}</span>
                   <div>
-                    <div className="text-sm font-medium text-slate-200">Top up</div>
-                    <div className="mt-0.5 text-xs leading-relaxed text-slate-400">{topUpSentence(result, volume)}</div>
+                    <div className="text-sm font-medium text-slate-200">Stir</div>
+                    <div className="mt-0.5 text-xs leading-relaxed text-slate-400">Stir and check it is clear before brewing.</div>
                     <div className="mt-2 font-mono text-sm font-bold text-emerald-200">{volume(result.finishedMl)} total</div>
                   </div>
                 </li>
