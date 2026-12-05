@@ -350,6 +350,130 @@ export interface ConcentrateWorkspaceState {
   apaxLab: ConcentrateApaxWorkspaceState;
 }
 
+export type ShelfBottleOrigin = typeof ShelfBottleOrigin[keyof typeof ShelfBottleOrigin];
+
+
+export const ShelfBottleOrigin = {
+  'diy-recipe': 'diy-recipe',
+  'diy-single': 'diy-single',
+  lotus: 'lotus',
+  'peak-kitchen': 'peak-kitchen',
+} as const;
+
+export type ShelfBottleIonMgPerG = {[key: string]: number};
+
+export interface ShelfBottle {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  origin: ShelfBottleOrigin;
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 40
+     */
+  saltIds: string[];
+  ionMgPerG: ShelfBottleIonMgPerG;
+  /** @minimum 0 */
+  silicaMgPerG?: number;
+  /**
+     * @maximum 1
+     * @exclusiveMinimum 0
+     */
+  gramsPerDrop: number;
+  dropsMeasured: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WaterTastingDeletion {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  id: string;
+  deletedAt: string;
+}
+
+export interface BottleShelf {
+  /** @maxItems 200 */
+  records: ShelfBottle[];
+  /** @maxItems 1000 */
+  deletions: WaterTastingDeletion[];
+}
+
+export type MixerBlendUnit = typeof MixerBlendUnit[keyof typeof MixerBlendUnit];
+
+
+export const MixerBlendUnit = {
+  ml: 'ml',
+  l: 'l',
+  gal: 'gal',
+} as const;
+
+export type MixerBlendPartsItem = { [key: string]: unknown };
+
+export type MixerBlendTarget = { [key: string]: unknown } | null;
+
+export type MixerBlendFinalIons = {[key: string]: number};
+
+export type MixerBlendFinalMetadata = {
+  /** @minimum 0 */
+  silica?: number;
+  /** @minimum 0 */
+  ph?: number;
+  /** @minimum 0 */
+  tds?: number;
+  /** @minimum 0 */
+  alkalinity?: number;
+};
+
+export type MixerBlendLegacySaltTargets = {[key: string]: number};
+
+/**
+ * A blend saved in the Mixer. Kept in the concentrate record, next to the bottles it uses, so the account needs no new column. Each row keeps a snapshot of its water, recipe or bottle, which the app checks when it reads the blend back.
+ */
+export interface MixerBlend {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /**
+     * @maximum 200000
+     * @exclusiveMinimum 0
+     */
+  finishedMl: number;
+  unit: MixerBlendUnit;
+  /** @maxItems 40 */
+  parts: MixerBlendPartsItem[];
+  target: MixerBlendTarget;
+  finalIons: MixerBlendFinalIons;
+  finalMetadata?: MixerBlendFinalMetadata;
+  legacySaltTargets?: MixerBlendLegacySaltTargets;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MixerBlendCollection {
+  /** @maxItems 200 */
+  records: MixerBlend[];
+  /** @maxItems 1000 */
+  deletions: WaterTastingDeletion[];
+}
+
 export interface DiyConcentrateInputs {
   massStockPlan?: MassStockPlan;
   concentrateWorkspaceMigrationVersion?: DiyConcentrateInputsConcentrateWorkspaceMigrationVersion;
@@ -373,6 +497,8 @@ export interface DiyConcentrateInputs {
   /** @maxLength 100 */
   desiredSaltMgInput?: string;
   desiredDoseBasis?: DiyConcentrateInputsDesiredDoseBasis;
+  bottleShelf?: BottleShelf;
+  mixerBlends?: MixerBlendCollection;
 }
 
 export interface WaterTastingCoffeeDetails {
@@ -675,15 +801,6 @@ export interface CoffeeGradeRecord {
 }
 
 export type WaterTastingRecord = WaterTastingLegacyRecord | WaterTastingCvaRecord | CoffeeGradeRecord;
-
-export interface WaterTastingDeletion {
-  /**
-     * @minLength 1
-     * @maxLength 200
-     */
-  id: string;
-  deletedAt: string;
-}
 
 export interface AccountSyncData {
   /** @minimum 0 */

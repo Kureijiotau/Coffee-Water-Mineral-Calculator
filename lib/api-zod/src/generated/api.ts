@@ -274,6 +274,54 @@ export const getAccountSyncDataResponseDiyConcentrateInputsOneDesiredPpmInputMax
 
 export const getAccountSyncDataResponseDiyConcentrateInputsOneDesiredSaltMgInputMax = 100;
 
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemIdMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemNameMax = 80;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSaltIdsItemMax = 40;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSaltIdsMax = 20;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemIonMgPerGMinOne = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSilicaMgPerGMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropExclusiveMin = 0;
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropMax = 1;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfDeletionsItemIdMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfDeletionsMax = 1000;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemIdMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemNameMax = 80;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinishedMlExclusiveMin = 0;
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinishedMlMax = 200000;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemPartsMax = 40;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalIonsMinOne = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataSilicaMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataPhMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataTdsMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataAlkalinityMin = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemLegacySaltTargetsMinOne = 0;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsDeletionsItemIdMax = 200;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsDeletionsMax = 1000;
+
 export const getAccountSyncDataResponseWaterTastingsItemOneIdMax = 200;
 
 export const getAccountSyncDataResponseWaterTastingsItemOneProfileSourceIdMax = 500;
@@ -629,7 +677,49 @@ export const GetAccountSyncDataResponse = zod.object({
   "calibrationWeightInput": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneCalibrationWeightInputMax).optional(),
   "desiredPpmInput": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneDesiredPpmInputMax).optional(),
   "desiredSaltMgInput": zod.string().max(getAccountSyncDataResponseDiyConcentrateInputsOneDesiredSaltMgInputMax).optional(),
-  "desiredDoseBasis": zod.enum(['caco3', 'salt-mg']).optional()
+  "desiredDoseBasis": zod.enum(['caco3', 'salt-mg']).optional(),
+  "bottleShelf": zod.object({
+  "records": zod.array(zod.object({
+  "id": zod.string().min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemIdMax),
+  "name": zod.string().min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemNameMax),
+  "origin": zod.enum(['diy-recipe', 'diy-single', 'lotus', 'peak-kitchen']),
+  "saltIds": zod.array(zod.string().min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSaltIdsItemMax)).max(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSaltIdsMax),
+  "ionMgPerG": zod.record(zod.string(), zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemIonMgPerGMinOne)),
+  "silicaMgPerG": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSilicaMgPerGMin).optional(),
+  "gramsPerDrop": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropExclusiveMin).max(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropMax),
+  "dropsMeasured": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})).max(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsMax),
+  "deletions": zod.array(zod.object({
+  "id": zod.string().min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfDeletionsItemIdMax),
+  "deletedAt": zod.coerce.date()
+})).max(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfDeletionsMax)
+}).optional(),
+  "mixerBlends": zod.object({
+  "records": zod.array(zod.object({
+  "id": zod.string().min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemIdMax),
+  "name": zod.string().min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemNameMax),
+  "finishedMl": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinishedMlExclusiveMin).max(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinishedMlMax),
+  "unit": zod.enum(['ml', 'l', 'gal']),
+  "parts": zod.array(zod.record(zod.string(), zod.unknown())).max(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemPartsMax),
+  "target": zod.union([zod.record(zod.string(), zod.unknown()),zod.null()]),
+  "finalIons": zod.record(zod.string(), zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalIonsMinOne)),
+  "finalMetadata": zod.object({
+  "silica": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataSilicaMin).optional(),
+  "ph": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataPhMin).optional(),
+  "tds": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataTdsMin).optional(),
+  "alkalinity": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataAlkalinityMin).optional()
+}).optional(),
+  "legacySaltTargets": zod.record(zod.string(), zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemLegacySaltTargetsMinOne)).optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A blend saved in the Mixer. Kept in the concentrate record, next to the bottles it uses, so the account needs no new column. Each row keeps a snapshot of its water, recipe or bottle, which the app checks when it reads the blend back.')).max(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsMax),
+  "deletions": zod.array(zod.object({
+  "id": zod.string().min(1).max(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsDeletionsItemIdMax),
+  "deletedAt": zod.coerce.date()
+})).max(getAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsDeletionsMax)
+}).optional()
 }),zod.null()]),
   "waterTastings": zod.array(zod.union([zod.object({
   "id": zod.string().min(1).max(getAccountSyncDataResponseWaterTastingsItemOneIdMax),
@@ -981,6 +1071,54 @@ export const saveAccountSyncDataBodyDiyConcentrateInputsOneCalibrationWeightInpu
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneDesiredPpmInputMax = 100;
 
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneDesiredSaltMgInputMax = 100;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemIdMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemNameMax = 80;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemSaltIdsItemMax = 40;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemSaltIdsMax = 20;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemIonMgPerGMinOne = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemSilicaMgPerGMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropExclusiveMin = 0;
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropMax = 1;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfDeletionsItemIdMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfDeletionsMax = 1000;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemIdMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemNameMax = 80;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinishedMlExclusiveMin = 0;
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinishedMlMax = 200000;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemPartsMax = 40;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinalIonsMinOne = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataSilicaMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataPhMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataTdsMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataAlkalinityMin = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemLegacySaltTargetsMinOne = 0;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsDeletionsItemIdMax = 200;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsDeletionsMax = 1000;
 
 export const saveAccountSyncDataBodyWaterTastingsItemOneIdMax = 200;
 
@@ -1336,7 +1474,49 @@ export const SaveAccountSyncDataBody = zod.object({
   "calibrationWeightInput": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneCalibrationWeightInputMax).optional(),
   "desiredPpmInput": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneDesiredPpmInputMax).optional(),
   "desiredSaltMgInput": zod.string().max(saveAccountSyncDataBodyDiyConcentrateInputsOneDesiredSaltMgInputMax).optional(),
-  "desiredDoseBasis": zod.enum(['caco3', 'salt-mg']).optional()
+  "desiredDoseBasis": zod.enum(['caco3', 'salt-mg']).optional(),
+  "bottleShelf": zod.object({
+  "records": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemIdMax),
+  "name": zod.string().min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemNameMax),
+  "origin": zod.enum(['diy-recipe', 'diy-single', 'lotus', 'peak-kitchen']),
+  "saltIds": zod.array(zod.string().min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemSaltIdsItemMax)).max(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemSaltIdsMax),
+  "ionMgPerG": zod.record(zod.string(), zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemIonMgPerGMinOne)),
+  "silicaMgPerG": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemSilicaMgPerGMin).optional(),
+  "gramsPerDrop": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropExclusiveMin).max(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropMax),
+  "dropsMeasured": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})).max(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsMax),
+  "deletions": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfDeletionsItemIdMax),
+  "deletedAt": zod.coerce.date()
+})).max(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfDeletionsMax)
+}).optional(),
+  "mixerBlends": zod.object({
+  "records": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemIdMax),
+  "name": zod.string().min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemNameMax),
+  "finishedMl": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinishedMlExclusiveMin).max(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinishedMlMax),
+  "unit": zod.enum(['ml', 'l', 'gal']),
+  "parts": zod.array(zod.record(zod.string(), zod.unknown())).max(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemPartsMax),
+  "target": zod.union([zod.record(zod.string(), zod.unknown()),zod.null()]),
+  "finalIons": zod.record(zod.string(), zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinalIonsMinOne)),
+  "finalMetadata": zod.object({
+  "silica": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataSilicaMin).optional(),
+  "ph": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataPhMin).optional(),
+  "tds": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataTdsMin).optional(),
+  "alkalinity": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataAlkalinityMin).optional()
+}).optional(),
+  "legacySaltTargets": zod.record(zod.string(), zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsItemLegacySaltTargetsMinOne)).optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A blend saved in the Mixer. Kept in the concentrate record, next to the bottles it uses, so the account needs no new column. Each row keeps a snapshot of its water, recipe or bottle, which the app checks when it reads the blend back.')).max(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsRecordsMax),
+  "deletions": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsDeletionsItemIdMax),
+  "deletedAt": zod.coerce.date()
+})).max(saveAccountSyncDataBodyDiyConcentrateInputsOneMixerBlendsDeletionsMax)
+}).optional()
 }),zod.null()]),
   "waterTastings": zod.array(zod.union([zod.object({
   "id": zod.string().min(1).max(saveAccountSyncDataBodyWaterTastingsItemOneIdMax),
@@ -1684,6 +1864,54 @@ export const saveAccountSyncDataResponseDiyConcentrateInputsOneCalibrationWeight
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneDesiredPpmInputMax = 100;
 
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneDesiredSaltMgInputMax = 100;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemIdMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemNameMax = 80;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSaltIdsItemMax = 40;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSaltIdsMax = 20;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemIonMgPerGMinOne = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSilicaMgPerGMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropExclusiveMin = 0;
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropMax = 1;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfDeletionsItemIdMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfDeletionsMax = 1000;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemIdMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemNameMax = 80;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinishedMlExclusiveMin = 0;
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinishedMlMax = 200000;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemPartsMax = 40;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalIonsMinOne = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataSilicaMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataPhMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataTdsMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataAlkalinityMin = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemLegacySaltTargetsMinOne = 0;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsDeletionsItemIdMax = 200;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsDeletionsMax = 1000;
 
 export const saveAccountSyncDataResponseWaterTastingsItemOneIdMax = 200;
 
@@ -2040,7 +2268,49 @@ export const SaveAccountSyncDataResponse = zod.object({
   "calibrationWeightInput": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneCalibrationWeightInputMax).optional(),
   "desiredPpmInput": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneDesiredPpmInputMax).optional(),
   "desiredSaltMgInput": zod.string().max(saveAccountSyncDataResponseDiyConcentrateInputsOneDesiredSaltMgInputMax).optional(),
-  "desiredDoseBasis": zod.enum(['caco3', 'salt-mg']).optional()
+  "desiredDoseBasis": zod.enum(['caco3', 'salt-mg']).optional(),
+  "bottleShelf": zod.object({
+  "records": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemIdMax),
+  "name": zod.string().min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemNameMax),
+  "origin": zod.enum(['diy-recipe', 'diy-single', 'lotus', 'peak-kitchen']),
+  "saltIds": zod.array(zod.string().min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSaltIdsItemMax)).max(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSaltIdsMax),
+  "ionMgPerG": zod.record(zod.string(), zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemIonMgPerGMinOne)),
+  "silicaMgPerG": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSilicaMgPerGMin).optional(),
+  "gramsPerDrop": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropExclusiveMin).max(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropMax),
+  "dropsMeasured": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})).max(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsMax),
+  "deletions": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfDeletionsItemIdMax),
+  "deletedAt": zod.coerce.date()
+})).max(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfDeletionsMax)
+}).optional(),
+  "mixerBlends": zod.object({
+  "records": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemIdMax),
+  "name": zod.string().min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemNameMax),
+  "finishedMl": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinishedMlExclusiveMin).max(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinishedMlMax),
+  "unit": zod.enum(['ml', 'l', 'gal']),
+  "parts": zod.array(zod.record(zod.string(), zod.unknown())).max(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemPartsMax),
+  "target": zod.union([zod.record(zod.string(), zod.unknown()),zod.null()]),
+  "finalIons": zod.record(zod.string(), zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalIonsMinOne)),
+  "finalMetadata": zod.object({
+  "silica": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataSilicaMin).optional(),
+  "ph": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataPhMin).optional(),
+  "tds": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataTdsMin).optional(),
+  "alkalinity": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemFinalMetadataAlkalinityMin).optional()
+}).optional(),
+  "legacySaltTargets": zod.record(zod.string(), zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsItemLegacySaltTargetsMinOne)).optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A blend saved in the Mixer. Kept in the concentrate record, next to the bottles it uses, so the account needs no new column. Each row keeps a snapshot of its water, recipe or bottle, which the app checks when it reads the blend back.')).max(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsRecordsMax),
+  "deletions": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsDeletionsItemIdMax),
+  "deletedAt": zod.coerce.date()
+})).max(saveAccountSyncDataResponseDiyConcentrateInputsOneMixerBlendsDeletionsMax)
+}).optional()
 }),zod.null()]),
   "waterTastings": zod.array(zod.union([zod.object({
   "id": zod.string().min(1).max(saveAccountSyncDataResponseWaterTastingsItemOneIdMax),

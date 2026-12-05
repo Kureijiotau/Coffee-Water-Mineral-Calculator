@@ -7,6 +7,9 @@ import {
   type ConcentrateMixerFinishedWater,
 } from './concentrateDoseModel';
 import type { LotusStockDropMeasurement } from './lotusConcentrate';
+import type { BottleDraft } from './bottleShelf';
+import { useBottleShelf } from './bottleShelfStore';
+import { SaveBottleButton } from './BottleShelfControls';
 
 export const DEFAULT_MIXER_BREW_VOLUME_ML = 450;
 const ML_PER_GALLON = 3785.411784;
@@ -27,6 +30,8 @@ export type ConcentrateDoseBottleRow = {
   /** Second line under the label, e.g. what this dose adds. */
   note?: string;
   noteTestId?: string;
+  /** What the bottle holds, so it can be saved to My bottles for the Mixer. */
+  shelfBottle?: BottleDraft;
 };
 
 const GRAM_STEP = 0.1;
@@ -134,6 +139,7 @@ export function ConcentrateDoseSection({
     onChangeDropInput(bottleId, String(Math.max(0, Math.round((safeCurrent + delta) * 10) / 10)));
   };
 
+  const shelf = useBottleShelf();
   const anyMeasuredStock = (finishedStockItems ?? []).some(item => parsePositiveDropMeasurement(item.measurement) !== null);
   const allMeasuredStock = (finishedStockItems?.length ?? 0) > 0
     && (finishedStockItems ?? []).every(item => parsePositiveDropMeasurement(item.measurement) !== null);
@@ -358,6 +364,9 @@ export function ConcentrateDoseSection({
                     <span className="mt-0.5 block text-[10px] font-semibold tabular-nums text-cyan-200" data-testid={bottle.noteTestId}>
                       {bottle.note}
                     </span>
+                  )}
+                  {bottle.shelfBottle && (
+                    <SaveBottleButton draft={bottle.shelfBottle} shelf={shelf} testId={`save-bottle-${bottle.id}`} />
                   )}
                 </span>
                 <span className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-1" role="group" aria-label={`Dose of ${bottle.label}`}>

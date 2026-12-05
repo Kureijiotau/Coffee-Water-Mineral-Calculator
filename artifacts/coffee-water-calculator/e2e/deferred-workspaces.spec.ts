@@ -26,7 +26,7 @@ test('requests standalone workspace modules only when selected', async ({ page }
 
   await page.getByRole('tab', { name: 'Mixer', exact: true }).click();
   await expect.poll(() => requestedModules.has('WaterMixer')).toBe(true);
-  await expect(page.getByTestId('panel-mixer-live-readings')).toBeVisible();
+  await expect(page.getByTestId('mixer-section-amount')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Calculator', exact: true }).click();
   await page.getByRole('button', { name: 'Watermancer', exact: true }).click();

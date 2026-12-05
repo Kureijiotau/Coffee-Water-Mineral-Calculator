@@ -23,6 +23,7 @@ import { buildCalciteWarning } from './calciteSaturation';
 import { ConcentratePreparationSteps, buildConcentratePreparationSteps, CONCENTRATE_WEIGHT_NOTE } from './concentratePreparation';
 import { readConcentrateStockRecord, readStandaloneMassSnapshot, isRecord, type MassConcentratePlanSnapshot } from './concentrateStockStorage';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
+import { ionMgPerGramFromSalts, shelfDraft } from './bottleShelf';
 import { saveElementAsJpg } from './cardImageExport';
 import { DropperTipChip } from './DropperCalibrationDialog';
 import { useDropperCalibrationOpen, useSharedDropperCalibration } from './dropperCalibration';
@@ -1331,6 +1332,18 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
               measured: resolved.measured,
               rowTestId: `diy-recipe-mixer-bottle-${group.id}`,
               inputTestId: `diy-recipe-mixer-drops-${group.id}`,
+              shelfBottle: shelfDraft({
+                name: source?.name ?? group.id,
+                origin: 'diy-recipe',
+                saltIds: group.salts.map(saltMass => saltMass.saltId),
+                ionMgPerG: ionMgPerGramFromSalts(group.salts.map(saltMass => ({
+                  saltId: saltMass.saltId,
+                  formIdx: forms[saltMass.saltId] ?? SALTS.find(item => item.id === saltMass.saltId)?.defaultFormIdx ?? 0,
+                  physicalMassMg: saltMass.physicalMassMg,
+                })), group.totalStockMassG),
+                gramsPerDrop: resolved.gramsPerDrop,
+                dropsMeasured: resolved.measured,
+              }),
             };
           })}
           dropInputs={mixDropInputs}
@@ -1937,6 +1950,18 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
         measured: measured.basis === 'stock',
         rowTestId: 'diy-single-mixer-bottle',
         inputTestId: doseByGrams ? 'diy-single-mixer-grams' : 'diy-single-mixer-drops',
+        shelfBottle: blocked ? undefined : shelfDraft({
+          name: SALTS.find(item => item.id === activeSingleSaltId)?.name ?? name,
+          origin: 'diy-single',
+          saltIds: [activeSingleSaltId],
+          ionMgPerG: ionMgPerGramFromSalts([{
+            saltId: activeSingleSaltId,
+            formIdx: activeSingleSaltFormIdx,
+            physicalMassMg: salts[0]?.physicalMassMg ?? 0,
+          }], resultStockMassG),
+          gramsPerDrop: singleGramsPerDrop,
+          dropsMeasured: measured.basis === 'stock',
+        }),
         ...(doseByGrams ? {
           doseUnit: 'grams' as const,
           note: singleMixerValue > 0

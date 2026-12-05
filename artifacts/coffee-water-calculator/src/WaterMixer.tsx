@@ -1,44 +1,79 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Database, Download, FlaskConical, Minus, Plus, RotateCcw, Save, Search, SlidersHorizontal, Trash2, Upload, Waves, X } from 'lucide-react';
-import { MilligramTooltipText, formatMilligramsAsGrams } from './MilligramTooltip';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  ACTIVE_ION_IDS,
-  ION_MAP,
-  MIXER_MEME_SALT_IDS,
-  SALTS,
-  WATERMANCER_SALT_ORDER,
-  computeSaltIonPpmTotal,
-  computeSaltMg,
-  computeSaltTargetPpm,
-  type IonId,
-  type SaltInfo,
-} from '@/waterData';
+  Beaker,
+  Download,
+  FlaskConical,
+  Minus,
+  Plus,
+  RotateCcw,
+  Save,
+  Search,
+  Target,
+  Trash2,
+  Undo2,
+  Upload,
+  Waves,
+  X,
+} from 'lucide-react';
+import { ACTIVE_ION_IDS, IONS, ION_MAP, SALTS, type IonId } from '@/waterData';
 import type { LocalWater, WaterMetadata } from '@/localWaters';
+import { EMPIRICAL_WATERS } from './empiricalWaters';
 import {
-  calculateWaterMix,
-  createWaterMixRecipe,
-  deleteWaterMixRecipe,
-  dedupeWaterMixSourceSnapshots,
   groupWaterMixerSources,
   loadImportedWaterMixSources,
-  loadWaterMixRecipes,
   migrateWaterMixSourceSnapshot,
+  normalizeWaterMixSourceSnapshot,
   saveImportedWaterMixSources,
-  saveWaterMixRecipe,
-  saveWaterMixRecipes,
-  serializeWaterMixRecipeFile,
-  type WaterMixRecipe,
-  type WaterMixResult,
-  type WaterMixSourceKind,
+  dedupeWaterMixSourceSnapshots,
   type WaterMixSourceSnapshot,
-  type WaterMixerSourceGroup,
 } from './waterMixer';
-import type { WaterMixerImportResult, WaterMixerImportedRecipe } from './waterMixerImport';
-import { buildRecipeShareCardSvg, embedWaterRecipeJsonInPng, rasterizeRecipeShareCard } from './waterRecipeImage';
+import {
+  addMixerPart,
+  bottleGramsFromInput,
+  calculateMixerBlend,
+  emptyMixerBlendState,
+  formatBottleDose,
+  formatVolumeInUnit,
+  loadMixerDraft,
+  mixerBlendSource,
+  mixerBlendStateFrom,
+  mixerTargetCloseness,
+  mixerTargetFrom,
+  mixerTargetGaps,
+  newBottlePart,
+  newLiquidPart,
+  removeMixerPart,
+  saveMixerDraft,
+  serializeMixerBlendFile,
+  stepBottleDose,
+  stepLiquidVolume,
+  unitToMl,
+  updateMixerPart,
+  MAX_FINISHED_ML,
+  MAX_MIXER_BLEND_NAME_LENGTH,
+  MAX_MIXER_PARTS,
+  MIXER_VOLUME_UNITS,
+  MIXER_VOLUME_UNIT_LABELS,
+  type MixerBlend,
+  type MixerBlendResult,
+  type MixerBlendState,
+  type MixerBottlePart,
+  type MixerLiquidKind,
+  type MixerPart,
+  type MixerVolumeUnit,
+} from './mixerBlend';
+import { useMixerBlends } from './mixerBlendStore';
+import { BOTTLE_ORIGIN_LABELS, type ShelfBottle } from './bottleShelf';
+import { useBottleShelf } from './bottleShelfStore';
+import type { WaterMixerImportResult } from './waterMixerImport';
+import { buildRecipeShareCardSvg, embedWaterRecipeJsonInPng, rasterizeRecipeShareCard, type RecipeShareCardInput } from './waterRecipeImage';
 import { recipeFilenameSlug } from './recipes';
 import { StableNumberInput } from './components/StableNumberInput';
+import { WatermancerCompactReadings } from './WatermancerCompactReadings';
+import type { WatermancerMetricSource } from './WatermancerMetricSummary';
+import { computeWatermancerMetricValues } from './watermancerMetricValues';
+import { compactDockRatioReadings, formatLiveIonPpm, useCustomIonRatioPair, type RatioSwapKey } from './compactDockReadings';
 
-import { IonName, saltColor } from './ChemColor';
 export type WaterMixerDatabaseWater = {
   id: string | number;
   name: string;
@@ -55,747 +90,486 @@ export type WaterMixerSavedSource = WaterMixSourceSnapshot & {
 };
 
 export type WaterMixerProps = {
-  /** Finished sources only. Target-only or salt-only recipes should be filtered by the parent. */
+  /** Finished recipes for the Recipes picker and the target picker. */
   savedSources?: WaterMixerSavedSource[];
-  /** Optional parent-provided Mixer collection; local persistence remains the fallback. */
-  savedMixerRecipes?: WaterMixRecipe[];
+  /** Mineral waters the user saved on this device. */
   localWaters?: WaterMixerDatabaseWater[];
   communityWaters?: WaterMixerDatabaseWater[];
   databaseLoading?: boolean;
   databaseError?: string | null;
   onLoadCommunityWaters?: () => void | Promise<unknown>;
-  onSavedRecipe?: (recipe: WaterMixRecipe) => void;
   onImportRecipeFile?: (file: File) => Promise<WaterMixerImportResult>;
+  /** Opens the Concentrates tab, where bottles are saved to My bottles. */
+  onOpenConcentrates?: () => void;
 };
 
-type CardState = {
-  mode: WaterMixSourceKind;
-  source: WaterMixSourceSnapshot | null;
-  manualName: string;
-  manualIons: Partial<Record<IonId, string>>;
-  databaseQuery: string;
-};
-
-const emptyCard = (): CardState => ({
-  mode: 'saved-recipe',
-  source: null,
-  manualName: '',
-  manualIons: {},
-  databaseQuery: '',
-});
-
-function loadHiddenMixerSourceIds(): Set<string> {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(MIXER_HIDDEN_SOURCES_STORAGE_KEY) ?? '[]') as unknown;
-    return new Set(
-      Array.isArray(parsed)
-        ? parsed.filter((value): value is string => typeof value === 'string' && Boolean(value.trim()))
-        : [],
-    );
-  } catch {
-    return new Set();
-  }
-}
-
-function mixerSourceStorageId(source: Pick<WaterMixerSavedSource, 'id' | 'sourceId'>): string | null {
-  const id = source.sourceId?.trim() || source.id?.trim();
-  return id || null;
-}
-
-const blankSnapshot = (name: string, sourceKind: WaterMixSourceKind, ions: Partial<Record<IonId, number>> = {}): WaterMixSourceSnapshot => ({
-  name,
-  sourceKind,
-  ions: Object.fromEntries(ACTIVE_ION_IDS.map(id => [id, ions[id] ?? 0])) as Record<IonId, number>,
-});
-
-const formatReading = (value: number): string => value < 10 ? value.toFixed(2) : value.toFixed(1);
-const formatVolume = (value: number): string => Number.isInteger(value) ? String(value) : value.toFixed(1);
-const formatSaltDose = (value: number): string => value < 10 ? value.toFixed(2) : value.toFixed(1);
-const formatSteppedSaltDose = (value: number): string => {
-  const formatted = formatSaltDose(value);
-  const numeric = Number(formatted);
-  return Number.isInteger(numeric) ? String(numeric) : formatted;
-};
-const formatGhKhRatio = (gh: number, kh: number): string => {
-  if (kh > 0 && Number.isFinite(gh / kh)) return `${(gh / kh).toFixed(2)}:1`;
-  return gh > 0 ? '∞:1' : '—';
-};
-
-const MIXER_HIDDEN_SOURCES_STORAGE_KEY = 'cwm.waterMixerHiddenFinishedSources';
-const MIXER_FINISHED_WATER_CLEANUP_KEY = 'cwm.waterMixerFinishedWaterCleanup';
-const MIXER_LIVE_ION_ORDER: IonId[] = [
-  'magnesium',
-  'chloride',
-  'calcium',
-  'sodium',
-  'potassium',
-  'sulfate',
-  'bicarbonate',
-  'citrates',
-];
-
-type MixerSaltStep = {
+type PickerOption = {
+  key: string;
   name: string;
-  formula: string;
-  form: string;
-  amount: string;
-  contributionPpm: number;
+  detail?: string;
+  source?: WaterMixSourceSnapshot;
+  bottle?: ShelfBottle;
 };
 
-function buildMixerSaltSteps(
-  saltTargets: Record<string, number>,
-  formIdxBySaltId: Record<string, number>,
-  totalVolumeMl: number,
-): MixerSaltStep[] {
-  return SALTS.flatMap(salt => {
-    const target = Number(saltTargets[salt.id] ?? 0);
-    if (!Number.isFinite(target) || target <= 0 || totalVolumeMl <= 0) return [];
-    const formIdx = Math.min(
-      Math.max(0, formIdxBySaltId[salt.id] ?? salt.defaultFormIdx ?? 0),
-      Math.max(0, salt.hydrationForms.length - 1),
-    );
-    const form = salt.hydrationForms[formIdx] ?? salt.hydrationForms[0];
-    if (!form) return [];
-    const amount = computeSaltMg(target, totalVolumeMl / 1000, form.molarMass, salt.anhydrousMass);
-    return [{
-      name: salt.name,
-      formula: salt.formula,
-      form: form.label,
-      amount: `${formatSaltDose(amount)} mg`,
-      contributionPpm: computeSaltIonPpmTotal(salt.id, target),
-    }];
-  });
-}
+type PickerGroup = { id: string; label: string; options: PickerOption[] };
 
-function manualIsComplete(card: CardState): boolean {
-  return ACTIVE_ION_IDS.every(id => {
-    const raw = card.manualIons[id];
-    return raw !== undefined && raw.trim() !== '' && Number.isFinite(Number(raw));
-  });
-}
+type Notice = { tone: 'ok' | 'warn' | 'error'; text: string };
 
-function sourceLabel(kind: WaterMixSourceKind): string {
-  if (kind === 'saved-recipe') return 'Saved recipe';
-  if (kind === 'database') return 'Water database';
-  return 'Enter readings';
-}
+const DOCK_PINNED_STORAGE_KEY = 'cwm.mixerDockPinned';
+const HIGHLIGHT_MS = 1800;
 
-function sourceProvenance(source: WaterMixSourceSnapshot | null): string {
-  if (!source) return 'Awaiting a finished-water snapshot';
-  if (source.sourceKind === 'saved-recipe') return 'Finished recipe snapshot';
-  if (source.sourceKind === 'database') return source.sourceId ? `Database snapshot · ${source.sourceId}` : 'Database snapshot';
-  return 'Manual final readings';
-}
+const SECTION_COPY: Record<MixerLiquidKind | 'bottle', { title: string; testId: string }> = {
+  water: { title: 'Mineral waters', testId: 'mixer-section-water' },
+  recipe: { title: 'Recipes', testId: 'mixer-section-recipe' },
+  bottle: { title: 'Concentrates', testId: 'mixer-section-bottle' },
+};
 
-function toSnapshot(
-  water: WaterMixerDatabaseWater,
-  sourceKind: 'database' = 'database',
-): WaterMixSourceSnapshot {
-  return {
-    name: water.name,
-    sourceKind,
-    sourceId: String(water.sourceId ?? water.id),
+function databaseSnapshot(water: WaterMixerDatabaseWater, sourceId: string, provenance: string): WaterMixSourceSnapshot {
+  return normalizeWaterMixSourceSnapshot({
+    name: water.name.trim() || 'Unnamed water',
+    sourceKind: 'database',
+    sourceId,
+    provenance: water.provenance ?? provenance,
     ions: Object.fromEntries(ACTIVE_ION_IDS.map(id => [id, Number(water.ions[id] ?? 0)])) as Record<IonId, number>,
     ...(water.metadata ? { metadata: water.metadata } : {}),
-  };
+  });
 }
 
-function IonReading({ id, value, compact = false, testId }: { id: IonId; value: number; compact?: boolean; testId?: string }) {
-  const ion = ION_MAP[id];
-  return (
-    <div
-      className={`flex items-baseline justify-between gap-2 border-b border-slate-700/45 py-2 last:border-b-0 ${compact ? 'text-[11px]' : 'text-xs'}`}
-      data-testid={testId ?? `text-mixer-ion-${id}`}
-    >
-      <span className="flex min-w-0 items-center gap-2 text-slate-400">
-        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: ion.color.foreground }} />
-        <span className="truncate" style={{ color: ion.color.foreground }}>{ion.name}</span>
-      </span>
-      <span className="shrink-0 font-mono tabular-nums text-slate-200">{formatReading(value)} <small className="text-[9px] text-slate-500">mg/L</small></span>
-    </div>
-  );
+function readNumber(raw: string): number | null {
+  if (raw.trim() === '') return 0;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-function MixerLiveReadings({ result, sideRail = false }: { result: WaterMixResult; sideRail?: boolean }) {
-  return (
-    <section
-      className={`overflow-hidden rounded-xl border border-cyan-300/25 bg-slate-950/90 shadow-xl shadow-slate-950/30 backdrop-blur-xl ${sideRail ? 'xl:flex xl:h-full xl:flex-col' : ''}`}
-      data-testid="panel-mixer-live-readings"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-950/35 px-3 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_9px_rgba(103,232,249,0.9)]" aria-hidden="true" />
-          <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-100">Live final readings</h2>
-        </div>
-        <span className="font-mono text-[9px] uppercase tracking-wider text-slate-500">salt coupling · mg/L</span>
-      </div>
-      {result.valid ? (
-        <div className={sideRail ? 'grid grid-cols-2 gap-x-2 px-2 xl:flex xl:min-h-0 xl:flex-1 xl:flex-col' : 'flex min-w-max divide-x divide-slate-800/80 overflow-x-auto'} data-testid="list-mixer-live-ions">
-          {MIXER_LIVE_ION_ORDER.map(id => (
-            <div key={id} className={sideRail ? 'min-w-0 border-b border-slate-800/80 px-2 py-2.5 xl:flex xl:flex-1 xl:flex-col xl:justify-center xl:py-4' : 'min-w-[6.4rem] px-3 py-2.5 first:pl-4 last:pr-4'}>
-              <div className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: ION_MAP[id].color.foreground }} aria-hidden="true" />
-                <span className="truncate text-[9px] uppercase tracking-wider" style={{ color: ION_MAP[id].color.foreground }}>{ION_MAP[id].name}</span>
-              </div>
-              <div className="mt-1 flex items-baseline gap-1">
-                <strong className="font-mono text-sm tabular-nums text-cyan-100" data-testid={`text-mixer-live-ion-${id}`}>
-                  {formatReading(result.finalIons[id])}
-                </strong>
-                <span className="text-[9px] font-medium uppercase tracking-wider text-slate-600">mg/L</span>
-              </div>
-            </div>
-          ))}
-          <div className={sideRail ? 'min-w-0 border-b border-slate-800/80 px-2 py-2.5 xl:flex xl:flex-1 xl:flex-col xl:justify-center xl:py-4' : 'min-w-[6.4rem] px-3 py-2.5 last:pr-4'}>
-            <div className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-300" aria-hidden="true" />
-              <span className="truncate text-[9px] uppercase tracking-wider text-slate-500">Modeled TDS</span>
-            </div>
-            <div className="mt-1 flex items-baseline gap-1">
-              <strong className="font-mono text-sm tabular-nums text-emerald-200" data-testid="text-mixer-live-tds">
-                {formatReading(result.tds)}
-              </strong>
-              <span className="text-[9px] font-medium uppercase tracking-wider text-slate-600">mg/L</span>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <p className="px-4 py-3 text-xs text-slate-500" data-testid="status-mixer-live-readings-incomplete">
-          Choose two finished sources and enter a positive total volume to see live readings.
-        </p>
-      )}
-    </section>
-  );
+function modeledTds(ions: Record<IonId, number>): number {
+  return IONS.reduce((sum, ion) => sum + (ions[ion.id] ?? 0), 0);
 }
 
-function SourcePicker({
-  side,
-  card,
-  savedSources,
-  sourceGroups,
-  databaseWaters,
-  databaseLoading,
-  databaseError,
-  onLoadCommunityWaters,
-  onMode,
-  onSelectSaved,
-  onSelectDatabase,
-  onSearch,
+function formatPercent(value: number): string {
+  return `${Math.round(value)}%`;
+}
+
+// ── Picker ─────────────────────────────────────────────────────────────────
+
+function AddPicker({
+  kind,
+  buttonLabel,
+  groups,
+  emptyText,
+  onPick,
+  footer,
+  pickVerb = 'Add',
 }: {
-  side: 'a' | 'b';
-  card: CardState;
-  savedSources: WaterMixerSavedSource[];
-  sourceGroups: WaterMixerSourceGroup<WaterMixerSavedSource>[];
-  databaseWaters: WaterMixerDatabaseWater[];
-  databaseLoading: boolean;
-  databaseError?: string | null;
-  onLoadCommunityWaters?: () => void | Promise<unknown>;
-  onMode: (mode: WaterMixSourceKind) => void;
-  onSelectSaved: (source: WaterMixSourceSnapshot) => void;
-  onSelectDatabase: (water: WaterMixerDatabaseWater) => void;
-  onSearch: (value: string) => void;
+  kind: string;
+  buttonLabel: string;
+  groups: PickerGroup[];
+  emptyText: ReactNode;
+  onPick: (option: PickerOption) => void;
+  footer?: (close: () => void) => ReactNode;
+  pickVerb?: string;
 }) {
-  const filteredDatabase = databaseWaters.filter(water => water.name.toLowerCase().includes(card.databaseQuery.toLowerCase()));
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+  };
+  const needle = query.trim().toLocaleLowerCase();
+  const total = groups.reduce((count, group) => count + group.options.length, 0);
+  const filtered = groups
+    .map(group => ({
+      ...group,
+      options: needle
+        ? group.options.filter(option => `${option.name} ${option.detail ?? ''}`.toLocaleLowerCase().includes(needle))
+        : group.options,
+    }))
+    .filter(group => group.options.length > 0);
+
   return (
-    <div className="mt-4 border-t border-slate-700/60 pt-4">
-      <label className="mb-2 block text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500" htmlFor={`select-mixer-source-mode-${side}`}>
-        Source mode
-      </label>
-      <div className="relative">
-        <select
-          id={`select-mixer-source-mode-${side}`}
-          value={card.mode}
-          onChange={event => onMode(event.target.value as WaterMixSourceKind)}
-          data-testid={`select-mixer-source-mode-${side}`}
-          className="app-control w-full appearance-none rounded-lg border border-slate-600/70 bg-slate-950/70 px-3 pr-9 text-sm text-slate-200"
-          aria-label={`Water ${side.toUpperCase()} source mode`}
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={() => (open ? close() : setOpen(true))}
+        aria-expanded={open}
+        data-testid={`mixer-add-${kind}`}
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-cyan-300/30 bg-cyan-400/10 px-3 text-xs font-semibold text-cyan-100 transition hover:border-cyan-200/60 hover:bg-cyan-400/15"
+      >
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {buttonLabel}
+      </button>
+      {open && (
+        <div
+          className="mt-2 rounded-xl border border-slate-700/70 bg-slate-950/70 p-3"
+          data-testid={`mixer-picker-${kind}`}
+          onKeyDown={event => {
+            if (event.key === 'Escape') close();
+          }}
         >
-          <option value="saved-recipe">Saved recipe</option>
-          <option value="database">Water database</option>
-          <option value="manual">Enter readings</option>
-        </select>
-        <ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-slate-500" />
-      </div>
-
-      {card.mode === 'saved-recipe' && (
-        <div className="mt-3">
-          <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500" htmlFor={`select-mixer-saved-source-${side}`}>
-            Finished sources
-          </label>
-          <select
-            id={`select-mixer-saved-source-${side}`}
-            value={card.source?.sourceKind === 'saved-recipe' ? card.source.sourceId ?? '' : ''}
-            onChange={event => {
-              const picked = savedSources.find(item => (item.id ?? item.sourceId ?? item.name) === event.target.value);
-              if (picked) onSelectSaved(picked);
-            }}
-            data-testid={`select-mixer-saved-source-${side}`}
-            className="app-control w-full rounded-lg border border-slate-700 bg-slate-950/70 px-3 text-sm text-slate-200"
-            aria-label={`Select finished source for Water ${side.toUpperCase()}`}
-          >
-            <option value="">Select a finished water</option>
-            {sourceGroups.map(group => (
-              <optgroup key={group.id} label={group.label}>
-                {group.sources.map((item, index) => (
-                  <option key={item.id ?? item.sourceId ?? `${item.name}-${index}`} value={item.id ?? item.sourceId ?? item.name}>
-                    {item.name}{item.provenance ? ` · ${item.provenance}` : ''}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-          {!savedSources.length && <p className="mt-2 text-xs text-slate-500" data-testid={`status-mixer-saved-empty-${side}`}>No finalized water recipes are available yet.</p>}
-        </div>
-      )}
-
-      {card.mode === 'database' && (
-        <div className="mt-3">
-          <div className="flex gap-2">
-            <label className="relative min-w-0 flex-1">
-              <span className="sr-only">Search water database</span>
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-              <input
-                value={card.databaseQuery}
-                onChange={event => onSearch(event.target.value)}
-                data-testid={`input-mixer-database-search-${side}`}
-                className="app-control w-full rounded-lg border border-slate-700 bg-slate-950/70 pl-9 pr-3 text-sm text-slate-200 placeholder:text-slate-600"
-                placeholder="Search catalog"
-                aria-label={`Search water database for Water ${side.toUpperCase()}`}
-              />
-            </label>
+          <div className="flex items-center gap-2">
+            {total > 0 && (
+              <label className="relative min-w-0 flex-1">
+                <span className="sr-only">Search {buttonLabel.toLocaleLowerCase()}</span>
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" aria-hidden="true" />
+                <input
+                  autoFocus
+                  value={query}
+                  onChange={event => setQuery(event.target.value)}
+                  data-testid={`mixer-picker-search-${kind}`}
+                  placeholder="Search"
+                  className="app-control w-full rounded-lg border border-slate-700 bg-slate-950/70 pl-9 pr-3 text-sm text-slate-200 placeholder:text-slate-600"
+                />
+              </label>
+            )}
             <button
               type="button"
-              onClick={() => onLoadCommunityWaters?.()}
-              disabled={databaseLoading}
-              data-testid={`button-load-community-waters-${side}`}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-cyan-400/25 bg-cyan-400/10 px-3 text-[10px] font-bold uppercase tracking-wider text-cyan-200 transition hover:border-cyan-300/60 disabled:cursor-wait disabled:opacity-60"
-              aria-label="Load community waters"
+              onClick={close}
+              aria-label="Close list"
+              className="ml-auto inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100"
             >
-              <Waves className="h-3.5 w-3.5" /> {databaseLoading ? 'Loading' : 'Sync'}
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          {databaseError && <p className="mt-2 text-xs text-amber-300" data-testid={`status-mixer-database-error-${side}`}>{databaseError}</p>}
-          {databaseLoading && <div className="mt-3 h-16 animate-pulse rounded-lg bg-slate-800/60" data-testid={`status-mixer-database-loading-${side}`} />}
-          {!databaseLoading && !filteredDatabase.length && (
-            <p className="mt-3 rounded-lg border border-dashed border-slate-700 px-3 py-3 text-xs text-slate-500" data-testid={`status-mixer-database-empty-${side}`}>
-              {databaseWaters.length ? 'No waters match this search.' : 'The database is empty. Load community waters or use a manual reading.'}
+          {filtered.length === 0 ? (
+            <p className="mt-3 rounded-lg border border-dashed border-slate-700 px-3 py-3 text-xs text-slate-400" data-testid={`mixer-picker-empty-${kind}`}>
+              {total === 0 ? emptyText : 'Nothing matches this search.'}
             </p>
-          )}
-          {!databaseLoading && filteredDatabase.length > 0 && (
-            <div className="mt-2 max-h-44 overflow-y-auto rounded-lg border border-slate-700/70 bg-slate-950/45">
-              {filteredDatabase.map(water => (
-                <button
-                  type="button"
-                  key={water.id}
-                  onClick={() => onSelectDatabase(water)}
-                  data-testid={`button-select-database-water-${side}-${water.id}`}
-                  className="flex w-full items-center justify-between gap-3 border-b border-slate-800 px-3 py-2.5 text-left last:border-b-0 hover:bg-slate-800/70"
-                  aria-label={`Use ${water.name} for Water ${side.toUpperCase()}`}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-slate-200">{water.name}</span>
-                    <span className="block truncate text-[10px] text-slate-500">{water.provenance ?? 'Local water snapshot'}</span>
-                  </span>
-                  <span className="font-mono text-[10px] text-cyan-300">Use</span>
-                </button>
+          ) : (
+            <div className="mt-2 max-h-72 overflow-y-auto rounded-lg border border-slate-800">
+              {filtered.map(group => (
+                <div key={group.id} role="group" aria-label={group.label}>
+                  <div className="sticky top-0 z-[1] border-b border-slate-800 bg-slate-900 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                    {group.label}
+                  </div>
+                  {group.options.map(option => (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => {
+                        onPick(option);
+                        close();
+                      }}
+                      data-testid={`mixer-option-${kind}`}
+                      aria-label={`${pickVerb} ${option.name}`}
+                      className="flex w-full items-center justify-between gap-3 border-b border-slate-800/70 px-3 py-2.5 text-left last:border-b-0 hover:bg-slate-800/70"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-semibold text-slate-200">{option.name}</span>
+                        {option.detail && <span className="block truncate text-[10px] text-slate-500">{option.detail}</span>}
+                      </span>
+                      <span className="shrink-0 text-[10px] font-semibold text-cyan-300">{pickVerb}</span>
+                    </button>
+                  ))}
+                </div>
               ))}
             </div>
           )}
+          {footer?.(close)}
         </div>
       )}
     </div>
   );
 }
 
-function SourceCard({
-  side,
-  card,
-  volume,
-  savedSources,
-  sourceGroups,
-  databaseWaters,
-  databaseLoading,
-  databaseError,
-  onLoadCommunityWaters,
-  onChange,
-  onVolume,
-  onClear,
-}: {
-  side: 'a' | 'b';
-  card: CardState;
-  volume: string;
-  savedSources: WaterMixerSavedSource[];
-  sourceGroups: WaterMixerSourceGroup<WaterMixerSavedSource>[];
-  databaseWaters: WaterMixerDatabaseWater[];
-  databaseLoading: boolean;
-  databaseError?: string | null;
-  onLoadCommunityWaters?: () => void | Promise<unknown>;
-  onChange: (next: CardState) => void;
-  onVolume: (value: string) => void;
-  onClear: () => void;
-}) {
-  const source = card.source;
-  const patch = (updates: Partial<CardState>) => onChange({ ...card, ...updates });
-  const manualSource = card.mode === 'manual'
-    ? blankSnapshot(card.manualName.trim() || `Water ${side.toUpperCase()}`, 'manual', Object.fromEntries(
-      ACTIVE_ION_IDS.map(id => [id, Number(card.manualIons[id] ?? 0)]),
-    ))
-    : source;
-  const displayedSource = card.mode === 'manual' ? (card.manualName || Object.values(card.manualIons).some(Boolean) ? manualSource : null) : source;
-  const hasSource = Boolean(displayedSource);
-
+function ManualWaterForm({ onAdd }: { onAdd: (source: WaterMixSourceSnapshot) => void }) {
+  const [name, setName] = useState('');
+  const [readings, setReadings] = useState<Partial<Record<IonId, string>>>({});
+  const values = ACTIVE_ION_IDS.map(id => readNumber(readings[id] ?? ''));
+  const usable = values.every(value => value !== null) && values.some(value => (value ?? 0) > 0);
   return (
-    <section className="app-card relative overflow-hidden rounded-2xl border border-slate-700/70 bg-slate-900/70 p-4 shadow-2xl shadow-slate-950/30" data-testid={`card-mixer-source-${side}`}>
-      <div className={`absolute inset-x-0 top-0 h-px ${side === 'a' ? 'bg-cyan-300/80' : 'bg-violet-300/80'}`} />
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className={`flex h-7 w-7 items-center justify-center rounded-lg border font-mono text-xs font-bold ${side === 'a' ? 'border-cyan-300/30 bg-cyan-300/10 text-cyan-200' : 'border-violet-300/30 bg-violet-300/10 text-violet-200'}`}>
-              {side.toUpperCase()}
+    <div className="mt-3 rounded-lg border border-slate-700/70 bg-slate-900/50 p-3" data-testid="mixer-manual-water">
+      <label className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+        Water name
+        <input
+          value={name}
+          onChange={event => setName(event.target.value)}
+          data-testid="mixer-manual-name"
+          placeholder="Tap water"
+          className="app-control mt-1 w-full rounded-lg border border-slate-700 bg-slate-950/70 px-3 text-sm font-normal normal-case tracking-normal text-slate-200 placeholder:text-slate-600"
+        />
+      </label>
+      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
+        {ACTIVE_ION_IDS.map(id => (
+          <label key={id} className="min-w-0 text-[10px] text-slate-500">
+            <span className="flex items-center justify-between gap-1">
+              <span className="truncate" style={{ color: ION_MAP[id].color.foreground }}>{ION_MAP[id].name}</span>
+              <span className="font-mono text-[9px] text-slate-600">mg/L</span>
             </span>
-            <div>
-              <h3 className="text-sm font-bold tracking-wide text-slate-100">Water {side.toUpperCase()}</h3>
-              <p className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-slate-500">{sourceLabel(card.mode)}</p>
-            </div>
-          </div>
-        </div>
-        <button type="button" onClick={onClear} data-testid={`button-clear-mixer-source-${side}`} className="rounded-md p-1.5 text-slate-500 hover:bg-rose-400/10 hover:text-rose-300" aria-label={`Clear Water ${side.toUpperCase()}`}>
-          <RotateCcw className="h-4 w-4" />
-        </button>
-      </div>
-
-      <SourcePicker
-        side={side}
-        card={card}
-        savedSources={savedSources}
-        sourceGroups={sourceGroups}
-        databaseWaters={databaseWaters}
-        databaseLoading={databaseLoading}
-        databaseError={databaseError}
-        onLoadCommunityWaters={onLoadCommunityWaters}
-        onMode={mode => {
-          patch({ mode, source: null });
-          if (mode === 'database') void onLoadCommunityWaters?.();
-        }}
-        onSelectSaved={picked => patch({ source: picked })}
-        onSelectDatabase={water => patch({ source: toSnapshot(water) })}
-        onSearch={databaseQuery => patch({ databaseQuery })}
-      />
-
-      {card.mode === 'manual' && (
-        <div className="mt-3 space-y-3">
-          <label className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-            Source label
-            <input
-              value={card.manualName}
-              onChange={event => patch({ manualName: event.target.value })}
-              data-testid={`input-mixer-manual-name-${side}`}
-              className="app-control mt-1 w-full rounded-lg border border-slate-700 bg-slate-950/70 px-3 text-sm font-normal normal-case tracking-normal text-slate-200 placeholder:text-slate-600"
-              placeholder="Filtered water"
-              aria-label={`Manual source label for Water ${side.toUpperCase()}`}
+            <StableNumberInput
+              value={readings[id] ?? ''}
+              onValueChange={value => setReadings(current => ({ ...current, [id]: value }))}
+              data-testid={`mixer-manual-ion-${id}`}
+              aria-label={`${ION_MAP[id].name} reading in milligrams per liter`}
+              className="app-control mt-1 w-full rounded-md border border-slate-700 bg-slate-950/70 px-2 font-mono text-xs tabular-nums text-slate-200"
             />
           </label>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-            {ACTIVE_ION_IDS.map(id => (
-              <label key={id} className="min-w-0 text-[10px] text-slate-500">
-                <span className="flex items-center justify-between gap-1">
-                  <span className="truncate" style={{ color: ION_MAP[id].color.foreground }}>{ION_MAP[id].name}</span><span className="font-mono text-[9px] text-slate-600">mg/L</span>
-                </span>
-                <StableNumberInput
-                  inputMode="decimal"
-                  min="0"
-                  step="0.01"
-                  value={card.manualIons[id] ?? ''}
-                  onChange={event => patch({ manualIons: { ...card.manualIons, [id]: event.target.value } })}
-                  data-testid={`input-mixer-manual-ion-${side}-${id}`}
-                  className="app-control mt-1 w-full rounded-md border border-slate-700 bg-slate-950/70 px-2 font-mono text-xs tabular-nums text-slate-200"
-                  aria-label={`${ION_MAP[id].name} reading for Water ${side.toUpperCase()}`}
-                />
-              </label>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="mt-4 border-t border-slate-700/60 pt-4">
-        <div className="flex items-end justify-between gap-3">
-          <label className="block flex-1 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500" htmlFor={`input-mixer-volume-${side}`}>
-            Volume
-            <div className="mt-1 flex items-center gap-2">
-              <StableNumberInput
-                id={`input-mixer-volume-${side}`}
-                min="0"
-                step="1"
-                value={volume}
-                onChange={event => onVolume(event.target.value)}
-                data-testid={`input-mixer-volume-${side}`}
-                className="app-control w-full rounded-lg border border-slate-600/80 bg-slate-950 px-3 font-mono text-lg font-semibold tabular-nums text-slate-100"
-                aria-label={`Water ${side.toUpperCase()} volume in milliliters`}
-              />
-              <span className="pb-2 font-mono text-xs text-slate-500">mL</span>
-            </div>
-          </label>
-          <span className="pb-2 text-right font-mono text-[10px] text-slate-500" data-testid={`text-mixer-source-proportion-${side}`}>
-            {hasSource ? sourceProvenance(displayedSource) : 'No snapshot'}
-          </span>
-        </div>
+        ))}
       </div>
-
-      <div className="mt-3 rounded-lg border border-slate-800 bg-slate-950/40 px-3" data-testid={`panel-mixer-source-preview-${side}`}>
-        {displayedSource ? (
-          <>
-            <div className="flex items-center justify-between gap-2 py-2">
-              <span className="truncate text-xs font-semibold text-slate-200" data-testid={`text-mixer-source-name-${side}`}>{displayedSource.name}</span>
-              <span className="shrink-0 text-[10px] text-slate-500">{displayedSource.metadata?.tds !== undefined ? `reported TDS ${formatReading(displayedSource.metadata.tds)}` : 'ion snapshot'}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-x-4">
-              {ACTIVE_ION_IDS.map(id => <IonReading key={id} id={id} value={displayedSource.ions[id] ?? 0} compact testId={`text-mixer-source-ion-${side}-${id}`} />)}
-            </div>
-            <p className="py-2 text-[10px] text-slate-600">All modeled ions are shown in this source snapshot.</p>
-          </>
-        ) : (
-          <div className="flex items-center gap-2 py-4 text-xs text-slate-500" data-testid={`status-mixer-source-incomplete-${side}`}>
-            <SlidersHorizontal className="h-4 w-4 text-slate-600" /> Choose a finished source or enter readings.
-          </div>
-        )}
-      </div>
-    </section>
+      <button
+        type="button"
+        disabled={!usable}
+        onClick={() => {
+          const ions = Object.fromEntries(ACTIVE_ION_IDS.map((id, index) => [id, values[index] ?? 0])) as Record<IonId, number>;
+          onAdd(normalizeWaterMixSourceSnapshot({
+            name: name.trim() || 'My water',
+            sourceKind: 'manual',
+            sourceId: `manual:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+            provenance: 'Entered readings',
+            ions,
+          }));
+        }}
+        data-testid="mixer-manual-add"
+        className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-cyan-300 px-3 text-xs font-bold text-slate-950 hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add this water
+      </button>
+      {!usable && <p className="mt-2 text-[10px] text-slate-500">Enter at least one reading. Leave the rest empty for 0.</p>}
+    </div>
   );
 }
 
-function MixerSaltTable({
-  saltTargets,
-  formIdxBySaltId,
-  doseDrafts,
-  totalVolumeMl,
-  showMemeSalts,
-  onToggleSalt,
-  onFormChange,
-  onDoseChange,
-  onDoseBlur,
-  onReset,
-  onToggleMemeSalts,
+// ── Rows ───────────────────────────────────────────────────────────────────
+
+function PartRow({
+  part,
+  unit,
+  name,
+  highlighted,
+  rowRef,
+  onChange,
+  onRemove,
 }: {
-  saltTargets: Record<string, number>;
-  formIdxBySaltId: Record<string, number>;
-  doseDrafts: Record<string, string>;
-  totalVolumeMl: number;
-  showMemeSalts: boolean;
-  onToggleSalt: (saltId: string) => void;
-  onFormChange: (saltId: string, formIdx: number) => void;
-  onDoseChange: (saltId: string, value: string) => void;
-  onDoseBlur: (saltId: string) => void;
-  onReset: () => void;
-  onToggleMemeSalts: () => void;
+  part: MixerPart;
+  unit: MixerVolumeUnit;
+  name: string;
+  highlighted: boolean;
+  rowRef: (element: HTMLLIElement | null) => void;
+  onChange: (part: MixerPart) => void;
+  onRemove: () => void;
 }) {
-  const liters = totalVolumeMl / 1000;
-  const visibleSalts = WATERMANCER_SALT_ORDER
-    .map(saltId => SALTS.find(salt => salt.id === saltId))
-    .filter((salt): salt is SaltInfo => Boolean(salt))
-    .filter(salt => showMemeSalts || !MIXER_MEME_SALT_IDS.has(salt.id));
+  const isBottle = part.kind === 'bottle';
+  const amount = isBottle ? formatBottleDose(part) : formatVolumeInUnit(part.volumeMl, unit);
+  const unitText = isBottle
+    ? part.unit === 'drops' ? (amount === '1' ? 'drop' : 'drops') : 'g'
+    : MIXER_VOLUME_UNIT_LABELS[unit];
+  const step = (direction: 1 | -1) => onChange(isBottle
+    ? { ...part, grams: stepBottleDose(part, direction) }
+    : { ...part, volumeMl: stepLiquidVolume(part.volumeMl, unit, direction) });
+  const typed = (raw: string) => {
+    const value = readNumber(raw);
+    if (value === null) return;
+    onChange(isBottle
+      ? { ...part, grams: bottleGramsFromInput(value, part.unit, part.bottle.gramsPerDrop) }
+      : { ...part, volumeMl: Math.min(MAX_FINISHED_ML, unitToMl(value, unit)) });
+  };
+  const detail = isBottle
+    ? `${BOTTLE_ORIGIN_LABELS[part.bottle.origin]} · 1 drop = ${formatLiveIonPpm(part.bottle.gramsPerDrop)} g${part.bottle.dropsMeasured ? '' : ' (estimated)'}`
+    : `${part.source.provenance ?? (part.kind === 'water' ? 'Mineral water' : 'Recipe')} · ${formatLiveIonPpm(Number(modeledTds(part.source.ions).toFixed(1)))} mg/L TDS`;
 
   return (
-    <section className="rounded-2xl border border-indigo-400/25 bg-slate-800/70 p-4 shadow-xl sm:p-6" data-testid="panel-mixer-salts">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-200">
-            <FlaskConical className="h-4 w-4" aria-hidden="true" /> Final blend adjustment
-          </div>
-          <h2 className="mt-1 text-lg font-bold text-slate-100">Add salts to the final mixture</h2>
-          <p className="mt-2 max-w-2xl text-xs leading-relaxed text-slate-400">
-            Fine-tune the blended water with manual final-batch doses. These salts are added after Water A and Water B are combined.
-          </p>
-        </div>
+    <li
+      ref={rowRef}
+      data-testid="mixer-part"
+      data-part-kind={part.kind}
+      data-highlighted={highlighted ? 'true' : undefined}
+      className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border p-2.5 transition-colors duration-300 sm:grid-cols-[minmax(0,1fr)_auto_auto] ${highlighted ? 'border-cyan-300/60 bg-cyan-500/15 ring-1 ring-cyan-300/40' : 'border-slate-700/60 bg-slate-950/35'}`}
+    >
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold text-slate-100" data-testid="mixer-part-name">{name}</p>
+        <p className="truncate text-[10px] text-slate-500">{detail}</p>
+      </div>
+      <div className="order-3 col-span-2 flex items-center gap-1.5 sm:order-none sm:col-span-1">
         <button
           type="button"
-          onClick={onReset}
-          className="rounded-lg border border-slate-600/70 bg-slate-900/60 px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 transition hover:border-indigo-300/50 hover:bg-indigo-500/15 hover:text-indigo-200"
-          aria-label="Reset Mixer salt doses"
-          data-testid="button-reset-mixer-salts"
+          onClick={() => step(-1)}
+          onContextMenu={event => event.preventDefault()}
+          aria-label={`Less ${name}`}
+          data-testid="mixer-part-decrease"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-600 bg-slate-900 text-slate-200 transition hover:border-cyan-300/50 hover:text-cyan-100 active:scale-95"
         >
-          Reset salts
+          <Minus className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <StableNumberInput
+          value={amount}
+          onValueChange={typed}
+          aria-label={`${name} amount in ${unitText}`}
+          data-testid="mixer-part-amount"
+          className="app-control h-10 w-20 rounded-lg border border-slate-600 bg-slate-950 px-2 text-center font-mono text-sm font-semibold tabular-nums text-slate-100"
+        />
+        {isBottle ? (
+          <button
+            type="button"
+            onClick={() => onChange({ ...(part as MixerBottlePart), unit: part.unit === 'drops' ? 'g' : 'drops' })}
+            aria-label={part.unit === 'drops' ? `Show ${name} in grams` : `Show ${name} in drops`}
+            title="Switch between drops and grams"
+            data-testid="mixer-part-unit"
+            className="min-h-10 min-w-12 rounded-lg border border-violet-300/30 bg-violet-400/10 px-2 text-xs font-semibold text-violet-100 transition hover:border-violet-200/60"
+          >
+            {unitText}
+          </button>
+        ) : (
+          <span className="min-w-8 text-xs font-semibold text-slate-400" data-testid="mixer-part-unit-label">{unitText}</span>
+        )}
+        <button
+          type="button"
+          onClick={() => step(1)}
+          onContextMenu={event => event.preventDefault()}
+          aria-label={`More ${name}`}
+          data-testid="mixer-part-increase"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-600 bg-slate-900 text-slate-200 transition hover:border-cyan-300/50 hover:text-cyan-100 active:scale-95"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${name}`}
+        data-testid="mixer-part-remove"
+        className="order-2 inline-flex h-9 w-9 items-center justify-center justify-self-end rounded-lg sm:order-none text-slate-500 transition hover:bg-rose-400/10 hover:text-rose-300"
+      >
+        <Trash2 className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </li>
+  );
+}
 
-      <div className="watermancer-salt-table watermancer-salt-table--mixer mt-4 overflow-hidden rounded-xl border border-slate-700/60">
-        <div className="watermancer-salt-table__header hidden bg-slate-950/50 text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:grid">
-          <span className="text-left">Salt</span>
-          <span>Hydration form</span>
-          <span className="text-center">Final dose</span>
-          <span className="text-center">Use</span>
-        </div>
-        <div className="divide-y divide-slate-700/50">
-          {visibleSalts.map(salt => {
-            const formIdx = Math.min(
-              Math.max(0, formIdxBySaltId[salt.id] ?? salt.defaultFormIdx ?? 0),
-              Math.max(0, salt.hydrationForms.length - 1),
-            );
-            const form = salt.hydrationForms[formIdx] ?? salt.hydrationForms[0];
-            const target = Math.max(0, Number(saltTargets[salt.id] ?? 0));
-            const used = Object.prototype.hasOwnProperty.call(saltTargets, salt.id);
-            const activeMg = liters > 0 && target > 0 && form
-              ? computeSaltMg(target, liters, form.molarMass, salt.anhydrousMass)
-              : 0;
-            const doseValue = Object.prototype.hasOwnProperty.call(doseDrafts, salt.id)
-              ? doseDrafts[salt.id]
-              : (used ? formatSaltDose(activeMg) : '0');
-            return (
-              <div
-                key={salt.id}
-                className={`watermancer-salt-table__row bg-slate-900/25 ${used ? 'watermancer-salt-table__row--used' : ''}`}
-                data-testid={`row-mixer-salt-${salt.id}`}
-              >
-                <div className="watermancer-salt-table__salt flex items-center gap-2 text-left sm:justify-start">
-                  <span className={`h-2 w-2 shrink-0 rounded-full transition ${used ? 'bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,0.8)]' : 'bg-slate-700'}`} aria-hidden="true" />
-                  <div className="min-w-0">
-                    <div className="watermancer-salt-table__salt-name text-xs font-semibold" style={{ color: saltColor(salt.id) }}>{salt.name}</div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-500">
-                      <span style={{ color: saltColor(salt.id) }}>{salt.formula}</span>
-                      <span>·</span>
-                      <span>{salt.ions.map((contribution, index) => <span key={contribution.ionId}>{index > 0 ? ' + ' : ''}<IonName ionId={contribution.ionId} /></span>)}</span>
-                    </div>
-                  </div>
-                </div>
-                <label className="watermancer-salt-table__hydration flex items-center gap-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:hidden">Hydration form</span>
-                  <select
-                    value={formIdx}
-                    onChange={event => onFormChange(salt.id, Number(event.target.value))}
-                    className="min-w-0 flex-1 cursor-pointer rounded-lg border border-cyan-300/20 bg-slate-950/70 px-2 py-1.5 text-[11px] font-medium text-slate-200 outline-none transition hover:border-cyan-300/45 focus:border-cyan-300/70 focus:ring-2 focus:ring-cyan-400/20"
-                    aria-label={`${salt.name} hydration form for Mixer`}
-                    data-testid={`select-mixer-salt-form-${salt.id}`}
-                  >
-                    {salt.hydrationForms.map((hydration, index) => (
-                      <option key={`${salt.id}-${index}`} value={index}>{hydration.label}</option>
-                    ))}
-                  </select>
-                </label>
-                <div className="watermancer-salt-table__dose">
-                  <span className="watermancer-salt-table__dose-label text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:hidden">Final dose</span>
-                  <div className="watermancer-salt-table__dose-controls">
-                    <button
-                      type="button"
-                      onClick={() => onDoseChange(salt.id, formatSteppedSaltDose(Math.max(0, activeMg - 1)))}
-                      onContextMenu={event => event.preventDefault()}
-                      disabled={!used || activeMg <= 0}
-                      className="adjustment-stepper-button flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/60 text-slate-300 transition hover:border-cyan-300/50 hover:bg-cyan-500/10 disabled:cursor-not-allowed disabled:opacity-30"
-                      aria-label={`Decrease ${salt.name} Mixer dose by 1 mg`}
-                      data-testid={`button-decrease-mixer-salt-${salt.id}`}
-                    >
-                      <Minus className="h-3.5 w-3.5" />
-                    </button>
-                    <div className="watermancer-salt-table__dose-value">
-                      <StableNumberInput
-                        inputMode="decimal"
-                        value={doseValue}
-                        onFocus={() => onDoseChange(salt.id, doseValue)}
-                        onChange={event => onDoseChange(salt.id, event.target.value)}
-                        onBlur={() => onDoseBlur(salt.id)}
-                        onKeyDown={event => {
-                          if (event.key === '-' || event.key === '+' || event.key === 'e' || event.key === 'E') event.preventDefault();
-                        }}
-                        disabled={!used}
-                        placeholder="0"
-                        title={doseValue.trim() ? formatMilligramsAsGrams(Number(doseValue)) : undefined}
-                        className="min-w-0 w-16 rounded-lg border border-cyan-400/30 bg-slate-950/70 px-1.5 py-1.5 text-center text-xs font-semibold tabular-nums text-cyan-100 outline-none transition focus:border-cyan-300/80 focus:ring-2 focus:ring-cyan-400/20 disabled:cursor-not-allowed disabled:opacity-40"
-                        aria-label={`${salt.name} final dose in milligrams`}
-                        data-testid={`input-mixer-salt-dose-${salt.id}`}
-                      />
-                      <span className="watermancer-salt-table__dose-status text-[9px] font-semibold uppercase tracking-wider text-amber-300">
-                        {used ? 'Final blend' : ''}
-                      </span>
-                    </div>
-                    <span
-                      className="watermancer-salt-table__dose-unit text-[10px] font-semibold uppercase tracking-wider text-slate-500"
-                      title={doseValue.trim() ? formatMilligramsAsGrams(Number(doseValue)) : undefined}
-                    >
-                      mg
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onDoseChange(salt.id, formatSteppedSaltDose(activeMg + 1))}
-                      onContextMenu={event => event.preventDefault()}
-                      disabled={!used}
-                      className="adjustment-stepper-button flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cyan-400/35 bg-cyan-500/10 text-cyan-200 transition hover:border-cyan-200/60 hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-30"
-                      aria-label={`Increase ${salt.name} Mixer dose by 1 mg`}
-                      data-testid={`button-increase-mixer-salt-${salt.id}`}
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-                <div className="watermancer-salt-table__use">
-                  <button
-                    type="button"
-                    onClick={() => onToggleSalt(salt.id)}
-                    aria-pressed={used}
-                    className={`rounded-lg border px-3 py-1.5 text-[11px] font-semibold shadow-sm transition active:scale-95 ${used ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25' : 'border-slate-700 bg-slate-950/40 text-slate-500 hover:border-indigo-300/50 hover:bg-indigo-500/10 hover:text-indigo-200'}`}
-                    data-testid={`button-toggle-mixer-salt-${salt.id}`}
-                  >
-                    {used ? 'Use' : 'Not used'}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+function Section({
+  number,
+  title,
+  description,
+  testId,
+  children,
+}: {
+  number: number;
+  title: string;
+  description: ReactNode;
+  testId: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="app-card rounded-2xl border border-slate-700/70 bg-slate-900/70 p-4 shadow-xl shadow-slate-950/20 sm:p-5" data-testid={testId}>
+      <div className="flex items-start gap-3">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cyan-400/15 font-mono text-xs font-bold text-cyan-100 ring-1 ring-cyan-300/25">{number}</span>
+        <div className="min-w-0">
+          <h2 className="text-sm font-bold text-slate-100">{title}</h2>
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-400">{description}</p>
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[10px] leading-relaxed text-slate-500">
-          Dose is the physical salt mass for the current {formatVolume(totalVolumeMl)} mL final blend. Changing volume keeps the mineral target constant and updates the required mass.
-        </p>
-        <button
-          type="button"
-          onClick={onToggleMemeSalts}
-          className="rounded-lg border border-fuchsia-300/25 bg-fuchsia-500/10 px-3 py-1.5 text-[10px] font-semibold text-fuchsia-200 transition hover:border-fuchsia-200/60 hover:bg-fuchsia-500/20"
-          aria-pressed={showMemeSalts}
-          data-testid="button-toggle-mixer-meme-salts"
-        >
-          {showMemeSalts ? 'Hide specialty salts' : 'Show specialty salts'}
-        </button>
-      </div>
+      <div className="mt-3">{children}</div>
     </section>
   );
 }
 
-function MixerRecipeCardModal({
-  name,
-  sourceA,
-  sourceB,
-  result,
-  saltTargets,
-  formIdxBySaltId,
-  onClose,
-}: {
-  name: string;
-  sourceA: WaterMixSourceSnapshot;
-  sourceB: WaterMixSourceSnapshot;
-  result: WaterMixResult;
-  saltTargets: Record<string, number>;
-  formIdxBySaltId: Record<string, number>;
-  onClose: () => void;
-}) {
-  const recipeName = name.trim() || 'Mixer blend';
-  const saltSteps = useMemo(
-    () => buildMixerSaltSteps(saltTargets, formIdxBySaltId, result.totalVolumeMl),
-    [formIdxBySaltId, result.totalVolumeMl, saltTargets],
+// ── Readings breakdown ─────────────────────────────────────────────────────
+
+function MixerBreakdown({ mix, result, closeness }: { mix: MixerBlendState; result: MixerBlendResult; closeness: number | null }) {
+  const target = mix.target;
+  const gaps = target ? mixerTargetGaps(result.finalIons, target.ions) : [];
+  return (
+    <section
+      id="watermancer-ion-breakdown"
+      className="app-card rounded-2xl border border-cyan-300/25 bg-slate-900/80 p-4 sm:p-5"
+      data-testid="mixer-breakdown"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-cyan-100">Full breakdown</h2>
+        <span className="text-[10px] text-slate-500">
+          {target ? `Aiming for ${target.name}${closeness !== null ? ` · ${formatPercent(closeness)} close` : ''}` : 'mg/L in the finished water'}
+        </span>
+      </div>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[22rem] text-xs tabular-nums">
+          <thead>
+            <tr className="text-left text-[10px] uppercase tracking-wider text-slate-500">
+              <th className="py-1.5 pr-2 font-semibold">Ion</th>
+              <th className="py-1.5 pr-2 text-right font-semibold">Now</th>
+              {target && <th className="py-1.5 pr-2 text-right font-semibold">Target</th>}
+              {target && <th className="py-1.5 pr-2 text-right font-semibold">Still needed</th>}
+              {target && <th className="py-1.5 text-right font-semibold">Over</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {ACTIVE_ION_IDS.filter(id => id !== 'citrates' || result.finalIons[id] > 0 || (target?.ions[id] ?? 0) > 0).map(id => {
+              const gap = gaps.find(item => item.ionId === id);
+              return (
+                <tr key={id} className="border-t border-slate-800" data-testid={`mixer-breakdown-${id}`}>
+                  <td className="py-1.5 pr-2 font-semibold" style={{ color: ION_MAP[id].color.foreground }}>{ION_MAP[id].name}</td>
+                  <td className="py-1.5 pr-2 text-right text-slate-100">{formatLiveIonPpm(Number(result.finalIons[id].toFixed(2)))}</td>
+                  {target && <td className="py-1.5 pr-2 text-right text-slate-400">{formatLiveIonPpm(Number((target.ions[id] ?? 0).toFixed(2)))}</td>}
+                  {target && <td className="py-1.5 pr-2 text-right text-amber-200" data-testid={`mixer-needed-${id}`}>{gap && gap.needed > 0.005 ? formatLiveIonPpm(Number(gap.needed.toFixed(2))) : '—'}</td>}
+                  {target && <td className="py-1.5 text-right text-rose-300" data-testid={`mixer-over-${id}`}>{gap && gap.over > 0.005 ? formatLiveIonPpm(Number(gap.over.toFixed(2))) : '—'}</td>}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-800 pt-3 text-xs">
+        <div><span className="block text-[9px] uppercase tracking-wider text-slate-500">GH</span><strong className="font-mono text-slate-100">{formatLiveIonPpm(Number(result.gh.toFixed(1)))}</strong> <span className="text-[9px] text-slate-600">as CaCO₃</span></div>
+        <div><span className="block text-[9px] uppercase tracking-wider text-slate-500">KH</span><strong className="font-mono text-slate-100">{formatLiveIonPpm(Number(result.kh.toFixed(1)))}</strong> <span className="text-[9px] text-slate-600">as CaCO₃</span></div>
+        <div><span className="block text-[9px] uppercase tracking-wider text-slate-500">Modeled TDS</span><strong className="font-mono text-slate-100" data-testid="mixer-breakdown-tds">{formatLiveIonPpm(Number(result.tds.toFixed(1)))}</strong> <span className="text-[9px] text-slate-600">mg/L</span></div>
+      </div>
+      {result.finalMetadata?.silica !== undefined && (
+        <p className="mt-2 text-[10px] text-slate-400">Silica (SiO₂): {formatLiveIonPpm(Number(result.finalMetadata.silica.toFixed(2)))} mg/L</p>
+      )}
+    </section>
   );
-  const cardInput = useMemo(() => ({
-    recipeName,
-    batchLabel: `${formatVolume(result.totalVolumeMl)} mL finished-water blend`,
-    waterSteps: [
-      { label: 'Water A', name: sourceA.name, amount: `${formatVolume(result.volumeAMl)} mL` },
-      { label: 'Water B', name: sourceB.name, amount: `${formatVolume(result.volumeBMl)} mL` },
-    ],
-    saltTitle: saltSteps.length > 0 ? 'Add final-blend salts' : 'Combine the finished waters',
-    saltIntro: saltSteps.length > 0
-      ? 'After combining both waters, add these physical salt doses to tune the final mixture.'
-      : 'Measure both finished waters by volume and combine them. The Mixer uses volume-weighted final-ion averages only.',
-    saltSteps,
-    finalStep: saltSteps.length > 0
-      ? `Verify the final volume is ${formatVolume(result.totalVolumeMl)} mL, dissolve all salts completely, and proceed with your brew method.`
-      : `Verify the final volume is ${formatVolume(result.totalVolumeMl)} mL, confirm the blend is clear, and proceed with your brew method.`,
-    tdsTarget: 0,
+}
+
+// ── Recipe card ────────────────────────────────────────────────────────────
+
+function bottleDoseLabel(part: MixerBottlePart): string {
+  const drops = formatBottleDose({ ...part, unit: 'drops' });
+  const grams = formatBottleDose({ ...part, unit: 'g' });
+  return part.unit === 'drops'
+    ? `${drops} ${drops === '1' ? 'drop' : 'drops'} (${grams} g)`
+    : `${grams} g (≈${drops} ${drops === '1' ? 'drop' : 'drops'})`;
+}
+
+function topUpSentence(result: MixerBlendResult, volume: (ml: number) => string): string {
+  return result.topUpMl > 0
+    ? `Top up with ${volume(result.topUpMl)} of 0 TDS water to make ${volume(result.finishedMl)}. Stir and check it is clear before brewing.`
+    : `The parts fill ${volume(result.finishedMl)} on their own. Stir and check it is clear before brewing.`;
+}
+
+function buildMixerCardInput(
+  mix: MixerBlendState,
+  result: MixerBlendResult,
+  closeness: number | null,
+  bottleName: (part: MixerBottlePart) => string,
+): RecipeShareCardInput {
+  const unitLabel = MIXER_VOLUME_UNIT_LABELS[mix.unit];
+  const volume = (ml: number) => `${formatVolumeInUnit(ml, mix.unit)} ${unitLabel}`;
+  const liters = result.totalMl / 1000;
+  const liquids = mix.parts.filter((part): part is Exclude<MixerPart, MixerBottlePart> => part.kind !== 'bottle' && part.volumeMl > 0);
+  const bottles = mix.parts.filter((part): part is MixerBottlePart => part.kind === 'bottle' && part.grams > 0);
+  return {
+    recipeName: mix.name.trim() || 'Mixer blend',
+    batchLabel: `${volume(result.finishedMl)} finished water`,
+    waterSteps: liquids.map(part => ({
+      label: part.kind === 'water' ? 'Mineral water' : 'Recipe, from the jug',
+      name: part.source.name,
+      amount: volume(part.volumeMl),
+    })),
+    saltTitle: bottles.length > 0 ? 'Add from your bottles' : 'No bottles in this mix',
+    saltIntro: bottles.length > 0 ? 'Add each bottle dose after pouring.' : '',
+    emptySaltText: 'This mix uses only poured waters and recipes.',
+    saltSteps: bottles.map(part => ({
+      name: bottleName(part),
+      formula: BOTTLE_ORIGIN_LABELS[part.bottle.origin],
+      form: part.bottle.dropsMeasured ? 'measured drops' : 'estimated drops',
+      amount: bottleDoseLabel(part),
+      contributionPpm: liters > 0
+        ? Object.values(part.bottle.ionMgPerG).reduce((sum, mgPerG) => sum + (mgPerG ?? 0) * part.grams, 0) / liters
+        : 0,
+      contributionLabel: 'mg/L added',
+    })),
+    finalStep: [
+      topUpSentence(result, volume),
+      mix.target ? `Aimed for ${mix.target.name}${closeness !== null ? `: ${formatPercent(closeness)} close` : ''}.` : '',
+    ].filter(Boolean).join(' '),
+    tdsTarget: mix.target ? modeledTds(mix.target.ions) : 0,
     analysis: {
+      source: 'final-mixture',
       ions: ACTIVE_ION_IDS.map(id => ({
         id,
         name: ION_MAP[id].name,
@@ -811,31 +585,54 @@ function MixerRecipeCardModal({
       gh: result.gh,
       kh: result.kh,
     },
-  }), [recipeName, result, saltSteps, sourceA.name, sourceB.name]);
+    ...(mix.target ? {
+      profile: {
+        name: mix.target.name,
+        source: 'Aimed for in the Mixer',
+        ...(closeness !== null ? { details: `${formatPercent(closeness)} close to this target` } : {}),
+        targets: ACTIVE_ION_IDS
+          .filter(id => (mix.target?.ions[id] ?? 0) > 0)
+          .map(id => ({ id, name: ION_MAP[id].name, formula: ION_MAP[id].formula, value: mix.target?.ions[id] ?? 0 })),
+      },
+    } : {}),
+  };
+}
+
+function MixerRecipeCardModal({
+  mix,
+  result,
+  closeness,
+  bottleName,
+  onClose,
+}: {
+  mix: MixerBlendState;
+  result: MixerBlendResult;
+  closeness: number | null;
+  bottleName: (part: MixerBottlePart) => string;
+  onClose: () => void;
+}) {
+  const cardInput = useMemo(() => buildMixerCardInput(mix, result, closeness, bottleName), [bottleName, closeness, mix, result]);
   const model = useMemo(() => buildRecipeShareCardSvg(cardInput), [cardInput]);
   const previewUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(model.svg)}`;
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const recipeName = cardInput.recipeName;
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   const handleSave = async () => {
     if (isSaving) return;
     setIsSaving(true);
     setSaveError(false);
     try {
-      const recipePayload = serializeWaterMixRecipeFile({
-        name: recipeName,
-        sourceA,
-        sourceB,
-        volumeAMl: result.volumeAMl,
-        volumeBMl: result.volumeBMl,
-        finalIons: result.finalIons,
-        finalMetadata: result.finalMetadata,
-         saltTargets,
-         formIdxBySaltId,
-       });
-      const rendered = buildRecipeShareCardSvg(cardInput);
-      const blob = await rasterizeRecipeShareCard(rendered.svg, rendered.width, rendered.height, 'png', 2);
-      const packagedPng = embedWaterRecipeJsonInPng(await blob.arrayBuffer(), recipePayload);
+      const blob = await rasterizeRecipeShareCard(model.svg, model.width, model.height, 'png', 2);
+      const packagedPng = embedWaterRecipeJsonInPng(await blob.arrayBuffer(), serializeMixerBlendFile({ ...mix, name: recipeName }, result));
       const url = URL.createObjectURL(new Blob([packagedPng], { type: 'image/png' }));
       const link = document.createElement('a');
       link.href = url;
@@ -850,13 +647,19 @@ function MixerRecipeCardModal({
     }
   };
 
+  let stepNumber = 0;
+  const liquids = mix.parts.filter((part): part is Exclude<MixerPart, MixerBottlePart> => part.kind !== 'bottle' && part.volumeMl > 0);
+  const bottles = mix.parts.filter((part): part is MixerBottlePart => part.kind === 'bottle' && part.grams > 0);
+  const unitLabel = MIXER_VOLUME_UNIT_LABELS[mix.unit];
+  const volume = (ml: number) => `${formatVolumeInUnit(ml, mix.unit)} ${unitLabel}`;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 backdrop-blur-sm sm:p-4" onClick={onClose} role="presentation">
-      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-sky-400/25 bg-slate-800 shadow-2xl sm:max-h-[calc(100dvh-2rem)]" onClick={event => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="Mixer recipe card">
+      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-sky-400/25 bg-slate-800 shadow-2xl sm:max-h-[calc(100dvh-2rem)]" onClick={event => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="Mixer recipe card" data-testid="mixer-card">
         <div className="flex shrink-0 items-center justify-between border-b border-slate-700/50 bg-gradient-to-r from-sky-500/15 to-emerald-500/10 px-4 py-3 sm:px-5">
           <div>
             <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Step-by-step</div>
-            <h2 className="mt-1 text-lg font-bold text-slate-100">Mixer recipe card</h2>
+            <h2 className="mt-1 text-lg font-bold text-slate-100">{recipeName}</h2>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-700/60 hover:text-slate-100" aria-label="Close Mixer recipe card">
             <X className="h-4 w-4" />
@@ -865,59 +668,58 @@ function MixerRecipeCardModal({
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="grid items-start gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
             <div className="min-w-0">
-              <ol className="space-y-2.5">
-                <li className="flex gap-3 rounded-xl border border-sky-400/15 bg-slate-900/35 p-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-xs font-bold text-sky-100 ring-1 ring-sky-300/20">1</span>
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium text-slate-200">Measure Water A</div>
-                    <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-cyan-300/30 bg-cyan-400/[0.08] px-2 py-1.5 text-cyan-100">
-                      <span className="truncate text-xs font-semibold">{sourceA.name}</span>
-                      <span className="shrink-0 rounded-md border border-cyan-300/30 bg-cyan-400/15 px-2 py-1 font-mono text-base font-bold">{formatVolume(result.volumeAMl)} mL</span>
-                    </div>
-                  </div>
-                </li>
-                <li className="flex gap-3 rounded-xl border border-violet-400/15 bg-slate-900/35 p-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-400/20 text-xs font-bold text-violet-100 ring-1 ring-violet-300/20">2</span>
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium text-slate-200">Measure Water B</div>
-                    <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-violet-300/30 bg-violet-400/[0.08] px-2 py-1.5 text-violet-100">
-                      <span className="truncate text-xs font-semibold">{sourceB.name}</span>
-                      <span className="shrink-0 rounded-md border border-violet-300/30 bg-violet-400/15 px-2 py-1 font-mono text-base font-bold">{formatVolume(result.volumeBMl)} mL</span>
-                    </div>
-                  </div>
-                </li>
-                <li className="flex gap-3 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] p-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-xs font-bold text-emerald-100 ring-1 ring-emerald-300/20">3</span>
-                  <div>
-                    <div className="text-sm font-medium text-slate-200">Combine and verify</div>
-                    <div className="mt-0.5 text-xs leading-relaxed text-slate-400">Combine both waters, check the final volume, and confirm the blend is clear before brewing.</div>
-                    <div className="mt-2 font-mono text-sm font-bold text-emerald-200">{formatVolume(result.totalVolumeMl)} mL total</div>
-                  </div>
-                </li>
-                {saltSteps.length > 0 && (
-                  <li className="flex gap-3 rounded-xl border border-indigo-400/20 bg-indigo-500/[0.06] p-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-400/20 text-xs font-bold text-indigo-100 ring-1 ring-indigo-300/20">4</span>
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-slate-200">Add final-blend salts</div>
-                      <div className="mt-2 space-y-2">
-                        {saltSteps.map(step => (
-                          <div key={step.name} className="flex items-center justify-between gap-2 rounded-lg border border-indigo-300/20 bg-indigo-400/[0.08] px-2 py-1.5">
-                            <span className="min-w-0 truncate text-xs font-semibold text-indigo-100">{step.name} <span className="font-normal text-indigo-200/70">· {step.form}</span></span>
-                            <span className="shrink-0 font-mono text-sm font-bold text-indigo-100">
-                              <MilligramTooltipText text={step.amount} />
-                            </span>
+              <ol className="space-y-2.5" data-testid="mixer-card-steps">
+                {liquids.length > 0 && (
+                  <li className="flex gap-3 rounded-xl border border-sky-400/15 bg-slate-900/35 p-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-xs font-bold text-sky-100">{++stepNumber}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium text-slate-200">Pour</div>
+                      <div className="mt-2 space-y-1.5">
+                        {liquids.map(part => (
+                          <div key={part.id} className="flex items-center justify-between gap-2 rounded-lg border border-cyan-300/25 bg-cyan-400/[0.07] px-2 py-1.5 text-cyan-100">
+                            <span className="min-w-0 truncate text-xs font-semibold">{part.source.name}</span>
+                            <span className="shrink-0 font-mono text-sm font-bold">{volume(part.volumeMl)}</span>
                           </div>
                         ))}
                       </div>
                     </div>
                   </li>
                 )}
+                {bottles.length > 0 && (
+                  <li className="flex gap-3 rounded-xl border border-violet-400/15 bg-slate-900/35 p-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-400/20 text-xs font-bold text-violet-100">{++stepNumber}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium text-slate-200">Add from your bottles</div>
+                      <div className="mt-2 space-y-1.5">
+                        {bottles.map(part => (
+                          <div key={part.id} className="flex items-center justify-between gap-2 rounded-lg border border-violet-300/25 bg-violet-400/[0.07] px-2 py-1.5 text-violet-100">
+                            <span className="min-w-0 truncate text-xs font-semibold">{bottleName(part)}</span>
+                            <span className="shrink-0 font-mono text-sm font-bold">{bottleDoseLabel(part)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </li>
+                )}
+                <li className="flex gap-3 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-xs font-bold text-emerald-100">{++stepNumber}</span>
+                  <div>
+                    <div className="text-sm font-medium text-slate-200">Top up</div>
+                    <div className="mt-0.5 text-xs leading-relaxed text-slate-400">{topUpSentence(result, volume)}</div>
+                    <div className="mt-2 font-mono text-sm font-bold text-emerald-200">{volume(result.finishedMl)} total</div>
+                  </div>
+                </li>
               </ol>
+              {mix.target && (
+                <p className="mt-3 rounded-lg border border-amber-300/20 bg-amber-400/[0.06] px-3 py-2 text-xs text-amber-100" data-testid="mixer-card-target">
+                  Aimed for <strong>{mix.target.name}</strong>{closeness !== null ? ` · ${formatPercent(closeness)} close` : ''}
+                </p>
+              )}
               <button type="button" onClick={handleSave} disabled={isSaving} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-sky-200/70 bg-sky-400 px-4 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-sky-950/30 transition hover:-translate-y-0.5 hover:bg-sky-300 disabled:cursor-wait disabled:opacity-60" data-testid="button-save-mixer-recipe-image">
                 <Download className="h-5 w-5" aria-hidden="true" /> {isSaving ? 'Saving share card…' : 'Save Recipe Image'}
               </button>
               {saveError && <p className="mt-2 rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-[10px] text-amber-100" role="status">Couldn’t create the share-card image in this browser. Try again.</p>}
-              <p className="mt-1.5 text-center text-[10px] text-slate-500">Download a clean PNG with the Mixer steps and final mineral analysis.</p>
+              <p className="mt-1.5 text-center text-[10px] text-slate-500">Import this PNG into the Mixer later to get every row back.</p>
             </div>
             <div className="min-w-0 overflow-hidden rounded-xl border border-slate-700/60 bg-slate-950/35 p-2 sm:p-3">
               <img src={previewUrl} alt={`${recipeName} Mixer recipe card preview`} className="h-auto w-full rounded-lg" />
@@ -929,123 +731,177 @@ function MixerRecipeCardModal({
   );
 }
 
+// ── Page ───────────────────────────────────────────────────────────────────
+
+function legacySaltNote(salts: Record<string, number> | undefined): string {
+  if (!salts || Object.keys(salts).length === 0) return '';
+  const names = Object.keys(salts).map(saltId => SALTS.find(salt => salt.id === saltId)?.name ?? saltId);
+  return ` The old Mixer also added ${names.join(', ')} to this blend. The Mixer now only mixes ready-made solutions, so the rows leave those salts out; picked as a recipe, the blend keeps its saved readings.`;
+}
+
 export default function WaterMixer({
   savedSources = [],
-  savedMixerRecipes,
   localWaters = [],
   communityWaters = [],
   databaseLoading = false,
   databaseError = null,
   onLoadCommunityWaters,
-  onSavedRecipe,
   onImportRecipeFile,
+  onOpenConcentrates,
 }: WaterMixerProps) {
-  const [cardA, setCardA] = useState<CardState>(emptyCard);
-  const [cardB, setCardB] = useState<CardState>(emptyCard);
-  const [volumeA, setVolumeA] = useState('250');
-  const [volumeB, setVolumeB] = useState('250');
-  const [recipeName, setRecipeName] = useState('');
-  const [saltTargets, setSaltTargets] = useState<Record<string, number>>({});
-  const [formIdxBySaltId, setFormIdxBySaltId] = useState<Record<string, number>>({});
-  const [saltDoseDrafts, setSaltDoseDrafts] = useState<Record<string, string>>({});
-  const [showMemeSalts, setShowMemeSalts] = useState(false);
-  const [saveOpen, setSaveOpen] = useState(false);
-  const [saveMessage, setSaveMessage] = useState('');
-  const [deleteMessage, setDeleteMessage] = useState('');
-  const [deleteMessageIsError, setDeleteMessageIsError] = useState(false);
-  const [pendingDeleteRecipe, setPendingDeleteRecipe] = useState<WaterMixRecipe | null>(null);
-  const [storedRecipes, setStoredRecipes] = useState<WaterMixRecipe[]>(() => savedMixerRecipes ?? loadWaterMixRecipes());
-  const [importedSources, setImportedSources] = useState<WaterMixerSavedSource[]>(() => loadImportedWaterMixSources());
-  const [importMessage, setImportMessage] = useState('');
-  const [pendingImport, setPendingImport] = useState<WaterMixerSavedSource | null>(null);
+  const [mix, setMix] = useState<MixerBlendState>(loadMixerDraft);
+  const [undo, setUndo] = useState<{ label: string; state: MixerBlendState } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [importedSources, setImportedSources] = useState<WaterMixSourceSnapshot[]>(() => loadImportedWaterMixSources());
   const [isImporting, setIsImporting] = useState(false);
-  const [hiddenSourceIds] = useState<Set<string>>(loadHiddenMixerSourceIds);
-  const hasRunFinishedWaterCleanupRef = useRef(false);
-  const [shareCardOpen, setShareCardOpen] = useState(false);
-  const importInputRef = useRef<HTMLInputElement>(null);
-  const deleteConfirmRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!pendingDeleteRecipe) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setPendingDeleteRecipe(null);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    deleteConfirmRef.current?.focus();
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [pendingDeleteRecipe]);
-
-  useEffect(() => {
-    if (hasRunFinishedWaterCleanupRef.current) return;
-    hasRunFinishedWaterCleanupRef.current = true;
-    if (localStorage.getItem(MIXER_FINISHED_WATER_CLEANUP_KEY) === 'done') return;
-
-    // Run this legacy migration once when Mixer first mounts. Only remove
-    // Mixer-owned snapshots; saved Watermancer profiles and water plans are
-    // reusable source records and must remain visible.
-    if (importedSources.length > 0 || storedRecipes.length > 0) {
-      saveWaterMixRecipes([]);
-      saveImportedWaterMixSources([]);
-      setStoredRecipes([]);
-      setImportedSources([]);
-      setCardA(emptyCard());
-      setCardB(emptyCard());
+  const [cardOpen, setCardOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<MixerBlend | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [dockPinned, setDockPinned] = useState(() => {
+    try {
+      return localStorage.getItem(DOCK_PINNED_STORAGE_KEY) !== 'false';
+    } catch {
+      return true;
     }
-    localStorage.setItem(MIXER_FINISHED_WATER_CLEANUP_KEY, 'done');
-  }, []);
+  });
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const [metricSource, setMetricSource] = useState<WatermancerMetricSource>('final-mixture');
+  const [ionRelationshipView, setIonRelationshipView] = useState<'combined' | 'pairwise'>('combined');
+  const [swappedRatios, setSwappedRatios] = useState<Record<RatioSwapKey, boolean>>({ 'gh-kh': false, 'mg-ca': false, 'cl-so4': false });
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const rowRefs = useRef(new Map<string, HTMLLIElement>());
+  const breakdownRef = useRef<HTMLDivElement>(null);
+  const shelf = useBottleShelf();
+  const blendStore = useMixerBlends();
 
-  const databaseWaters = useMemo(() => {
-    const byId = new Map<string, WaterMixerDatabaseWater>();
-    [...localWaters, ...communityWaters].forEach(water => byId.set(String(water.id), water));
-    return [...byId.values()];
-  }, [communityWaters, localWaters]);
+  useEffect(() => {
+    saveMixerDraft(mix);
+  }, [mix]);
 
-  const effectiveSourceA = cardA.mode === 'manual'
-    ? (manualIsComplete(cardA) ? blankSnapshot(cardA.manualName.trim() || 'Water A', 'manual', Object.fromEntries(ACTIVE_ION_IDS.map(id => [id, Number(cardA.manualIons[id] ?? 0)]))) : null)
-    : cardA.source;
-  const effectiveSourceB = cardB.mode === 'manual'
-    ? (manualIsComplete(cardB) ? blankSnapshot(cardB.manualName.trim() || 'Water B', 'manual', Object.fromEntries(ACTIVE_ION_IDS.map(id => [id, Number(cardB.manualIons[id] ?? 0)]))) : null)
-    : cardB.source;
-  const result = useMemo(() => calculateWaterMix({
-    sourceA: effectiveSourceA ?? undefined,
-    sourceB: effectiveSourceB ?? undefined,
-    volumeAMl: Number(volumeA),
-    volumeBMl: Number(volumeB),
-    saltTargets,
-    formIdxBySaltId,
-  }), [effectiveSourceA, effectiveSourceB, formIdxBySaltId, saltTargets, volumeA, volumeB]);
-  const mixerSaltSteps = useMemo(
-    () => buildMixerSaltSteps(saltTargets, formIdxBySaltId, result.totalVolumeMl),
-    [formIdxBySaltId, result.totalVolumeMl, saltTargets],
+  useEffect(() => {
+    try {
+      localStorage.setItem(DOCK_PINNED_STORAGE_KEY, dockPinned ? 'true' : 'false');
+    } catch {
+      // The dock still works when storage is unavailable.
+    }
+  }, [dockPinned]);
+
+  useEffect(() => {
+    if (!highlightId) return;
+    rowRefs.current.get(highlightId)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const timer = window.setTimeout(() => setHighlightId(null), HIGHLIGHT_MS);
+    return () => window.clearTimeout(timer);
+  }, [highlightId]);
+
+  useEffect(() => {
+    if (breakdownOpen) breakdownRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [breakdownOpen]);
+
+  const result = useMemo(() => calculateMixerBlend(mix), [mix]);
+  const closeness = mix.target ? mixerTargetCloseness(result.finalIons, mix.target.ions) : null;
+  const unitLabel = MIXER_VOLUME_UNIT_LABELS[mix.unit];
+  const volume = (ml: number) => `${formatVolumeInUnit(ml, mix.unit)} ${unitLabel}`;
+  const shelfById = useMemo(() => new Map(shelf.bottles.map(bottle => [bottle.id, bottle])), [shelf.bottles]);
+  const bottleName = useMemo(
+    () => (part: MixerBottlePart) => shelfById.get(part.bottle.shelfId)?.name ?? part.bottle.name,
+    [shelfById],
   );
-  const sourceGroups = useMemo<WaterMixerSourceGroup<WaterMixerSavedSource>[]>(() => {
-    const candidates = [
-      ...savedSources
-      .filter(source => {
-        const id = mixerSourceStorageId(source);
-        return !id || !hiddenSourceIds.has(id);
-      })
-      .map(migrateWaterMixSourceSnapshot),
-      ...importedSources.map(source => migrateWaterMixSourceSnapshot({ ...source, group: 'mixer' as const })),
-    ...storedRecipes.map(recipe => ({
-      id: recipe.id,
-      name: recipe.name,
-      sourceKind: 'saved-recipe' as const,
-      sourceId: recipe.id,
-      ions: recipe.finalIons,
-      metadata: recipe.finalMetadata,
-      provenance: 'Mixer recipe',
-      group: 'mixer' as const,
-    })).map(migrateWaterMixSourceSnapshot),
-    ];
-    return groupWaterMixerSources(candidates);
-  }, [hiddenSourceIds, importedSources, savedSources, storedRecipes]);
-  const eligibleSources = useMemo<WaterMixerSavedSource[]>(
-    () => sourceGroups.flatMap(group => group.sources),
-    [sourceGroups],
-  );
+  const partName = (part: MixerPart) => part.kind === 'bottle' ? bottleName(part) : part.source.name;
 
-  const rememberImportedSource = (source: WaterMixerSavedSource) => {
+  // Pickers
+  const waterGroups = useMemo<PickerGroup[]>(() => [
+    {
+      id: 'saved',
+      label: 'My saved waters',
+      options: localWaters.map(water => ({
+        key: `local:${water.id}`,
+        name: water.name || 'Saved water',
+        detail: 'My saved water',
+        source: databaseSnapshot(water, `local:${water.id}`, 'My saved water'),
+      })),
+    },
+    {
+      id: 'built-in',
+      label: 'Built-in waters',
+      options: EMPIRICAL_WATERS.map(water => ({
+        key: `reference:${water.id}`,
+        name: water.name,
+        detail: water.hardnessAlkalinity,
+        source: databaseSnapshot({ ...water, ions: water.ions as Record<string, number> }, `reference:${water.id}`, 'Built-in water'),
+      })),
+    },
+    {
+      id: 'community',
+      label: 'Community waters',
+      options: communityWaters.map(water => ({
+        key: `community:${water.id}`,
+        name: water.name || `Water #${water.id}`,
+        detail: 'Community water',
+        source: databaseSnapshot(water, `community:${water.id}`, 'Community water'),
+      })),
+    },
+  ].filter(group => group.options.length > 0), [communityWaters, localWaters]);
+
+  const recipeGroups = useMemo<PickerGroup[]>(() => {
+    const toOption = (source: WaterMixSourceSnapshot & { id?: string; provenance?: string }): PickerOption => ({
+      key: source.sourceId ?? source.id ?? source.name,
+      name: source.name,
+      detail: source.provenance,
+      source,
+    });
+    return [
+      ...groupWaterMixerSources(savedSources.map(source => migrateWaterMixSourceSnapshot(source))).map(group => ({
+        id: group.id,
+        label: group.label,
+        options: group.sources.map(toOption),
+      })),
+      { id: 'blends', label: 'Saved Mixer blends', options: blendStore.blends.map(blend => toOption(mixerBlendSource(blend))) },
+      { id: 'imported', label: 'Imported recipes', options: importedSources.map(source => toOption({ ...source, provenance: source.provenance ?? 'Imported recipe' })) },
+    ].filter(group => group.options.length > 0);
+  }, [blendStore.blends, importedSources, savedSources]);
+
+  const bottleGroups = useMemo<PickerGroup[]>(() => shelf.bottles.length > 0
+    ? [{
+      id: 'shelf',
+      label: 'My bottles',
+      options: shelf.bottles.map(bottle => ({
+        key: bottle.id,
+        name: bottle.name,
+        detail: `${BOTTLE_ORIGIN_LABELS[bottle.origin]}${bottle.dropsMeasured ? '' : ' · estimated drops'}`,
+        bottle,
+      })),
+    }]
+    : [], [shelf.bottles]);
+
+  // Changes
+  const replaceMix = (next: MixerBlendState, label: string, message?: Notice) => {
+    if (mix.parts.length > 0 || mix.target) setUndo({ label, state: mix });
+    else setUndo(null);
+    setMix(next);
+    setNotice(message ?? null);
+  };
+
+  const addPart = (part: MixerPart) => {
+    const outcome = addMixerPart(mix, part);
+    if (!outcome.partId) {
+      setNotice({ tone: 'warn', text: `A mix holds up to ${MAX_MIXER_PARTS} parts. Remove one first.` });
+      return;
+    }
+    if (outcome.added) {
+      setMix(outcome.state);
+      setNotice(null);
+    } else {
+      setNotice({ tone: 'ok', text: `${partName(part)} is already in the mix. Its row is highlighted.` });
+    }
+    setHighlightId(outcome.partId);
+  };
+
+  const pickLiquid = (kind: MixerLiquidKind) => (option: PickerOption) => {
+    if (option.source) addPart(newLiquidPart(kind, option.source));
+  };
+
+  const rememberImportedSource = (source: WaterMixSourceSnapshot) => {
     setImportedSources(previous => {
       const next = dedupeWaterMixSourceSnapshots([source, ...previous]);
       saveImportedWaterMixSources(next);
@@ -1053,438 +909,474 @@ export default function WaterMixer({
     });
   };
 
-  const applyImportedSource = (source: WaterMixerSavedSource, side: 'a' | 'b') => {
-    rememberImportedSource(source);
-    const nextCard = { ...emptyCard(), mode: 'saved-recipe' as const, source };
-    if (side === 'a') setCardA(nextCard);
-    else setCardB(nextCard);
-    setPendingImport(null);
-    const legacyNote = source.provenance === 'Legacy recipe · zero-mineral RO estimate'
-      ? ' Salt targets were calculated over zero-mineral RO/distilled water.'
-      : '';
-    setImportMessage(`Imported "${source.name}" into Water ${side.toUpperCase()}.${legacyNote}`);
-  };
-
-  const applyImportedRecipe = (recipe: WaterMixerImportedRecipe, provenance?: string) => {
-    const sourceA = { ...recipe.sourceA, sourceKind: 'saved-recipe' as const };
-    const sourceB = { ...recipe.sourceB, sourceKind: 'saved-recipe' as const };
-    rememberImportedSource(sourceA);
-    rememberImportedSource(sourceB);
-    setCardA({ ...emptyCard(), mode: 'saved-recipe', source: sourceA });
-    setCardB({ ...emptyCard(), mode: 'saved-recipe', source: sourceB });
-    setVolumeA(String(recipe.volumeAMl));
-    setVolumeB(String(recipe.volumeBMl));
-    setRecipeName(recipe.name);
-    setSaltTargets({ ...recipe.saltTargets });
-    setFormIdxBySaltId({ ...recipe.formIdxBySaltId });
-    setSaltDoseDrafts({});
-    setPendingImport(null);
-    setImportMessage(`${provenance ?? 'Imported recipe'} "${recipe.name}" into both Mixer waters.`);
-  };
-
   const handleImportFile = async (file: File) => {
     if (!onImportRecipeFile) return;
-    setImportMessage('');
-    setPendingImport(null);
+    setNotice(null);
     setIsImporting(true);
     try {
       const parsed = await onImportRecipeFile(file);
       if ('error' in parsed) {
-        setImportMessage(parsed.error);
-        return;
-      }
-      if ('recipe' in parsed) {
-        applyImportedRecipe(parsed.recipe, parsed.provenance);
-        return;
-      }
-      const imported: WaterMixerSavedSource = {
-        ...parsed.source,
-        sourceKind: 'saved-recipe',
-        sourceId: parsed.source.sourceId ?? `import-${Date.now().toString(36)}`,
-        provenance: parsed.provenance ?? 'Imported recipe',
-      };
-      if (!effectiveSourceA) {
-        applyImportedSource(imported, 'a');
-      } else if (!effectiveSourceB) {
-        applyImportedSource(imported, 'b');
+        setNotice({ tone: 'error', text: parsed.error });
+      } else if ('blend' in parsed) {
+        replaceMix(parsed.blend, 'Import', {
+          tone: 'ok',
+          text: `Opened the Mixer card “${parsed.blend.name || 'Mixer blend'}” with all ${parsed.blend.parts.length} parts.`,
+        });
       } else {
-        rememberImportedSource(imported);
-        setPendingImport(imported);
-        setImportMessage('Both Mixer sources are in use. Choose a source to replace.');
+        const source = normalizeWaterMixSourceSnapshot({
+          ...parsed.source,
+          sourceKind: 'saved-recipe',
+          sourceId: parsed.source.sourceId ?? `import-${Date.now().toString(36)}`,
+          provenance: parsed.provenance ?? parsed.source.provenance ?? 'Imported recipe',
+        });
+        rememberImportedSource(source);
+        const outcome = addMixerPart(mix, newLiquidPart('recipe', source));
+        if (outcome.added) setMix(outcome.state);
+        if (outcome.partId) setHighlightId(outcome.partId);
+        const roNote = parsed.legacySaltTargets ? ' Its salts were worked out over 0 TDS water.' : '';
+        setNotice({ tone: 'ok', text: `Added “${source.name}” as a recipe row. Set how much to pour.${roNote}` });
       }
     } catch {
-      setImportMessage('Could not read that recipe file.');
+      setNotice({ tone: 'error', text: 'Could not read that recipe file.' });
     } finally {
       setIsImporting(false);
     }
   };
 
   const handleSave = () => {
-    if (!result.valid || !effectiveSourceA || !effectiveSourceB) return;
-    const recipe = createWaterMixRecipe(recipeName, {
-      sourceA: effectiveSourceA,
-      sourceB: effectiveSourceB,
-      volumeAMl: Number(volumeA),
-      volumeBMl: Number(volumeB),
-      saltTargets,
-      formIdxBySaltId,
-    }, result);
-    if (!recipe) {
-      setSaveMessage('Add a name before saving this blend.');
+    const outcome = blendStore.save(mix.name, mix);
+    if (outcome === null) {
+      setNotice({ tone: 'warn', text: mix.name.trim() ? 'This mix can’t be saved yet: pour something and stay within the finished amount.' : 'Give the blend a name first.' });
       return;
     }
-    const next = saveWaterMixRecipe(recipe);
-    setStoredRecipes(next);
-    onSavedRecipe?.(recipe);
-      setRecipeName(recipe.name);
-    setSaveOpen(false);
-    setSaveMessage(`Saved "${recipe.name}"`);
-  };
-
-  const reopen = (recipe: WaterMixRecipe) => {
-    setCardA({ ...emptyCard(), mode: 'saved-recipe', source: recipe.sourceA });
-    setCardB({ ...emptyCard(), mode: 'saved-recipe', source: recipe.sourceB });
-    setVolumeA(String(recipe.volumeAMl));
-    setVolumeB(String(recipe.volumeBMl));
-    setRecipeName(recipe.name);
-    setSaltTargets(recipe.saltTargets ?? {});
-    setFormIdxBySaltId(recipe.formIdxBySaltId ?? {});
-    setSaltDoseDrafts({});
-    setSaveMessage(`Reopened "${recipe.name}"`);
-  };
-
-  const confirmDeleteRecipe = () => {
-    const recipe = pendingDeleteRecipe;
-    if (!recipe) return;
-
-    const outcome = deleteWaterMixRecipe(recipe.id, storedRecipes);
-    if (!outcome.persisted) {
-      setDeleteMessage(`Couldn’t delete "${recipe.name}" from saved storage.`);
-      setDeleteMessageIsError(true);
-      setPendingDeleteRecipe(null);
+    if (outcome === 'storage-failed') {
+      setNotice({ tone: 'error', text: 'This browser would not store the blend. Try again.' });
       return;
     }
-
-    setStoredRecipes(outcome.recipes);
-    if (cardA.source?.sourceKind === 'saved-recipe' && cardA.source.sourceId === recipe.id) {
-      setCardA(emptyCard());
-    }
-    if (cardB.source?.sourceKind === 'saved-recipe' && cardB.source.sourceId === recipe.id) {
-      setCardB(emptyCard());
-    }
-    setDeleteMessage(outcome.deleted ? `Deleted "${recipe.name}".` : `"${recipe.name}" was already deleted.`);
-    setDeleteMessageIsError(false);
-    setPendingDeleteRecipe(null);
+    setMix(current => ({ ...current, name: outcome.blend.name }));
+    setNotice({ tone: 'ok', text: outcome.replaced ? `Updated “${outcome.blend.name}”.` : `Saved “${outcome.blend.name}”. It is now in the Recipes list too.` });
   };
 
-  const updateMixerSaltDose = (saltId: string, value: string) => {
-    setSaltDoseDrafts(current => ({ ...current, [saltId]: value }));
-    const salt = SALTS.find(item => item.id === saltId);
-    if (!salt) return;
-    const formIdx = Math.min(
-      Math.max(0, formIdxBySaltId[saltId] ?? salt.defaultFormIdx ?? 0),
-      Math.max(0, salt.hydrationForms.length - 1),
+  const reopen = (blend: MixerBlend) => {
+    replaceMix(mixerBlendStateFrom(blend), 'Reopen', {
+      tone: blend.legacySaltTargets ? 'warn' : 'ok',
+      text: `Reopened “${blend.name}”.${legacySaltNote(blend.legacySaltTargets)}`,
+    });
+  };
+
+  const confirmDelete = () => {
+    if (!pendingDelete) return;
+    const removed = blendStore.remove(pendingDelete.id);
+    setNotice(removed
+      ? { tone: 'ok', text: `Deleted “${pendingDelete.name}”.` }
+      : { tone: 'error', text: `Couldn’t delete “${pendingDelete.name}” from this browser.` });
+    setPendingDelete(null);
+  };
+
+  const sectionParts = (kind: MixerLiquidKind | 'bottle') => mix.parts.filter(part => part.kind === kind);
+  const renderRows = (kind: MixerLiquidKind | 'bottle') => {
+    const parts = sectionParts(kind);
+    if (parts.length === 0) return null;
+    return (
+      <ul className="grid gap-2" aria-label={SECTION_COPY[kind].title}>
+        {parts.map(part => (
+          <PartRow
+            key={part.id}
+            part={part}
+            unit={mix.unit}
+            name={partName(part)}
+            highlighted={highlightId === part.id}
+            rowRef={element => {
+              if (element) rowRefs.current.set(part.id, element);
+              else rowRefs.current.delete(part.id);
+            }}
+            onChange={next => setMix(current => updateMixerPart(current, part.id, () => next))}
+            onRemove={() => setMix(current => removeMixerPart(current, part.id))}
+          />
+        ))}
+      </ul>
     );
-    const form = salt.hydrationForms[formIdx] ?? salt.hydrationForms[0];
-    const parsed = value.trim() === '' ? 0 : Number(value);
-    const liters = result.totalVolumeMl / 1000;
-    const target = form && Number.isFinite(parsed) && parsed >= 0
-      ? computeSaltTargetPpm(parsed, liters, form.molarMass, salt.anhydrousMass)
-      : 0;
-    setSaltTargets(current => ({ ...current, [saltId]: target }));
   };
 
-  const toggleMixerSalt = (saltId: string) => {
-    setSaltTargets(current => {
-      if (Object.prototype.hasOwnProperty.call(current, saltId)) {
-        const next = { ...current };
-        delete next[saltId];
-        return next;
-      }
-      return { ...current, [saltId]: 0 };
-    });
-    setSaltDoseDrafts(current => {
-      const next = { ...current };
-      delete next[saltId];
-      return next;
-    });
-  };
-
-  const updateMixerSaltForm = (saltId: string, formIdx: number) => {
-    setFormIdxBySaltId(current => ({ ...current, [saltId]: formIdx }));
-    setSaltDoseDrafts(current => {
-      const next = { ...current };
-      delete next[saltId];
-      return next;
-    });
-  };
-
-  const statusMessage = result.errors[0]?.message ?? 'Ready to calculate.';
+  // Dock
+  const completeFinal = result.finalIons;
+  const targetIons = mix.target?.ions ?? {};
+  const dockRatios = compactDockRatioReadings(completeFinal, swappedRatios);
+  const customRatio = useCustomIonRatioPair(completeFinal.citrates > 0);
+  const canFinish = result.canFinish;
 
   return (
-    <main className="app-page-stack mx-auto flex min-h-[100dvh] w-full max-w-7xl flex-col px-4 py-6 text-slate-200 sm:px-6 lg:px-8" data-testid="workspace-water-mixer">
+    <main
+      className={`app-page-stack mx-auto flex min-h-[100dvh] w-full max-w-5xl flex-col gap-4 px-4 py-6 text-slate-200 sm:px-6 ${dockPinned ? 'pb-36' : ''}`}
+      data-testid="workspace-water-mixer"
+    >
       <header className="relative overflow-hidden rounded-2xl border border-cyan-300/20 bg-slate-900/75 px-5 py-6 shadow-2xl shadow-slate-950/40 sm:px-7">
-        <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full border border-cyan-300/10 bg-cyan-300/[0.03]" />
-        <div className="absolute right-10 top-8 h-20 w-20 rounded-full border border-violet-300/10" />
-        <div className="relative flex flex-col justify-between gap-5 md:flex-row md:items-end">
-             <div>
-            <div className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.24em] text-cyan-300">
-              <FlaskConical className="h-4 w-4" /> Finished-water instrument
+        <div className="relative flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.24em] text-cyan-300">
+              <FlaskConical className="h-4 w-4" aria-hidden="true" /> Mix ready-made solutions
             </div>
             <h1 className="text-3xl font-black tracking-tight text-slate-50 sm:text-4xl">Mixer</h1>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400">Combine two finished waters by volume and see the final mineral readings.</p>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400">
+              Pour mineral waters and recipes, add drops from your bottles, and the rest is topped up with 0 TDS water. Each click shows its effect in the readings below.
+            </p>
           </div>
-           <div className="flex max-w-xs flex-col items-stretch gap-3 border-l border-slate-700 pl-4">
-             <div className="text-[11px] leading-relaxed text-slate-500">
-                Volume-weighted composition with explicit final-batch salt adjustments. No target matching or hidden chemistry.
-             </div>
-             <button
-               type="button"
-               onClick={() => importInputRef.current?.click()}
-               disabled={!onImportRecipeFile || isImporting}
-               data-testid="button-import-mixer-recipe"
-               className="inline-flex items-center justify-center gap-2 rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-cyan-100 transition hover:border-cyan-200/60 hover:bg-cyan-300/15 disabled:cursor-wait disabled:opacity-50"
-               aria-label="Import recipe into Mixer"
-             >
-               <Upload className="h-3.5 w-3.5" /> {isImporting ? 'Reading' : 'Import recipe'}
-             </button>
-             <input
-               ref={importInputRef}
-               type="file"
-               className="hidden"
-                accept=".json,.WATER,.water,.WATER.png,.water.png,.png,.webp,.jpg,.jpeg,application/json,image/png,image/webp,image/jpeg"
-               data-testid="input-import-mixer-recipe"
-               onChange={event => {
-                 const file = event.target.files?.[0];
-                 event.target.value = '';
-                 if (file) void handleImportFile(file);
-               }}
-             />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              disabled={!onImportRecipeFile || isImporting}
+              data-testid="button-import-mixer-recipe"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 text-xs font-semibold text-cyan-100 transition hover:border-cyan-200/60 hover:bg-cyan-300/15 disabled:cursor-wait disabled:opacity-50"
+              aria-label="Import recipe into Mixer"
+            >
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" /> {isImporting ? 'Reading' : 'Import recipe'}
+            </button>
+            <button
+              type="button"
+              onClick={() => replaceMix(emptyMixerBlendState(), 'Reset', { tone: 'ok', text: 'Started a new mix: 1 L, no parts, no target.' })}
+              data-testid="mixer-reset"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-600 bg-slate-900/60 px-3 text-xs font-semibold text-slate-300 transition hover:border-rose-300/50 hover:text-rose-100"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Reset
+            </button>
+            <input
+              ref={importInputRef}
+              type="file"
+              className="hidden"
+              accept=".json,.WATER,.water,.WATER.png,.water.png,.png,.webp,.jpg,.jpeg,application/json,image/png,image/webp,image/jpeg"
+              data-testid="input-import-mixer-recipe"
+              onChange={event => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (file) void handleImportFile(file);
+              }}
+            />
           </div>
         </div>
       </header>
 
-       {importMessage && (
-         <div
-           className={`rounded-xl border px-4 py-3 text-xs ${pendingImport ? 'border-amber-300/30 bg-amber-300/10 text-amber-100' : importMessage.startsWith('Imported ') ? 'border-emerald-300/30 bg-emerald-300/10 text-emerald-100' : 'border-rose-300/30 bg-rose-300/10 text-rose-100'}`}
-           data-testid="status-mixer-import"
-         >
-           <p>{importMessage}</p>
-           {pendingImport && (
-             <div className="mt-3 flex flex-wrap gap-2">
-               <button type="button" onClick={() => applyImportedSource(pendingImport, 'a')} data-testid="button-replace-mixer-source-a" className="rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-cyan-100 hover:border-cyan-200/60">Replace Water A</button>
-               <button type="button" onClick={() => applyImportedSource(pendingImport, 'b')} data-testid="button-replace-mixer-source-b" className="rounded-lg border border-violet-300/30 bg-violet-300/10 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-violet-100 hover:border-violet-200/60">Replace Water B</button>
-               <button type="button" onClick={() => { setPendingImport(null); setImportMessage(''); }} data-testid="button-cancel-mixer-import" className="rounded-lg border border-slate-700 px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200">Cancel</button>
-             </div>
-           )}
-         </div>
-       )}
-
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.16fr)_minmax(21rem,0.84fr)]">
-        <div className="grid gap-4 md:grid-cols-2">
-          <SourceCard side="a" card={cardA} volume={volumeA} savedSources={eligibleSources} sourceGroups={sourceGroups} databaseWaters={databaseWaters} databaseLoading={databaseLoading} databaseError={databaseError} onLoadCommunityWaters={onLoadCommunityWaters} onChange={next => setCardA(next)} onVolume={setVolumeA} onClear={() => { setCardA(emptyCard()); setVolumeA('250'); }} />
-          <SourceCard side="b" card={cardB} volume={volumeB} savedSources={eligibleSources} sourceGroups={sourceGroups} databaseWaters={databaseWaters} databaseLoading={databaseLoading} databaseError={databaseError} onLoadCommunityWaters={onLoadCommunityWaters} onChange={next => setCardB(next)} onVolume={setVolumeB} onClear={() => { setCardB(emptyCard()); setVolumeB('250'); }} />
-        </div>
-
-        <section className="flex flex-col rounded-2xl border border-slate-700/70 bg-slate-900/70 p-4 shadow-2xl shadow-slate-950/30" data-testid="panel-mixer-result">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-700/60 pb-4">
-            <div>
-              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-violet-300"><Database className="h-3.5 w-3.5" /> Blend output</div>
-              <h2 className="mt-1 text-lg font-bold text-slate-100">Recipe steps</h2>
-            </div>
-            <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${result.valid ? 'border-emerald-300/30 bg-emerald-300/10 text-emerald-200' : 'border-amber-300/30 bg-amber-300/10 text-amber-200'}`} data-testid="status-mixer-result">
-              {result.valid ? 'Calculated' : 'Incomplete'}
-            </span>
-          </div>
-
-          <div className="mt-4 rounded-xl border border-slate-700/60 bg-slate-950/45 p-4">
-            {result.valid ? (
-              <ol className="space-y-3" data-testid="list-mixer-recipe-steps">
-                <li className="flex items-center gap-3"><span className="font-mono text-xs text-cyan-300">01</span><span className="text-sm text-slate-300">Add <strong className="font-mono text-slate-100">{formatVolume(result.volumeAMl)} mL</strong> Water A</span></li>
-                <li className="flex items-center gap-3"><span className="font-mono text-xs text-violet-300">02</span><span className="text-sm text-slate-300">Add <strong className="font-mono text-slate-100">{formatVolume(result.volumeBMl)} mL</strong> Water B</span></li>
-                {mixerSaltSteps.length > 0 && (
-                  <li className="flex items-start gap-3 border-t border-slate-700/60 pt-3">
-                    <span className="font-mono text-xs text-indigo-300">03</span>
-                    <div className="min-w-0 flex-1">
-                      <span className="text-sm text-slate-300">Add final-blend salts</span>
-                      <div className="mt-2 space-y-1.5">
-                        {mixerSaltSteps.map(step => (
-                          <div key={step.name} className="flex items-center justify-between gap-2 rounded-lg border border-indigo-300/20 bg-indigo-400/[0.06] px-2 py-1.5">
-                            <span className="min-w-0 truncate text-xs text-indigo-100">{step.name} <span className="text-indigo-200/60">· {step.form}</span></span>
-                            <strong className="shrink-0 font-mono text-xs text-indigo-100" data-testid={`text-mixer-step-salt-${step.name.toLowerCase().replaceAll(' ', '-')}`}>
-                              <MilligramTooltipText text={step.amount} />
-                            </strong>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </li>
-                )}
-                <li className="mt-4 flex items-center justify-between border-t border-slate-700/60 pt-3"><span className="text-sm font-semibold text-slate-200">Final volume</span><strong className="font-mono text-lg text-cyan-200" data-testid="text-mixer-final-volume">{formatVolume(result.totalVolumeMl)} mL</strong></li>
-              </ol>
-            ) : (
-              <div className="flex min-h-32 flex-col justify-center" data-testid="status-mixer-incomplete">
-                <p className="text-sm font-semibold text-amber-200">{statusMessage}</p>
-                <p className="mt-2 text-xs leading-relaxed text-slate-500">Choose two finished snapshots, then add a positive total volume. The output will appear here immediately.</p>
-              </div>
-            )}
-          </div>
-
-           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-lg border border-slate-700/60 bg-slate-950/35 px-3 py-2"><span className="block text-[9px] uppercase tracking-wider text-slate-500">Water A</span><strong className="font-mono text-sm text-cyan-200" data-testid="text-mixer-percent-a">{result.percentageA.toFixed(1)}%</strong></div>
-            <div className="rounded-lg border border-slate-700/60 bg-slate-950/35 px-3 py-2"><span className="block text-[9px] uppercase tracking-wider text-slate-500">Water B</span><strong className="font-mono text-sm text-violet-200" data-testid="text-mixer-percent-b">{result.percentageB.toFixed(1)}%</strong></div>
-            <div className="rounded-lg border border-slate-700/60 bg-slate-950/35 px-3 py-2"><span className="block text-[9px] uppercase tracking-wider text-slate-500">Total</span><strong className="font-mono text-sm text-slate-200" data-testid="text-mixer-total-volume">{formatVolume(result.totalVolumeMl)} mL</strong></div>
-             <div className="rounded-lg border border-emerald-300/20 bg-emerald-300/[0.06] px-3 py-2" title="General hardness divided by carbonate hardness"><span className="block text-[9px] uppercase tracking-wider text-slate-500">GH:KH</span><strong className="font-mono text-sm text-emerald-200" data-testid="text-mixer-gh-kh-ratio">{formatGhKhRatio(result.gh, result.kh)}</strong><span className="text-[9px] text-slate-600">ratio</span></div>
-          </div>
-
-          <div className="mt-5">
-            <div className="mb-2 flex items-center justify-between"><h3 className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Final readings</h3><span className="font-mono text-[10px] text-slate-600">mg/L</span></div>
-            {result.valid ? (
-              <div className="grid gap-x-5 sm:grid-cols-2" data-testid="list-mixer-final-ions">
-                {ACTIVE_ION_IDS.map(id => <IonReading key={id} id={id} value={result.finalIons[id]} testId={`text-mixer-final-ion-${id}`} />)}
-              </div>
-            ) : <div className="rounded-lg border border-dashed border-slate-700 px-3 py-4 text-xs text-slate-600" data-testid="status-mixer-readings-hidden">Final readings stay hidden until the blend is valid.</div>}
-          </div>
-
-          {result.valid && (
-            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-700/60 pt-4" data-testid="panel-mixer-derived-values">
-              <div><span className="block text-[9px] uppercase tracking-wider text-slate-500">GH</span><strong className="font-mono text-sm text-slate-100" data-testid="text-mixer-gh">{formatReading(result.gh)}</strong><span className="text-[9px] text-slate-600">as CaCO₃</span></div>
-              <div><span className="block text-[9px] uppercase tracking-wider text-slate-500">KH</span><strong className="font-mono text-sm text-slate-100" data-testid="text-mixer-kh">{formatReading(result.kh)}</strong><span className="text-[9px] text-slate-600">as CaCO₃</span></div>
-              <div><span className="block text-[9px] uppercase tracking-wider text-slate-500">Modeled TDS</span><strong className="font-mono text-sm text-slate-100" data-testid="text-mixer-tds">{formatReading(result.tds)}</strong><span className="text-[9px] text-slate-600">ion sum</span></div>
-            </div>
-          )}
-
-          <div className="mt-auto pt-5">
-            {result.valid && (
-              <button type="button" onClick={() => setShareCardOpen(true)} data-testid="button-open-mixer-recipe-card" className="mb-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-violet-300/30 bg-violet-300/10 px-4 py-3 text-xs font-bold uppercase tracking-[0.12em] text-violet-100 transition hover:border-violet-200/60 hover:bg-violet-300/15">
-                <Download className="h-4 w-4" /> Recipe steps card
-              </button>
-            )}
-            {!saveOpen ? (
-              <button type="button" onClick={() => setSaveOpen(true)} disabled={!result.valid} data-testid="button-open-save-mixer-recipe" className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-4 py-3 text-xs font-bold uppercase tracking-[0.12em] text-cyan-100 transition hover:border-cyan-200/60 hover:bg-cyan-300/15 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Save mixer blend as recipe">
-                <Save className="h-4 w-4" /> Save as recipe
-              </button>
-            ) : (
-              <div className="rounded-lg border border-cyan-300/25 bg-cyan-300/[0.06] p-3" data-testid="panel-save-mixer-recipe">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-cyan-200" htmlFor="input-mixer-recipe-name">Recipe name</label>
-                <input id="input-mixer-recipe-name" autoFocus value={recipeName} onChange={event => setRecipeName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') handleSave(); }} data-testid="input-mixer-recipe-name" className="app-control mt-2 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-sm text-slate-100 placeholder:text-slate-600" placeholder="Morning clarity blend" aria-label="Mixer recipe name" />
-                {saveMessage && <p className="mt-2 text-xs text-amber-300" data-testid="status-mixer-save-error">{saveMessage}</p>}
-                <div className="mt-3 flex gap-2">
-                  <button type="button" onClick={handleSave} data-testid="button-save-mixer-recipe" className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-200"><Check className="h-4 w-4" /> Save</button>
-                  <button type="button" onClick={() => { setSaveOpen(false); setSaveMessage(''); }} data-testid="button-cancel-save-mixer-recipe" className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-400 hover:text-slate-200">Cancel</button>
-                </div>
-              </div>
-            )}
-            {saveMessage && !saveOpen && <p className="mt-2 text-xs text-emerald-300" data-testid="status-mixer-save-success">{saveMessage}</p>}
-          </div>
-        </section>
-      </div>
-
-      <div className="mt-4 grid items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="order-2 min-w-0 xl:order-1">
-          <MixerSaltTable
-            saltTargets={saltTargets}
-            formIdxBySaltId={formIdxBySaltId}
-            doseDrafts={saltDoseDrafts}
-            totalVolumeMl={result.totalVolumeMl}
-            showMemeSalts={showMemeSalts}
-            onToggleSalt={toggleMixerSalt}
-            onFormChange={updateMixerSaltForm}
-            onDoseChange={updateMixerSaltDose}
-            onDoseBlur={saltId => setSaltDoseDrafts(current => {
-              const next = { ...current };
-              delete next[saltId];
-              return next;
-            })}
-            onReset={() => {
-              setSaltTargets({});
-              setFormIdxBySaltId({});
-              setSaltDoseDrafts({});
-            }}
-            onToggleMemeSalts={() => setShowMemeSalts(value => !value)}
-          />
-        </div>
-        <aside className="order-1 xl:order-2" data-testid="panel-mixer-live-readings-rail" aria-label="Live final readings">
-          <MixerLiveReadings result={result} sideRail />
-        </aside>
-      </div>
-
-      {deleteMessage && (
-        <p
-          className={`rounded-xl border px-4 py-3 text-xs ${deleteMessageIsError ? 'border-rose-300/30 bg-rose-300/10 text-rose-100' : 'border-emerald-300/30 bg-emerald-300/10 text-emerald-100'}`}
+      {(notice || undo) && (
+        <div
           role="status"
-          data-testid="status-mixer-delete"
+          data-testid="status-mixer-import"
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs ${notice?.tone === 'error' ? 'border-rose-300/30 bg-rose-300/10 text-rose-100' : notice?.tone === 'warn' ? 'border-amber-300/30 bg-amber-300/10 text-amber-100' : 'border-emerald-300/30 bg-emerald-300/10 text-emerald-100'}`}
         >
-          {deleteMessage}
-        </p>
+          <p className="min-w-0 flex-1">{notice?.text ?? `${undo?.label} replaced your previous mix.`}</p>
+          <span className="flex shrink-0 gap-2">
+            {undo && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMix(undo.state);
+                  setUndo(null);
+                  setNotice({ tone: 'ok', text: 'Your previous mix is back.' });
+                }}
+                data-testid="mixer-undo"
+                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-current/30 px-2 font-semibold"
+              >
+                <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Undo {undo.label.toLocaleLowerCase()}
+              </button>
+            )}
+            <button type="button" onClick={() => { setNotice(null); setUndo(null); }} aria-label="Dismiss message" className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-white/10">
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </span>
+        </div>
       )}
 
-      {storedRecipes.length > 0 && (
-        <section className="rounded-2xl border border-slate-700/70 bg-slate-900/60 p-4" data-testid="panel-mixer-saved-recipes">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-700/60 pb-3">
-            <div><h2 className="text-sm font-bold text-slate-100">Saved Mixer recipes</h2><p className="mt-1 text-xs text-slate-500">Snapshots reopen without a database connection.</p></div>
-            <span className="font-mono text-[10px] text-slate-600">{storedRecipes.length} saved</span>
-          </div>
-          <div className="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
-            {storedRecipes.map(recipe => (
-              <div key={recipe.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-700/60 bg-slate-950/35 px-3 py-3" data-testid={`card-mixer-saved-recipe-${recipe.id}`}>
-                <div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-200">{recipe.name}</p><p className="mt-1 font-mono text-[10px] text-slate-500">{formatVolume(recipe.volumeAMl)} + {formatVolume(recipe.volumeBMl)} mL</p></div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <button type="button" onClick={() => reopen(recipe)} data-testid={`button-reopen-mixer-recipe-${recipe.id}`} className="rounded-md border border-violet-300/25 bg-violet-300/10 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-violet-200 hover:border-violet-200/60" aria-label={`Reopen ${recipe.name}`}>Reopen</button>
-                  <button type="button" onClick={() => { setDeleteMessage(''); setPendingDeleteRecipe(recipe); }} data-testid={`button-delete-mixer-recipe-${recipe.id}`} className="rounded-md border border-rose-300/25 bg-rose-300/10 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-rose-200 hover:border-rose-200/60" aria-label={`Delete ${recipe.name}`}>Delete</button>
-                </div>
-              </div>
+      <Section number={1} title="Finished amount" description="How much water you want in the end." testId="mixer-section-amount">
+        <div className="flex flex-wrap items-center gap-2">
+          <StableNumberInput
+            value={formatVolumeInUnit(mix.finishedMl, mix.unit)}
+            onValueChange={raw => {
+              const value = readNumber(raw);
+              if (value !== null) setMix(current => ({ ...current, finishedMl: Math.min(MAX_FINISHED_ML, unitToMl(value, current.unit)) }));
+            }}
+            aria-label={`Finished amount in ${unitLabel}`}
+            data-testid="mixer-finished-amount"
+            className="app-control h-11 w-32 rounded-lg border border-slate-600 bg-slate-950 px-3 font-mono text-lg font-semibold tabular-nums text-slate-100"
+          />
+          <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950/60 p-0.5" role="group" aria-label="Volume unit">
+            {MIXER_VOLUME_UNITS.map(unit => (
+              <button
+                key={unit}
+                type="button"
+                onClick={() => setMix(current => ({ ...current, unit }))}
+                aria-pressed={mix.unit === unit}
+                data-testid={`mixer-unit-${unit}`}
+                className={`min-h-9 min-w-11 rounded-md px-2 text-xs font-semibold transition ${mix.unit === unit ? 'bg-cyan-500/25 text-cyan-50' : 'text-slate-400 hover:text-slate-100'}`}
+              >
+                {MIXER_VOLUME_UNIT_LABELS[unit]}
+              </button>
             ))}
           </div>
-        </section>
-      )}
-      {pendingDeleteRecipe && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
-          onMouseDown={event => {
-            if (event.target === event.currentTarget) setPendingDeleteRecipe(null);
+        </div>
+        <p className="mt-2 text-xs text-slate-400" data-testid="mixer-amount-summary">
+          Parts {volume(result.usedMl)} · {result.overMl > 0
+            ? <strong className="text-rose-300">{volume(result.overMl)} over</strong>
+            : <>top up {volume(result.topUpMl)}</>}
+        </p>
+      </Section>
+
+      <Section number={2} title={SECTION_COPY.water.title} description="Bottled or tap waters with known readings." testId={SECTION_COPY.water.testId}>
+        {renderRows('water')}
+        <AddPicker
+          kind="water"
+          buttonLabel="Add mineral water"
+          groups={waterGroups}
+          emptyText="No waters to pick yet. Load community waters or enter readings."
+          onPick={pickLiquid('water')}
+          footer={close => (
+            <div className="mt-3 flex flex-col gap-2 border-t border-slate-800 pt-3">
+              <div className="flex flex-wrap gap-2">
+                {onLoadCommunityWaters && (
+                  <button
+                    type="button"
+                    onClick={() => void onLoadCommunityWaters()}
+                    disabled={databaseLoading}
+                    data-testid="mixer-load-community"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-400/25 bg-cyan-400/10 px-3 text-xs font-semibold text-cyan-200 hover:border-cyan-300/60 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    <Waves className="h-3.5 w-3.5" aria-hidden="true" /> {databaseLoading ? 'Loading community waters' : 'Load community waters'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setManualOpen(open => !open)}
+                  aria-expanded={manualOpen}
+                  data-testid="mixer-enter-readings"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-600 px-3 text-xs font-semibold text-slate-300 hover:text-slate-100"
+                >
+                  Enter readings
+                </button>
+              </div>
+              {databaseError && <p className="text-xs text-amber-300" data-testid="mixer-community-error">{databaseError}</p>}
+              {manualOpen && (
+                <ManualWaterForm onAdd={source => {
+                  addPart(newLiquidPart('water', source));
+                  setManualOpen(false);
+                  close();
+                }} />
+              )}
+            </div>
+          )}
+        />
+      </Section>
+
+      <Section number={3} title={SECTION_COPY.recipe.title} description="A recipe you already made, poured from its jug." testId={SECTION_COPY.recipe.testId}>
+        {renderRows('recipe')}
+        <AddPicker
+          kind="recipe"
+          buttonLabel="Add recipe"
+          groups={recipeGroups}
+          emptyText="No recipes with finished readings yet."
+          onPick={pickLiquid('recipe')}
+        />
+      </Section>
+
+      <Section
+        number={4}
+        title={SECTION_COPY.bottle.title}
+        description={<>Drops or grams from your concentrate bottles. Tap the unit to switch. Bottle doses count toward the total as 1 g ≈ 1 mL.</>}
+        testId={SECTION_COPY.bottle.testId}
+      >
+        {renderRows('bottle')}
+        {shelf.bottles.length === 0 ? (
+          <p className="mt-1 rounded-lg border border-dashed border-slate-700 px-3 py-3 text-xs text-slate-400" data-testid="mixer-shelf-empty">
+            My bottles is empty. Save a bottle with “Save to My bottles” in{' '}
+            {onOpenConcentrates
+              ? <button type="button" onClick={onOpenConcentrates} data-testid="mixer-open-concentrates" className="font-semibold text-cyan-200 underline underline-offset-2 hover:text-cyan-100">Concentrates</button>
+              : 'Concentrates'}.
+          </p>
+        ) : (
+          <AddPicker
+            kind="bottle"
+            buttonLabel="Add bottle"
+            groups={bottleGroups}
+            emptyText="My bottles is empty."
+            onPick={option => {
+              if (option.bottle) {
+                const { id, createdAt: _created, updatedAt: _updated, ...contents } = option.bottle;
+                addPart(newBottlePart({ ...contents, shelfId: id }));
+              }
+            }}
+          />
+        )}
+      </Section>
+
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-sm ${result.overMl > 0 ? 'border-rose-300/40 bg-rose-500/10' : 'border-emerald-300/25 bg-emerald-500/[0.06]'}`}
+        data-testid="mixer-topup"
+      >
+        <span className="flex items-center gap-2 text-slate-200">
+          <Beaker className="h-4 w-4 text-emerald-200" aria-hidden="true" /> 0 TDS water, to top up
+        </span>
+        {result.overMl > 0 ? (
+          <strong className="font-mono text-rose-200" role="alert" data-testid="mixer-over">{volume(result.overMl)} over</strong>
+        ) : (
+          <strong className="font-mono text-emerald-100" data-testid="mixer-topup-amount">{volume(result.topUpMl)}</strong>
+        )}
+      </div>
+
+      <section className="app-card rounded-2xl border border-amber-300/20 bg-slate-900/70 p-4 sm:p-5" data-testid="mixer-section-target">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-100">
+              <Target className="h-4 w-4 text-amber-200" aria-hidden="true" /> Aim for a recipe <span className="text-xs font-normal text-slate-500">(optional)</span>
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-400">The readings show how far each ion is from it. You adjust the amounts yourself.</p>
+          </div>
+          {mix.target && (
+            <button
+              type="button"
+              onClick={() => setMix(current => ({ ...current, target: null }))}
+              data-testid="mixer-target-clear"
+              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-slate-600 px-2 text-xs font-semibold text-slate-300 hover:text-slate-100"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" /> Clear target
+            </button>
+          )}
+        </div>
+        {mix.target && (
+          <p className="mt-3 text-sm text-amber-100" data-testid="mixer-target-name">
+            {mix.target.name}
+            {closeness !== null && <span className="ml-2 font-mono text-xs text-amber-200/80" data-testid="mixer-target-closeness">{formatPercent(closeness)} close</span>}
+          </p>
+        )}
+        <AddPicker
+          kind="target"
+          buttonLabel={mix.target ? 'Change target' : 'Choose a target'}
+          groups={recipeGroups}
+          emptyText="No recipes with finished readings yet."
+          pickVerb="Aim for"
+          onPick={option => {
+            if (option.source) setMix(current => ({ ...current, target: mixerTargetFrom(option.source!) }));
           }}
-          role="presentation"
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-rose-300/25 bg-slate-900 p-5 shadow-2xl shadow-slate-950/60"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="mixer-delete-dialog-title"
-            aria-describedby="mixer-delete-dialog-description"
-            onMouseDown={event => event.stopPropagation()}
-          >
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-300/25 bg-rose-300/10">
-                <Trash2 className="h-4 w-4 text-rose-200" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <h2 id="mixer-delete-dialog-title" className="text-base font-bold text-slate-100">Delete saved recipe?</h2>
-                <p id="mixer-delete-dialog-description" className="mt-2 text-sm leading-relaxed text-slate-400">
-                  Delete <strong className="text-slate-200">{pendingDeleteRecipe.name}</strong> from your saved Mixer recipes? This will not remove any catalog or imported water sources.
-                </p>
-              </div>
-            </div>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button type="button" onClick={() => setPendingDeleteRecipe(null)} data-testid="button-cancel-delete-mixer-recipe" className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:text-slate-100">Cancel</button>
-              <button ref={deleteConfirmRef} type="button" onClick={confirmDeleteRecipe} data-testid="button-confirm-delete-mixer-recipe" className="inline-flex items-center justify-center gap-2 rounded-lg border border-rose-300/40 bg-rose-400/15 px-3 py-2 text-xs font-bold text-rose-100 hover:border-rose-200/70 hover:bg-rose-400/25">
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete recipe
-              </button>
-            </div>
+        />
+      </section>
+
+      <section className="app-card rounded-2xl border border-slate-700/70 bg-slate-900/70 p-4 sm:p-5" data-testid="mixer-section-finish">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <label className="min-w-0 flex-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+            Blend name
+            <input
+              value={mix.name}
+              maxLength={MAX_MIXER_BLEND_NAME_LENGTH}
+              onChange={event => setMix(current => ({ ...current, name: event.target.value }))}
+              onKeyDown={event => {
+                if (event.key === 'Enter' && canFinish) handleSave();
+              }}
+              data-testid="mixer-blend-name"
+              placeholder="Morning blend"
+              className="app-control mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-sm font-normal normal-case tracking-normal text-slate-100 placeholder:text-slate-600"
+            />
+          </label>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={!canFinish || !mix.name.trim()}
+              data-testid="mixer-save"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-4 text-xs font-bold text-cyan-100 transition hover:border-cyan-200/60 hover:bg-cyan-300/15 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Save className="h-4 w-4" aria-hidden="true" /> Save blend
+            </button>
+            <button
+              type="button"
+              onClick={() => setCardOpen(true)}
+              disabled={!canFinish}
+              data-testid="mixer-open-card"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-violet-300/30 bg-violet-300/10 px-4 text-xs font-bold text-violet-100 transition hover:border-violet-200/60 hover:bg-violet-300/15 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" /> Recipe card
+            </button>
           </div>
         </div>
+        {!canFinish && (
+          <p className="mt-2 text-[11px] text-slate-500" data-testid="mixer-finish-hint">
+            {result.overMl > 0 ? 'Pour less or raise the finished amount to save or make a card.' : 'Pour something to save or make a card.'}
+          </p>
+        )}
+      </section>
+
+      {blendStore.blends.length > 0 && (
+        <section className="app-card rounded-2xl border border-slate-700/70 bg-slate-900/60 p-4" data-testid="mixer-saved-blends">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-700/60 pb-3">
+            <h2 className="text-sm font-bold text-slate-100">Saved blends</h2>
+            <span className="font-mono text-[10px] text-slate-500">{blendStore.blends.length} saved</span>
+          </div>
+          <ul className="mt-3 grid gap-2 md:grid-cols-2">
+            {blendStore.blends.map(blend => (
+              <li key={blend.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-700/60 bg-slate-950/35 px-3 py-2.5" data-testid="mixer-saved-blend">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-slate-200">{blend.name}</p>
+                  <p className="mt-0.5 font-mono text-[10px] text-slate-500">
+                    {formatVolumeInUnit(blend.finishedMl, blend.unit)} {MIXER_VOLUME_UNIT_LABELS[blend.unit]} · {blend.parts.length} {blend.parts.length === 1 ? 'part' : 'parts'}
+                  </p>
+                </div>
+                {pendingDelete?.id === blend.id ? (
+                  <span className="flex shrink-0 items-center gap-1.5 text-[10px] text-slate-300">
+                    Delete?
+                    <button type="button" onClick={confirmDelete} data-testid="mixer-delete-blend-confirm" className="min-h-8 rounded-md border border-rose-300/40 bg-rose-400/15 px-2 font-semibold text-rose-100 hover:bg-rose-400/25">Delete</button>
+                    <button type="button" onClick={() => setPendingDelete(null)} className="min-h-8 rounded-md border border-slate-600 px-2 font-semibold text-slate-300 hover:text-slate-100">Keep</button>
+                  </span>
+                ) : (
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <button type="button" onClick={() => reopen(blend)} data-testid="mixer-reopen-blend" aria-label={`Reopen ${blend.name}`} className="min-h-8 rounded-md border border-violet-300/25 bg-violet-300/10 px-2.5 text-[10px] font-bold uppercase tracking-wider text-violet-200 hover:border-violet-200/60">Reopen</button>
+                    <button type="button" onClick={() => setPendingDelete(blend)} data-testid="mixer-delete-blend" aria-label={`Delete ${blend.name}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-rose-400/10 hover:text-rose-300">
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-       {shareCardOpen && result.valid && effectiveSourceA && effectiveSourceB && (
-         <MixerRecipeCardModal
-           name={recipeName}
-           sourceA={effectiveSourceA}
-           sourceB={effectiveSourceB}
-           result={result}
-            saltTargets={saltTargets}
-            formIdxBySaltId={formIdxBySaltId}
-           onClose={() => setShareCardOpen(false)}
-         />
-       )}
+
+      {breakdownOpen && (
+        <div ref={breakdownRef}>
+          <MixerBreakdown mix={mix} result={result} closeness={closeness} />
+        </div>
+      )}
+
+      <div data-testid="mixer-dock">
+        <WatermancerCompactReadings
+          actualIons={result.finalIons}
+          targetIons={targetIons}
+          targetMetrics={computeWatermancerMetricValues(targetIons)}
+          finalMetrics={computeWatermancerMetricValues(result.finalIons)}
+          metricSource={mix.target ? metricSource : 'final-mixture'}
+          onMetricSourceChange={setMetricSource}
+          targetLabel={mix.target ? mix.target.name : 'No'}
+          previewRatios={false}
+          followEnabled={dockPinned}
+          onToggleFollow={() => setDockPinned(pinned => !pinned)}
+          ratios={dockRatios.ratios}
+          monovalentRatio={dockRatios.monovalentRatio}
+          ionRelationshipView={ionRelationshipView}
+          onIonRelationshipViewChange={setIonRelationshipView}
+          pairwiseIonRatios={dockRatios.pairwiseIonRatios}
+          customIonRatioPair={customRatio.pair}
+          customIonRatioValues={completeFinal}
+          onCycleCustomIonRatioSide={customRatio.cycleSide}
+          onSwapRatio={key => setSwappedRatios(current => ({ ...current, [key]: !current[key] }))}
+          expanded={breakdownOpen}
+          onToggleExpanded={() => setBreakdownOpen(open => !open)}
+          onOpenRecipeSteps={canFinish ? () => setCardOpen(true) : undefined}
+        />
+      </div>
+
+      {cardOpen && canFinish && (
+        <MixerRecipeCardModal
+          mix={mix}
+          result={result}
+          closeness={closeness}
+          bottleName={bottleName}
+          onClose={() => setCardOpen(false)}
+        />
+      )}
     </main>
   );
 }

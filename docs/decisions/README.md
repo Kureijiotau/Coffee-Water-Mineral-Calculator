@@ -48,6 +48,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Magnesium Malate reference basis](magnesium-malate-reference-basis.md) — Experimental reference stoichiometry and display boundary for Magnesium Malate
 - [Meme salts visibility](meme-salts-visibility.md) — Calcium Lactate and Magnesium Glycinate are intentionally hidden from the default salt table and revealed through the meme control.
 - [Mixer picker cleanup](mixer-picker-cleanup.md) — Mixer finished-water cleanup must not delete the source sessions or profiles that feed the picker.
+- [Mixer mixes ready-made solutions](mixer-ready-made-solutions.md) — The Mixer only combines finished waters, recipes and concentrate bottles by amount; no dry salts, no solver, no auto-scaling.
 - [Mode identity language](mode-identity-language.md) — The three workspaces need distinct user-facing roles
 - [Mode switch reset boundary](mode-switch-reset-boundary.md) — Entering Brewer starts a lightweight default recipe and pauses Watermancer work without deleting persistent user preferences.
 - [Mode workspace hierarchy](mode-workspace-hierarchy.md) — Durable UX boundaries for the Alchemist and Watermancer workspaces

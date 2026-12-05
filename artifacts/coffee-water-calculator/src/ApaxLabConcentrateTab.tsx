@@ -9,6 +9,7 @@ import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
 import { ConcentrateChoiceTile } from './ConcentrateChoiceTile';
 import { ConcentrateDoseSection, DEFAULT_MIXER_BREW_VOLUME_ML } from './ConcentrateDoseSection';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
+import { ionMgPerGramFromDrop, shelfDraft } from './bottleShelf';
 import { saveElementAsJpg } from './cardImageExport';
 import { DropperTipChip } from './DropperCalibrationDialog';
 import { useDropperCalibrationOpen, useSharedDropperCalibration } from './dropperCalibration';
@@ -589,6 +590,15 @@ export default function ApaxLabConcentrateTab({
         gramsPerDrop: item.gramsPerDrop,
         measured: item.measured,
         inputTestId: `apax-mix-drop-count-${item.recipe.id}`,
+        shelfBottle: shelfDraft({
+          name: item.recipe.name,
+          origin: 'peak-kitchen',
+          saltIds: item.recipe.ingredients.flatMap(ingredient => ingredient.kind === 'salt' ? [ingredient.saltId] : []),
+          ionMgPerG: ionMgPerGramFromDrop(item.ionsMgPerDrop, item.gramsPerDrop),
+          silicaMgPerG: item.gramsPerDrop > 0 ? item.otherTdsMgPerDrop / item.gramsPerDrop : 0,
+          gramsPerDrop: item.gramsPerDrop,
+          dropsMeasured: item.measured,
+        }),
       }))}
       dropInputs={mixDropInputs}
       onChangeDropInput={(bottleId, nextValue) => updateMixer({ mixDropInputs: { ...mixDropInputs, [bottleId]: nextValue } })}

@@ -19,7 +19,7 @@ import { type WatermancerMetricValues, hasModeledWatermancerIons } from './water
 import { type WatermancerRatioEvaluation } from './watermancerRatios';
 import { completeIonTotals } from './watermancerSolver';
 import { type WatermancerMetricSource, WatermancerMetricSummary } from './WatermancerMetricSummary';
-import { loadCustomIonRatioPair, DEFAULT_CUSTOM_ION_RATIO_PAIR, normalizeCustomIonRatioPair, saveCustomIonRatioPair, advanceCustomIonRatioPair } from './watermancerCustomIonRatio';
+import { compactDockRatioReadings, useCustomIonRatioPair } from './compactDockReadings';
 import { WatermancerCompactReadings } from './WatermancerCompactReadings';
 import { WatermancerBicarbonateEquivalent } from './WatermancerBicarbonateEquivalent';
 import { WatermancerIonRelationshipDisplay } from './WatermancerIonRelationshipDisplay';
@@ -1842,7 +1842,8 @@ function WatermancerIonReadingRow({
   );
 }
 
-export type RatioSwapKey = 'gh-kh' | 'mg-ca' | 'cl-so4';
+export type { RatioSwapKey } from './compactDockReadings';
+import type { RatioSwapKey } from './compactDockReadings';
 
 export function WatermancerIonCoverageBars({
   actualIons,
@@ -1919,39 +1920,8 @@ export function WatermancerIonCoverageBars({
     hasModeledIons ? 'final-mixture' : 'targets',
   );
   const [ionRelationshipView, setIonRelationshipView] = useState<'combined' | 'pairwise'>('combined');
-  const [customIonRatioPair, setCustomIonRatioPair] = useState(() => {
-    try {
-      return loadCustomIonRatioPair(localStorage);
-    } catch {
-      return { ...DEFAULT_CUSTOM_ION_RATIO_PAIR };
-    }
-  });
   const customRatioCitrateAvailable = (actualIons.citrates ?? 0) > 0;
-  useEffect(() => {
-    const availablePair = normalizeCustomIonRatioPair(
-      customIonRatioPair,
-      customRatioCitrateAvailable,
-    );
-    if (
-      availablePair.left !== customIonRatioPair.left
-      || availablePair.right !== customIonRatioPair.right
-    ) {
-      setCustomIonRatioPair(availablePair);
-      return;
-    }
-    try {
-      saveCustomIonRatioPair(availablePair, localStorage);
-    } catch {
-      // Keep the in-session selector usable if browser storage is unavailable.
-    }
-  }, [customIonRatioPair, customRatioCitrateAvailable]);
-  const cycleCustomIonRatioSide = (side: 'left' | 'right') => {
-    setCustomIonRatioPair(current => advanceCustomIonRatioPair(
-      current,
-      side,
-      customRatioCitrateAvailable,
-    ));
-  };
+  const { pair: customIonRatioPair, cycleSide: cycleCustomIonRatioSide } = useCustomIonRatioPair(customRatioCitrateAvailable);
   const previousHasModeledIonsRef = useRef(hasModeledIons);
   useEffect(() => {
     if (previousHasModeledIonsRef.current === hasModeledIons) return;
@@ -1962,6 +1932,7 @@ export function WatermancerIonCoverageBars({
   const ratioIons = hasModeledIons
     ? completeActualIons
     : completeIonTotals(targetIons);
+  // The classic card lays these out itself; the compact dock shares its ratios with the Mixer.
   const gh = computeGH(ratioIons);
   const kh = computeKH(ratioIons);
   const ghKhFirst = swappedRatios['gh-kh'] ? kh : gh;
@@ -1999,6 +1970,7 @@ export function WatermancerIonCoverageBars({
       total: firstValue + secondValue,
     };
   });
+  const dockRatios = compactDockRatioReadings(ratioIons, swappedRatios);
   return (
     <>
       <div className="mb-2 flex items-center justify-end">
@@ -2035,45 +2007,14 @@ export function WatermancerIonCoverageBars({
           previewRatios={!hasModeledIons}
           followEnabled={compactFollowEnabled}
           onToggleFollow={onToggleCompactFollow}
-          ratios={[
-            {
-              id: 'gh-kh',
-              label: swappedRatios['gh-kh'] ? 'KH:GH' : 'GH:KH',
-              value: ghKhRatio,
-            },
-            {
-              id: 'mg-ca',
-              label: ratioSummaries[0].label,
-              value: ratioSummaries[0].ratio,
-              detail: `${formatLiveIonPpm(ratioSummaries[0].total)} ppm total`,
-            },
-            {
-              id: 'cl-so4',
-              label: ratioSummaries[1].label,
-              value: ratioSummaries[1].ratio,
-              detail: `${formatLiveIonPpm(ratioSummaries[1].total)} ppm total`,
-            },
-          ]}
-          monovalentRatio={{
-            value: monovalentPercent,
-            total: monovalentTotal,
-            severity: monovalentPercentValue != null && monovalentPercentValue > 50
-              ? 'high'
-              : monovalentPercentValue != null && monovalentPercentValue > 30
-                ? 'warning'
-                : 'normal',
-          }}
+          ratios={dockRatios.ratios}
+          monovalentRatio={dockRatios.monovalentRatio}
           ionRelationshipView={ionRelationshipView}
           onIonRelationshipViewChange={setIonRelationshipView}
           customIonRatioPair={customIonRatioPair}
           customIonRatioValues={ratioIons}
           onCycleCustomIonRatioSide={cycleCustomIonRatioSide}
-          pairwiseIonRatios={{
-            potassium: ratioIons.potassium ?? 0,
-            magnesium: ratioIons.magnesium ?? 0,
-            sodium: ratioIons.sodium ?? 0,
-            calcium: ratioIons.calcium ?? 0,
-          }}
+          pairwiseIonRatios={dockRatios.pairwiseIonRatios}
           onSwapRatio={onSwapRatio}
           expanded={compactBreakdownExpanded}
           onToggleExpanded={onToggleCompactBreakdown}

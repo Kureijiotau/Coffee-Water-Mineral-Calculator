@@ -41,9 +41,14 @@ async function activateWatermancerSalt(page: Page, saltName: string): Promise<Lo
   return row;
 }
 
-async function activateMixerSalt(page: Page, saltId: string): Promise<Locator> {
-  const row = page.getByTestId(`row-mixer-salt-${saltId}`);
-  await row.getByTestId(`button-toggle-mixer-salt-${saltId}`).tap();
+/** A built-in water poured in the Mixer, as its row. */
+async function addMixerWater(page: Page): Promise<Locator> {
+  await page.getByRole('tab', { name: 'Mixer', exact: true }).tap();
+  await page.getByTestId('mixer-add-water').tap();
+  await page.getByTestId('mixer-picker-search-water').fill('Spring profile');
+  await page.getByTestId('mixer-option-water').first().tap();
+  const row = page.getByTestId('mixer-part');
+  await expect(row).toHaveCount(1);
   return row;
 }
 
@@ -135,15 +140,14 @@ test('Watermancer doses repeat on hold while Mixer doses respond to taps', async
   await holdTouch(page, watermancerIncrease);
   await expect.poll(async () => Number(await watermancerDose.inputValue())).toBeGreaterThan(33);
 
-  await page.getByRole('tab', { name: 'Mixer', exact: true }).tap();
-  const mixerRow = await activateMixerSalt(page, 'nacl');
-  const mixerDose = mixerRow.getByTestId('input-mixer-salt-dose-nacl');
-  const mixerIncrease = mixerRow.getByTestId('button-increase-mixer-salt-nacl');
-  const mixerDecrease = mixerRow.getByTestId('button-decrease-mixer-salt-nacl');
+  const mixerRow = await addMixerWater(page);
+  const mixerDose = mixerRow.getByTestId('mixer-part-amount');
+  const mixerIncrease = mixerRow.getByTestId('mixer-part-increase');
+  const mixerDecrease = mixerRow.getByTestId('mixer-part-decrease');
 
-  await expect(mixerDose).toHaveValue('0.00');
+  await expect(mixerDose).toHaveValue('0');
   await mixerIncrease.tap();
-  await expect(mixerDose).toHaveValue('1');
+  await expect(mixerDose).toHaveValue('0.01');
   await mixerDecrease.tap();
   await expect(mixerDose).toHaveValue('0');
 });
@@ -167,13 +171,13 @@ test('mobile stepper buttons block context menus without covering selectable lab
   expect(await contextMenuIsPrevented(watermancerIncrease)).toBe(true);
   expect(await doseLabelOverlaps(page), 'overlapping Watermancer dose buttons and labels').toEqual([]);
 
-  await page.getByRole('tab', { name: 'Mixer', exact: true }).tap();
-  const mixerRow = await activateMixerSalt(page, 'nacl');
-  const mixerIncrease = mixerRow.getByTestId('button-increase-mixer-salt-nacl');
-  expect(await contextMenuIsPrevented(mixerIncrease)).toBe(true);
+  const mixerRow = await addMixerWater(page);
+  expect(await contextMenuIsPrevented(mixerRow.getByTestId('mixer-part-increase'))).toBe(true);
+  expect(await contextMenuIsPrevented(mixerRow.getByTestId('mixer-part-decrease'))).toBe(true);
 
-  const doseLabel = mixerRow.locator('.watermancer-salt-table__dose-label');
-  const textBehavior = await doseLabel.evaluate(element => {
+  // The row's name stays selectable text with its normal menu.
+  const nameLabel = mixerRow.getByTestId('mixer-part-name');
+  const textBehavior = await nameLabel.evaluate(element => {
     const selection = window.getSelection();
     const range = document.createRange();
     range.selectNodeContents(element);
@@ -195,7 +199,7 @@ test('mobile stepper buttons block context menus without covering selectable lab
       contextMenuPrevented: event.defaultPrevented,
     };
   });
-  expect(textBehavior.text).toBe('FINAL DOSE');
+  expect(textBehavior.text).toBe('Empirical Water — Spring profile');
   expect(textBehavior.userSelect).not.toBe('none');
   expect(textBehavior.contextMenuPrevented).toBe(false);
   expect(await doseLabelOverlaps(page), 'overlapping Mixer dose buttons and labels').toEqual([]);

@@ -9,6 +9,9 @@ import type {
   DiyConcentrateStoredInputs,
 } from "./accountSyncStorage";
 import { migrateConcentrateWorkspaceStateOnce } from "./concentrateWorkspaceState";
+import { mergeSyncedCollections } from "./syncCollections";
+import { mergeBottleShelves } from "./bottleShelf";
+import { mergeMixerBlendCollections } from "./mixerBlend";
 import {
   retireWaterTastings,
   type CoffeeGrade,
@@ -55,7 +58,7 @@ function preserveLocalConcentrateMeasurements(
     : null;
 
   return migrateConcentrateWorkspaceStateOnce({
-    ...preferred,
+    ...withSavedItemsFrom(preferred, fallback),
     ...(preferred.lotusCalibrationInputs === undefined && fallback?.lotusCalibrationInputs
       ? { lotusCalibrationInputs: fallback.lotusCalibrationInputs }
       : {}),
@@ -79,55 +82,7 @@ export function mergeCoffeeGradeCollections(
   first: CoffeeGradeCollection,
   second: CoffeeGradeCollection,
 ): CoffeeGradeCollection {
-  type Change =
-    | { kind: "record"; timestamp: number; value: CoffeeGrade }
-    | { kind: "deletion"; timestamp: number; value: CoffeeGradeDeletionMarker };
-
-  const changes = new Map<string, Change>();
-  const consider = (id: string, candidate: Change) => {
-    const current = changes.get(id);
-    const candidateIsDeletion = candidate.kind === "deletion";
-    const currentIsDeletion = current?.kind === "deletion";
-    const candidateJson = JSON.stringify(candidate.value);
-    const currentJson = current ? JSON.stringify(current.value) : "";
-    if (
-      !current
-      || candidate.timestamp > current.timestamp
-      || (candidate.timestamp === current.timestamp && candidateIsDeletion && !currentIsDeletion)
-      || (candidate.timestamp === current.timestamp
-        && candidate.kind === current.kind
-        && candidateJson > currentJson)
-    ) {
-      changes.set(id, candidate);
-    }
-  };
-
-  for (const collection of [first, second]) {
-    for (const record of collection.records) {
-      consider(record.id, {
-        kind: "record",
-        timestamp: Date.parse(record.updatedAt),
-        value: record,
-      });
-    }
-    for (const deletion of collection.deletions) {
-      consider(deletion.id, {
-        kind: "deletion",
-        timestamp: Date.parse(deletion.deletedAt),
-        value: deletion,
-      });
-    }
-  }
-
-  const records: CoffeeGrade[] = [];
-  const deletions: CoffeeGradeDeletionMarker[] = [];
-  for (const change of changes.values()) {
-    if (change.kind === "record") records.push(change.value);
-    else deletions.push(change.value);
-  }
-  records.sort((a, b) => a.id.localeCompare(b.id));
-  deletions.sort((a, b) => a.id.localeCompare(b.id));
-  return { records, deletions };
+  return mergeSyncedCollections<CoffeeGrade>(first, second);
 }
 
 export function mergeAccountSyncWithRemote(
@@ -257,6 +212,25 @@ export function accountSyncLocalDataMatchesRemote(
       || JSON.stringify(local.waterTastingCollection) === JSON.stringify(remoteLocal.waterTastingCollection));
 }
 
+/**
+ * Bottles and saved Mixer blends merge one by one, so one saved on another
+ * device (or as a guest) is never lost; the other settings stay as they are.
+ */
+function withSavedItemsFrom(
+  kept: DiyConcentrateStoredInputs,
+  other: DiyConcentrateStoredInputs | null,
+): DiyConcentrateStoredInputs {
+  const bottleShelf = mergeBottleShelves(kept.bottleShelf, other?.bottleShelf);
+  const mixerBlends = kept.mixerBlends && other?.mixerBlends
+    ? mergeMixerBlendCollections(kept.mixerBlends, other.mixerBlends)
+    : kept.mixerBlends ?? other?.mixerBlends;
+  return {
+    ...kept,
+    ...(bottleShelf ? { bottleShelf } : {}),
+    ...(mixerBlends ? { mixerBlends } : {}),
+  };
+}
+
 export function mergeFirstDeviceAccountData(
   account: AccountSyncLocalData,
   guest: AccountSyncLocalData,
@@ -273,7 +247,9 @@ export function mergeFirstDeviceAccountData(
       guest.watermancerProfiles,
       account.watermancerProfiles.map(profile => profile.id),
     ),
-    diyConcentrateInputs: account.diyConcentrateInputs ?? guest.diyConcentrateInputs,
+    diyConcentrateInputs: account.diyConcentrateInputs
+      ? withSavedItemsFrom(account.diyConcentrateInputs, guest.diyConcentrateInputs)
+      : guest.diyConcentrateInputs,
     waterTastingCollection: account.waterTastingCollection === null
       ? guest.waterTastingCollection
       : guest.waterTastingCollection === null

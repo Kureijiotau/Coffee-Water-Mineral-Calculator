@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { BottleShelf } from './bottleShelf';
 import type { ConcentrateWorkspaceState } from './concentrateWorkspaceState';
 import type { DiyConcentrateInputsConcentrateWorkspaceMigrationVersion } from './diyConcentrateInputsConcentrateWorkspaceMigrationVersion';
 import type { DiyConcentrateInputsDesiredDoseBasis } from './diyConcentrateInputsDesiredDoseBasis';
@@ -12,6 +13,7 @@ import type { DiyConcentrateInputsLotusCalibrationInputs } from './diyConcentrat
 import type { DiyConcentrateInputsLotusDefaultCalibrationAcknowledgedStylesItem } from './diyConcentrateInputsLotusDefaultCalibrationAcknowledgedStylesItem';
 import type { DiyConcentrateInputsLotusStockDropMeasurements } from './diyConcentrateInputsLotusStockDropMeasurements';
 import type { MassStockPlan } from './massStockPlan';
+import type { MixerBlendCollection } from './mixerBlendCollection';
 
 export interface DiyConcentrateInputs {
   massStockPlan?: MassStockPlan;
@@ -36,4 +38,6 @@ export interface DiyConcentrateInputs {
   /** @maxLength 100 */
   desiredSaltMgInput?: string;
   desiredDoseBasis?: DiyConcentrateInputsDesiredDoseBasis;
+  bottleShelf?: BottleShelf;
+  mixerBlends?: MixerBlendCollection;
 }

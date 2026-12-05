@@ -40,36 +40,58 @@ async function importPackagedPng(page: Page, payload: string | Buffer, name: str
   });
 }
 
-test('imports legacy recipe readings and keeps the recovered source after reload', async ({ page }) => {
+/** The imported recipe's row, poured as the whole litre so the readings equal the recipe's. */
+async function pourWholeJug(page: Page): Promise<void> {
+  const row = page.getByTestId('mixer-part').filter({ hasText: legacyRecipeName });
+  await expect(row).toHaveAttribute('data-part-kind', 'recipe');
+  const amount = row.getByTestId('mixer-part-amount');
+  await amount.fill('1');
+  await amount.press('Tab');
+}
+
+async function expectReadings(page: Page, readings: Record<string, string>): Promise<void> {
+  const show = page.getByRole('button', { name: 'Show full ion breakdown' });
+  if (await show.isVisible()) await show.click();
+  const breakdown = page.getByTestId('mixer-breakdown');
+  for (const [ion, value] of Object.entries(readings)) {
+    await expect(breakdown.getByTestId(`mixer-breakdown-${ion}`)).toContainText(value);
+  }
+}
+
+const legacyReadings = {
+  calcium: '0.43',
+  magnesium: '5.92',
+  sodium: '5.18',
+  bicarbonate: '11.4',
+  sulfate: '4.02',
+};
+
+test('imports legacy recipe readings and keeps the recovered recipe after reload', async ({ page }) => {
   const fixture = await readFile(legacyRecipeFixture);
   await openMixer(page);
 
   await importJson(page, fixture, 'legacy-magnesia.WATER');
 
   await expect(page.getByTestId('status-mixer-import')).toContainText(
-    `Imported "${legacyRecipeName}" into Water A.`,
+    `Added “${legacyRecipeName}” as a recipe row.`,
   );
-  await expect(page.getByTestId('text-mixer-source-name-a')).toHaveText(legacyRecipeName);
-  await expect(page.getByTestId('text-mixer-source-ion-a-calcium')).toContainText('0.43');
-  await expect(page.getByTestId('text-mixer-source-ion-a-magnesium')).toContainText('5.92');
-  await expect(page.getByTestId('text-mixer-source-ion-a-sodium')).toContainText('5.18');
-  await expect(page.getByTestId('text-mixer-source-ion-a-bicarbonate')).toContainText('11.4');
-  await expect(page.getByTestId('text-mixer-source-ion-a-sulfate')).toContainText('4.02');
+  await pourWholeJug(page);
+  await expectReadings(page, legacyReadings);
 
   await page.reload();
   await page.getByRole('tab', { name: 'Mixer', exact: true }).click();
   await expect(page.getByTestId('workspace-water-mixer')).toBeVisible();
 
-  const picker = page.getByTestId('select-mixer-saved-source-a');
-  const recoveredOptions = picker.locator('option').filter({ hasText: legacyRecipeName });
-  await expect(recoveredOptions).toHaveCount(1);
-  const recoveredSourceId = await recoveredOptions.getAttribute('value');
-  expect(recoveredSourceId).toBeTruthy();
-  await picker.selectOption(recoveredSourceId!);
-
-  await expect(page.getByTestId('text-mixer-source-name-a')).toHaveText(legacyRecipeName);
-  await expect(page.getByTestId('text-mixer-source-ion-a-calcium')).toContainText('0.43');
-  await expect(page.getByTestId('text-mixer-source-ion-a-bicarbonate')).toContainText('11.4');
+  // The mix is remembered, and the recipe stays in the Recipe list.
+  await expectReadings(page, { calcium: '0.43', bicarbonate: '11.4' });
+  await page.getByTestId('mixer-part-remove').click();
+  await page.getByTestId('mixer-add-recipe').click();
+  await page.getByTestId('mixer-picker-recipe')
+    .getByRole('group', { name: 'Imported recipes' })
+    .getByRole('button', { name: `Add ${legacyRecipeName}`, exact: true })
+    .click();
+  await pourWholeJug(page);
+  await expectReadings(page, { calcium: '0.43', bicarbonate: '11.4' });
 });
 
 test('imports packaged legacy recipe-card PNG readings into Mixer', async ({ page }) => {
@@ -79,14 +101,10 @@ test('imports packaged legacy recipe-card PNG readings into Mixer', async ({ pag
   await importPackagedPng(page, fixture, 'legacy-magnesia.WATER.png');
 
   await expect(page.getByTestId('status-mixer-import')).toContainText(
-    `Imported "${legacyRecipeName}" into Water A.`,
+    `Added “${legacyRecipeName}” as a recipe row.`,
   );
-  await expect(page.getByTestId('text-mixer-source-name-a')).toHaveText(legacyRecipeName);
-  await expect(page.getByTestId('text-mixer-source-ion-a-calcium')).toContainText('0.43');
-  await expect(page.getByTestId('text-mixer-source-ion-a-magnesium')).toContainText('5.92');
-  await expect(page.getByTestId('text-mixer-source-ion-a-sodium')).toContainText('5.18');
-  await expect(page.getByTestId('text-mixer-source-ion-a-bicarbonate')).toContainText('11.4');
-  await expect(page.getByTestId('text-mixer-source-ion-a-sulfate')).toContainText('4.02');
+  await pourWholeJug(page);
+  await expectReadings(page, legacyReadings);
 });
 
 test('keeps the invalid PNG feedback visible when recipe metadata is missing', async ({ page }) => {
@@ -101,7 +119,7 @@ test('keeps the invalid PNG feedback visible when recipe metadata is missing', a
   await expect(page.getByTestId('status-mixer-import')).toHaveText(
     'That PNG does not contain embedded recipe readings for the Mixer.',
   );
-  await expect(page.getByTestId('status-mixer-source-incomplete-a')).toBeVisible();
+  await expect(page.getByTestId('mixer-part')).toHaveCount(0);
 });
 
 test('rejects unsupported versions and does not migrate a same-name custom recipe', async ({ page }) => {
@@ -121,7 +139,7 @@ test('rejects unsupported versions and does not migrate a same-name custom recip
   await expect(page.getByTestId('status-mixer-import')).toHaveText(
     'That file is not a supported coffee-water recipe or session.',
   );
-  await expect(page.getByTestId('status-mixer-source-incomplete-a')).toBeVisible();
+  await expect(page.getByTestId('mixer-part')).toHaveCount(0);
 
   await importJson(page, JSON.stringify({
     kind: 'coffee-water-recipe',
@@ -135,11 +153,12 @@ test('rejects unsupported versions and does not migrate a same-name custom recip
   }), 'same-name-custom-recipe.json');
 
   await expect(page.getByTestId('status-mixer-import')).toContainText(
-    `Imported "${legacyRecipeName}" into Water A.`,
+    `Added “${legacyRecipeName}” as a recipe row.`,
   );
-  await expect(page.getByTestId('text-mixer-source-ion-a-calcium')).toContainText('0.00');
-  await expect(page.getByTestId('text-mixer-source-ion-a-bicarbonate')).toContainText('0.00');
-  await expect(page.getByTestId('select-mixer-saved-source-a').locator('option').filter({
-    hasText: 'Legacy recipe · zero-mineral RO estimate',
-  })).toHaveCount(1);
+  await pourWholeJug(page);
+  await expectReadings(page, { calcium: '0', bicarbonate: '0' });
+  await page.getByTestId('mixer-add-recipe').click();
+  await expect(page.getByTestId('mixer-picker-recipe')
+    .getByRole('group', { name: 'Imported recipes' })
+    .getByText('Legacy recipe · zero-mineral RO estimate')).toHaveCount(1);
 });

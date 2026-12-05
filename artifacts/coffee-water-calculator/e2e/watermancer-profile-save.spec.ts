@@ -137,16 +137,22 @@ for (const viewport of [
     await page.getByRole('button', { name: 'Select mineral recipe' }).click();
 
     await page.getByRole('tab', { name: 'Mixer', exact: true }).click();
-    const mixerSourcePicker = page.getByTestId('select-mixer-saved-source-a');
-    await expect(mixerSourcePicker.locator('option').filter({
-      hasText: 'Browser save profile · Watermancer saved profile',
-    })).toHaveCount(1);
-    await mixerSourcePicker.selectOption(`watermancer-profile:${savedProfile!.id}`);
-    await expect(page.getByTestId('text-mixer-source-name-a')).toHaveText('Browser save profile');
+    await page.getByTestId('mixer-add-recipe').click();
+    await page.getByTestId('mixer-picker-recipe')
+      .getByRole('button', { name: 'Add Browser save profile', exact: true })
+      .click();
+    const row = page.getByTestId('mixer-part').filter({ hasText: 'Browser save profile' });
+    await expect(row).toHaveAttribute('data-part-kind', 'recipe');
+    await expect(row).toContainText('Watermancer saved profile');
 
+    // Poured as the whole litre, the jug reads the profile's own values.
+    const amount = row.getByTestId('mixer-part-amount');
+    await amount.fill('1');
+    await amount.press('Tab');
+    await page.getByRole('button', { name: 'Show full ion breakdown' }).click();
     for (const [ionId, value] of Object.entries(savedProfile!.targets)) {
-      const displayedValue = value < 10 ? value.toFixed(2) : value.toFixed(1);
-      await expect(page.getByTestId(`text-mixer-source-ion-a-${ionId}`)).toContainText(displayedValue);
+      if (!(value > 0)) continue;
+      await expect(page.getByTestId(`mixer-breakdown-${ionId}`)).toContainText(String(Number(value.toFixed(2))));
     }
   });
 }

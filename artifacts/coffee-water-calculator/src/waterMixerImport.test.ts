@@ -12,7 +12,8 @@ import {
   parseWaterMixerImportText,
   readWaterMixerImportFile,
 } from './waterMixerImport';
-import { serializeWaterMixRecipeFile } from './waterMixer';
+import { normalizeWaterMixSourceSnapshot, serializeWaterMixRecipeFile } from './waterMixer';
+import { calculateMixerBlend, newLiquidPart, serializeMixerBlendFile } from './mixerBlend';
 import {
   LEGACY_WATER_MIGRATIONS,
   migrateLegacyWaterPayload,
@@ -264,7 +265,7 @@ describe('Mixer recipe imports', () => {
     }
   });
 
-  it('applies the complete share-token QR through the direct Mixer upload boundary', async () => {
+  it('adds a shared recipe card as one recipe, poured from its jug', async () => {
     const qrPng = await createTwoWaterRecipeCardQrPng();
     const qrReader = vi.spyOn(waterRecipeImage, 'extractWaterRecipeJsonFromQrImage')
       .mockResolvedValue(TWO_WATER_RECIPE_CARD_SHARE_TOKEN);
@@ -277,37 +278,39 @@ describe('Mixer recipe imports', () => {
 
     try {
       // Share-token decoding belongs here, beside QR/image decoding. The
-      // Mixer UI should receive one complete recipe instead of reimplementing
-      // token parsing and losing the second source water.
+      // Mixer only pours ready-made solutions, so a card from another page
+      // arrives as the finished water it makes.
       const result = await readWaterMixerImportFile(file);
 
       expect(qrReader).toHaveBeenCalledWith(qrPng.buffer, 'image/png');
       expect(metadataReader).not.toHaveBeenCalled();
-      expect(result.kind).toBe('recipe');
-      if (result.kind !== 'recipe') return;
+      expect(result.kind).toBe('source');
+      if (result.kind !== 'source') return;
 
-      expect(result.recipe.name).toBe(TWO_WATER_RECIPE_CARD_FIXTURE.name);
-      expect(result.recipe.sourceA.name).toBe('North spring');
-      expect(result.recipe.sourceB.name).toBe('South spring');
-      expect(result.recipe.sourceA.ions).toMatchObject(
-        Object.fromEntries(Object.entries(TWO_WATER_RECIPE_CARD_FIXTURE.mineralWaters[0].ions)
-          .map(([id, value]) => [id, Number(value)])),
-      );
-      expect(result.recipe.sourceB.ions).toMatchObject(
-        Object.fromEntries(Object.entries(TWO_WATER_RECIPE_CARD_FIXTURE.additionWaters[0].ions)
-          .map(([id, value]) => [id, Number(value)])),
-      );
-      expect(result.recipe.volumeAMl).toBe(640);
-      expect(result.recipe.volumeBMl).toBe(360);
-      expect(result.recipe.formIdxBySaltId).toMatchObject({
-        mgso4: 0,
-        mgcl2: 1,
-      });
-      expect(result.recipe.finalIons).toMatchObject(TWO_WATER_RECIPE_CARD_FIXTURE.finishedIons);
+      expect(result.source.name).toBe(TWO_WATER_RECIPE_CARD_FIXTURE.name);
+      expect(result.source.sourceKind).toBe('saved-recipe');
+      expect(result.source.ions).toMatchObject(TWO_WATER_RECIPE_CARD_FIXTURE.finishedIons);
+      expect(result.provenance).toBe('Shared recipe card');
     } finally {
       qrReader.mockRestore();
       metadataReader.mockRestore();
     }
+  });
+
+  it('restores every row of a Mixer recipe card', () => {
+    const blend = {
+      name: 'Card blend',
+      finishedMl: 1000,
+      unit: 'l' as const,
+      parts: [newLiquidPart('water', normalizeWaterMixSourceSnapshot({ name: 'Spring', sourceKind: 'database', ions: { calcium: 40 } }), 250)],
+      target: null,
+    };
+    const result = parseWaterMixerImportText(serializeMixerBlendFile(blend, calculateMixerBlend(blend)));
+
+    expect(result.kind).toBe('blend');
+    if (result.kind !== 'blend') return;
+    expect(result.blend).toEqual(blend);
+    expect(result.provenance).toBe('Mixer recipe card');
   });
 
   it('reopens a Mixer recipe card as a finished-water snapshot', () => {

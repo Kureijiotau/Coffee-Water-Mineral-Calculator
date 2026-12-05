@@ -6,6 +6,7 @@ import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
 import { ConcentrateDoseSection } from './ConcentrateDoseSection';
 import { calculateConcentrateMix, concentrateStockIonMgPerDrop, lotusFinishedStockIonPpm } from './fixedConcentrateMix';
 import { resolveBottleDropMassG } from './concentrateDoseModel';
+import { ionMgPerGramFromDrop, shelfDraft } from './bottleShelf';
 import {
   ACCOUNT_SYNC_REMOTE_CHANGE_EVENT,
   loadDiyConcentrateInputs,
@@ -475,7 +476,7 @@ export function LotusMassPreparationPanel({
         onChangeBrewVolumeMl={nextMl => updateMixer({ brewVolumeMl: nextMl })}
         onChangeVolumeUnit={nextUnit => updateMixer({ volumeUnit: nextUnit })}
         onResetBrewVolume={() => updateMixer({ brewVolumeMl: LOTUS_BREW_VOLUME_ML, volumeUnit: 'mL' })}
-        bottles={bottleMetrics.map(({ dropper: stock, gramsPerDrop, measured }) => ({
+        bottles={bottleMetrics.map(({ dropper: stock, gramsPerDrop, measured, ionsMgPerDrop }) => ({
           id: stock.id,
           label: stock.label,
           color: ionColor(stock.ionId),
@@ -484,6 +485,14 @@ export function LotusMassPreparationPanel({
           measured,
           rowTestId: `lotus-mixer-bottle-${stock.id}`,
           inputTestId: `lotus-mixer-drops-${stock.id}`,
+          shelfBottle: shelfDraft({
+            name: stock.isBonus ? stock.label : `Lotus ${stock.label}`,
+            origin: 'lotus',
+            saltIds: [stock.saltId],
+            ionMgPerG: ionMgPerGramFromDrop(ionsMgPerDrop, gramsPerDrop),
+            gramsPerDrop,
+            dropsMeasured: measured,
+          }),
         }))}
         dropInputs={mixDropInputs}
         onChangeDropInput={(bottleId, nextValue) => updateMixer({ mixDropInputs: { ...mixDropInputs, [bottleId]: nextValue } })}

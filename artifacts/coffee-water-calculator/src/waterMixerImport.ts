@@ -1,4 +1,6 @@
 import { ACTIVE_ION_IDS, SALTS, computeIonTotals, type IonId } from '@/waterData';
+import { computeWatermancerFinalIons, type MineralWaterEntry } from './watermancerSolver';
+import { parseMixerBlendFile, type MixerBlendState } from './mixerBlend';
 import type { WaterMetadata } from '@/localWaters';
 import {
   extractWaterRecipeJsonFromPng,
@@ -22,7 +24,6 @@ import {
 import {
   decodeWaterRecipeSharePayload,
   type WaterRecipeSharePayload,
-  type WaterRecipeShareWater,
 } from './waterRecipeShare';
 
 type RecordValue = Record<string, unknown>;
@@ -35,23 +36,13 @@ export type ParsedWaterMixerImport =
       legacySaltTargets?: Record<string, number>;
     }
   | {
-      kind: 'recipe';
-      recipe: WaterMixerImportedRecipe;
+      /** A Mixer recipe card: every row of the blend comes back. */
+      kind: 'blend';
+      blend: MixerBlendState;
       provenance?: string;
     }
   | { kind: 'plan'; plan: WaterPlan }
   | { kind: 'error'; message: string };
-
-export type WaterMixerImportedRecipe = {
-  name: string;
-  sourceA: WaterMixSourceSnapshot;
-  sourceB: WaterMixSourceSnapshot;
-  volumeAMl: number;
-  volumeBMl: number;
-  finalIons: Record<IonId, number>;
-  saltTargets: Record<string, number>;
-  formIdxBySaltId: Record<string, number>;
-};
 
 export type WaterMixerImportResult =
   | {
@@ -60,7 +51,7 @@ export type WaterMixerImportResult =
       legacySaltTargets?: Record<string, number>;
     }
   | {
-      recipe: WaterMixerImportedRecipe;
+      blend: MixerBlendState;
       provenance?: string;
     }
   | { error: string };
@@ -93,85 +84,40 @@ function parseMetadata(value: unknown): WaterMetadata | undefined {
   return Object.keys(metadata).length > 0 ? metadata : undefined;
 }
 
-function parseShareWaterMetadata(water: WaterRecipeShareWater): WaterMetadata | undefined {
-  return parseMetadata(Object.fromEntries(
-    Object.entries(water.metadata).map(([key, value]) => [key, Number(value)]),
-  ));
-}
-
-function importedSourceFromShareWater(
-  water: WaterRecipeShareWater,
-  sourceId: string,
-): WaterMixSourceSnapshot {
-  const ions = Object.fromEntries(
-    ACTIVE_ION_IDS.map(id => [id, Number(water.ions[id] ?? 0)]),
-  ) as Record<IonId, number>;
-  return normalizeWaterMixSourceSnapshot({
-    name: water.name,
-    sourceKind: 'saved-recipe',
-    sourceId: water.sourceLocalId?.trim() || sourceId,
-    ions,
-    metadata: parseShareWaterMetadata(water),
-  });
-}
-
-function importedMixerRecipeFromSharePayload(
-  payload: WaterRecipeSharePayload,
-): WaterMixerImportedRecipe | null {
-  const sourceAEntry = payload.mineralWaters[0];
-  const sourceBEntry = payload.additionWaters[0];
-  if (!sourceAEntry || !sourceBEntry) return null;
-
-  const sourceA = importedSourceFromShareWater(sourceAEntry, 'shared-source-a');
-  const sourceB = importedSourceFromShareWater(sourceBEntry, 'shared-source-b');
-  const volumeAMl = Number(sourceAEntry.volumeMl);
-  const volumeBMl = Number(sourceBEntry.volumeMl);
-  if (!Number.isFinite(volumeAMl) || volumeAMl < 0 || !Number.isFinite(volumeBMl) || volumeBMl < 0) {
-    return null;
+/**
+ * A recipe card shared from another page is poured from a jug already made:
+ * its finished readings, or the waters and salts it lists, worked out.
+ */
+function importedSourceFromSharePayload(payload: WaterRecipeSharePayload): WaterMixSourceSnapshot | null {
+  if (!payload.name.trim()) return null;
+  let ions: Partial<Record<IonId, number>>;
+  if (payload.finishedIons) {
+    ions = Object.fromEntries(ACTIVE_ION_IDS.map(id => [id, Number(payload.finishedIons?.[id] ?? 0)]));
+  } else {
+    const liters = Number(payload.liters) * (payload.volumeUnit === 'gallons' ? 3.785411784 : 1);
+    if (!Number.isFinite(liters) || liters <= 0) return null;
+    const entries: MineralWaterEntry[] = [...payload.mineralWaters, ...payload.additionWaters].map(water => ({
+      id: water.id,
+      name: water.name,
+      ions: water.ions,
+      metadata: water.metadata,
+      volumeMl: water.volumeMl,
+      sourceLocalId: water.sourceLocalId,
+    }));
+    const saltTargets: Record<string, number> = {};
+    payload.rows.forEach((row, index) => {
+      const salt = SALTS[index];
+      const target = Number(row.target);
+      if (salt && Number.isFinite(target) && target > 0) saltTargets[salt.id] = target;
+    });
+    ions = computeWatermancerFinalIons(entries, liters * 1000, saltTargets);
   }
-
-  const formIdxBySaltId: Record<string, number> = {};
-  const saltTargets: Record<string, number> = {};
-  payload.rows.forEach((row, index) => {
-    const salt = SALTS[index];
-    if (!salt) return;
-    const formIdx = Math.min(
-      Math.max(row.formIdx, 0),
-      Math.max(salt.hydrationForms.length - 1, 0),
-    );
-    formIdxBySaltId[salt.id] = formIdx;
-    const target = Number(row.target);
-    if (Number.isFinite(target) && target > 0) saltTargets[salt.id] = target;
-  });
-
-  const weightedFinishedIons = Object.fromEntries(
-    ACTIVE_ION_IDS.map(id => {
-      const totalVolume = volumeAMl + volumeBMl;
-      const weighted = totalVolume > 0
-        ? (sourceA.ions[id] * volumeAMl + sourceB.ions[id] * volumeBMl) / totalVolume
-        : 0;
-      return [id, weighted];
-    }),
-  ) as Partial<Record<IonId, number>>;
-  const finalIonInputs = payload.finishedIons ?? weightedFinishedIons;
-  const finalIons = normalizeWaterMixSourceSnapshot({
+  return normalizeWaterMixSourceSnapshot({
     name: payload.name,
     sourceKind: 'saved-recipe',
-    ions: Object.fromEntries(
-      ACTIVE_ION_IDS.map(id => [id, Number(finalIonInputs[id] ?? 0)]),
-    ) as Record<IonId, number>,
-  }).ions;
-
-  return {
-    name: payload.name,
-    sourceA,
-    sourceB,
-    volumeAMl,
-    volumeBMl,
-    finalIons,
-    saltTargets,
-    formIdxBySaltId,
-  };
+    sourceId: `shared-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    ions: ions as Record<IonId, number>,
+  });
 }
 
 function importedSourceFromPayload(payload: RecordValue): WaterMixSourceSnapshot | null {
@@ -263,14 +209,8 @@ function importedMixerRecipeFromPayload(
 export function parseWaterMixerImportText(text: string): ParsedWaterMixerImport {
   const sharedPayload = decodeWaterRecipeSharePayload(text);
   if (sharedPayload) {
-    const recipe = importedMixerRecipeFromSharePayload(sharedPayload);
-    if (recipe) {
-      return {
-        kind: 'recipe',
-        recipe,
-        provenance: 'Shared Mixer recipe',
-      };
-    }
+    const source = importedSourceFromSharePayload(sharedPayload);
+    if (source) return { kind: 'source', source, provenance: 'Shared recipe card' };
   }
 
   let payload: unknown;
@@ -284,6 +224,8 @@ export function parseWaterMixerImportText(text: string): ParsedWaterMixerImport 
   if (!isRecord(payload)) {
     return { kind: 'error', message: 'That file does not contain a supported finished-water recipe.' };
   }
+  const blend = parseMixerBlendFile(payload);
+  if (blend) return { kind: 'blend', blend, provenance: 'Mixer recipe card' };
   const mixerSource = importedMixerRecipeFromPayload(payload);
   if (mixerSource) {
     return {

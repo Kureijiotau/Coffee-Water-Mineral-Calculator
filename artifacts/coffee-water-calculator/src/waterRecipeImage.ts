@@ -450,6 +450,8 @@ export type RecipeShareCardModel = {
   saltTitle: string;
   saltIntro: string;
   saltSteps: RecipeShareCardSaltStep[];
+  /** Shown in the salt section when it has no steps. */
+  emptySaltText?: string;
   mixingNote?: string;
   finalStep: string;
   tdsTarget: number;
@@ -756,7 +758,7 @@ function renderSaltSection(model: RecipeShareCardModel, x: number, y: number, wi
     cursor += rowHeight + 10;
   }
   if (model.saltSteps.length === 0) {
-    svg += svgText(innerX, cursor + 16, 'No mineral salts are needed for this recipe.', { fill: '#a8c3cc', size: 14 });
+    svg += svgText(innerX, cursor + 16, model.emptySaltText?.trim() || 'No mineral salts are needed for this recipe.', { fill: '#a8c3cc', size: 14 });
     cursor += 36;
   }
   if (model.mixingNote) {

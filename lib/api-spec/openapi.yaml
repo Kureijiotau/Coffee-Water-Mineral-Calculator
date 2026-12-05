@@ -200,6 +200,101 @@ components:
         desiredDoseBasis:
           type: string
           enum: [caco3, salt-mg]
+        bottleShelf:
+          $ref: "#/components/schemas/BottleShelf"
+        mixerBlends:
+          $ref: "#/components/schemas/MixerBlendCollection"
+      additionalProperties: false
+    MixerBlend:
+      description: A blend saved in the Mixer. Kept in the concentrate record, next to the bottles it uses, so the account needs no new column. Each row keeps a snapshot of its water, recipe or bottle, which the app checks when it reads the blend back.
+      type: object
+      properties:
+        id: { type: string, minLength: 1, maxLength: 200 }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        finishedMl: { type: number, exclusiveMinimum: 0, maximum: 200000 }
+        unit:
+          type: string
+          enum: [ml, l, gal]
+        parts:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: true
+        target:
+          oneOf:
+            - type: object
+              additionalProperties: true
+            - type: "null"
+        finalIons:
+          type: object
+          additionalProperties: { type: number, minimum: 0 }
+        finalMetadata:
+          type: object
+          properties:
+            silica: { type: number, minimum: 0 }
+            ph: { type: number, minimum: 0 }
+            tds: { type: number, minimum: 0 }
+            alkalinity: { type: number, minimum: 0 }
+          additionalProperties: false
+        legacySaltTargets:
+          type: object
+          additionalProperties: { type: number, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, name, finishedMl, unit, parts, target, finalIons, createdAt, updatedAt]
+      additionalProperties: false
+    MixerBlendCollection:
+      type: object
+      properties:
+        records:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/MixerBlend"
+        deletions:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/WaterTastingDeletion"
+      required: [records, deletions]
+      additionalProperties: false
+    ShelfBottle:
+      type: object
+      properties:
+        id: { type: string, minLength: 1, maxLength: 200 }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        origin:
+          type: string
+          enum: [diy-recipe, diy-single, lotus, peak-kitchen]
+        saltIds:
+          type: array
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 40 }
+        ionMgPerG:
+          type: object
+          additionalProperties: { type: number, minimum: 0 }
+        silicaMgPerG: { type: number, minimum: 0 }
+        gramsPerDrop: { type: number, exclusiveMinimum: 0, maximum: 1 }
+        dropsMeasured: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, name, origin, saltIds, ionMgPerG, gramsPerDrop, dropsMeasured, createdAt, updatedAt]
+      additionalProperties: false
+    BottleShelf:
+      type: object
+      properties:
+        records:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/ShelfBottle"
+        deletions:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/WaterTastingDeletion"
+      required: [records, deletions]
       additionalProperties: false
     ConcentrateRecipeHandoff:
       type: object

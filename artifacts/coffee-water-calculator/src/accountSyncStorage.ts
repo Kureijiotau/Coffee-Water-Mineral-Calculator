@@ -7,6 +7,8 @@ import type {
   LotusStockDropMeasurement,
 } from "./lotusConcentrate";
 import { readConcentrateStockRecord, type MassConcentratePlanSnapshot } from "./concentrateStockStorage";
+import { readBottleShelf, type BottleShelf } from "./bottleShelf";
+import { readMixerBlendCollection, type MixerBlendCollection } from "./mixerBlend";
 import {
   CONCENTRATE_WORKSPACE_MIGRATION_VERSION,
   migrateConcentrateWorkspaceStateOnce,
@@ -35,6 +37,10 @@ export type DiyConcentrateStoredInputs = {
   lotusCalibrationInputs?: Record<string, LotusDropperCalibration>;
   lotusDefaultCalibrationAcknowledgedStyles?: LotusDropperStyle[];
   lotusStockDropMeasurements?: Record<string, LotusStockDropMeasurement>;
+  /** "My bottles": bottles saved for the Mixer. */
+  bottleShelf?: BottleShelf;
+  /** Blends saved in the Mixer. */
+  mixerBlends?: MixerBlendCollection;
 };
 
 export type AccountSyncLocalData = {
@@ -72,12 +78,14 @@ export function writeAccountSyncStorageValue(
   key: string,
   value: string,
   notifyLocalChange = false,
-): void {
+): boolean {
   try {
     localStorage.setItem(getAccountSyncStorageKey(key), value);
     if (notifyLocalChange) notifyAccountSyncLocalChange();
+    return true;
   } catch {
     // The calculator remains usable when browser storage is unavailable.
+    return false;
   }
 }
 
@@ -185,6 +193,10 @@ export function loadDiyConcentrateInputsRecord(): DiyConcentrateStoredInputs | n
       }
       stored.lotusStockDropMeasurements = measurements;
     }
+    const bottleShelf = readBottleShelf(source.bottleShelf);
+    if (bottleShelf) stored.bottleShelf = bottleShelf;
+    const mixerBlends = readMixerBlendCollection(source.mixerBlends);
+    if (mixerBlends) stored.mixerBlends = mixerBlends;
     const migrated = migrateConcentrateWorkspaceStateOnce(stored);
     const workspaceIsPersisted =
       source.concentrateWorkspaceMigrationVersion === CONCENTRATE_WORKSPACE_MIGRATION_VERSION
@@ -229,10 +241,11 @@ export function archiveDiyConcentrateInputsForRecovery(): boolean {
   return readAccountSyncStorageValue(recoveryKey) === raw;
 }
 
+/** False when the browser refused to store the record. */
 export function saveDiyConcentrateInputs(
   inputs: DiyConcentrateStoredInputs,
   notifyLocalChange = true,
-): void {
+): boolean {
   let serialized: object = inputs;
   // Other DIY edits (e.g. water-tip calibration) must not erase rejected data.
   if (
@@ -245,12 +258,12 @@ export function saveDiyConcentrateInputs(
       const source = JSON.parse(raw ?? 'null');
       if (source && Object.prototype.hasOwnProperty.call(source, 'massStockPlan'))
         serialized = { ...inputs, massStockPlan: source.massStockPlan };
-      else if (!archiveDiyConcentrateInputsForRecovery()) return;
+      else if (!archiveDiyConcentrateInputsForRecovery()) return false;
     } catch {
-      if (!archiveDiyConcentrateInputsForRecovery()) return;
+      if (!archiveDiyConcentrateInputsForRecovery()) return false;
     }
   }
-  writeAccountSyncStorageValue(
+  return writeAccountSyncStorageValue(
     DIY_CONCENTRATE_INPUTS_STORAGE_KEY,
     JSON.stringify(serialized),
     notifyLocalChange,

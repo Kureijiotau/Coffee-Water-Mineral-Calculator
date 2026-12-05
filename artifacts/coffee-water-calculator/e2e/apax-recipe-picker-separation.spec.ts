@@ -31,9 +31,11 @@ test('keeps optional built-in recipes out of the Calculator, Concentrates, and M
   for (const name of names) expect(concentrateLabels).not.toContain(name);
 
   await page.getByRole('tab', { name: 'Mixer', exact: true }).click();
-  const mixerPicker = page.getByTestId('select-mixer-saved-source-a');
+  await page.getByTestId('mixer-add-recipe').click();
+  const mixerPicker = page.getByTestId('mixer-picker-recipe');
+  await expect(mixerPicker).toBeVisible();
   for (const name of names) {
-    await expect(mixerPicker.getByRole('option', { name: new RegExp(`^${name}(?: ·|$)`) })).toHaveCount(0);
+    await expect(mixerPicker.getByRole('button', { name: `Add ${name}`, exact: true })).toHaveCount(0);
   }
 });
 
@@ -59,8 +61,9 @@ test('keeps a user-saved recipe visible even when its name matches an optional b
   expect(await concentrateRecipeLabels(page)).toContain('Recipe · Club Soda');
 
   await page.getByRole('tab', { name: 'Mixer', exact: true }).click();
-  await expect(page.getByTestId('select-mixer-saved-source-a')
-    .getByRole('option', { name: /^Club Soda(?: ·|$)/ })).toBeAttached();
+  await page.getByTestId('mixer-add-recipe').click();
+  await expect(page.getByTestId('mixer-picker-recipe')
+    .getByRole('button', { name: 'Add Club Soda', exact: true })).toBeVisible();
   const storedRecipes = await page.evaluate(
     () => JSON.parse(localStorage.getItem('cwc-saved-recipes') ?? '[]'),
   );
