@@ -131,7 +131,11 @@ describe('flavor tags', () => {
         for (const leaf of word.children ?? []) expect(leaf.children, leaf.id).toBeUndefined();
       }
     }
-    expect(everyFlavorTag().filter(tag => !tag.children).length).toBeGreaterThan(200);
+    expect(everyFlavorTag().filter(tag => !tag.children).length).toBeGreaterThan(400);
+    const fruitWords = CVA_FLAVOR_TAGS.find(tag => tag.id === 'fruity')?.children?.map(child => child.label) ?? [];
+    expect(fruitWords).toEqual(expect.arrayContaining(['Melon', 'Asian fruit', 'Latin American fruit']));
+    const sweetWords = CVA_FLAVOR_TAGS.find(tag => tag.id === 'sweet')?.children?.map(child => child.label) ?? [];
+    expect(sweetWords).toEqual(expect.arrayContaining(['Candy', 'Soda / drinks', 'Dairy / creamy', 'Bakery / dessert']));
   });
 
   it('gives every tag its own id and fits the account API', () => {
