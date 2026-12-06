@@ -5,9 +5,13 @@ const GRADES_KEY = 'cwm.waterTastings.v1';
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(gradesKey => {
     localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
+    localStorage.setItem('watermancer.mixer-tour.v1', 'seen');
     localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.brewer-tour.update', '1');
     localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
+    localStorage.setItem('watermancer.alchemist-tour.update', '1');
     localStorage.setItem('watermancer.watermancer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.watermancer-tour.update', '1');
     const clearedFlag = '__coffee_grading_e2e_storage_cleared__';
     if (sessionStorage.getItem(clearedFlag) === 'yes') return;
     localStorage.removeItem(gradesKey);

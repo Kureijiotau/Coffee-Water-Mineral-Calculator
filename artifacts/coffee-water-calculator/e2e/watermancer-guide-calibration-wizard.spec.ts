@@ -3,8 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 async function openCalibrationWizard(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
+    localStorage.setItem('watermancer.mixer-tour.v1', 'seen');
     localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.brewer-tour.update', '1');
     localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
+    localStorage.setItem('watermancer.alchemist-tour.update', '1');
   });
   await page.goto('/');
   await page.getByTestId('tab-watermancer-guide').click();
@@ -53,8 +56,11 @@ test('saves three runs to the selected tip card and preselects the saved style',
 test('saves only the required first run when later runs are skipped', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
+    localStorage.setItem('watermancer.mixer-tour.v1', 'seen');
     localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.brewer-tour.update', '1');
     localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
+    localStorage.setItem('watermancer.alchemist-tour.update', '1');
   });
   await page.goto('/');
   await page.getByTestId('tab-watermancer-guide').click();

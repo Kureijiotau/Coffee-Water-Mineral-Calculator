@@ -5,7 +5,9 @@ const tourDialog = (page: Page) => page.getByRole('dialog', { name: 'Concentrate
 async function openFreshConcentratesTour(page: Page, width = 1280, height = 900) {
   await page.addInitScript(() => {
     localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.brewer-tour.update', '1');
     localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
+    localStorage.setItem('watermancer.alchemist-tour.update', '1');
   });
   await page.setViewportSize({ width, height });
   await page.goto('/');
@@ -56,27 +58,33 @@ async function expectSpotlightPlacement(page: Page) {
 test('opens automatically on first visit for DIY and follows Choose, Make, Dose, and Details', async ({ page }) => {
   await openFreshConcentratesTour(page);
 
-  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('1 of 5');
+  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('1 of 6');
   await expect(tourDialog(page)).toContainText('Choose');
 
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('2 of 5');
+  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('2 of 6');
   await expect(tourDialog(page)).toContainText('each drop adds');
   await expect(tourDialog(page)).toBeFocused();
 
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('1 of 5');
+  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('1 of 6');
 
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('3 of 5');
+  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('3 of 6');
   await expect(tourDialog(page)).toContainText('Make');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(tourDialog(page)).toContainText('Your dropper');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('5 of 5');
+  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('5 of 6');
   await expect(tourDialog(page)).toContainText('Dose');
   await expect(tourDialog(page)).toContainText('Details');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('6 of 6');
+  await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
+    .toHaveAttribute('data-target-testid', 'bottle-shelf-panel');
+  await expect(tourDialog(page)).toContainText('Save bottles for the Mixer');
+  await expect(tourDialog(page)).toContainText('Save to My bottles');
 
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(tourDialog(page)).toBeHidden();
@@ -125,10 +133,10 @@ test('remembers Skip, offers replay, and Escape restores focus to the Tour butto
 test('remembers Finish after completing the tour', async ({ page }) => {
   await openFreshConcentratesTour(page);
 
-  for (let step = 1; step < 5; step += 1) {
+  for (let step = 1; step < 6; step += 1) {
     await page.getByRole('button', { name: 'Next', exact: true }).click();
   }
-  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('5 of 5');
+  await expect(page.getByTestId('concentrate-guided-tour-progress')).toHaveText('6 of 6');
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await page.getByRole('tab', { name: 'Calculator', exact: true }).click();
   await page.getByTestId('tab-concentrates').click();
@@ -159,6 +167,9 @@ test('auto-opens Lotus drops and Peak Kitchen tours only on first visit to each 
   await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
     .toHaveAttribute('data-target-testid', 'lotus-dose-section');
   await expect(tourDialog(page)).toContainText('Details');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
+    .toHaveAttribute('data-target-testid', 'bottle-shelf-panel');
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(tourDialog(page)).toBeHidden();
 
@@ -181,6 +192,9 @@ test('auto-opens Lotus drops and Peak Kitchen tours only on first visit to each 
   await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
     .toHaveAttribute('data-target-testid', 'apax-dose-section');
   await expect(tourDialog(page)).toContainText('Details');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
+    .toHaveAttribute('data-target-testid', 'bottle-shelf-panel');
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(tourDialog(page)).toBeHidden();
 
@@ -195,7 +209,9 @@ test('auto-opens Lotus drops and Peak Kitchen tours only on first visit to each 
 test('uses the recipe branch and leaves recipe and calibration values unchanged', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.brewer-tour.update', '1');
     localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
+    localStorage.setItem('watermancer.alchemist-tour.update', '1');
   });
   await page.goto('/');
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('watermancer.dropper-calibration-prompt.v1', 'seen'); });
@@ -224,10 +240,12 @@ test('uses the recipe branch and leaves recipe and calibration values unchanged'
       .toHaveAttribute('data-target-testid', expectedTargets[index][0]);
     await expect(page.getByTestId('concentrate-guided-tour-visual'))
       .toHaveAttribute('data-illustration-key', expectedTargets[index][1]);
-    if (index < expectedTargets.length - 1) {
-      await page.getByRole('button', { name: 'Next', exact: true }).click();
-    }
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
   }
+  // The last step points at My bottles and needs no drawing.
+  await expect(page.getByTestId('concentrate-guided-tour-spotlight'))
+    .toHaveAttribute('data-target-testid', 'bottle-shelf-panel');
+  await expect(page.getByTestId('concentrate-guided-tour-visual')).toHaveCount(0);
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   expect(await readValues()).toEqual(before);
 });

@@ -4,9 +4,13 @@ import { acceptDefaultTip, calibrateTip, closeDropperWindow, dropperChipRate, op
 async function openLotusDropsWithoutSavedCalibration(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
+    localStorage.setItem('watermancer.mixer-tour.v1', 'seen');
     localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.brewer-tour.update', '1');
     localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
+    localStorage.setItem('watermancer.alchemist-tour.update', '1');
     localStorage.setItem('watermancer.watermancer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.watermancer-tour.update', '1');
     const initializedKey = 'lotus-output-test-initialized';
     if (sessionStorage.getItem(initializedKey) === '1') return;
     localStorage.setItem('coffee-water-diy-concentrate-inputs', JSON.stringify({

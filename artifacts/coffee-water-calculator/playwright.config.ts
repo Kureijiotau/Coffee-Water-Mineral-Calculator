@@ -100,6 +100,10 @@ export default defineConfig({
           { name: 'watermancer.brewer-tour.v1', value: 'seen' },
           { name: 'watermancer.alchemist-tour.v1', value: 'seen' },
           { name: 'watermancer.watermancer-tour.v1', value: 'seen' },
+          { name: 'watermancer.brewer-tour.update', value: '1' },
+          { name: 'watermancer.alchemist-tour.update', value: '1' },
+          { name: 'watermancer.watermancer-tour.update', value: '1' },
+          { name: 'watermancer.mixer-tour.v1', value: 'seen' },
           // The first-visit dropper window is covered by its own test (dropper-calibration-window.spec.ts).
           { name: 'watermancer.dropper-calibration-prompt.v1', value: 'seen' },
         ],

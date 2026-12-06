@@ -3,8 +3,9 @@ import { calibrateTip } from './helpers/dropper';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    for (const tour of ['concentrates', 'brewer', 'alchemist', 'watermancer']) {
+    for (const tour of ['concentrates', 'brewer', 'alchemist', 'watermancer', 'mixer']) {
       localStorage.setItem(`watermancer.${tour}-tour.v1`, 'seen');
+      localStorage.setItem(`watermancer.${tour}-tour.update`, '1');
     }
   });
 });
@@ -45,6 +46,9 @@ test('saves a bottle with its dropper calibration, updates it once weighed, and 
   await expect(row.getByTestId(/^save-bottle-.+-saved$/)).toBeVisible();
   await expect(row.getByTestId(/^save-bottle-.+-calibration$/)).toContainText('25 drops of this bottle weighed 1.5 g');
   await expect(page.getByTestId('bottle-shelf-count')).toHaveText('1');
+  // The note goes away after a few seconds; a saved bottle needs no button.
+  await expect(row.getByTestId(/^save-bottle-.+-saved$/)).toBeHidden({ timeout: 8000 });
+  await expect(save).toHaveCount(0);
 
   const panel = page.getByTestId('bottle-shelf-panel');
   await panel.locator('summary').click();

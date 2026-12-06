@@ -3,9 +3,13 @@ import { expect, test, type Page } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
+    localStorage.setItem('watermancer.mixer-tour.v1', 'seen');
     localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.brewer-tour.update', '1');
     localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
+    localStorage.setItem('watermancer.alchemist-tour.update', '1');
     localStorage.setItem('watermancer.watermancer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.watermancer-tour.update', '1');
   });
 });
 
@@ -449,9 +453,13 @@ test('opens a product preview when tapped on a touch screen', async ({ browser, 
   try {
     await context.addInitScript(() => {
       localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
+      localStorage.setItem('watermancer.mixer-tour.v1', 'seen');
       localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+      localStorage.setItem('watermancer.brewer-tour.update', '1');
       localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
+      localStorage.setItem('watermancer.alchemist-tour.update', '1');
       localStorage.setItem('watermancer.watermancer-tour.v1', 'seen');
+      localStorage.setItem('watermancer.watermancer-tour.update', '1');
     });
     const page = await context.newPage();
     await openWatermancerSuppliesStep(page);

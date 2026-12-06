@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.brewer-tour.update', '1');
     const clearedFlag = '__mobile_coffee_grading_cleared__';
     if (sessionStorage.getItem(clearedFlag) === 'yes') return;
     localStorage.removeItem('cwm.waterTastings.v1');

@@ -8,6 +8,26 @@ const TOUR_STORAGE_KEYS: Record<CalculatorTourMode, string> = {
   watermancer: 'watermancer.watermancer-tour.v1',
 };
 
+/** The latest update seen of each tour, so new steps are shown once to people who saw it before. */
+const TOUR_UPDATE_STORAGE_KEYS: Record<CalculatorTourMode, string> = {
+  brewer: 'watermancer.brewer-tour.update',
+  alchemist: 'watermancer.alchemist-tour.update',
+  watermancer: 'watermancer.watermancer-tour.update',
+};
+
+/** Steps added in update 1 (2026-12): importing recipe cards, and Watermancer's Strength. */
+const IMPORT_CARD_DESCRIPTION = 'Every recipe card you save as an image keeps its recipe inside. Tap Import and pick the card (or a .water file), yours or one someone shared, to open the recipe again here.';
+
+function importCardStep(targetTestId: string): GuidedTourStep {
+  return {
+    targetTestId,
+    title: 'Import a saved recipe card',
+    description: IMPORT_CARD_DESCRIPTION,
+    illustrationKey: 'import-recipe-card',
+    addedInUpdate: 1,
+  };
+}
+
 const BREWER_STEPS: GuidedTourStep[] = [
   {
     targetTestId: 'brewer-batch-volume',
@@ -21,6 +41,7 @@ const BREWER_STEPS: GuidedTourStep[] = [
     description: 'Set each mineral target here. Brewer groups GH and KH contributors and updates the direct salt amounts in milligrams.',
     illustrationKey: 'brewer-mineral-recipe',
   },
+  importCardStep('recipe-import-button'),
   {
     targetTestId: 'brewer-salt-summary',
     title: 'Check the recipe summary',
@@ -36,7 +57,7 @@ const BREWER_STEPS: GuidedTourStep[] = [
   {
     targetTestId: 'brewer-recipe-steps',
     title: 'Follow the dosing steps',
-    description: 'Open the checklist to weigh salts or dose calibrated concentrate into RO or distilled water.',
+    description: 'Open the checklist to weigh salts or dose calibrated concentrate into RO or distilled water. Save it as an image to keep a recipe card you can import later.',
     illustrationKey: 'brewer-recipe-steps',
   },
 ];
@@ -60,6 +81,7 @@ const ALCHEMIST_STEPS: GuidedTourStep[] = [
     description: 'Choose, save, share, or import a mineral recipe. Adjust salt targets and hydration forms, or send it to Concentrates.',
     illustrationKey: 'alchemist-mineral-recipe',
   },
+  importCardStep('recipe-import-button'),
   {
     targetTestId: 'alchemist-ion-watch',
     title: 'Review the ion check',
@@ -81,7 +103,7 @@ const ALCHEMIST_STEPS: GuidedTourStep[] = [
   {
     targetTestId: 'alchemist-recipe-steps',
     title: 'Open Recipe steps',
-    description: 'Review the preparation instructions for this recipe, then save the steps as an image if you want.',
+    description: 'Review the preparation instructions for this recipe, then save them as an image: a recipe card you can import again later.',
     illustrationKey: 'alchemist-recipe-steps',
   },
 ];
@@ -92,6 +114,14 @@ const WATERMANCER_STEPS: GuidedTourStep[] = [
     title: 'Choose your ion targets',
     description: 'Start with a saved profile or set ion goals directly. You can also work backwards: add water and salts first, then save these ion targets in a new profile.',
     illustrationKey: 'ion-targets',
+  },
+  importCardStep('watermancer-import-recipe'),
+  {
+    targetTestId: 'watermancer-strength-toggle',
+    title: 'Scale the recipe with Strength',
+    description: 'Strength scales every ion target, from 0 to 200% of the profile (100% is the profile as it is). Make the same water lighter or stronger, then use Find the best match to update the waters and salts.',
+    illustrationKey: 'recipe-strength',
+    addedInUpdate: 1,
   },
   {
     targetTestId: 'watermancer-batch-volume',
@@ -126,7 +156,7 @@ const WATERMANCER_STEPS: GuidedTourStep[] = [
   {
     targetTestId: 'watermancer-recipe-steps',
     title: 'Open Recipe steps',
-    description: 'Review the water and salt amounts for the current plan, along with its preparation steps.',
+    description: 'Review the water and salt amounts for the current plan, along with its preparation steps. Save them as an image to keep a recipe card you can import later.',
     illustrationKey: 'recipe-steps',
   },
 ];
@@ -135,6 +165,37 @@ export function getCalculatorTourSteps(mode: CalculatorTourMode): GuidedTourStep
   if (mode === 'brewer') return BREWER_STEPS;
   if (mode === 'alchemist') return ALCHEMIST_STEPS;
   return WATERMANCER_STEPS;
+}
+
+/** The latest tour update, or 0 when the tour has had none. */
+export function calculatorTourUpdate(mode: CalculatorTourMode): number {
+  return Math.max(0, ...getCalculatorTourSteps(mode).map(step => step.addedInUpdate ?? 0));
+}
+
+/** Steps added since the update this person last saw. */
+export function getCalculatorTourUpdateSteps(mode: CalculatorTourMode): GuidedTourStep[] {
+  const seen = seenCalculatorTourUpdate(mode);
+  return getCalculatorTourSteps(mode).filter(step => (step.addedInUpdate ?? 0) > seen);
+}
+
+function seenCalculatorTourUpdate(mode: CalculatorTourMode): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const value = Number(window.localStorage.getItem(TOUR_UPDATE_STORAGE_KEYS[mode]));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Mark the tour's new steps as seen; finishing or skipping the whole tour counts too. */
+export function rememberCalculatorTourUpdate(mode: CalculatorTourMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(TOUR_UPDATE_STORAGE_KEYS[mode], String(calculatorTourUpdate(mode)));
+  } catch {
+    // Keep the tour usable when local storage is unavailable.
+  }
 }
 
 export function getCalculatorTourLabel(mode: CalculatorTourMode): string {
@@ -154,6 +215,7 @@ export function rememberCalculatorTour(mode: CalculatorTourMode): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(TOUR_STORAGE_KEYS[mode], 'seen');
+    window.localStorage.setItem(TOUR_UPDATE_STORAGE_KEYS[mode], String(calculatorTourUpdate(mode)));
   } catch {
     // Keep the tour usable when local storage is unavailable.
   }

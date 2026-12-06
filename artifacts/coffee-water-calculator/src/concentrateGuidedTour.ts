@@ -42,6 +42,13 @@ const DROPPER_STEP: ConcentrateTourStep = {
   illustrationKey: 'stock-builder-calibration',
 };
 
+/** Shared last step: bottles saved for the Mixer. */
+const MY_BOTTLES_STEP: ConcentrateTourStep = {
+  targetTestId: 'bottle-shelf-panel',
+  title: 'Save bottles for the Mixer',
+  description: 'Made a bottle? Tap the green Save to My bottles button under it in Mix brewing water. Saved bottles keep their dropper tip and drop weight, show up here to rename or delete, and can be dosed in the Mixer by drops or grams.',
+};
+
 const RECIPE_STEPS: ConcentrateTourStep[] = [
   {
     targetTestId: 'concentrate-recipe-overview',
@@ -62,6 +69,7 @@ const RECIPE_STEPS: ConcentrateTourStep[] = [
     description: 'Use the drop mixer to check finished GH, KH, TDS, and ions. Open Details at the bottom for solubility and advanced figures.',
     illustrationKey: 'lotus-volume',
   },
+  MY_BOTTLES_STEP,
 ];
 
 const STOCK_BUILDER_STEPS: ConcentrateTourStep[] = [
@@ -90,6 +98,7 @@ const STOCK_BUILDER_STEPS: ConcentrateTourStep[] = [
     description: 'Set how much brewing water you make here; a ppm per drop target is counted for this amount. Then dial in drops. Open Details below for per-drop figures, finished-bottle drop weighing, and advanced settings.',
     illustrationKey: 'lotus-volume',
   },
+  MY_BOTTLES_STEP,
 ];
 
 const LOTUS_STEPS: ConcentrateTourStep[] = [
@@ -112,6 +121,7 @@ const LOTUS_STEPS: ConcentrateTourStep[] = [
     description: 'Optionally weigh drops from a finished bottle, then mix drops into brewing water. Open Details below for bottle strength and per-drop ion breakdowns.',
     illustrationKey: 'lotus-volume',
   },
+  MY_BOTTLES_STEP,
 ];
 
 const APAX_STEPS: ConcentrateTourStep[] = [
@@ -133,6 +143,7 @@ const APAX_STEPS: ConcentrateTourStep[] = [
     description: 'Review the 3 g/L reference dose and mix drops into brewing water. Open Details below for bottle strength and per-drop ion contents.',
     illustrationKey: 'lotus-volume',
   },
+  MY_BOTTLES_STEP,
 ];
 
 export function getConcentrateTourSteps(

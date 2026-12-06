@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Beaker,
+  CircleHelp,
   Download,
   FlaskConical,
   Minus,
@@ -65,6 +66,8 @@ import {
 import { useMixerBlends } from './mixerBlendStore';
 import { BOTTLE_ORIGIN_LABELS, bottleCalibrationShort, bottleCalibrationText, type ShelfBottle } from './bottleShelf';
 import { useBottleShelf } from './bottleShelfStore';
+import { ConcentrateGuidedTour } from './ConcentrateGuidedTour.tsx';
+import { MIXER_TOUR_STEPS, hasSeenMixerTour, rememberMixerTour } from './mixerGuidedTour';
 import type { WaterMixerImportResult } from './waterMixerImport';
 import { buildRecipeShareCardSvg, embedWaterRecipeJsonInPng, rasterizeRecipeShareCard, type RecipeShareCardInput } from './waterRecipeImage';
 import { recipeFilenameSlug } from './recipes';
@@ -787,6 +790,14 @@ export default function WaterMixer({
   const [importedSources, setImportedSources] = useState<WaterMixSourceSnapshot[]>(() => loadImportedWaterMixSources());
   const [isImporting, setIsImporting] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
+  // The tour opens by itself on the first visit; the header button opens it again.
+  const [tourOpen, setTourOpen] = useState(() => !hasSeenMixerTour());
+  const tourTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeTour = (reason: 'skip' | 'missing-target') => {
+    if (reason === 'skip') rememberMixerTour();
+    setTourOpen(false);
+    window.requestAnimationFrame(() => tourTriggerRef.current?.focus({ preventScroll: true }));
+  };
   const [pendingDelete, setPendingDelete] = useState<MixerBlend | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [dockPinned, setDockPinned] = useState(() => {
@@ -1053,6 +1064,17 @@ export default function WaterMixer({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button
+              ref={tourTriggerRef}
+              type="button"
+              onClick={() => setTourOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={tourOpen}
+              data-testid="mixer-tour-trigger"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-600 bg-slate-900/60 px-3 text-xs font-semibold text-slate-300 transition hover:border-cyan-200/50 hover:text-cyan-100"
+            >
+              <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" /> Mixer tour
+            </button>
             <button
               type="button"
               onClick={() => importInputRef.current?.click()}
@@ -1396,8 +1418,23 @@ export default function WaterMixer({
           expanded={breakdownOpen}
           onToggleExpanded={() => setBreakdownOpen(open => !open)}
           onOpenRecipeSteps={canFinish ? () => setCardOpen(true) : undefined}
+          tourTargetId="mixer-readings"
         />
       </div>
+
+      {tourOpen && (
+        <ConcentrateGuidedTour
+          steps={MIXER_TOUR_STEPS}
+          tourTitle="Mixer tour"
+          testIdPrefix="mixer-guided-tour"
+          onClose={closeTour}
+          onFinish={() => {
+            rememberMixerTour();
+            setTourOpen(false);
+            window.requestAnimationFrame(() => tourTriggerRef.current?.focus({ preventScroll: true }));
+          }}
+        />
+      )}
 
       {cardOpen && canFinish && (
         <MixerRecipeCardModal

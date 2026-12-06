@@ -10,6 +10,7 @@ describe('getConcentrateTourSteps', () => {
       ['recipe-dose-result', 'Make your concentrate'],
       ['dropper-tip-chip', 'Your dropper'],
       ['diy-recipe-dose-section', 'Dose your brewing water'],
+      ['bottle-shelf-panel', 'Save bottles for the Mixer'],
     ]);
     expect(steps.map(step => step.description).join(' ')).toContain('Details');
   });
@@ -23,6 +24,7 @@ describe('getConcentrateTourSteps', () => {
       ['mass-stock-preparation-card', 'Make your bottle'],
       ['dropper-tip-chip', 'Your dropper'],
       ['diy-single-dose-section', 'Dose your brewing water'],
+      ['bottle-shelf-panel', 'Save bottles for the Mixer'],
     ]);
     expect(steps.map(step => step.description).join(' ')).toContain('Details');
   });
@@ -35,6 +37,7 @@ describe('getConcentrateTourSteps', () => {
       ['lotus-stock-preparation-section', 'Make your bottle'],
       ['dropper-tip-chip', 'Your dropper'],
       ['lotus-dose-section', 'Dose your brewing water'],
+      ['bottle-shelf-panel', 'Save bottles for the Mixer'],
     ]);
     const copy = steps.map(step => step.description).join(' ');
     expect(copy).toContain('Details');
@@ -49,6 +52,7 @@ describe('getConcentrateTourSteps', () => {
       ['apax-bottle', 'Make your bottle'],
       ['dropper-tip-chip', 'Your dropper'],
       ['apax-dose-section', 'Dose your brewing water'],
+      ['bottle-shelf-panel', 'Save bottles for the Mixer'],
     ]);
     const copy = steps.map(step => step.description).join(' ');
     expect(copy).toContain('Details');
@@ -56,6 +60,15 @@ describe('getConcentrateTourSteps', () => {
     expect(copy).not.toContain('finished mass includes salt and water');
     // Its drawings must not repeat the old wording either.
     expect(steps.map(step => step.illustrationKey)).not.toContain('lotus-stock-preparation');
+  });
+
+  it('ends every route by saving the bottle for the Mixer', () => {
+    for (const [card, hasRecipe] of [['recipe', true], ['stock-builder', false], ['lotus', false], ['apax', true]] as const) {
+      const last = getConcentrateTourSteps(card, hasRecipe).at(-1);
+      expect(last?.targetTestId).toBe('bottle-shelf-panel');
+      expect(last?.description).toContain('Save to My bottles');
+      expect(last?.description).toContain('Mixer');
+    }
   });
 
   it('keeps an empty recipe route available when no recipe is selected', () => {

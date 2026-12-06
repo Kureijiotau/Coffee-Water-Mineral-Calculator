@@ -33,6 +33,8 @@ const calculatorKeys: readonly CalculatorTourIllustrationKey[] = [
   'alchemist-ion-watch',
   'alchemist-salt-summary',
   'alchemist-recipe-steps',
+  'import-recipe-card',
+  'recipe-strength',
 ];
 
 export function GuidedTourIllustration({ illustrationKey }: Props) {

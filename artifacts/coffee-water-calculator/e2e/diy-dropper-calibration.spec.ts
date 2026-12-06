@@ -4,9 +4,13 @@ import { chooseTip, closeDropperWindow, dropperChipRate, openDropperWindow } fro
 test('edits the shared tip calibration once and reuses it in DIY, Lotus Drops and the Guide', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
+    localStorage.setItem('watermancer.mixer-tour.v1', 'seen');
     localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.brewer-tour.update', '1');
     localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
+    localStorage.setItem('watermancer.alchemist-tour.update', '1');
     localStorage.setItem('watermancer.watermancer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.watermancer-tour.update', '1');
     const key = 'coffee-water-diy-concentrate-inputs';
     if (localStorage.getItem(key) !== null) return;
     localStorage.setItem(key, JSON.stringify({

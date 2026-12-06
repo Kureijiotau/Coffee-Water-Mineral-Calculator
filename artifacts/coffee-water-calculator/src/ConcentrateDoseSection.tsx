@@ -399,9 +399,12 @@ export function ConcentrateDoseSection({
                   </button>
                 </span>
                 {bottle.shelfBottle && (
-                  <span className="min-w-0 sm:col-span-2">
-                    <SaveBottleButton draft={bottle.shelfBottle} shelf={shelf} testId={`save-bottle-${bottle.id}`} />
-                  </span>
+                  <SaveBottleButton
+                    draft={bottle.shelfBottle}
+                    shelf={shelf}
+                    testId={`save-bottle-${bottle.id}`}
+                    className="min-w-0 sm:col-span-2"
+                  />
                 )}
               </div>
             );

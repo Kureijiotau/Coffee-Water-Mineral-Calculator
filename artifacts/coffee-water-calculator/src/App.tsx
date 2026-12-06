@@ -29,8 +29,10 @@ import SaltUnitsExplainer from './SaltUnitsExplainer';
 import {
   getCalculatorTourSteps,
   getCalculatorTourLabel,
+  getCalculatorTourUpdateSteps,
   hasSeenCalculatorTour,
   rememberCalculatorTour,
+  rememberCalculatorTourUpdate,
   type CalculatorTourMode,
 } from './calculatorGuidedTour';
 import {
@@ -1380,6 +1382,8 @@ function App() {
   const [appTab, setAppTab] = useState<AppTab>('calculator');
   const [calculatorMode, setCalculatorMode] = useState<CalculatorMode>(() => loadCalculatorMode());
   const [calculatorTourMode, setCalculatorTourMode] = useState<CalculatorTourMode | null>(null);
+  // True while showing only the steps added since this person last took the tour.
+  const [calculatorTourUpdateOnly, setCalculatorTourUpdateOnly] = useState(false);
   const calculatorTourTriggerRef = useRef<HTMLButtonElement | null>(null);
   const attemptedCalculatorToursRef = useRef(new Set<CalculatorTourMode>());
   const [concentrateWorkspaceState, setConcentrateWorkspaceState] = useState<ConcentrateWorkspaceStateV1>(
@@ -1658,6 +1662,10 @@ function App() {
     if (attemptedCalculatorToursRef.current.has(currentCalculatorTourMode)) return;
     attemptedCalculatorToursRef.current.add(currentCalculatorTourMode);
     if (!hasSeenCalculatorTour(currentCalculatorTourMode)) {
+      setCalculatorTourUpdateOnly(false);
+      setCalculatorTourMode(currentCalculatorTourMode);
+    } else if (getCalculatorTourUpdateSteps(currentCalculatorTourMode).length > 0) {
+      setCalculatorTourUpdateOnly(true);
       setCalculatorTourMode(currentCalculatorTourMode);
     }
   }, [appTab, currentCalculatorTourMode]);
@@ -1779,13 +1787,17 @@ function App() {
   };
   const closeCalculatorTour = (reason: ConcentrateTourCloseReason) => {
     if (reason === 'skip' && calculatorTourMode) {
-      rememberCalculatorTour(calculatorTourMode);
+      if (calculatorTourUpdateOnly) rememberCalculatorTourUpdate(calculatorTourMode);
+      else rememberCalculatorTour(calculatorTourMode);
     }
     setCalculatorTourMode(null);
     window.requestAnimationFrame(() => calculatorTourTriggerRef.current?.focus({ preventScroll: true }));
   };
   const finishCalculatorTour = () => {
-    if (calculatorTourMode) rememberCalculatorTour(calculatorTourMode);
+    if (calculatorTourMode) {
+      if (calculatorTourUpdateOnly) rememberCalculatorTourUpdate(calculatorTourMode);
+      else rememberCalculatorTour(calculatorTourMode);
+    }
     setCalculatorTourMode(null);
     window.requestAnimationFrame(() => calculatorTourTriggerRef.current?.focus({ preventScroll: true }));
   };
@@ -5261,7 +5273,10 @@ function App() {
                   <button
                     ref={calculatorTourTriggerRef}
                     type="button"
-                    onClick={() => setCalculatorTourMode(currentCalculatorTourMode)}
+                    onClick={() => {
+                      setCalculatorTourUpdateOnly(false);
+                      setCalculatorTourMode(currentCalculatorTourMode);
+                    }}
                     aria-haspopup="dialog"
                     aria-expanded={calculatorTourMode !== null}
                     aria-label={`Open ${getCalculatorTourLabel(currentCalculatorTourMode)} tour`}
@@ -5416,8 +5431,11 @@ function App() {
       )}
        {calculatorTourMode && (
          <ConcentrateGuidedTour
-           steps={getCalculatorTourSteps(calculatorTourMode)}
-           tourTitle={`${getCalculatorTourLabel(calculatorTourMode)} tour`}
+           key={`${calculatorTourMode}:${calculatorTourUpdateOnly ? 'update' : 'full'}`}
+           steps={calculatorTourUpdateOnly ? getCalculatorTourUpdateSteps(calculatorTourMode) : getCalculatorTourSteps(calculatorTourMode)}
+           tourTitle={calculatorTourUpdateOnly
+             ? `New in the ${getCalculatorTourLabel(calculatorTourMode)} tour`
+             : `${getCalculatorTourLabel(calculatorTourMode)} tour`}
            testIdPrefix="calculator-guided-tour"
             renderStepVisual={step => step.illustrationKey
               ? <GuidedTourIllustration illustrationKey={step.illustrationKey} />

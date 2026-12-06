@@ -19,8 +19,9 @@ async function openMixer(page: Page, { withBottle = false } = {}): Promise<void>
   await page.addInitScript(bottle => {
     if (sessionStorage.getItem('e2e-seeded')) return;
     sessionStorage.setItem('e2e-seeded', 'yes');
-    for (const tour of ['concentrates', 'brewer', 'alchemist', 'watermancer']) {
+    for (const tour of ['concentrates', 'brewer', 'alchemist', 'watermancer', 'mixer']) {
       localStorage.setItem(`watermancer.${tour}-tour.v1`, 'seen');
+      localStorage.setItem(`watermancer.${tour}-tour.update`, '1');
     }
     if (bottle) {
       localStorage.setItem('coffee-water-diy-concentrate-inputs', JSON.stringify({

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BookmarkPlus, Check, ChevronDown, Droplet, RefreshCw, Trash2 } from 'lucide-react';
 import { SaltName } from './ChemColor';
 import {
@@ -31,27 +31,44 @@ function CalibrationLine({ draft, testId }: { draft: BottleDraft; testId?: strin
   );
 }
 
+/** How long "In My bottles as …" stays up after a save. */
+export const SAVED_NOTE_MS = 5000;
+
 /**
  * Saves one Concentrates bottle to My bottles, with the dropper tip and weighing
- * behind its drop, or says it is already there.
+ * behind its drop. After a save it confirms for a few seconds, then gets out of
+ * the way; a bottle already on the shelf shows nothing.
  */
-export function SaveBottleButton({ draft, shelf, testId }: { draft: BottleDraft; shelf: Shelf; testId?: string }) {
+export function SaveBottleButton({ draft, shelf, testId, className = '' }: {
+  draft: BottleDraft;
+  shelf: Shelf;
+  testId?: string;
+  className?: string;
+}) {
   const [error, setError] = useState('');
+  const [justSaved, setJustSaved] = useState(false);
+  useEffect(() => {
+    if (!justSaved) return;
+    const timer = window.setTimeout(() => setJustSaved(false), SAVED_NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [justSaved]);
   const existing = findShelfBottleLike(shelf.shelf, draft);
   const outdated = existing ? undefined : findOutdatedShelfBottle(shelf.shelf, draft);
   const save = () => {
     try {
       shelf.save(draft);
       setError('');
+      setJustSaved(true);
     } catch {
       setError('My bottles is full. Delete one first.');
     }
   };
-  const frame = 'block rounded-lg border px-2.5 py-2';
+  const frame = `${className} block rounded-lg border px-2.5 py-2`;
 
   if (existing) {
+    if (!justSaved) return null;
     return (
-      <span className={`${frame} border-emerald-300/25 bg-emerald-400/[0.06]`} data-testid={testId ? `${testId}-saved` : undefined}>
+      <span role="status" className={`${frame} border-emerald-300/25 bg-emerald-400/[0.06]`} data-testid={testId ? `${testId}-saved` : undefined}>
         <span className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-100">
           <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> In My bottles as “{existing.name}” · ready for the Mixer
         </span>
@@ -75,7 +92,7 @@ export function SaveBottleButton({ draft, shelf, testId }: { draft: BottleDraft;
         <span className="mt-2 flex flex-wrap gap-1.5">
           <button
             type="button"
-            onClick={() => { shelf.updateDrop(outdated.id, draft); setError(''); }}
+            onClick={() => { shelf.updateDrop(outdated.id, draft); setError(''); setJustSaved(true); }}
             data-testid={testId ? `${testId}-update` : undefined}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-emerald-200/60 bg-emerald-400 px-3 text-xs font-bold text-slate-950 transition hover:bg-emerald-300"
           >

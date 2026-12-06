@@ -18,7 +18,7 @@ test('opens each recipe-mode tour once independently and allows replay', async (
 
   await expect(tourDialog(page, 'Alchemist')).toBeVisible();
   await expect(page.getByTestId('calculator-guided-tour-trigger')).toContainText('Alchemist tour');
-  await expect(page.getByTestId('calculator-guided-tour-progress')).toHaveText('1 of 7');
+  await expect(page.getByTestId('calculator-guided-tour-progress')).toHaveText('1 of 8');
   await expect(page.getByTestId('calculator-guided-tour-spotlight')).toHaveAttribute(
     'data-target-testid',
     'alchemist-batch-volume',
@@ -30,7 +30,7 @@ test('opens each recipe-mode tour once independently and allows replay', async (
   await page.getByTestId('mode-brewer').click();
   await expect(tourDialog(page, 'Brewer')).toBeVisible();
   await expect(page.getByTestId('calculator-guided-tour-trigger')).toContainText('Brewer tour');
-  await expect(page.getByTestId('calculator-guided-tour-progress')).toHaveText('1 of 5');
+  await expect(page.getByTestId('calculator-guided-tour-progress')).toHaveText('1 of 6');
   await expect(page.getByTestId('calculator-guided-tour-visual'))
     .toHaveAttribute('data-illustration-key', 'brewer-batch-volume');
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
@@ -97,7 +97,7 @@ test('starts the Watermancer tour once and offers replay', async ({ page }) => {
 
   await page.getByTestId('mode-watermancer').click();
   await expect(tourDialog(page, 'Watermancer')).toBeVisible();
-  await expect(page.getByTestId('calculator-guided-tour-progress')).toHaveText('1 of 7');
+  await expect(page.getByTestId('calculator-guided-tour-progress')).toHaveText('1 of 9');
   await expect(page.getByTestId('calculator-guided-tour-spotlight')).toHaveAttribute(
     'data-target-testid',
     'watermancer-ion-targets',
@@ -119,6 +119,8 @@ test('follows the Watermancer tour from targets through the final mixture', asyn
   const spotlight = page.getByTestId('calculator-guided-tour-spotlight');
   const targets = [
     'watermancer-ion-targets',
+    'watermancer-import-recipe',
+    'watermancer-strength-toggle',
     'watermancer-batch-volume',
     'watermancer-water-sources',
     'watermancer-salts',
@@ -128,6 +130,8 @@ test('follows the Watermancer tour from targets through the final mixture', asyn
   ];
   const illustrations = [
     'ion-targets',
+    'import-recipe-card',
+    'recipe-strength',
     'batch-volume',
     'source-waters',
     'salts',
@@ -154,6 +158,7 @@ test('follows the approved visible step order in both calculator modes', async (
     ['alchemist-batch-volume', 'alchemist-batch-volume'],
     ['alchemist-mineral-water-base', 'alchemist-mineral-water-base'],
     ['alchemist-mineral-recipe', 'alchemist-mineral-recipe'],
+    ['recipe-import-button', 'import-recipe-card'],
     ['alchemist-ion-watch', 'alchemist-ion-watch'],
     ['alchemist-salt-summary', 'alchemist-salt-summary'],
     ['salt-units-explainer-trigger', 'alchemist-salt-summary'],
@@ -179,6 +184,7 @@ test('follows the approved visible step order in both calculator modes', async (
   const brewerTargets = [
     ['brewer-batch-volume', 'brewer-batch-volume'],
     ['brewer-mineral-recipe', 'brewer-mineral-recipe'],
+    ['recipe-import-button', 'import-recipe-card'],
     ['brewer-salt-summary', 'brewer-salt-summary'],
     ['salt-units-explainer-trigger', 'brewer-salt-summary'],
     ['brewer-recipe-steps', 'brewer-recipe-steps'],
@@ -228,15 +234,15 @@ test('keeps illustrated Brewer and Alchemist tour cards within a phone viewport'
     await expect(visual).toBeVisible();
   };
 
-  for (let step = 0; step < 7; step += 1) {
+  for (let step = 0; step < 8; step += 1) {
     await checkBounds();
-    if (step < 6) await page.getByRole('button', { name: 'Next', exact: true }).click();
+    if (step < 7) await page.getByRole('button', { name: 'Next', exact: true }).click();
   }
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
 
   await page.getByTestId('mode-brewer').click();
   const brewerDialog = tourDialog(page, 'Brewer');
-  for (let step = 0; step < 5; step += 1) {
+  for (let step = 0; step < 6; step += 1) {
     const dialogBox = await brewerDialog.boundingBox();
     expect(dialogBox).not.toBeNull();
     expect(dialogBox!.x).toBeGreaterThanOrEqual(0);
@@ -244,7 +250,7 @@ test('keeps illustrated Brewer and Alchemist tour cards within a phone viewport'
     expect(dialogBox!.x + dialogBox!.width).toBeLessThanOrEqual(375);
     expect(dialogBox!.y + dialogBox!.height).toBeLessThanOrEqual(812);
     await expect(visual).toBeVisible();
-    if (step < 4) await page.getByRole('button', { name: 'Next', exact: true }).click();
+    if (step < 5) await page.getByRole('button', { name: 'Next', exact: true }).click();
   }
 });
 
@@ -283,7 +289,7 @@ test('shows the header of tall Alchemist and Watermancer tour sections', async (
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await page.getByTestId('mode-watermancer').click();
   const watermancerTour = tourDialog(page, 'Watermancer');
-  for (let step = 0; step < 3; step += 1) {
+  for (let step = 0; step < 5; step += 1) {
     await watermancerTour.getByRole('button', { name: 'Next', exact: true }).click();
   }
   await expect(spotlight).toHaveAttribute('data-target-testid', 'watermancer-salts');
@@ -299,6 +305,8 @@ test('keeps the illustrated spotlight and guide card in view on a phone', async 
   const spotlight = page.getByTestId('calculator-guided-tour-spotlight');
   for (const target of [
     'watermancer-ion-targets',
+    'watermancer-import-recipe',
+    'watermancer-strength-toggle',
     'watermancer-batch-volume',
     'watermancer-water-sources',
     'watermancer-salts',
@@ -336,9 +344,9 @@ test('navigates the Watermancer tour by keyboard and restores focus on Escape', 
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('calculator-guided-tour-progress')).toHaveText('2 of 7');
+  await expect(page.getByTestId('calculator-guided-tour-progress')).toHaveText('2 of 9');
   await expect(page.getByTestId('calculator-guided-tour-visual'))
-    .toHaveAttribute('data-illustration-key', 'batch-volume');
+    .toHaveAttribute('data-illustration-key', 'import-recipe-card');
 
   await page.keyboard.press('Escape');
   await expect(tourDialog(page, 'Watermancer')).toBeHidden();
@@ -357,7 +365,7 @@ test('closes a Watermancer tour with a missing target without marking it seen', 
   await expect.poll(() => page.evaluate(() => localStorage.getItem('cwm.calculatorMode'))).toBe('watermancer');
   await page.reload();
   await expect(tourDialog(page, 'Watermancer')).toBeVisible();
-  await expect(page.getByTestId('calculator-guided-tour-progress')).toHaveText('1 of 7');
+  await expect(page.getByTestId('calculator-guided-tour-progress')).toHaveText('1 of 9');
 });
 
 test('keeps Watermancer diagrams static with reduced motion enabled', async ({ page }) => {
@@ -369,4 +377,45 @@ test('keeps Watermancer diagrams static with reduced motion enabled', async ({ p
   const visual = page.getByTestId('calculator-guided-tour-visual');
   await expect(visual).toHaveAttribute('data-illustration-key', 'ion-targets');
   await expect.poll(() => visual.evaluate(element => getComputedStyle(element).animationName)).toBe('none');
+});
+
+test('shows returning visitors only the new steps, once, and keeps the full tour on the button', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // Saw every tour before the import and Strength steps were added.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('watermancer.test.initialized') === 'true') return;
+    for (const mode of ['brewer', 'alchemist', 'watermancer']) {
+      localStorage.setItem(`watermancer.${mode}-tour.v1`, 'seen');
+      localStorage.removeItem(`watermancer.${mode}-tour.update`);
+    }
+    sessionStorage.setItem('watermancer.test.initialized', 'true');
+  });
+  await page.goto('/');
+
+  const spotlight = page.getByTestId('calculator-guided-tour-spotlight');
+  const progress = page.getByTestId('calculator-guided-tour-progress');
+  await expect(page.getByRole('dialog', { name: 'New in the Alchemist tour' })).toBeVisible();
+  await expect(progress).toHaveText('1 of 1');
+  await expect(spotlight).toHaveAttribute('data-target-testid', 'recipe-import-button');
+  await expect(page.getByRole('heading', { name: 'Import a saved recipe card' })).toBeVisible();
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('watermancer.alchemist-tour.update'))).toBe('1');
+
+  await page.getByTestId('mode-watermancer').click();
+  const update = page.getByRole('dialog', { name: 'New in the Watermancer tour' });
+  await expect(update).toBeVisible();
+  await expect(progress).toHaveText('1 of 2');
+  await expect(spotlight).toHaveAttribute('data-target-testid', 'watermancer-import-recipe');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(spotlight).toHaveAttribute('data-target-testid', 'watermancer-strength-toggle');
+  await expect(page.getByRole('heading', { name: 'Scale the recipe with Strength' })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await expect(update).toBeHidden();
+
+  await page.reload();
+  await expect(page.getByTestId('watermancer-ion-targets')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByTestId('calculator-guided-tour-trigger').click();
+  await expect(page.getByRole('dialog', { name: 'Watermancer tour', exact: true })).toBeVisible();
+  await expect(progress).toHaveText('1 of 9');
 });

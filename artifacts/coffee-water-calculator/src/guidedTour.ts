@@ -17,7 +17,9 @@ export type CalculatorTourIllustrationKey =
   | 'alchemist-mineral-recipe'
   | 'alchemist-ion-watch'
   | 'alchemist-salt-summary'
-  | 'alchemist-recipe-steps';
+  | 'alchemist-recipe-steps'
+  | 'import-recipe-card'
+  | 'recipe-strength';
 
 export type ConcentrateTourIllustrationKey =
   | 'recipe-concentrate-empty'
@@ -48,4 +50,9 @@ export type GuidedTourStep = {
   description: string;
   action?: 'calculator';
   illustrationKey?: GuidedTourIllustrationKey;
+  /**
+   * The tour update that added this step. People who finished the tour before
+   * that update are shown only the added steps, once.
+   */
+  addedInUpdate?: number;
 };

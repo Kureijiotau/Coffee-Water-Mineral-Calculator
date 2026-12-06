@@ -6,9 +6,13 @@ import { SALTS } from '../src/waterData';
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
+    localStorage.setItem('watermancer.mixer-tour.v1', 'seen');
     localStorage.setItem('watermancer.brewer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.brewer-tour.update', '1');
     localStorage.setItem('watermancer.alchemist-tour.v1', 'seen');
+    localStorage.setItem('watermancer.alchemist-tour.update', '1');
     localStorage.setItem('watermancer.watermancer-tour.v1', 'seen');
+    localStorage.setItem('watermancer.watermancer-tour.update', '1');
   });
 });
 
@@ -167,6 +171,7 @@ test('shows accurate separate-bottle counts for one, four, and six-salt recipes'
   await page.addInitScript(values => {
     localStorage.setItem('cwc-saved-recipes', JSON.stringify(values));
     localStorage.setItem('watermancer.concentrates-tour.v1', 'seen');
+    localStorage.setItem('watermancer.mixer-tour.v1', 'seen');
   }, recipes);
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();

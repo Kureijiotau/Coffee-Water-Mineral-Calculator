@@ -156,6 +156,7 @@ export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId,
               )}
               <button
                 onClick={() => importInputRef.current?.click()}
+                data-testid="recipe-import-button"
                  className="flex items-center gap-1.5 text-xs text-sky-200 hover:text-sky-100 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-400/25 hover:border-sky-300/45 min-h-9 rounded-lg px-3 py-1.5 transition sm:min-h-0 sm:px-2.5"
                 title="Import water profile"
               >

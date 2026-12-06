@@ -43,6 +43,7 @@ export function WatermancerCompactReadings({
   expanded,
   onToggleExpanded,
   onOpenRecipeSteps,
+  tourTargetId,
 }: {
   actualIons: Partial<Record<IonId, number>>;
   targetIons: Partial<Record<IonId, number>>;
@@ -67,6 +68,8 @@ export function WatermancerCompactReadings({
   onToggleExpanded: () => void;
   /** Opens the recipe steps; shown in the pinned dock on phones. */
   onOpenRecipeSteps?: () => void;
+  /** Lets a guided tour spotlight the readings. */
+  tourTargetId?: string;
 }) {
   const [changedIonIds, setChangedIonIds] = useState<IonId[]>([]);
   const [changedRatioIds, setChangedRatioIds] = useState<RatioSummary['id'][]>([]);
@@ -149,6 +152,7 @@ export function WatermancerCompactReadings({
   return (
     <section
       ref={dockRef}
+      data-tour-target={tourTargetId}
       aria-label="Current ion readings"
       className={`${followEnabled
         ? 'fixed inset-x-3 bottom-3 z-[45] mx-auto w-[calc(100%-1.5rem)] max-w-[1500px] shadow-2xl shadow-slate-950/50'

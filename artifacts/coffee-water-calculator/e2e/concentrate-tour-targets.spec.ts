@@ -31,14 +31,14 @@ test('every Concentrates tour step points at something on screen, including the 
 
   await page.getByTestId('concentrate-diy-mode-recipe').click();
   await pickConcentrateRecipe(page, 'Recipe · Tour check');
-  expect(await walkTour(page)).toEqual(['Choose your recipe and layout', 'Make your concentrate', 'Your dropper', 'Dose your brewing water']);
+  expect(await walkTour(page)).toEqual(['Choose your recipe and layout', 'Make your concentrate', 'Your dropper', 'Dose your brewing water', 'Save bottles for the Mixer']);
 
   await page.getByTestId('concentrate-diy-mode-stock-builder').click();
-  expect(await walkTour(page)).toEqual(['Choose a salt and bottle', 'Set what each drop adds', 'Make your bottle', 'Your dropper', 'Dose your brewing water']);
+  expect(await walkTour(page)).toEqual(['Choose a salt and bottle', 'Set what each drop adds', 'Make your bottle', 'Your dropper', 'Dose your brewing water', 'Save bottles for the Mixer']);
 
   await page.getByTestId('concentrate-goal-lotus').click();
-  expect(await walkTour(page)).toEqual(['Choose a Lotus stock', 'Make your bottle', 'Your dropper', 'Dose your brewing water']);
+  expect(await walkTour(page)).toEqual(['Choose a Lotus stock', 'Make your bottle', 'Your dropper', 'Dose your brewing water', 'Save bottles for the Mixer']);
 
   await page.getByTestId('concentrate-goal-apax').click();
-  expect(await walkTour(page)).toEqual(['Choose a Peak Kitchen bottle', 'Make your bottle', 'Your dropper', 'Dose your brewing water']);
+  expect(await walkTour(page)).toEqual(['Choose a Peak Kitchen bottle', 'Make your bottle', 'Your dropper', 'Dose your brewing water', 'Save bottles for the Mixer']);
 });

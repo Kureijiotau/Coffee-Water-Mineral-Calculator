@@ -1151,6 +1151,7 @@ export function WatermancerIonProfileCard({
            <button
              type="button"
              onClick={() => importRecipeInputRef.current?.click()}
+             data-testid="watermancer-import-recipe"
                 className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-600/70 bg-slate-800/55 px-2 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 hover:bg-slate-700/70 hover:text-white"
               aria-label="Import water profile"
              title="Import water profile"

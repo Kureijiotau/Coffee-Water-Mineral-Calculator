@@ -7,6 +7,8 @@ import {
   ClipboardList,
   Droplets,
   FlaskConical,
+  Image as ImageIcon,
+  Import,
   Layers3,
   ListChecks,
   Scale,
@@ -158,6 +160,58 @@ function IonWatchDiagram() {
   );
 }
 
+function ImportCardDiagram() {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-center gap-2">
+        <div className={`${card} flex flex-1 flex-col items-center gap-1 text-center`}>
+          <ImageIcon className="h-5 w-5 text-violet-200" aria-hidden="true" />
+          <span className="text-[10px] text-slate-200">Saved recipe card</span>
+        </div>
+        <ArrowRight className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
+        <div className="flex flex-col items-center gap-1 rounded-lg border border-sky-300/35 bg-sky-400/10 px-3 py-2 text-center">
+          <Import className="h-4 w-4 text-sky-200" aria-hidden="true" />
+          <span className="text-[10px] font-semibold text-sky-100">Import</span>
+        </div>
+        <ArrowRight className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
+        <div className={`${card} flex flex-1 flex-col items-center gap-1 text-center`}>
+          <ClipboardList className="h-5 w-5 text-cyan-200" aria-hidden="true" />
+          <span className="text-[10px] text-slate-200">Recipe, ready to edit</span>
+        </div>
+      </div>
+      <p className="text-center text-[9px] text-slate-500">The recipe travels inside the card image</p>
+    </div>
+  );
+}
+
+function StrengthDiagram() {
+  return (
+    <div className={`${card} space-y-2`}>
+      <div className="flex items-center justify-between">
+        <span className={label}>Strength</span>
+        <span className="rounded-md border border-cyan-200/25 bg-cyan-300/10 px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-cyan-100">150%</span>
+      </div>
+      <div className="relative h-1.5 rounded-full bg-slate-800">
+        <div className="h-full w-3/4 rounded-full bg-cyan-300" />
+        <span className="absolute left-1/2 top-1/2 h-3 w-px -translate-y-1/2 bg-slate-400" aria-hidden="true" />
+      </div>
+      <div className="flex justify-between text-[8px] tabular-nums text-slate-500"><span>0%</span><span>100% profile</span><span>200%</span></div>
+      <div className="grid grid-cols-3 gap-1.5">
+        {[['Calcium', 'h-4', 'h-6'], ['Magnesium', 'h-3', 'h-[1.125rem]'], ['Bicarbonate', 'h-5', 'h-[1.875rem]']].map(([name, base, scaled]) => (
+          <div key={name} className="flex flex-col items-center gap-1">
+            <div className="flex h-8 items-end gap-0.5">
+              <span className={`w-2 rounded-sm bg-slate-600 ${base}`} />
+              <span className={`w-2 rounded-sm bg-cyan-300 ${scaled}`} />
+            </div>
+            <span className="text-[8px] text-slate-400">{name}</span>
+          </div>
+        ))}
+      </div>
+      <p className="text-right text-[9px] text-slate-500">Every target scales together</p>
+    </div>
+  );
+}
+
 export function CalculatorTourIllustration({ illustrationKey }: Props) {
   switch (illustrationKey) {
     case 'brewer-batch-volume':
@@ -178,5 +232,9 @@ export function CalculatorTourIllustration({ illustrationKey }: Props) {
       return <IonWatchDiagram />;
     case 'alchemist-salt-summary':
       return <SummaryDiagram saltOnly />;
+    case 'import-recipe-card':
+      return <ImportCardDiagram />;
+    case 'recipe-strength':
+      return <StrengthDiagram />;
   }
 }
