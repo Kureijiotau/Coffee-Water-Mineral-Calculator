@@ -259,6 +259,20 @@ components:
             $ref: "#/components/schemas/WaterTastingDeletion"
       required: [records, deletions]
       additionalProperties: false
+    BottleDropCalibration:
+      description: The dropper tip and weighing behind a saved bottle's drop weight.
+      type: object
+      properties:
+        tip:
+          type: string
+          enum: [straight, round]
+        source:
+          type: string
+          enum: [bottle, dropper, default]
+        drops: { type: number, exclusiveMinimum: 0, maximum: 10000 }
+        weightG: { type: number, exclusiveMinimum: 0, maximum: 10000 }
+      required: [tip, source]
+      additionalProperties: false
     ShelfBottle:
       type: object
       properties:
@@ -277,6 +291,8 @@ components:
         silicaMgPerG: { type: number, minimum: 0 }
         gramsPerDrop: { type: number, exclusiveMinimum: 0, maximum: 1 }
         dropsMeasured: { type: boolean }
+        calibration:
+          $ref: "#/components/schemas/BottleDropCalibration"
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
       required: [id, name, origin, saltIds, ionMgPerG, gramsPerDrop, dropsMeasured, createdAt, updatedAt]

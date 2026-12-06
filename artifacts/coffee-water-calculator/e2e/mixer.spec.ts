@@ -110,6 +110,8 @@ test('doses a bottle from My bottles in drops or grams', async ({ page }) => {
   const row = rowNamed(page, 'Magnesium bottle');
   await setAmount(page, 'Magnesium bottle', '7');
   await expect(row.getByTestId('mixer-part-unit')).toHaveText('drops');
+  // Saved before bottles kept their dropper tip.
+  await expect(row.getByTestId('mixer-part-calibration')).toHaveText('Weighed drops · dropper tip not recorded');
 
   await row.getByTestId('mixer-part-unit').click();
   await expect(row.getByTestId('mixer-part-unit')).toHaveText('g');
@@ -183,6 +185,7 @@ test('saves the recipe card and opens every row from it again', async ({ page },
   // The 0 TDS top-up is poured first with the other waters: 1 L − 0.5 L − 0.2 g of bottle, shown to 0.01 L.
   await expect(steps.getByTestId('mixer-card-purified-water')).toContainText('RO / distilled water');
   await expect(steps.getByTestId('mixer-card-purified-water')).toContainText('0.5 L');
+  await expect(steps.getByTestId('mixer-card-bottle')).toContainText('weighed drops');
   const cardSvg = decodeURIComponent((await page.getByAltText(/Mixer recipe card preview/).getAttribute('src'))!);
   // Water labels print in capitals on every recipe card.
   expect(cardSvg.indexOf('RO / DISTILLED WATER')).toBeGreaterThan(-1);

@@ -5,8 +5,8 @@ import { ConcentratePreparationSteps } from './concentratePreparation';
 import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
 import { ConcentrateDoseSection } from './ConcentrateDoseSection';
 import { calculateConcentrateMix, concentrateStockIonMgPerDrop, lotusFinishedStockIonPpm } from './fixedConcentrateMix';
-import { resolveBottleDropMassG } from './concentrateDoseModel';
-import { ionMgPerGramFromDrop, shelfDraft } from './bottleShelf';
+import { parsePositiveDropMeasurement, resolveBottleDropMassG } from './concentrateDoseModel';
+import { bottleDropCalibration, ionMgPerGramFromDrop, shelfDraft } from './bottleShelf';
 import {
   ACCOUNT_SYNC_REMOTE_CHANGE_EVENT,
   loadDiyConcentrateInputs,
@@ -492,6 +492,11 @@ export function LotusMassPreparationPanel({
             ionMgPerG: ionMgPerGramFromDrop(ionsMgPerDrop, gramsPerDrop),
             gramsPerDrop,
             dropsMeasured: measured,
+            calibration: bottleDropCalibration(
+              style,
+              parsePositiveDropMeasurement(stockDropMeasurements[stock.id]),
+              parsePositiveDropMeasurement(calibration),
+            ),
           }),
         }))}
         dropInputs={mixDropInputs}

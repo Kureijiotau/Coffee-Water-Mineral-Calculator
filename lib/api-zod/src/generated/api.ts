@@ -289,6 +289,12 @@ export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecords
 export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropExclusiveMin = 0;
 export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropMax = 1;
 
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationDropsExclusiveMin = 0;
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationDropsMax = 10000;
+
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationWeightGExclusiveMin = 0;
+export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationWeightGMax = 10000;
+
 export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsMax = 200;
 
 export const getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfDeletionsItemIdMax = 200;
@@ -688,6 +694,12 @@ export const GetAccountSyncDataResponse = zod.object({
   "silicaMgPerG": zod.number().min(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSilicaMgPerGMin).optional(),
   "gramsPerDrop": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropExclusiveMin).max(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropMax),
   "dropsMeasured": zod.boolean(),
+  "calibration": zod.object({
+  "tip": zod.enum(['straight', 'round']),
+  "source": zod.enum(['bottle', 'dropper', 'default']),
+  "drops": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationDropsExclusiveMin).max(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationDropsMax).optional(),
+  "weightG": zod.number().gt(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationWeightGExclusiveMin).max(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationWeightGMax).optional()
+}).optional().describe('The dropper tip and weighing behind a saved bottle\'s drop weight.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })).max(getAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsMax),
@@ -1087,6 +1099,12 @@ export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsIte
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropExclusiveMin = 0;
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropMax = 1;
 
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationDropsExclusiveMin = 0;
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationDropsMax = 10000;
+
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationWeightGExclusiveMin = 0;
+export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationWeightGMax = 10000;
+
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsMax = 200;
 
 export const saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfDeletionsItemIdMax = 200;
@@ -1485,6 +1503,12 @@ export const SaveAccountSyncDataBody = zod.object({
   "silicaMgPerG": zod.number().min(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemSilicaMgPerGMin).optional(),
   "gramsPerDrop": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropExclusiveMin).max(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropMax),
   "dropsMeasured": zod.boolean(),
+  "calibration": zod.object({
+  "tip": zod.enum(['straight', 'round']),
+  "source": zod.enum(['bottle', 'dropper', 'default']),
+  "drops": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationDropsExclusiveMin).max(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationDropsMax).optional(),
+  "weightG": zod.number().gt(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationWeightGExclusiveMin).max(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationWeightGMax).optional()
+}).optional().describe('The dropper tip and weighing behind a saved bottle\'s drop weight.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })).max(saveAccountSyncDataBodyDiyConcentrateInputsOneBottleShelfRecordsMax),
@@ -1879,6 +1903,12 @@ export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecord
 
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropExclusiveMin = 0;
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropMax = 1;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationDropsExclusiveMin = 0;
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationDropsMax = 10000;
+
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationWeightGExclusiveMin = 0;
+export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationWeightGMax = 10000;
 
 export const saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsMax = 200;
 
@@ -2279,6 +2309,12 @@ export const SaveAccountSyncDataResponse = zod.object({
   "silicaMgPerG": zod.number().min(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemSilicaMgPerGMin).optional(),
   "gramsPerDrop": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropExclusiveMin).max(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemGramsPerDropMax),
   "dropsMeasured": zod.boolean(),
+  "calibration": zod.object({
+  "tip": zod.enum(['straight', 'round']),
+  "source": zod.enum(['bottle', 'dropper', 'default']),
+  "drops": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationDropsExclusiveMin).max(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationDropsMax).optional(),
+  "weightG": zod.number().gt(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationWeightGExclusiveMin).max(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsItemCalibrationWeightGMax).optional()
+}).optional().describe('The dropper tip and weighing behind a saved bottle\'s drop weight.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })).max(saveAccountSyncDataResponseDiyConcentrateInputsOneBottleShelfRecordsMax),

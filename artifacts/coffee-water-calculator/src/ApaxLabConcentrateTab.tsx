@@ -9,12 +9,13 @@ import { ConcentrateIonRows, ionProfileTds } from './ConcentrateIonRows';
 import { ConcentrateChoiceTile } from './ConcentrateChoiceTile';
 import { ConcentrateDoseSection, DEFAULT_MIXER_BREW_VOLUME_ML } from './ConcentrateDoseSection';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
-import { ionMgPerGramFromDrop, shelfDraft } from './bottleShelf';
+import { bottleDropCalibration, ionMgPerGramFromDrop, shelfDraft } from './bottleShelf';
 import { saveElementAsJpg } from './cardImageExport';
 import { DropperTipChip } from './DropperCalibrationDialog';
 import { useDropperCalibrationOpen, useSharedDropperCalibration } from './dropperCalibration';
 import {
   buildApaxRecommendedDoseLine,
+  parsePositiveDropMeasurement,
   resolveBottleDropMassG,
 } from './concentrateDoseModel';
 import { calculateConcentrateMix, concentrateStockIonMgPerDrop } from './fixedConcentrateMix';
@@ -598,6 +599,11 @@ export default function ApaxLabConcentrateTab({
           silicaMgPerG: item.gramsPerDrop > 0 ? item.otherTdsMgPerDrop / item.gramsPerDrop : 0,
           gramsPerDrop: item.gramsPerDrop,
           dropsMeasured: item.measured,
+          calibration: bottleDropCalibration(
+            dropperStyle,
+            parsePositiveDropMeasurement(stockDropMeasurements[item.recipe.id]),
+            parsePositiveDropMeasurement(calibration),
+          ),
         }),
       }))}
       dropInputs={mixDropInputs}

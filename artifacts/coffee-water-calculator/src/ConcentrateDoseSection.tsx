@@ -365,9 +365,6 @@ export function ConcentrateDoseSection({
                       {bottle.note}
                     </span>
                   )}
-                  {bottle.shelfBottle && (
-                    <SaveBottleButton draft={bottle.shelfBottle} shelf={shelf} testId={`save-bottle-${bottle.id}`} />
-                  )}
                 </span>
                 <span className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-1" role="group" aria-label={`Dose of ${bottle.label}`}>
                   <button
@@ -401,6 +398,11 @@ export function ConcentrateDoseSection({
                     +
                   </button>
                 </span>
+                {bottle.shelfBottle && (
+                  <span className="min-w-0 sm:col-span-2">
+                    <SaveBottleButton draft={bottle.shelfBottle} shelf={shelf} testId={`save-bottle-${bottle.id}`} />
+                  </span>
+                )}
               </div>
             );
           })}

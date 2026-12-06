@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   addBottle,
+  bottleCalibrationShort,
+  bottleCalibrationText,
+  bottleDropCalibration,
   emptyBottleShelf,
+  findOutdatedShelfBottle,
+  findShelfBottleLike,
   ionMgPerGramFromDrop,
   ionMgPerGramFromSalts,
   mergeBottleShelves,
@@ -10,6 +15,7 @@ import {
   renameBottle,
   shelfDraft,
   sortedShelfBottles,
+  updateBottleDrop,
   type BottleDraft,
 } from './bottleShelf';
 import { mergeAccountSyncWithRemote, mergeFirstDeviceAccountData, emptyAccountSyncData } from './accountSyncMerge';
@@ -113,6 +119,72 @@ describe('the shelf', () => {
     shelf = addBottle(shelf, draft({ name: 'zinc-free' }), NOW).shelf;
     shelf = addBottle(shelf, draft({ name: 'Alpha', ionMgPerG: { calcium: 1 } }), NOW).shelf;
     expect(sortedShelfBottles(shelf).map(bottle => bottle.name)).toEqual(['Alpha', 'zinc-free']);
+  });
+});
+
+describe('how a bottle’s drop was calibrated', () => {
+  it('prefers drops of the bottle itself, then the tip’s water weighing, then the usual drop', () => {
+    expect(bottleDropCalibration('round', { drops: 20, weightG: 1.1 }, { drops: 20, weightG: 1 }))
+      .toEqual({ tip: 'round', source: 'bottle', drops: 20, weightG: 1.1 });
+    expect(bottleDropCalibration('straight', null, { drops: 20, weightG: 1 }))
+      .toEqual({ tip: 'straight', source: 'dropper', drops: 20, weightG: 1 });
+    expect(bottleDropCalibration('straight', { drops: 0, weightG: 1 }, null))
+      .toEqual({ tip: 'straight', source: 'default' });
+  });
+
+  it('describes the calibration for the shelf and the recipe card', () => {
+    const bottle = draft({ calibration: { tip: 'straight', source: 'bottle', drops: 20, weightG: 1.02 }, dropsMeasured: true });
+    expect(bottleCalibrationText(bottle)).toBe('Straight tip · 20 drops of this bottle weighed 1.02 g');
+    expect(bottleCalibrationShort(bottle)).toBe('straight tip, weighed drops');
+    expect(bottleCalibrationText(draft({ calibration: { tip: 'round', source: 'dropper', drops: 25, weightG: 1 } })))
+      .toBe('Round tip · drop size from water: 25 drops weighed 1 g');
+    expect(bottleCalibrationText(draft({ calibration: { tip: 'round', source: 'default' } })))
+      .toBe('Round tip · usual drop size, not weighed');
+    expect(bottleCalibrationShort(draft({ calibration: { tip: 'round', source: 'default' } }))).toBe('round tip, estimated drops');
+    // Bottles saved before the tip was kept still say what they can.
+    expect(bottleCalibrationText(draft())).toBe('Estimated drops · dropper tip not recorded');
+  });
+
+  it('keeps a usable calibration and drops a broken one without losing the bottle', () => {
+    expect(shelfDraft(draft({ calibration: { tip: 'round', source: 'dropper', drops: 20, weightG: 1 } }))?.calibration)
+      .toEqual({ tip: 'round', source: 'dropper', drops: 20, weightG: 1 });
+    const broken = { ...draft(), calibration: { tip: 'bent', source: 'bottle' } } as unknown as BottleDraft;
+    const kept = shelfDraft(broken);
+    expect(kept?.name).toBe('Calcium bottle');
+    expect(kept && 'calibration' in kept).toBe(false);
+    const stored = readBottleShelf({ records: [{ ...draft(), id: 'bottle-a', createdAt: NOW.toISOString(), updatedAt: NOW.toISOString(), calibration: { tip: 'straight', source: 'bottle', drops: -1, weightG: 1 } }], deletions: [] });
+    expect(stored?.records[0].calibration).toEqual({ tip: 'straight', source: 'bottle' });
+  });
+
+  it('treats the same mix from another tip as another bottle', () => {
+    const straight = draft({ calibration: { tip: 'straight', source: 'default' } });
+    const { shelf } = addBottle(emptyBottleShelf(), straight, NOW);
+    const round = draft({ calibration: { tip: 'round', source: 'default' } });
+    expect(findShelfBottleLike(shelf, round)).toBeUndefined();
+    expect(findOutdatedShelfBottle(shelf, round)).toBeUndefined();
+    expect(addBottle(shelf, round, NOW).added).toBe(true);
+  });
+
+  it('offers to update a saved bottle once its drops are weighed, keeping its name', () => {
+    const before = draft({ calibration: { tip: 'straight', source: 'default' } });
+    const saved = addBottle(emptyBottleShelf(), before, NOW);
+    const shelf = renameBottle(saved.shelf, saved.bottle.id, 'Kitchen calcium', NOW);
+    const weighed = draft({ gramsPerDrop: 0.06, dropsMeasured: true, calibration: { tip: 'straight', source: 'bottle', drops: 25, weightG: 1.5 } });
+    expect(findShelfBottleLike(shelf, weighed)).toBeUndefined();
+    const outdated = findOutdatedShelfBottle(shelf, weighed);
+    expect(outdated?.id).toBe(saved.bottle.id);
+
+    const updated = updateBottleDrop(shelf, saved.bottle.id, weighed, LATER);
+    const bottle = updated.records[0];
+    expect(bottle).toMatchObject({ name: 'Kitchen calcium', gramsPerDrop: 0.06, dropsMeasured: true, calibration: weighed.calibration });
+    expect(bottle.updatedAt).toBe(LATER.toISOString());
+    expect(findShelfBottleLike(updated, weighed)?.id).toBe(saved.bottle.id);
+    expect(findOutdatedShelfBottle(updated, weighed)).toBeUndefined();
+  });
+
+  it('offers an update when a bottle saved without a tip gets one', () => {
+    const { shelf, bottle } = addBottle(emptyBottleShelf(), draft(), NOW);
+    expect(findOutdatedShelfBottle(shelf, draft({ calibration: { tip: 'round', source: 'default' } }))?.id).toBe(bottle.id);
   });
 });
 

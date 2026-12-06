@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { BookmarkPlus, Check, ChevronDown, Trash2 } from 'lucide-react';
+import { BookmarkPlus, Check, ChevronDown, Droplet, RefreshCw, Trash2 } from 'lucide-react';
 import { SaltName } from './ChemColor';
 import {
   BOTTLE_ORIGIN_LABELS,
   MAX_BOTTLE_NAME_LENGTH,
+  bottleCalibrationText,
+  findOutdatedShelfBottle,
   findShelfBottleLike,
   type BottleDraft,
   type ShelfBottle,
@@ -13,35 +15,102 @@ import { HelpTip } from './HelpTip';
 
 type Shelf = ReturnType<typeof useBottleShelf>;
 
-/** Saves one Concentrates bottle to My bottles, or says it is already there. */
+/** True when the drop weight is a guess rather than weighed. */
+const dropIsGuess = (draft: Pick<BottleDraft, 'calibration' | 'dropsMeasured'>) =>
+  draft.calibration ? draft.calibration.source === 'default' : !draft.dropsMeasured;
+
+function CalibrationLine({ draft, testId }: { draft: BottleDraft; testId?: string }) {
+  return (
+    <span className="mt-1 block text-[10px] leading-snug text-slate-400" data-testid={testId}>
+      <Droplet className="mr-1 inline h-3 w-3 align-[-2px] text-cyan-200/80" aria-hidden="true" />
+      {bottleCalibrationText(draft)}
+      {dropIsGuess(draft) && (
+        <span className="block text-amber-200/90">Weigh drops for exact drop doses. Doses in grams don’t depend on the drop.</span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Saves one Concentrates bottle to My bottles, with the dropper tip and weighing
+ * behind its drop, or says it is already there.
+ */
 export function SaveBottleButton({ draft, shelf, testId }: { draft: BottleDraft; shelf: Shelf; testId?: string }) {
   const [error, setError] = useState('');
   const existing = findShelfBottleLike(shelf.shelf, draft);
+  const outdated = existing ? undefined : findOutdatedShelfBottle(shelf.shelf, draft);
+  const save = () => {
+    try {
+      shelf.save(draft);
+      setError('');
+    } catch {
+      setError('My bottles is full. Delete one first.');
+    }
+  };
+  const frame = 'block rounded-lg border px-2.5 py-2';
+
   if (existing) {
     return (
-      <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-200" data-testid={testId ? `${testId}-saved` : undefined}>
-        <Check className="h-3 w-3" aria-hidden="true" /> In My bottles as “{existing.name}”
+      <span className={`${frame} border-emerald-300/25 bg-emerald-400/[0.06]`} data-testid={testId ? `${testId}-saved` : undefined}>
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-100">
+          <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> In My bottles as “{existing.name}” · ready for the Mixer
+        </span>
+        <CalibrationLine draft={existing} testId={testId ? `${testId}-calibration` : undefined} />
       </span>
     );
   }
+
+  if (outdated) {
+    return (
+      <span className={`${frame} border-amber-300/30 bg-amber-400/[0.06]`} data-testid={testId ? `${testId}-outdated` : undefined}>
+        <span className="block text-[11px] font-semibold text-amber-100">
+          “{outdated.name}” in My bottles has a different drop weight.
+        </span>
+        <span className="mt-0.5 block text-[10px] text-slate-400">
+          Saved: {bottleCalibrationText(outdated)} (1 drop = {Number(outdated.gramsPerDrop.toFixed(4))} g)
+        </span>
+        <span className="mt-0.5 block text-[10px] text-slate-400">
+          Now: {bottleCalibrationText(draft)} (1 drop = {Number(draft.gramsPerDrop.toFixed(4))} g)
+        </span>
+        <span className="mt-2 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => { shelf.updateDrop(outdated.id, draft); setError(''); }}
+            data-testid={testId ? `${testId}-update` : undefined}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-emerald-200/60 bg-emerald-400 px-3 text-xs font-bold text-slate-950 transition hover:bg-emerald-300"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Update “{outdated.name}”
+          </button>
+          <button
+            type="button"
+            onClick={save}
+            data-testid={testId}
+            aria-label={`Save ${draft.name} to My bottles as a new bottle`}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-500/70 bg-slate-900/70 px-3 text-xs font-semibold text-slate-100 transition hover:border-emerald-200/50"
+          >
+            <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" /> Save as a new bottle
+          </button>
+        </span>
+        {error && <span role="alert" className="mt-1 block text-[10px] text-amber-200">{error}</span>}
+      </span>
+    );
+  }
+
   return (
-    <span className="mt-1 block">
-      <button
-        type="button"
-        onClick={() => {
-          try {
-            shelf.save(draft);
-            setError('');
-          } catch {
-            setError('My bottles is full. Delete one first.');
-          }
-        }}
-        data-testid={testId}
-        aria-label={`Save ${draft.name} to My bottles`}
-        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-cyan-300/25 bg-cyan-400/[0.06] px-2 text-[10px] font-semibold text-cyan-100 transition hover:border-cyan-200/50 hover:bg-cyan-400/15"
-      >
-        <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" /> Save to My bottles
-      </button>
+    <span className={`${frame} border-emerald-300/30 bg-emerald-400/[0.05]`}>
+      <span className="flex flex-wrap items-center justify-between gap-2">
+        <span className="min-w-0 text-[11px] text-slate-300">Made this bottle? Save it to dose it in the Mixer.</span>
+        <button
+          type="button"
+          onClick={save}
+          data-testid={testId}
+          aria-label={`Save ${draft.name} to My bottles`}
+          className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-200/60 bg-emerald-400 px-3 text-xs font-bold text-slate-950 shadow-sm shadow-emerald-950/40 transition hover:bg-emerald-300 sm:w-auto"
+        >
+          <BookmarkPlus className="h-4 w-4" aria-hidden="true" /> Save to My bottles
+        </button>
+      </span>
+      <CalibrationLine draft={draft} testId={testId ? `${testId}-calibration` : undefined} />
       {error && <span role="alert" className="mt-1 block text-[10px] text-amber-200">{error}</span>}
     </span>
   );
@@ -80,7 +149,9 @@ function ShelfBottleRow({ bottle, onRename, onDelete }: {
           {bottle.saltIds.map((saltId, index) => (
             <span key={saltId}>{index > 0 && ', '}<SaltName saltId={saltId} /></span>
           ))}
-          {' '}· {bottle.dropsMeasured ? 'measured drops' : 'estimated drops'}
+        </p>
+        <p className="mt-0.5 px-1 text-[10px] text-slate-400" data-testid="shelf-bottle-calibration">
+          {bottleCalibrationText(bottle)} · 1 drop = {Number(bottle.gramsPerDrop.toFixed(4))} g
         </p>
       </div>
       {confirming ? (
@@ -118,14 +189,14 @@ export function BottleShelfPanel() {
             <HelpTip
               testId="bottle-shelf-help"
               label="My bottles explanation"
-              text="Bottles saved here can be dosed in the Mixer by drops or grams. Save one with “Save to My bottles” under a bottle in Mix brewing water."
+              text="Bottles saved here can be dosed in the Mixer by drops or grams. Each keeps the dropper tip and weighing behind its drop, so use the same tip when you dose by drops. Save one with the green “Save to My bottles” button under each bottle in Mix brewing water."
             />
           </span>
         </span>
         <ChevronDown className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
       {shelf.bottles.length === 0 ? (
-        <p className="mt-3 text-xs text-slate-400" data-testid="bottle-shelf-empty">No bottles yet. Use “Save to My bottles” under a bottle in Mix brewing water.</p>
+        <p className="mt-3 text-xs text-slate-400" data-testid="bottle-shelf-empty">No bottles yet. Use the green “Save to My bottles” button under each bottle in Mix brewing water, further down this page.</p>
       ) : (
         <ul className="mt-3 grid gap-2">
           {shelf.bottles.map(bottle => (

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { BottleDropCalibration } from './bottleDropCalibration';
 import type { ShelfBottleIonMgPerG } from './shelfBottleIonMgPerG';
 import type { ShelfBottleOrigin } from './shelfBottleOrigin';
 
@@ -35,6 +36,7 @@ export interface ShelfBottle {
      */
   gramsPerDrop: number;
   dropsMeasured: boolean;
+  calibration?: BottleDropCalibration;
   createdAt: Date;
   updatedAt: Date;
 }

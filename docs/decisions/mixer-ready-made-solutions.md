@@ -17,6 +17,10 @@ Saved blends keep a snapshot of every row, appear in the Recipe picker under "Sa
 
 The recipe card is the standard card, with the final readings and the target's closeness. Like the other recipe cards, it lists the 0 TDS top-up first among the waters to pour ("RO / distilled water · Add purified water" with its amount), then the mineral waters and recipes, then the bottle doses; there is no separate top-up step. Its PNG embeds the whole mix: importing a Mixer card restores every row, and any other recipe file is added as one recipe row.
 
+Bottles are saved with the green "Save to My bottles" button under each bottle in Mix brewing water. Each saved bottle keeps the dropper tip and how its drop weight was found (`calibration`): drops of the bottle itself weighed, the tip weighed with water, or the usual drop for the tip. The save area, My bottles, the Mixer's bottle rows and picker, and the recipe card all show it. When drops are a guess they say so and point out that gram doses don't depend on the drop. If a saved bottle's drop changes later (its drops get weighed, or the tip is calibrated), the save area says it has a different drop weight and offers Update (keeps the name) or Save as a new bottle. The same mix from the other tip counts as a separate bottle. Bottles saved before this say "dropper tip not recorded".
+
+**Why:** The owner asked to keep how a bottle was calibrated where it matters for dosing later. A dose in drops is only right with the dropper that was weighed.
+
 Saved blends sync with the account inside the Concentrates record (`diyConcentrateInputs.mixerBlends`), next to My bottles, and merge one blend at a time with deletion markers.
 
 **Why:** Like coffee grades and My bottles, this avoids a new database column, so shipping needs no production migration.

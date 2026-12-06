@@ -360,6 +360,41 @@ export const ShelfBottleOrigin = {
   'peak-kitchen': 'peak-kitchen',
 } as const;
 
+export type BottleDropCalibrationTip = typeof BottleDropCalibrationTip[keyof typeof BottleDropCalibrationTip];
+
+
+export const BottleDropCalibrationTip = {
+  straight: 'straight',
+  round: 'round',
+} as const;
+
+export type BottleDropCalibrationSource = typeof BottleDropCalibrationSource[keyof typeof BottleDropCalibrationSource];
+
+
+export const BottleDropCalibrationSource = {
+  bottle: 'bottle',
+  dropper: 'dropper',
+  default: 'default',
+} as const;
+
+/**
+ * The dropper tip and weighing behind a saved bottle's drop weight.
+ */
+export interface BottleDropCalibration {
+  tip: BottleDropCalibrationTip;
+  source: BottleDropCalibrationSource;
+  /**
+     * @maximum 10000
+     * @exclusiveMinimum 0
+     */
+  drops?: number;
+  /**
+     * @maximum 10000
+     * @exclusiveMinimum 0
+     */
+  weightG?: number;
+}
+
 export type ShelfBottleIonMgPerG = {[key: string]: number};
 
 export interface ShelfBottle {
@@ -389,6 +424,7 @@ export interface ShelfBottle {
      */
   gramsPerDrop: number;
   dropsMeasured: boolean;
+  calibration?: BottleDropCalibration;
   createdAt: string;
   updatedAt: string;
 }

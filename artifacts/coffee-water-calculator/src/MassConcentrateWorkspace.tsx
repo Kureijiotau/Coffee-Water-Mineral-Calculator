@@ -23,7 +23,7 @@ import { buildCalciteWarning } from './calciteSaturation';
 import { ConcentratePreparationSteps, buildConcentratePreparationSteps, CONCENTRATE_WEIGHT_NOTE } from './concentratePreparation';
 import { readConcentrateStockRecord, readStandaloneMassSnapshot, isRecord, type MassConcentratePlanSnapshot } from './concentrateStockStorage';
 import { ConcentrateWorkspaceHeader } from './ConcentrateWorkspaceHeader';
-import { ionMgPerGramFromSalts, shelfDraft } from './bottleShelf';
+import { bottleDropCalibration, ionMgPerGramFromSalts, shelfDraft } from './bottleShelf';
 import { saveElementAsJpg } from './cardImageExport';
 import { DropperTipChip } from './DropperCalibrationDialog';
 import { useDropperCalibrationOpen, useSharedDropperCalibration } from './dropperCalibration';
@@ -33,6 +33,7 @@ import {
   buildDiyRecipeRecommendedDoseLine,
   calculateDiyRecipeMixerResult,
   calculateSingleSaltMixerResult,
+  parsePositiveDropMeasurement,
   resolveBottleDropMassG,
 } from './concentrateDoseModel';
 import { calculateSingleSaltTargetExplanation } from './singleSaltTargetExplanation';
@@ -52,7 +53,7 @@ import {
   rememberConcentrateTour,
 } from './concentrateGuidedTour';
 import { LotusMassPreparationPanel } from './LotusMassPreparationPanel';
-import { LOTUS_DROPPER_DEFINITIONS, getDiyDropperRateForStyle, hasAnyDiyDropperCalibration, type LotusDropperId, type LotusStockDropMeasurement, } from './lotusConcentrate';
+import { LOTUS_DROPPER_DEFINITIONS, getDiyDropperRateForStyle, hasAnyDiyDropperCalibration, type LotusDropperCalibration, type LotusDropperId, type LotusStockDropMeasurement, } from './lotusConcentrate';
 import type { ConcentrateMixerState, FixedBottleVolumeMl } from './concentrateWorkspaceState';
 import type { WaterPlanConcentrateSnapshot } from './waterPlans';
 import { saltColor } from './ChemColor';
@@ -768,6 +769,8 @@ export function MassConcentrateWorkspace(props: Props) {
           saltTargets={recipeTargets}
           forms={recipeForms}
           dropsPerMl={dropperRates[tipKey]}
+          dropperTip={tipKey}
+          dropperCalibration={shared[tipKey]}
           initialMixer={props.initialDiyRecipeMixer}
           onMixerChange={props.onDiyRecipeMixerChange}
           groups={activeGroups.map(group => {
@@ -835,7 +838,7 @@ export function MassConcentrateWorkspace(props: Props) {
         return <MassStockCard key={stockCardKey} name={g.name} state={state} saltTargets={targets} forms={groupForms} strength={strength}
           finalLiters={SINGLE_SALT_TARGET_WATER_KG} finalWaterMassKg={SINGLE_SALT_TARGET_WATER_KG} finalLitersInput={finalLitersInput} volumeUnit={props.volumeUnit}
           onFinalLitersChange={updateFinalLitersInput}
-          onToggleVolumeUnit={toggleMassVolumeUnit} tipKey={tipKey} waterEstimate={waterEstimate} percentMode={false} editableRecipeDose={false}
+          onToggleVolumeUnit={toggleMassVolumeUnit} tipKey={tipKey} dropperCalibration={shared[tipKey]} waterEstimate={waterEstimate} percentMode={false} editableRecipeDose={false}
           onUpdate={patch => update(g.id, patch)} allowSaltMassEdit={false} diySingleSalt diyControls={diyControls}
           initialMixer={props.initialDiySingleSaltMixer}
           onMixerChange={props.onDiySingleSaltMixerChange} />;
@@ -875,7 +878,7 @@ type DiyRecipeGroupSetting = {
   hasPinnedTarget?: boolean;
 };
 
-function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlanChange, dropsPerMl, dropperSetup, initialMixer, onMixerChange, onBottleMassChange }: {
+function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlanChange, dropsPerMl, dropperTip, dropperCalibration, dropperSetup, initialMixer, onMixerChange, onBottleMassChange }: {
   layout: RecipeStockLayout;
   /** Sets the nominal weight of every bottle in this layout. */
   onBottleMassChange?: (massG: number) => void;
@@ -884,6 +887,9 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
   groups: DiyRecipeGroupSetting[];
   onPlanChange: (plan: DiyRecipeDilutionPlan) => void;
   dropsPerMl: number;
+  /** The tip behind `dropsPerMl` and its water weighing, kept with bottles saved to My bottles. */
+  dropperTip: 'straight' | 'round';
+  dropperCalibration?: LotusDropperCalibration;
   dropperSetup?: ReactNode;
   initialMixer?: ConcentrateMixerState;
   onMixerChange?: (mixer: ConcentrateMixerState) => void;
@@ -1343,6 +1349,11 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
                 })), group.totalStockMassG),
                 gramsPerDrop: resolved.gramsPerDrop,
                 dropsMeasured: resolved.measured,
+                calibration: bottleDropCalibration(
+                  dropperTip,
+                  parsePositiveDropMeasurement(stockDropMeasurements[`diy-recipe:${group.id}`]),
+                  parsePositiveDropMeasurement(dropperCalibration),
+                ),
               }),
             };
           })}
@@ -1403,10 +1414,12 @@ function DiyRecipeDilutionWorkspace({ layout, saltTargets, forms, groups, onPlan
   </main>;
 }
 
-function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters: cardFinalLiters, finalWaterMassKg: cardFinalWaterMassKg, finalLitersInput, volumeUnit, onFinalLitersChange, onToggleVolumeUnit, tipKey, waterEstimate, onUpdate, percentMode, editableRecipeDose, allowSaltMassEdit, diySingleSalt, diyControls, dropperSetup, initialMixer, onMixerChange }: {
+function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters: cardFinalLiters, finalWaterMassKg: cardFinalWaterMassKg, finalLitersInput, volumeUnit, onFinalLitersChange, onToggleVolumeUnit, tipKey, dropperCalibration, waterEstimate, onUpdate, percentMode, editableRecipeDose, allowSaltMassEdit, diySingleSalt, diyControls, dropperSetup, initialMixer, onMixerChange }: {
   name: string; state: Group; saltTargets: Record<string, number>; forms: Record<string, number>; strength: number; finalLiters: number; finalWaterMassKg: number;
   finalLitersInput: string; volumeUnit: 'liters' | 'gallons'; onFinalLitersChange: (value: string) => void; onToggleVolumeUnit: () => void;
   tipKey: 'straight' | 'round';
+  /** The tip's water weighing, kept with the bottle when it is saved to My bottles. */
+  dropperCalibration?: LotusDropperCalibration;
   waterEstimate: StockDropCalibration; onUpdate: (patch: Partial<Group>) => void; percentMode: boolean; editableRecipeDose: boolean; allowSaltMassEdit: boolean; diySingleSalt: boolean; diyControls: ReactNode;
   dropperSetup?: ReactNode;
   initialMixer?: ConcentrateMixerState;
@@ -1961,6 +1974,13 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
           }], resultStockMassG),
           gramsPerDrop: singleGramsPerDrop,
           dropsMeasured: measured.basis === 'stock',
+          calibration: bottleDropCalibration(
+            tipKey,
+            measured.basis === 'stock' && state.calibration
+              ? { drops: state.calibration.drops, weightG: state.calibration.massG }
+              : null,
+            parsePositiveDropMeasurement(dropperCalibration),
+          ),
         }),
         ...(doseByGrams ? {
           doseUnit: 'grams' as const,

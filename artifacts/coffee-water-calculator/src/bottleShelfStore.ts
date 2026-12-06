@@ -10,6 +10,7 @@ import {
   removeBottle,
   renameBottle,
   sortedShelfBottles,
+  updateBottleDrop,
   type BottleDraft,
   type BottleShelf,
 } from './bottleShelf';
@@ -64,5 +65,6 @@ export function useBottleShelf() {
     save,
     rename: (id: string, name: string) => update(current => renameBottle(current, id, name)),
     remove: (id: string) => update(current => removeBottle(current, id)),
+    updateDrop: (id: string, draft: BottleDraft) => update(current => updateBottleDrop(current, id, draft)),
   };
 }

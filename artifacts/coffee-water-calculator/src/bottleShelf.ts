@@ -21,6 +21,68 @@ export const BOTTLE_ORIGIN_LABELS: Record<BottleOrigin, string> = {
   'peak-kitchen': 'Peak Kitchen',
 };
 
+export type DropperTip = 'straight' | 'round';
+
+export const DROPPER_TIP_LABELS: Record<DropperTip, string> = {
+  straight: 'Straight tip',
+  round: 'Round tip',
+};
+
+/**
+ * How a bottle's drop weight was found, so a dose in drops is given with the
+ * same dropper tip later. 'bottle': drops of this bottle were weighed;
+ * 'dropper': the tip was weighed with water; 'default': the usual drop for the tip.
+ */
+export type BottleDropCalibration = {
+  tip: DropperTip;
+  source: 'bottle' | 'dropper' | 'default';
+  /** The weighing behind it: this many drops weighed this many grams. */
+  drops?: number;
+  weightG?: number;
+};
+
+type Weighing = { drops: number; weightG: number };
+
+const isWeighing = (value: Weighing | null | undefined): value is Weighing =>
+  Boolean(value) && Number.isFinite(value!.drops) && value!.drops > 0 && Number.isFinite(value!.weightG) && value!.weightG > 0;
+
+/** The calibration behind a bottle's drop: its own weighing first, then the tip's water weighing. */
+export function bottleDropCalibration(
+  tip: DropperTip,
+  bottleWeighing?: Weighing | null,
+  dropperWeighing?: Weighing | null,
+): BottleDropCalibration {
+  if (isWeighing(bottleWeighing)) return { tip, source: 'bottle', drops: bottleWeighing.drops, weightG: bottleWeighing.weightG };
+  if (isWeighing(dropperWeighing)) return { tip, source: 'dropper', drops: dropperWeighing.drops, weightG: dropperWeighing.weightG };
+  return { tip, source: 'default' };
+}
+
+const grams = (value: number) => `${Number(value.toFixed(3))} g`;
+
+/** One line on how the drop weight was found, e.g. "Straight tip · 20 drops of this bottle weighed 1.02 g". */
+export function bottleCalibrationText(bottle: Pick<BottleDraft, 'calibration' | 'dropsMeasured'>): string {
+  const calibration = bottle.calibration;
+  if (!calibration) return bottle.dropsMeasured ? 'Weighed drops · dropper tip not recorded' : 'Estimated drops · dropper tip not recorded';
+  const tip = DROPPER_TIP_LABELS[calibration.tip];
+  const weighing = calibration.drops && calibration.weightG ? `${calibration.drops} drops` : '';
+  if (calibration.source === 'bottle') {
+    return weighing ? `${tip} · ${weighing} of this bottle weighed ${grams(calibration.weightG!)}` : `${tip} · drops of this bottle weighed`;
+  }
+  if (calibration.source === 'dropper') {
+    return weighing ? `${tip} · drop size from water: ${weighing} weighed ${grams(calibration.weightG!)}` : `${tip} · drop size from water`;
+  }
+  return `${tip} · usual drop size, not weighed`;
+}
+
+/** A few words for the recipe card, e.g. "straight tip, weighed drops". */
+export function bottleCalibrationShort(bottle: Pick<BottleDraft, 'calibration' | 'dropsMeasured'>): string {
+  const calibration = bottle.calibration;
+  const basis = calibration
+    ? calibration.source === 'bottle' ? 'weighed drops' : calibration.source === 'dropper' ? 'drops from water weighing' : 'estimated drops'
+    : bottle.dropsMeasured ? 'weighed drops' : 'estimated drops';
+  return calibration ? `${DROPPER_TIP_LABELS[calibration.tip].toLocaleLowerCase()}, ${basis}` : basis;
+}
+
 export type ShelfBottle = {
   id: string;
   name: string;
@@ -35,6 +97,8 @@ export type ShelfBottle = {
   gramsPerDrop: number;
   /** True when the drop weight was measured from this bottle, not estimated. */
   dropsMeasured: boolean;
+  /** The dropper tip and weighing behind `gramsPerDrop`; missing on bottles saved before it was kept. */
+  calibration?: BottleDropCalibration;
   createdAt: string;
   updatedAt: string;
 };
@@ -115,6 +179,28 @@ export function shelfDraft(draft: BottleDraft): BottleDraft | undefined {
     ...(silicaMgPerG !== undefined ? { silicaMgPerG } : {}),
     gramsPerDrop: draft.gramsPerDrop,
     dropsMeasured: draft.dropsMeasured,
+    ...withCalibration(readBottleDropCalibration(draft.calibration)),
+  };
+}
+
+const withCalibration = (calibration: BottleDropCalibration | undefined) => calibration ? { calibration } : {};
+
+const TIPS: DropperTip[] = ['straight', 'round'];
+const SOURCES: BottleDropCalibration['source'][] = ['bottle', 'dropper', 'default'];
+
+/** A stored calibration, or nothing when it is missing or unusable; the bottle stays usable either way. */
+export function readBottleDropCalibration(value: unknown): BottleDropCalibration | undefined {
+  if (!isRecord(value)) return undefined;
+  const { tip, source, drops, weightG } = value;
+  if (typeof tip !== 'string' || !TIPS.includes(tip as DropperTip)) return undefined;
+  if (typeof source !== 'string' || !SOURCES.includes(source as BottleDropCalibration['source'])) return undefined;
+  const weighing = { drops, weightG } as Weighing;
+  return {
+    tip: tip as DropperTip,
+    source: source as BottleDropCalibration['source'],
+    ...(source !== 'default' && isWeighing(weighing) && weighing.drops <= 10000 && weighing.weightG <= 10000
+      ? { drops: weighing.drops, weightG: weighing.weightG }
+      : {}),
   };
 }
 
@@ -131,7 +217,7 @@ export function readShelfBottle(value: unknown): ShelfBottle | null {
 /** What a bottle holds, read from storage or a file; null when any part is unusable. */
 export function readBottleDraft(value: unknown): BottleDraft | null {
   if (!isRecord(value)) return null;
-  const { name, origin, saltIds, ionMgPerG, silicaMgPerG, gramsPerDrop, dropsMeasured } = value;
+  const { name, origin, saltIds, ionMgPerG, silicaMgPerG, gramsPerDrop, dropsMeasured, calibration } = value;
   if (typeof name !== 'string' || !name.trim() || name.length > MAX_BOTTLE_NAME_LENGTH) return null;
   if (typeof origin !== 'string' || !ORIGINS.includes(origin as BottleOrigin)) return null;
   if (!Array.isArray(saltIds) || saltIds.length > 20 || !saltIds.every(saltId => typeof saltId === 'string' && SALT_IDS.has(saltId))) return null;
@@ -152,6 +238,7 @@ export function readBottleDraft(value: unknown): BottleDraft | null {
     ...(typeof silicaMgPerG === 'number' && silicaMgPerG > 0 ? { silicaMgPerG } : {}),
     gramsPerDrop,
     dropsMeasured,
+    ...withCalibration(readBottleDropCalibration(calibration)),
   };
 }
 
@@ -179,17 +266,52 @@ export function mergeBottleShelves(
 const sameNumber = (a: number | undefined, b: number | undefined) =>
   Math.abs((a ?? 0) - (b ?? 0)) <= Math.max(1e-9, Math.abs(a ?? 0) * 1e-6);
 
-/** True when two bottles hold the same thing and drip the same drop. */
-export function sameBottleContents(a: BottleDraft, b: BottleDraft): boolean {
+function sameMix(a: BottleDraft, b: BottleDraft): boolean {
   return a.origin === b.origin
     && [...a.saltIds].sort().join() === [...b.saltIds].sort().join()
     && IONS.every(ion => sameNumber(a.ionMgPerG[ion.id], b.ionMgPerG[ion.id]))
-    && sameNumber(a.silicaMgPerG, b.silicaMgPerG)
-    && sameNumber(a.gramsPerDrop, b.gramsPerDrop);
+    && sameNumber(a.silicaMgPerG, b.silicaMgPerG);
+}
+
+/** Bottles saved before the tip was kept match either tip. */
+const sameTip = (a: BottleDraft, b: BottleDraft) => !a.calibration || !b.calibration || a.calibration.tip === b.calibration.tip;
+
+const sameDrop = (a: BottleDraft, b: BottleDraft) => sameNumber(a.gramsPerDrop, b.gramsPerDrop)
+  && a.dropsMeasured === b.dropsMeasured
+  && a.calibration?.source === b.calibration?.source;
+
+/** True when two bottles hold the same thing and drip the same drop, found the same way. */
+export function sameBottleContents(a: BottleDraft, b: BottleDraft): boolean {
+  return sameMix(a, b) && sameTip(a, b) && sameDrop(a, b);
 }
 
 export function findShelfBottleLike(shelf: BottleShelf, draft: BottleDraft): ShelfBottle | undefined {
   return shelf.records.find(bottle => sameBottleContents(bottle, draft));
+}
+
+/** A saved bottle of the same mix and tip whose drop weight was found differently, e.g. before weighing. */
+export function findOutdatedShelfBottle(shelf: BottleShelf, draft: BottleDraft): ShelfBottle | undefined {
+  if (findShelfBottleLike(shelf, draft)) return undefined;
+  return shelf.records.find(bottle => sameMix(bottle, draft) && sameTip(bottle, draft));
+}
+
+/** Give a saved bottle a new drop weight and calibration; its name and contents stay. */
+export function updateBottleDrop(shelf: BottleShelf, id: string, draft: BottleDraft, now: Date = new Date()): BottleShelf {
+  const calibration = readBottleDropCalibration(draft.calibration);
+  return {
+    ...shelf,
+    records: shelf.records.map(bottle => {
+      if (bottle.id !== id) return bottle;
+      const { calibration: _previous, ...rest } = bottle;
+      return {
+        ...rest,
+        gramsPerDrop: draft.gramsPerDrop,
+        dropsMeasured: draft.dropsMeasured,
+        ...withCalibration(calibration),
+        updatedAt: new Date(Math.max(now.getTime(), Date.parse(bottle.updatedAt) + 1)).toISOString(),
+      };
+    }),
+  };
 }
 
 function uniqueBottleName(shelf: BottleShelf, wanted: string): string {
@@ -219,13 +341,15 @@ export function addBottle(
   if (existing) return { shelf, bottle: existing, added: false };
   if (shelf.records.length >= MAX_SHELF_BOTTLES) throw new Error('The shelf is full.');
   const stamp = now.toISOString();
+  const { calibration, ...contents } = draft;
   const bottle: ShelfBottle = {
-    ...draft,
+    ...contents,
     id: newBottleId(),
     name: uniqueBottleName(shelf, draft.name),
     saltIds: [...draft.saltIds],
     ionMgPerG: positiveIons(draft.ionMgPerG),
     ...(draft.silicaMgPerG && draft.silicaMgPerG > 0 ? { silicaMgPerG: draft.silicaMgPerG } : {}),
+    ...withCalibration(readBottleDropCalibration(calibration)),
     createdAt: stamp,
     updatedAt: stamp,
   };

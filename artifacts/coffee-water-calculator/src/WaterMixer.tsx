@@ -63,7 +63,7 @@ import {
   type MixerVolumeUnit,
 } from './mixerBlend';
 import { useMixerBlends } from './mixerBlendStore';
-import { BOTTLE_ORIGIN_LABELS, type ShelfBottle } from './bottleShelf';
+import { BOTTLE_ORIGIN_LABELS, bottleCalibrationShort, bottleCalibrationText, type ShelfBottle } from './bottleShelf';
 import { useBottleShelf } from './bottleShelfStore';
 import type { WaterMixerImportResult } from './waterMixerImport';
 import { buildRecipeShareCardSvg, embedWaterRecipeJsonInPng, rasterizeRecipeShareCard, type RecipeShareCardInput } from './waterRecipeImage';
@@ -361,7 +361,7 @@ function PartRow({
       : { ...part, volumeMl: Math.min(MAX_FINISHED_ML, unitToMl(value, unit)) });
   };
   const detail = isBottle
-    ? `${BOTTLE_ORIGIN_LABELS[part.bottle.origin]} · 1 drop = ${formatLiveIonPpm(part.bottle.gramsPerDrop)} g${part.bottle.dropsMeasured ? '' : ' (estimated)'}`
+    ? `${BOTTLE_ORIGIN_LABELS[part.bottle.origin]} · 1 drop = ${formatLiveIonPpm(part.bottle.gramsPerDrop)} g`
     : `${part.source.provenance ?? (part.kind === 'water' ? 'Mineral water' : 'Recipe')} · ${formatLiveIonPpm(Number(modeledTds(part.source.ions).toFixed(1)))} mg/L TDS`;
 
   return (
@@ -375,6 +375,15 @@ function PartRow({
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-slate-100" data-testid="mixer-part-name">{name}</p>
         <p className="truncate text-[10px] text-slate-500">{detail}</p>
+        {isBottle && (
+          <p
+            className={`text-[10px] leading-snug ${dropIsGuess(part.bottle) ? 'text-amber-200/90' : 'text-slate-400'}`}
+            data-testid="mixer-part-calibration"
+          >
+            {bottleCalibrationText(part.bottle)}
+            {dropIsGuess(part.bottle) && part.unit === 'drops' ? ' · grams are more exact' : ''}
+          </p>
+        )}
       </div>
       <div className="order-3 col-span-2 flex items-center gap-1.5 sm:order-none sm:col-span-1">
         <button
@@ -515,6 +524,11 @@ function MixerBreakdown({ mix, result, closeness }: { mix: MixerBlendState; resu
   );
 }
 
+/** True when the bottle's drop weight is a guess rather than weighed. */
+function dropIsGuess(bottle: ShelfBottle | MixerBottlePart['bottle']): boolean {
+  return bottle.calibration ? bottle.calibration.source === 'default' : !bottle.dropsMeasured;
+}
+
 // ── Recipe card ────────────────────────────────────────────────────────────
 
 function bottleDoseLabel(part: MixerBottlePart): string {
@@ -564,7 +578,7 @@ function buildMixerCardInput(
     saltSteps: bottles.map(part => ({
       name: bottleName(part),
       formula: BOTTLE_ORIGIN_LABELS[part.bottle.origin],
-      form: part.bottle.dropsMeasured ? 'measured drops' : 'estimated drops',
+      form: bottleCalibrationShort(part.bottle),
       amount: bottleDoseLabel(part),
       contributionPpm: liters > 0
         ? Object.values(part.bottle.ionMgPerG).reduce((sum, mgPerG) => sum + (mgPerG ?? 0) * part.grams, 0) / liters
@@ -706,8 +720,11 @@ function MixerRecipeCardModal({
                       <div className="text-sm font-medium text-slate-200">Add from your bottles</div>
                       <div className="mt-2 space-y-1.5">
                         {bottles.map(part => (
-                          <div key={part.id} className="flex items-center justify-between gap-2 rounded-lg border border-violet-300/25 bg-violet-400/[0.07] px-2 py-1.5 text-violet-100">
-                            <span className="min-w-0 truncate text-xs font-semibold">{bottleName(part)}</span>
+                          <div key={part.id} className="flex items-center justify-between gap-2 rounded-lg border border-violet-300/25 bg-violet-400/[0.07] px-2 py-1.5 text-violet-100" data-testid="mixer-card-bottle">
+                            <span className="min-w-0">
+                              <span className="block truncate text-xs font-semibold">{bottleName(part)}</span>
+                              <span className="block text-[10px] font-normal text-violet-200/75">{bottleCalibrationShort(part.bottle)}</span>
+                            </span>
                             <span className="shrink-0 font-mono text-sm font-bold">{bottleDoseLabel(part)}</span>
                           </div>
                         ))}
@@ -882,7 +899,7 @@ export default function WaterMixer({
       options: shelf.bottles.map(bottle => ({
         key: bottle.id,
         name: bottle.name,
-        detail: `${BOTTLE_ORIGIN_LABELS[bottle.origin]}${bottle.dropsMeasured ? '' : ' · estimated drops'}`,
+        detail: `${BOTTLE_ORIGIN_LABELS[bottle.origin]} · ${bottleCalibrationShort(bottle)}`,
         bottle,
       })),
     }]
@@ -1198,7 +1215,7 @@ export default function WaterMixer({
         {renderRows('bottle')}
         {shelf.bottles.length === 0 ? (
           <p className="mt-1 rounded-lg border border-dashed border-slate-700 px-3 py-3 text-xs text-slate-400" data-testid="mixer-shelf-empty">
-            My bottles is empty. Save a bottle with “Save to My bottles” in{' '}
+            My bottles is empty. Save a bottle with the green “Save to My bottles” button under it in Mix brewing water, in{' '}
             {onOpenConcentrates
               ? <button type="button" onClick={onOpenConcentrates} data-testid="mixer-open-concentrates" className="font-semibold text-cyan-200 underline underline-offset-2 hover:text-cyan-100">Concentrates</button>
               : 'Concentrates'}.
