@@ -21,6 +21,7 @@ import {
   createCoffeeGrade,
   createCoffeeGradeDeletionMarker,
   createStartingScores,
+  cvaExample,
   cvaScore,
   flavorTagDescendantIds,
   loadCoffeeGradeCollection,
@@ -445,7 +446,13 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
   }
 
   const touchedCaption = lastTouched
-    ? `${SECTION_LABELS.get(lastTouched)} · ${CVA_QUALITY_WORDS[card.scores[lastTouched] - 1]}`
+    ? (
+      <>
+        {SECTION_LABELS.get(lastTouched)} · {CVA_QUALITY_WORDS[card.scores[lastTouched] - 1]}
+        {' · '}
+        <span data-testid="coffee-grade-example" className="text-slate-200">{cvaExample(lastTouched, card.scores[lastTouched])}</span>
+      </>
+    )
     : null;
 
   return (
@@ -478,7 +485,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
               </div>
               <p
                 data-testid="coffee-grade-caption"
-                className="truncate text-xs text-slate-400"
+                className="line-clamp-2 text-xs text-slate-400"
                 aria-live="polite"
               >
                 {feedback?.kind === 'success'
@@ -567,7 +574,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
                             step={1}
                             value={value}
                             onChange={event => setSectionScore(id, Number(event.currentTarget.value))}
-                            aria-valuetext={`${value}, ${CVA_QUALITY_WORDS[value - 1]}`}
+                            aria-valuetext={`${value}, ${CVA_QUALITY_WORDS[value - 1]}, ${cvaExample(id, value)}`}
                             data-testid={`input-cva-${id}`}
                             className="cva-range h-10 w-full cursor-pointer"
                             style={style}

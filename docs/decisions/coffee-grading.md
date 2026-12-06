@@ -13,6 +13,8 @@ The Water grading tab became Coffee grading (2026-12-04). It follows the SCA Cof
 - No grade words for score bands: the old 2004 bands do not apply to CVA scores.
 - The history lists newest first, with an A–Z sort by coffee name.
 
+Moving a slider shows its part, the CVA quality word and an everyday example in the header, such as "Mouthfeel · Extremely high · plush, like syrup" (owner's request, 2026-12-06). Each part has its own example for each score from 1 to 9 (`cvaExample` in `coffeeGrading.ts`); sliders read it out too. On a phone the line wraps to two lines rather than cutting off.
+
 The goal is a card someone can finish in about 30 seconds on a phone. The score and Save stay pinned at the top while scrolling, and the explanation lives in the "?" tip.
 
 Each graded cup saves as a PNG card (owner's request, 2026-12-04): laid out like a coffee bag label, "pleasing to look at and easy to understand at a glance", rather than a screenshot of the form. The layout runs: the coffee's name, the score ring, the eight parts as 1–9 gauges in the tab's paired boxes, the tasting notes as chips, the taster's notes, then brew / water / date tiles. The most specific picks stand in for their family ("Blackcurrant", not "Fruity, Berry, Blackcurrant"); the history list shows the same notes.

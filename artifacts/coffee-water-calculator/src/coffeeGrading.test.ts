@@ -7,6 +7,7 @@ import {
   createCoffeeGrade,
   createCoffeeGradeDeletionMarker,
   createStartingScores,
+  cvaExample,
   cvaScore,
   flavorTagDescendantIds,
   loadCoffeeGradeCollection,
@@ -91,6 +92,18 @@ describe('CVA score', () => {
 
   it('takes 4 off a defective cup', () => {
     expect(cvaScore(createStartingScores(), 'phenolic')).toBe(75);
+  });
+});
+
+describe('slider examples', () => {
+  it('gives every part a short, different example for each score', () => {
+    for (const { id } of CVA_SECTIONS) {
+      const examples = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(value => cvaExample(id, value));
+      expect(new Set(examples).size, id).toBe(9);
+      for (const example of examples) expect(example.length, `${id}: ${example}`).toBeLessThanOrEqual(26);
+    }
+    expect(cvaExample('mouthfeel', 9)).toBe('plush, like syrup');
+    expect(cvaExample('mouthfeel', 6)).toBe('smooth and round');
   });
 });
 

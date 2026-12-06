@@ -24,6 +24,107 @@ export const CVA_SECTIONS = [
 export type CvaSectionId = typeof CVA_SECTIONS[number]['id'];
 export type CvaScores = Record<CvaSectionId, number>;
 
+/**
+ * A short, everyday example for each score from 1 to 9, shown beside the quality word
+ * ("Mouthfeel · Extremely high · plush, like syrup") so a number is easier to place.
+ * They describe a typical cup at that level, not the only way to get there.
+ */
+const CVA_EXAMPLES: Record<CvaSectionId, readonly string[]> = {
+  fragrance: [
+    'like burnt rubber',
+    'stale, like cardboard',
+    'faint and dull',
+    'plain, a bit flat',
+    'like everyday coffee',
+    'toasty, like nuts',
+    'like cocoa and caramel',
+    'sweet, like ripe fruit',
+    'like a bunch of flowers',
+  ],
+  aroma: [
+    'acrid, like ash',
+    'stale, like paper',
+    'faint and muddy',
+    'plain, a bit dull',
+    'like everyday coffee',
+    'like toast and nuts',
+    'like brown sugar',
+    'like fresh berries',
+    'like jasmine and fruit',
+  ],
+  flavor: [
+    'harsh, like ash',
+    'bitter and burnt',
+    'muddy and hollow',
+    'plain and thin',
+    'like everyday coffee',
+    'nutty, like cocoa',
+    'like milk chocolate',
+    'juicy, like berries',
+    'like ripe peach and honey',
+  ],
+  aftertaste: [
+    'harsh and ashy',
+    'bitter, lingers badly',
+    'dry, like strong tea',
+    'gone in a moment',
+    'short and clean',
+    'pleasant, lingers a bit',
+    'sweet, like cocoa',
+    'long and sweet',
+    'lingers like honey',
+  ],
+  acidity: [
+    'harsh, like vinegar',
+    'sour, like unripe fruit',
+    'sharp and biting',
+    'flat or a little sour',
+    'mild',
+    'soft, like red apple',
+    'bright, like orange',
+    'lively, like berries',
+    'juicy, like ripe citrus',
+  ],
+  sweetness: [
+    'none, harsh',
+    'barely any',
+    'faint',
+    'a hint of sugar',
+    'mildly sweet',
+    'like brown sugar',
+    'like caramel',
+    'like ripe fruit',
+    'like honey',
+  ],
+  mouthfeel: [
+    'gritty and harsh',
+    'rough and drying',
+    'thin, like water',
+    'light, like skim milk',
+    'medium, like milk',
+    'smooth and round',
+    'silky, like whole milk',
+    'creamy, like cream',
+    'plush, like syrup',
+  ],
+  overall: [
+    'undrinkable',
+    'like burnt diner coffee',
+    'like instant coffee',
+    'like supermarket coffee',
+    'a decent everyday cup',
+    'like a good café',
+    'one to buy again',
+    'a standout cup',
+    'one to remember',
+  ],
+};
+
+/** The everyday example for a section's score, such as "plush, like syrup" for Mouthfeel 9. */
+export function cvaExample(id: CvaSectionId, score: number): string {
+  return CVA_EXAMPLES[id][Math.min(9, Math.max(1, Math.round(score))) - 1];
+}
+
 /** The form's "impression of quality" words for 1 to 9. */
 export const CVA_QUALITY_WORDS = [
   'Extremely low',
