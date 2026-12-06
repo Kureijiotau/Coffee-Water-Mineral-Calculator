@@ -2,9 +2,9 @@ import watermancerHeaderImage from '@assets/watermancer-header-256.webp';
 import { LOWEST_SCORE, scoreColor, sectionColor } from './coffeeGradeColors';
 import {
   CVA_DEFECTS,
-  CVA_FLAVOR_TAGS,
   CVA_SECTIONS,
   cvaScore,
+  tastingNotes,
   type CoffeeGrade,
   type CvaSectionId,
 } from './coffeeGrading';
@@ -53,16 +53,6 @@ const SECTION_PAIRS: [CvaSectionId, CvaSectionId][] = [
 const SECTION_LABELS = new Map<CvaSectionId, string>(CVA_SECTIONS.map(section => [section.id, section.label]));
 
 type Measure = (text: string) => number;
-
-/** Tasting notes in form order. A picked flavor word stands in for its family name. */
-export function labelTastingNotes(flavorTags: readonly string[]): string[] {
-  const picked = new Set(flavorTags);
-  return CVA_FLAVOR_TAGS.flatMap(tag => {
-    const words = (tag.children ?? []).filter(child => picked.has(child.id)).map(child => child.label);
-    if (words.length) return words;
-    return picked.has(tag.id) ? [tag.label] : [];
-  });
-}
 
 function localDate(value: string): string {
   const date = new Date(value);
@@ -431,7 +421,7 @@ function drawCoffeeGradeLabel(ctx: Ctx, record: CoffeeGrade, height: number, log
   y += boxHeight * 2 + boxGap + 28;
 
   // Tasting notes as chips, like the picked flavors on the tab.
-  const notes = labelTastingNotes(record.flavorTags);
+  const notes = tastingNotes(record.flavorTags);
   if (notes.length) {
     drawHeading(ctx, 'TASTING NOTES', y);
     y += 16;

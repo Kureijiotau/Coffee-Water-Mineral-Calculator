@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   COFFEE_GRADE_STORAGE_KEY,
+  CVA_FLAVOR_TAGS,
   CVA_SECTIONS,
   buildCoffeeWaterOptions,
   createCoffeeGrade,
   createCoffeeGradeDeletionMarker,
   createStartingScores,
   cvaScore,
+  flavorTagDescendantIds,
   loadCoffeeGradeCollection,
   replaceCoffeeGradeCollection,
   retireWaterTastings,
@@ -17,8 +19,13 @@ import {
   updateCoffeeGrade,
   type CoffeeGradeDraft,
   type CoffeeGradeStorage,
+  type CvaFlavorTag,
   type CvaScores,
 } from './coffeeGrading';
+
+function everyFlavorTag(tags: readonly CvaFlavorTag[] = CVA_FLAVOR_TAGS): CvaFlavorTag[] {
+  return tags.flatMap(tag => [tag, ...everyFlavorTag(tag.children ?? [])]);
+}
 
 function makeStorage(initial?: unknown): CoffeeGradeStorage & { values: Record<string, string> } {
   const values: Record<string, string> = {};
@@ -84,6 +91,56 @@ describe('CVA score', () => {
 
   it('takes 4 off a defective cup', () => {
     expect(cvaScore(createStartingScores(), 'phenolic')).toBe(75);
+  });
+});
+
+describe('flavor tags', () => {
+  it('keeps the CVA form families and words, with their saved ids', () => {
+    expect(CVA_FLAVOR_TAGS.map(tag => tag.id)).toEqual([
+      'floral', 'fruity', 'sour-fermented', 'green-vegetative', 'other', 'roasted', 'nutty-cocoa', 'spice', 'sweet',
+    ]);
+    const words = (id: string) => CVA_FLAVOR_TAGS.find(tag => tag.id === id)?.children?.map(child => child.id) ?? [];
+    expect(words('fruity').slice(0, 3)).toEqual(['berry', 'dried-fruit', 'citrus-fruit']);
+    expect(words('sour-fermented')).toEqual(['sour', 'fermented']);
+    expect(words('other')).toEqual(['chemical', 'musty-earthy', 'woody']);
+    expect(words('roasted')).toEqual(['cereal', 'burnt', 'tobacco']);
+    expect(words('nutty-cocoa')).toEqual(['nutty', 'cocoa']);
+    expect(words('sweet').slice(0, 2)).toEqual(['vanilla', 'brown-sugar']);
+  });
+
+  it('opens every family into words and every word into notes, three levels deep', () => {
+    for (const family of CVA_FLAVOR_TAGS) {
+      expect(family.hint, family.id).toBeTruthy();
+      expect(family.children?.length, family.id).toBeGreaterThan(0);
+      for (const word of family.children ?? []) {
+        expect(word.hint, word.id).toBeTruthy();
+        expect(word.children?.length, word.id).toBeGreaterThan(0);
+        for (const leaf of word.children ?? []) expect(leaf.children, leaf.id).toBeUndefined();
+      }
+    }
+    expect(everyFlavorTag().filter(tag => !tag.children).length).toBeGreaterThan(200);
+  });
+
+  it('gives every tag its own id and fits the account API', () => {
+    const ids = everyFlavorTag().map(tag => tag.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id).toMatch(/^[a-z]+(-[a-z]+)*$/);
+  });
+
+  it('lists everything under a tag, so picking it off clears its words and notes', () => {
+    const sweet = CVA_FLAVOR_TAGS.find(tag => tag.id === 'sweet')!;
+    const under = flavorTagDescendantIds(sweet);
+    expect(under).toContain('brown-sugar');
+    expect(under).toContain('panela');
+    expect(under).not.toContain('sweet');
+    expect(under).not.toContain('jasmine');
+  });
+
+  it('keeps the newer notes on a saved grade, up to the account limit', () => {
+    expect(createCoffeeGrade(draft({ flavorTags: ['sweet', 'brown-sugar', 'panela'] }), new Date(), 'g').flavorTags)
+      .toEqual(['sweet', 'brown-sugar', 'panela']);
+    const all = everyFlavorTag().map(tag => tag.id);
+    expect(createCoffeeGrade(draft({ flavorTags: all }), new Date(), 'g').flavorTags).toHaveLength(100);
   });
 });
 

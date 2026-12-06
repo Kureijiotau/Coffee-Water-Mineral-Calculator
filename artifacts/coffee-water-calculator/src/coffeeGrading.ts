@@ -48,22 +48,186 @@ export type CvaDefectId = typeof CVA_DEFECTS[number]['id'];
 export interface CvaFlavorTag {
   id: string;
   label: string;
-  /** The short explanation shown when hovering the tag. */
-  hint: string;
-  children?: readonly { id: string; label: string; hint: string }[];
+  /** The short explanation shown when hovering the tag; a plain note needs none. */
+  hint?: string;
+  /** Shown once this tag is picked. Picking the tag off clears them. */
+  children?: readonly CvaFlavorTag[];
 }
 
-/** The flavor check-all-that-apply list from the CVA descriptive form, in form order. */
+function note(id: string, label: string, hint?: string): CvaFlavorTag {
+  return hint ? { id, label, hint } : { id, label };
+}
+
+/**
+ * Tasting notes in three levels: a family, its words, then specific notes.
+ * The families and the first words of each (Berry, Dried fruit, Citrus fruit, Sour,
+ * Fermented, Chemical, Musty / earthy, Woody, Cereal, Burnt, Tobacco, Nutty, Cocoa,
+ * Vanilla / vanillin, Brown sugar) follow the CVA descriptive form, in form order.
+ * The other words and the notes follow the SCA flavor wheel and roasters' tasting notes.
+ */
 export const CVA_FLAVOR_TAGS: readonly CvaFlavorTag[] = [
-  { id: 'floral', label: 'Floral', hint: 'Flowers and blossoms: jasmine, rose, chamomile, black tea.' },
+  {
+    id: 'floral',
+    label: 'Floral',
+    hint: 'Flowers and blossoms: jasmine, rose, chamomile, black tea.',
+    children: [
+      {
+        id: 'flowers',
+        label: 'Flowers',
+        hint: 'Blossoms and petals.',
+        children: [
+          note('jasmine', 'Jasmine'),
+          note('rose', 'Rose'),
+          note('orange-blossom', 'Orange blossom'),
+          note('honeysuckle', 'Honeysuckle'),
+          note('lavender', 'Lavender'),
+          note('chamomile', 'Chamomile'),
+          note('hibiscus', 'Hibiscus', 'Tart and red, like hibiscus tea.'),
+          note('elderflower', 'Elderflower'),
+          note('lilac', 'Lilac'),
+          note('violet', 'Violet'),
+          note('coffee-blossom', 'Coffee blossom', 'The coffee plant’s own white flowers, close to jasmine.'),
+        ],
+      },
+      {
+        id: 'tea',
+        label: 'Tea',
+        hint: 'Tea-like notes: black, green, Earl Grey, oolong.',
+        children: [
+          note('black-tea', 'Black tea'),
+          note('earl-grey', 'Earl Grey', 'Black tea scented with bergamot.'),
+          note('darjeeling', 'Darjeeling', 'A light, floral black tea with a grape-like note.'),
+          note('green-tea', 'Green tea'),
+          note('oolong', 'Oolong', 'Partly oxidized tea: toasty, floral and honeyed.'),
+          note('white-tea', 'White tea'),
+          note('rooibos', 'Rooibos', 'Red bush tea: woody and honeyed, a little like vanilla.'),
+        ],
+      },
+    ],
+  },
   {
     id: 'fruity',
     label: 'Fruity',
     hint: 'Fresh or cooked fruit of any kind.',
     children: [
-      { id: 'berry', label: 'Berry', hint: 'Blackberry, raspberry, blueberry, strawberry.' },
-      { id: 'dried-fruit', label: 'Dried fruit', hint: 'Raisin, prune, date, fig.' },
-      { id: 'citrus-fruit', label: 'Citrus fruit', hint: 'Lemon, lime, orange, grapefruit.' },
+      {
+        id: 'berry',
+        label: 'Berry',
+        hint: 'Blackberry, raspberry, blueberry, strawberry, currants.',
+        children: [
+          note('blackberry', 'Blackberry'),
+          note('raspberry', 'Raspberry'),
+          note('blueberry', 'Blueberry'),
+          note('strawberry', 'Strawberry'),
+          note('blackcurrant', 'Blackcurrant', 'Cassis: dark, tart and a little savory. Common in Kenyan coffees.'),
+          note('redcurrant', 'Redcurrant'),
+          note('cranberry', 'Cranberry'),
+          note('boysenberry', 'Boysenberry', 'A cross of blackberry and raspberry.'),
+          note('mulberry', 'Mulberry'),
+          note('gooseberry', 'Gooseberry', 'A tart green berry.'),
+        ],
+      },
+      {
+        id: 'dried-fruit',
+        label: 'Dried fruit',
+        hint: 'Raisin, prune, date, fig.',
+        children: [
+          note('raisin', 'Raisin'),
+          note('prune', 'Prune'),
+          note('date', 'Date'),
+          note('fig', 'Fig'),
+          note('dried-apricot', 'Dried apricot'),
+          note('dried-cherry', 'Dried cherry'),
+          note('candied-peel', 'Candied peel', 'Candied orange or lemon peel.'),
+        ],
+      },
+      {
+        id: 'citrus-fruit',
+        label: 'Citrus fruit',
+        hint: 'Lemon, lime, orange, grapefruit.',
+        children: [
+          note('lemon', 'Lemon'),
+          note('lime', 'Lime'),
+          note('orange', 'Orange'),
+          note('mandarin', 'Mandarin / tangerine'),
+          note('grapefruit', 'Grapefruit'),
+          note('blood-orange', 'Blood orange'),
+          note('bergamot', 'Bergamot', 'The perfumed citrus in Earl Grey tea.'),
+          note('yuzu', 'Yuzu', 'A Japanese citrus, between lemon, mandarin and grapefruit.'),
+          note('kumquat', 'Kumquat', 'A small citrus eaten whole: sweet peel, tart flesh.'),
+          note('citrus-zest', 'Citrus zest', 'The fragrant, slightly bitter peel.'),
+        ],
+      },
+      {
+        id: 'stone-fruit',
+        label: 'Stone fruit',
+        hint: 'Peach, apricot, plum, cherry.',
+        children: [
+          note('peach', 'Peach'),
+          note('white-peach', 'White peach'),
+          note('nectarine', 'Nectarine'),
+          note('apricot', 'Apricot'),
+          note('plum', 'Plum'),
+          note('cherry', 'Cherry'),
+          note('black-cherry', 'Black cherry'),
+          note('sour-cherry', 'Sour cherry'),
+        ],
+      },
+      {
+        id: 'tropical-fruit',
+        label: 'Tropical fruit',
+        hint: 'Pineapple, mango, passion fruit, lychee.',
+        children: [
+          note('pineapple', 'Pineapple'),
+          note('mango', 'Mango'),
+          note('passion-fruit', 'Passion fruit'),
+          note('papaya', 'Papaya'),
+          note('guava', 'Guava'),
+          note('lychee', 'Lychee', 'Juicy and floral, close to rose.'),
+          note('banana', 'Banana'),
+          note('coconut', 'Coconut'),
+          note('kiwi', 'Kiwi'),
+          note('jackfruit', 'Jackfruit', 'Sweet, like banana and pineapple together.'),
+        ],
+      },
+      {
+        id: 'orchard-fruit',
+        label: 'Apple / pear',
+        hint: 'Apple, pear and quince.',
+        children: [
+          note('red-apple', 'Red apple'),
+          note('green-apple', 'Green apple'),
+          note('pear', 'Pear'),
+          note('asian-pear', 'Asian pear', 'Crisp and juicy, lighter than a pear.'),
+          note('quince', 'Quince', 'Fragrant, like apple and pear, usually cooked.'),
+        ],
+      },
+      {
+        id: 'other-fruit',
+        label: 'Other fruit',
+        hint: 'Grape, pomegranate, melon, rhubarb, tomato.',
+        children: [
+          note('red-grape', 'Red grape'),
+          note('white-grape', 'White grape'),
+          note('pomegranate', 'Pomegranate'),
+          note('watermelon', 'Watermelon'),
+          note('honeydew', 'Honeydew melon'),
+          note('persimmon', 'Persimmon'),
+          note('rhubarb', 'Rhubarb'),
+          note('tomato', 'Tomato', 'Ripe, savory-sweet tomato. Common in Kenyan coffees.'),
+        ],
+      },
+      {
+        id: 'cooked-fruit',
+        label: 'Jam / cooked fruit',
+        hint: 'Jam, marmalade, compote, baked fruit.',
+        children: [
+          note('jam', 'Jam'),
+          note('marmalade', 'Marmalade'),
+          note('compote', 'Compote / stewed fruit'),
+          note('baked-apple', 'Baked apple'),
+        ],
+      },
     ],
   },
   {
@@ -71,19 +235,134 @@ export const CVA_FLAVOR_TAGS: readonly CvaFlavorTag[] = [
     label: 'Sour / fermented',
     hint: 'A sharp sourness, or a winey, boozy ferment.',
     children: [
-      { id: 'sour', label: 'Sour', hint: 'Sharp and tart, like vinegar or unripe fruit.' },
-      { id: 'fermented', label: 'Fermented', hint: 'Winey, boozy or overripe fruit.' },
+      {
+        id: 'sour',
+        label: 'Sour',
+        hint: 'Sharp and tart, like vinegar or unripe fruit. Its notes name the kind of acidity.',
+        children: [
+          note('citric', 'Citric', 'Bright and sharp, like lemon or orange.'),
+          note('malic', 'Malic', 'Crisp and tart, like green apple.'),
+          note('tartaric', 'Tartaric', 'Grape-like tartness, as in wine.'),
+          note('lactic', 'Lactic', 'Soft, round sourness, like yogurt.'),
+          note('phosphoric', 'Phosphoric', 'Sparkling, like cola.'),
+          note('acetic', 'Acetic / vinegar', 'Vinegar-like: pleasant when faint, a fault when strong.'),
+          note('butyric', 'Butyric', 'Like rancid butter or cheese. A fault.'),
+          note('isovaleric', 'Isovaleric', 'Sweaty or cheesy. A fault.'),
+        ],
+      },
+      {
+        id: 'fermented',
+        label: 'Fermented',
+        hint: 'Winey, boozy or overripe fruit.',
+        children: [
+          note('winey', 'Winey / red wine', 'Ripe, deep fruit with a wine-like tang.'),
+          note('white-wine', 'White wine'),
+          note('whiskey', 'Whiskey'),
+          note('rum', 'Rum'),
+          note('brandy', 'Brandy'),
+          note('liqueur', 'Liqueur', 'Sweet, boozy fruit, like cherry or orange liqueur.'),
+          note('sake', 'Sake'),
+          note('cider', 'Cider'),
+          note('kombucha', 'Kombucha', 'Fermented tea: tart and fizzy, a little like vinegar.'),
+          note('overripe', 'Overripe fruit'),
+          note('funky', 'Funky', 'A wild, yeasty or barnyard edge, common in anaerobic and natural coffees.'),
+        ],
+      },
     ],
   },
-  { id: 'green-vegetative', label: 'Green / vegetative', hint: 'Fresh grass, peapod, herbs, hay, or raw beany notes.' },
+  {
+    id: 'green-vegetative',
+    label: 'Green / vegetative',
+    hint: 'Fresh grass, peapod, herbs, hay, or raw beany notes.',
+    children: [
+      {
+        id: 'herbal',
+        label: 'Herbal',
+        hint: 'Fresh or dried herbs.',
+        children: [
+          note('mint', 'Mint'),
+          note('basil', 'Basil'),
+          note('lemongrass', 'Lemongrass', 'A citrusy grass used in Thai cooking.'),
+          note('sage', 'Sage'),
+          note('thyme', 'Thyme'),
+          note('rosemary', 'Rosemary'),
+          note('dill', 'Dill'),
+        ],
+      },
+      {
+        id: 'fresh-green',
+        label: 'Fresh green',
+        hint: 'Grass, peapod and green vegetables.',
+        children: [
+          note('fresh-grass', 'Fresh-cut grass'),
+          note('peapod', 'Peapod / snap pea'),
+          note('cucumber', 'Cucumber'),
+          note('bell-pepper', 'Green bell pepper'),
+          note('tomato-leaf', 'Tomato leaf', 'The sharp green smell of tomato vines.'),
+          note('under-ripe', 'Under-ripe fruit'),
+          note('olive-oil', 'Olive oil', 'Grassy and peppery, like fresh olive oil.'),
+        ],
+      },
+      {
+        id: 'hay-beany',
+        label: 'Hay / beany',
+        hint: 'Dry hay and straw, or raw beans and peanuts.',
+        children: [
+          note('hay', 'Hay'),
+          note('straw', 'Straw'),
+          note('beany', 'Raw / beany', 'Like raw beans or raw peanuts, often from under-roasting.'),
+        ],
+      },
+    ],
+  },
   {
     id: 'other',
     label: 'Other',
-    hint: 'Off notes and taints.',
+    hint: 'Woody, earthy and chemical notes, including off notes and taints.',
     children: [
-      { id: 'chemical', label: 'Chemical', hint: 'Rubber, medicine, petrol or a harsh chemical edge.' },
-      { id: 'musty-earthy', label: 'Musty / earthy', hint: 'Damp earth, dust, a cellar or mildew.' },
-      { id: 'woody', label: 'Woody', hint: 'Dry wood, paper or cardboard.' },
+      {
+        id: 'chemical',
+        label: 'Chemical',
+        hint: 'Rubber, medicine, petrol or a harsh chemical edge.',
+        children: [
+          note('rubber', 'Rubber'),
+          note('medicinal', 'Medicinal'),
+          note('petroleum', 'Petroleum'),
+          note('skunky', 'Skunky'),
+          note('bitter', 'Bitter'),
+          note('salty', 'Salty'),
+        ],
+      },
+      {
+        id: 'musty-earthy',
+        label: 'Musty / earthy',
+        hint: 'Damp earth, dust, a cellar or mildew.',
+        children: [
+          note('damp-earth', 'Damp earth'),
+          note('forest-floor', 'Forest floor', 'Damp leaves and soil, as in some Sumatran coffees.'),
+          note('mushroom', 'Mushroom'),
+          note('leather', 'Leather'),
+          note('mineral', 'Mineral', 'Like wet stone or flint.'),
+          note('musty-dusty', 'Musty / dusty'),
+          note('moldy-damp', 'Moldy / damp'),
+          note('animalic', 'Animalic', 'Like a barnyard or a wet animal. A fault.'),
+          note('meaty', 'Meaty / brothy', 'Savory, like broth.'),
+        ],
+      },
+      {
+        id: 'woody',
+        label: 'Woody',
+        hint: 'Wood and resin, or paper and cardboard.',
+        children: [
+          note('cedar', 'Cedar'),
+          note('oak', 'Oak'),
+          note('sandalwood', 'Sandalwood', 'Soft, creamy, perfumed wood.'),
+          note('pine', 'Pine / resin'),
+          note('papery', 'Papery'),
+          note('cardboard', 'Cardboard'),
+          note('stale', 'Stale', 'Flat and old, like coffee kept too long.'),
+        ],
+      },
     ],
   },
   {
@@ -91,9 +370,43 @@ export const CVA_FLAVOR_TAGS: readonly CvaFlavorTag[] = [
     label: 'Roasted',
     hint: 'Notes that come from the roast.',
     children: [
-      { id: 'cereal', label: 'Cereal', hint: 'Grain, malt, toast or bread crust.' },
-      { id: 'burnt', label: 'Burnt', hint: 'Smoky, ashy, charred or acrid.' },
-      { id: 'tobacco', label: 'Tobacco', hint: 'Pipe tobacco or dry tobacco leaf.' },
+      {
+        id: 'cereal',
+        label: 'Cereal',
+        hint: 'Grain, malt, toast or bread crust.',
+        children: [
+          note('grain', 'Grain'),
+          note('malt', 'Malt'),
+          note('toast', 'Toast'),
+          note('bread-crust', 'Bread crust'),
+          note('biscuit', 'Biscuit / cookie'),
+          note('graham-cracker', 'Graham cracker'),
+          note('pie-crust', 'Pie crust'),
+          note('granola', 'Granola'),
+        ],
+      },
+      {
+        id: 'burnt',
+        label: 'Burnt',
+        hint: 'Smoky, ashy, charred or acrid.',
+        children: [
+          note('smoky', 'Smoky'),
+          note('ashy', 'Ashy'),
+          note('charred', 'Charred'),
+          note('acrid', 'Acrid'),
+          note('brown-roast', 'Brown roast', 'The dark, toasty taste of a darker roast.'),
+        ],
+      },
+      {
+        id: 'tobacco',
+        label: 'Tobacco',
+        hint: 'Pipe tobacco or dry tobacco leaf.',
+        children: [
+          note('pipe-tobacco', 'Pipe tobacco'),
+          note('tobacco-leaf', 'Dry tobacco leaf'),
+          note('cigar-box', 'Cigar box', 'Cedar and tobacco together.'),
+        ],
+      },
     ],
   },
   {
@@ -101,31 +414,161 @@ export const CVA_FLAVOR_TAGS: readonly CvaFlavorTag[] = [
     label: 'Nutty / cocoa',
     hint: 'Nuts and chocolate.',
     children: [
-      { id: 'nutty', label: 'Nutty', hint: 'Almond, hazelnut, peanut.' },
-      { id: 'cocoa', label: 'Cocoa', hint: 'Chocolate, dark chocolate, cocoa powder.' },
+      {
+        id: 'nutty',
+        label: 'Nutty',
+        hint: 'Almond, hazelnut, peanut.',
+        children: [
+          note('almond', 'Almond'),
+          note('hazelnut', 'Hazelnut'),
+          note('peanut', 'Peanut'),
+          note('peanut-butter', 'Peanut butter'),
+          note('walnut', 'Walnut'),
+          note('pecan', 'Pecan'),
+          note('cashew', 'Cashew'),
+          note('macadamia', 'Macadamia'),
+          note('pistachio', 'Pistachio'),
+          note('chestnut', 'Roasted chestnut'),
+          note('praline', 'Praline', 'Nuts cooked in caramel.'),
+        ],
+      },
+      {
+        id: 'cocoa',
+        label: 'Cocoa',
+        hint: 'Chocolate, dark chocolate, cocoa powder.',
+        children: [
+          note('milk-chocolate', 'Milk chocolate'),
+          note('dark-chocolate', 'Dark chocolate'),
+          note('cocoa-powder', 'Cocoa powder'),
+          note('cacao-nib', 'Cacao nib', 'Crushed roasted cacao beans: chocolatey, nutty, a little bitter.'),
+          note('bakers-chocolate', 'Baker’s chocolate', 'Unsweetened chocolate.'),
+          note('hot-chocolate', 'Hot chocolate'),
+          note('brownie', 'Brownie'),
+        ],
+      },
     ],
   },
-  { id: 'spice', label: 'Spice', hint: 'Cinnamon, clove, nutmeg, anise, black pepper.' },
+  {
+    id: 'spice',
+    label: 'Spice',
+    hint: 'Cinnamon, clove, nutmeg, anise, black pepper.',
+    children: [
+      {
+        id: 'brown-spice',
+        label: 'Brown spice',
+        hint: 'Warm baking spices.',
+        children: [
+          note('cinnamon', 'Cinnamon'),
+          note('clove', 'Clove'),
+          note('nutmeg', 'Nutmeg'),
+          note('allspice', 'Allspice'),
+          note('anise', 'Anise / star anise'),
+          note('licorice', 'Licorice'),
+          note('baking-spice', 'Baking spice', 'Cinnamon, nutmeg and clove together, as in spice cake.'),
+        ],
+      },
+      {
+        id: 'pepper',
+        label: 'Pepper',
+        hint: 'Black, white or pink pepper.',
+        children: [
+          note('black-pepper', 'Black pepper'),
+          note('white-pepper', 'White pepper'),
+          note('pink-peppercorn', 'Pink peppercorn', 'Fruity and resinous, milder than black pepper.'),
+        ],
+      },
+      {
+        id: 'aromatic-spice',
+        label: 'Aromatic spice',
+        hint: 'Cardamom, ginger, chai and other fragrant spices.',
+        children: [
+          note('cardamom', 'Cardamom'),
+          note('ginger', 'Ginger'),
+          note('chai', 'Chai', 'Spiced tea: cardamom, cinnamon, ginger and clove.'),
+          note('fennel', 'Fennel'),
+          note('coriander', 'Coriander seed'),
+          note('saffron', 'Saffron'),
+        ],
+      },
+    ],
+  },
   {
     id: 'sweet',
     label: 'Sweet',
     hint: 'Sweet-smelling notes.',
     children: [
-      { id: 'vanilla', label: 'Vanilla / vanillin', hint: 'Vanilla bean or vanilla extract.' },
-      { id: 'brown-sugar', label: 'Brown sugar', hint: 'Caramel, molasses, maple syrup, honey.' },
+      {
+        id: 'vanilla',
+        label: 'Vanilla / vanillin',
+        hint: 'Vanilla bean or vanilla extract.',
+        children: [
+          note('vanilla-bean', 'Vanilla bean'),
+          note('custard', 'Vanilla custard'),
+          note('creme-brulee', 'Crème brûlée'),
+        ],
+      },
+      {
+        id: 'brown-sugar',
+        label: 'Brown sugar',
+        hint: 'Caramel, molasses, maple syrup, honey.',
+        children: [
+          note('caramel', 'Caramel'),
+          note('toffee', 'Toffee'),
+          note('butterscotch', 'Butterscotch'),
+          note('molasses', 'Molasses'),
+          note('maple-syrup', 'Maple syrup'),
+          note('honey', 'Honey'),
+          note('panela', 'Panela', 'Unrefined cane sugar from Latin America: deep, close to molasses.'),
+          note('muscovado', 'Muscovado', 'Moist, dark unrefined sugar.'),
+          note('demerara', 'Demerara', 'Light, crunchy raw cane sugar.'),
+          note('cane-sugar', 'Cane sugar'),
+          note('burnt-sugar', 'Burnt sugar'),
+          note('dulce-de-leche', 'Dulce de leche', 'Milk caramel.'),
+        ],
+      },
+      {
+        id: 'candy',
+        label: 'Candy / soda',
+        hint: 'Sweets and soft drinks.',
+        children: [
+          note('cotton-candy', 'Cotton candy'),
+          note('marshmallow', 'Marshmallow'),
+          note('nougat', 'Nougat'),
+          note('marzipan', 'Marzipan', 'Sweet almond paste.'),
+          note('fudge', 'Fudge'),
+          note('bubblegum', 'Bubblegum'),
+          note('turkish-delight', 'Turkish delight', 'A rose-scented jelly candy.'),
+          note('fruit-punch', 'Fruit punch'),
+          note('cola', 'Cola'),
+          note('cream-soda', 'Cream soda'),
+        ],
+      },
     ],
   },
 ];
 
+function allFlavorTags(tags: readonly CvaFlavorTag[]): CvaFlavorTag[] {
+  return tags.flatMap(tag => [tag, ...allFlavorTags(tag.children ?? [])]);
+}
+
 const FLAVOR_TAG_LABELS = new Map<string, string>(
-  CVA_FLAVOR_TAGS.flatMap(tag => [
-    [tag.id, tag.label] as const,
-    ...(tag.children ?? []).map(child => [child.id, child.label] as const),
-  ]),
+  allFlavorTags(CVA_FLAVOR_TAGS).map(tag => [tag.id, tag.label] as const),
 );
 
-export function flavorTagLabel(id: string): string {
-  return FLAVOR_TAG_LABELS.get(id) ?? id;
+/** Every tag under this one, at any depth. */
+export function flavorTagDescendantIds(tag: CvaFlavorTag): string[] {
+  return allFlavorTags(tag.children ?? []).map(child => child.id);
+}
+
+/** The most specific picks, in tree order: a picked note stands in for its word and family. */
+export function tastingNotes(flavorTags: readonly string[]): string[] {
+  const picked = new Set(flavorTags);
+  const notesIn = (tags: readonly CvaFlavorTag[]): string[] => tags.flatMap(tag => {
+    const deeper = notesIn(tag.children ?? []);
+    if (deeper.length) return deeper;
+    return picked.has(tag.id) ? [tag.label] : [];
+  });
+  return notesIn(CVA_FLAVOR_TAGS);
 }
 
 export const BREW_METHODS = ['Pour-over', 'Espresso', 'AeroPress', 'Immersion', 'Cupping'] as const;
@@ -452,7 +895,7 @@ function normalizeDraft(draft: CoffeeGradeDraft): CoffeeGradeDraft {
       CVA_SECTIONS.map(({ id }) => [id, draft.scores[id]]),
     ) as CvaScores,
     ...(draft.defect ? { defect: draft.defect } : {}),
-    flavorTags: [...new Set(draft.flavorTags)].filter(tag => FLAVOR_TAG_LABELS.has(tag)),
+    flavorTags: [...new Set(draft.flavorTags)].filter(tag => FLAVOR_TAG_LABELS.has(tag)).slice(0, TAG_LIMIT),
     ...(draft.water?.sourceId && waterName
       ? { water: { sourceId: draft.water.sourceId, name: waterName } }
       : {}),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createCoffeeGrade, createStartingScores, type CoffeeGradeDraft } from './coffeeGrading';
-import { coffeeGradeLabelFileName, labelTastingNotes, wrapItems, wrapText } from './coffeeGradeLabel';
+import { createCoffeeGrade, createStartingScores, tastingNotes, type CoffeeGradeDraft } from './coffeeGrading';
+import { coffeeGradeLabelFileName, wrapItems, wrapText } from './coffeeGradeLabel';
 
 // Every character is 10 units wide.
 const measure = (text: string) => text.length * 10;
@@ -13,14 +13,19 @@ function grade(overrides: Partial<CoffeeGradeDraft> = {}) {
   );
 }
 
-describe('label tasting notes', () => {
+describe('tasting notes', () => {
   it('uses the picked words in place of their family, in form order', () => {
-    expect(labelTastingNotes(['fruity', 'berry', 'citrus-fruit', 'floral', 'roasted']))
+    expect(tastingNotes(['fruity', 'berry', 'citrus-fruit', 'floral', 'roasted']))
       .toEqual(['Floral', 'Berry', 'Citrus fruit', 'Roasted']);
   });
 
+  it('uses the picked notes in place of their word and family', () => {
+    expect(tastingNotes(['sweet', 'brown-sugar', 'panela', 'caramel', 'fruity', 'berry', 'blackcurrant', 'citrus-fruit']))
+      .toEqual(['Blackcurrant', 'Citrus fruit', 'Caramel', 'Panela']);
+  });
+
   it('is empty when nothing is picked', () => {
-    expect(labelTastingNotes([])).toEqual([]);
+    expect(tastingNotes([])).toEqual([]);
   });
 });
 

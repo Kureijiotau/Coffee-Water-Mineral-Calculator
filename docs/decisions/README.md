@@ -32,6 +32,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Finished-water export readings](finished-water-export-readings.md) — Why recipe exports need final ion readings instead of only salt targets
 - [Gemini recipe image reading](gemini-recipe-image-reading.md) — Multimodal recipe screenshots need a dedicated recipe-analysis prompt rather than the label scanner
 - [Gemini water assistant constraints](gemini-water-assistant-constraints.md) — Durable billing, latency, and model-selection constraints for the natural-language water planner
+- [Guided tours show new steps once](guided-tour-updates.md) — Steps added to a calculator tour carry addedInUpdate; returning visitors see only those steps once.
 - [Ion deviation reporting](ion-deviation-reporting.md) — Show final mixed-water under- and over-target ions using the currently selected Watermancer salt doses.
 - [Ion guidance profile toggle](ion-guidance-profile-toggle.md) — Relationship between Aiki and Watermancer Sensory flag profiles
 - [Ion overshoot reporting](ion-overshoot-reporting.md) — Final-mixture overshoot warnings must include all modeled ions, including co-ions with zero recipe targets.

@@ -22,7 +22,7 @@ import {
   createCoffeeGradeDeletionMarker,
   createStartingScores,
   cvaScore,
-  flavorTagLabel,
+  flavorTagDescendantIds,
   loadCoffeeGradeCollection,
   loadCoffeeGradeLastChoices,
   saveCoffeeGradeCollection,
@@ -30,12 +30,14 @@ import {
   sortCoffeeGradesByName,
   sortCoffeeGradesNewestFirst,
   sortCoffeeWaterOptionsByName,
+  tastingNotes,
   updateCoffeeGrade,
   type CoffeeGrade,
   type CoffeeGradeCollection,
   type CoffeeGradeStorageError,
   type CoffeeWaterOption,
   type CvaDefectId,
+  type CvaFlavorTag,
   type CvaScores,
   type CvaSectionId,
 } from './coffeeGrading';
@@ -206,6 +208,9 @@ function HoverTip({ text, delay, testId, children }: { text: string; delay: numb
 const chipBase = 'inline-flex min-h-10 items-center gap-1 rounded-full border px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300';
 const chipOff = 'border-slate-600/70 bg-slate-800/60 text-slate-300 hover:border-cyan-300/45';
 const chipOn = 'border-cyan-300/70 bg-cyan-300/15 text-cyan-100';
+/** Families have a solid edge, their words a dashed one, and the notes under a word a dotted one. */
+const FLAVOR_CHIP_BORDER = ['', 'border-dashed', 'border-dotted'];
+const noteChipOff = 'border-slate-600/60 bg-slate-900/30 text-slate-300 hover:border-cyan-300/45';
 const fieldLabel = 'text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400';
 const iconButton = 'inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-600/60 bg-slate-800/40 text-slate-300 transition-colors hover:border-cyan-300/40 hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300';
 
@@ -282,13 +287,56 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
     update(current => ({ scores: { ...current.scores, [id]: value } }));
   }
 
-  function toggleTag(id: string, children?: readonly { id: string }[]) {
-    const childIds = new Set(children?.map(child => child.id));
+  function toggleTag(tag: CvaFlavorTag) {
+    const under = new Set(flavorTagDescendantIds(tag));
     update(current => ({
-      flavorTags: current.flavorTags.includes(id)
-        ? current.flavorTags.filter(tag => tag !== id && !childIds.has(tag))
-        : [...current.flavorTags, id],
+      flavorTags: current.flavorTags.includes(tag.id)
+        ? current.flavorTags.filter(id => id !== tag.id && !under.has(id))
+        : [...current.flavorTags, tag.id],
     }));
+  }
+
+  /**
+   * A family's words appear right after it once it is picked. A word's notes get their
+   * own indented line under it, so they don't run into the next words.
+   */
+  function flavorChips(tags: readonly CvaFlavorTag[], depth: number): ReactElement[] {
+    return tags.flatMap(tag => {
+      const selected = card.flavorTags.includes(tag.id);
+      const button = (
+        <button
+          key={tag.id}
+          type="button"
+          aria-pressed={selected}
+          aria-expanded={tag.children ? selected : undefined}
+          onClick={() => toggleTag(tag)}
+          data-testid={`button-flavor-${tag.id}`}
+          data-flavor-depth={depth}
+          className={`${chipBase} ${FLAVOR_CHIP_BORDER[depth] ?? FLAVOR_CHIP_BORDER[2]} ${selected ? chipOn : depth >= 2 ? noteChipOff : chipOff}`}
+        >
+          {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+          {tag.label}
+          {tag.children && !selected && <ChevronDown className="h-3 w-3 text-slate-500" aria-hidden="true" />}
+        </button>
+      );
+      const chip = tag.hint
+        ? <HoverTip key={tag.id} text={tag.hint} delay={CHIP_TIP_DELAY_MS} testId={`tip-flavor-${tag.id}`}>{button}</HoverTip>
+        : button;
+      if (!selected || !tag.children) return [chip];
+      if (depth === 0) return [chip, ...flavorChips(tag.children, depth + 1)];
+      return [
+        chip,
+        <div
+          key={`${tag.id}-notes`}
+          role="group"
+          aria-label={`${tag.label} notes`}
+          data-testid={`flavor-notes-${tag.id}`}
+          className="ml-2 flex basis-full flex-wrap gap-1.5 border-l-2 border-cyan-300/25 pl-2.5"
+        >
+          {flavorChips(tag.children, depth + 1)}
+        </div>,
+      ];
+    });
   }
 
   function startNew() {
@@ -567,45 +615,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
             <div className="space-y-1.5">
               <div className={fieldLabel} id="coffee-flavor-label">Flavors</div>
               <div role="group" aria-labelledby="coffee-flavor-label" className="flex flex-wrap gap-1.5">
-                {CVA_FLAVOR_TAGS.flatMap(tag => {
-                  const selected = card.flavorTags.includes(tag.id);
-                  const chips = [
-                    <HoverTip key={tag.id} text={tag.hint} delay={CHIP_TIP_DELAY_MS} testId={`tip-flavor-${tag.id}`}>
-                      <button
-                        type="button"
-                        aria-pressed={selected}
-                        aria-expanded={tag.children ? selected : undefined}
-                        onClick={() => toggleTag(tag.id, tag.children)}
-                        data-testid={`button-flavor-${tag.id}`}
-                        className={`${chipBase} ${selected ? chipOn : chipOff}`}
-                      >
-                        {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                        {tag.label}
-                        {tag.children && !selected && <ChevronDown className="h-3 w-3 text-slate-500" aria-hidden="true" />}
-                      </button>
-                    </HoverTip>,
-                  ];
-                  if (selected && tag.children) {
-                    chips.push(...tag.children.map(child => {
-                      const childSelected = card.flavorTags.includes(child.id);
-                      return (
-                        <HoverTip key={child.id} text={child.hint} delay={CHIP_TIP_DELAY_MS} testId={`tip-flavor-${child.id}`}>
-                          <button
-                            type="button"
-                            aria-pressed={childSelected}
-                            onClick={() => toggleTag(child.id)}
-                            data-testid={`button-flavor-${child.id}`}
-                            className={`${chipBase} border-dashed ${childSelected ? chipOn : chipOff}`}
-                          >
-                            {childSelected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                            {child.label}
-                          </button>
-                        </HoverTip>
-                      );
-                    }));
-                  }
-                  return chips;
-                })}
+                {flavorChips(CVA_FLAVOR_TAGS, 0)}
               </div>
             </div>
 
@@ -687,6 +697,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
               const color = scoreColor(recordScore);
               const name = record.coffee.name ?? 'Unnamed coffee';
               const details = [formatDate(record.createdAt), record.coffee.brewMethod, record.water?.name].filter(Boolean).join(' · ');
+              const notes = tastingNotes(record.flavorTags);
               return (
                 <li
                   key={record.id}
@@ -708,16 +719,16 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
                       <p data-testid={`name-coffee-grade-${record.id}`} className="truncate text-sm font-semibold text-slate-100">{name}</p>
                       <p className="line-clamp-2 text-xs text-slate-400">{details}</p>
                     </div>
-                    {(record.defect || record.flavorTags.length > 0) && (
+                    {(record.defect || notes.length > 0) && (
                       <div data-testid={`tags-coffee-grade-${record.id}`} className="flex flex-wrap gap-1">
                         {record.defect && (
                           <span className="rounded-full border border-rose-300/50 bg-rose-400/10 px-2 py-0.5 text-[11px] text-rose-200">
                             {CVA_DEFECTS.find(defect => defect.id === record.defect)?.label} −4
                           </span>
                         )}
-                        {record.flavorTags.map(tag => (
-                          <span key={tag} className="rounded-full border border-slate-600/60 bg-slate-800/65 px-2 py-0.5 text-[11px] text-slate-300">
-                            {flavorTagLabel(tag)}
+                        {notes.map(note => (
+                          <span key={note} className="rounded-full border border-slate-600/60 bg-slate-800/65 px-2 py-0.5 text-[11px] text-slate-300">
+                            {note}
                           </span>
                         ))}
                       </div>

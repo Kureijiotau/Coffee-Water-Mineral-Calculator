@@ -68,6 +68,32 @@ test('grades a coffee on the CVA card, then edits and deletes it', async ({ page
   await page.getByTestId('button-flavor-berry').click();
   await page.getByTestId('button-flavor-floral').click();
 
+  // A word opens its own notes right after it, one level further; closing the family clears both.
+  const flavors = page.getByRole('group', { name: 'Flavors' });
+  await expect(page.getByTestId('button-flavor-brown-sugar')).toHaveCount(0);
+  await page.getByTestId('button-flavor-sweet').click();
+  await expect(page.getByTestId('button-flavor-panela')).toHaveCount(0);
+  await page.getByTestId('button-flavor-brown-sugar').click();
+  await expect(page.getByTestId('button-flavor-brown-sugar')).toHaveAttribute('aria-expanded', 'true');
+  const chipIds = () => flavors.getByRole('button').evaluateAll(buttons => buttons.map(button => button.getAttribute('data-testid')));
+  const ids = await chipIds();
+  expect(ids.indexOf('button-flavor-caramel')).toBe(ids.indexOf('button-flavor-brown-sugar') + 1);
+  await expect(page.getByTestId('button-flavor-panela')).toHaveAttribute('data-flavor-depth', '2');
+  await expect(page.getByRole('group', { name: 'Brown sugar notes' })).toContainText('Panela');
+  await page.getByTestId('button-flavor-panela').click();
+  await expect(page.getByTestId('button-flavor-panela')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('button-flavor-sweet').click();
+  await expect(page.getByTestId('button-flavor-brown-sugar')).toHaveCount(0);
+  await expect(page.getByTestId('button-flavor-panela')).toHaveCount(0);
+  await page.getByTestId('button-flavor-sweet').click();
+  await expect(page.getByTestId('button-flavor-brown-sugar')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('button-flavor-sweet').click();
+
+  // Pick a berry note too; the saved card lists the most specific notes.
+  await page.getByTestId('button-flavor-berry').click();
+  await page.getByTestId('button-flavor-berry').click();
+  await page.getByTestId('button-flavor-blackcurrant').click();
+
   await page.getByTestId('select-coffee-water').selectOption('safe-profile');
   await page.getByTestId('toggle-coffee-notes').click();
   await page.getByTestId('input-coffee-notes').fill('Jammy as it cooled.');
@@ -79,8 +105,8 @@ test('grades a coffee on the CVA card, then edits and deletes it', async ({ page
   await expect(card).toContainText('90.25');
   await expect(card).toContainText('Ethiopia Guji');
   await expect(card).toContainText('Pour-over');
-  await expect(card).toContainText('Fruity');
-  await expect(card).toContainText('Berry');
+  const savedNotes = card.locator('[data-testid^="tags-coffee-grade-"] span');
+  await expect(savedNotes).toHaveText(['Floral', 'Blackcurrant']);
   await expect(card).toContainText('Jammy as it cooled.');
 
   // The card is ready for the next cup: scores back at 5, same brewer and water.
@@ -97,7 +123,7 @@ test('grades a coffee on the CVA card, then edits and deletes it', async ({ page
     scoringVersion: 3,
     coffee: { name: 'Ethiopia Guji', brewMethod: 'Pour-over' },
     scores: { fragrance: 7, aroma: 8, flavor: 7, aftertaste: 6, acidity: 8, sweetness: 7, mouthfeel: 6, overall: 8 },
-    flavorTags: ['fruity', 'berry', 'floral'],
+    flavorTags: ['fruity', 'floral', 'berry', 'blackcurrant'],
     water: { sourceId: 'safe-profile' },
     notes: 'Jammy as it cooled.',
   });
