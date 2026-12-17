@@ -47,6 +47,38 @@ export function overwriteWatermancerProfileWithFinalReadings(
   };
 }
 
+/** The first "Saved profile N" that no saved profile is called yet. */
+export function nextSavedProfileName(profiles: readonly Pick<WatermancerProfile, 'name'>[]): string {
+  const taken = new Set(profiles.map(profile => profile.name.trim().toLowerCase()));
+  let number = 1;
+  while (taken.has(`saved profile ${number}`)) number += 1;
+  return `Saved profile ${number}`;
+}
+
+/** The name itself, or "Name 2", "Name 3"… when a saved profile already has it. */
+export function freeProfileName(name: string, profiles: readonly Pick<WatermancerProfile, 'name'>[]): string {
+  const taken = new Set(profiles.map(profile => profile.name.trim().toLowerCase()));
+  const base = name.trim();
+  if (!taken.has(base.toLowerCase())) return base;
+  let number = 2;
+  while (taken.has(`${base} ${number}`.toLowerCase())) number += 1;
+  return `${base} ${number}`;
+}
+
+/** The first profile whose ion values are these, to the hundredth of a mg/L shown on screen. */
+export function findProfileWithSameIons<T extends { targets: IonicTargetValues }>(
+  profiles: readonly T[],
+  ions: IonicTargetValues,
+): T | undefined {
+  const hundredths = (value: number | undefined) => {
+    const number = Number(value ?? 0);
+    return Number.isFinite(number) ? Math.round(Math.max(number, 0) * 100) : 0;
+  };
+  return profiles.find(profile => ACTIVE_ION_IDS.every(
+    id => hundredths(profile.targets[id]) === hundredths(ions[id]),
+  ));
+}
+
 export const WATERMANCER_PROFILES_STORAGE_KEY = 'cwm.watermancerProfiles';
 
 function readProfiles(): WatermancerProfile[] {

@@ -467,3 +467,48 @@ test('keeps the selected Watermancer target when sync replaces its duplicate ID'
   dialog = await pickerDialog();
   await expect(dialog.getByRole('option', { name: 'Profile · Saved target' })).toHaveAttribute('aria-selected', 'true');
 });
+test('saves the water as it is now, and asks before saving the same values twice', async ({ page }) => {
+  const asked: string[] = [];
+  let answer = true;
+  page.on('dialog', dialog => {
+    asked.push(dialog.message());
+    void (answer ? dialog.accept() : dialog.dismiss());
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Watermancer', exact: true }).click();
+  const targetPicker = page.getByRole('button', { name: 'Select mineral recipe' });
+  const save = page.getByTestId('watermancer-profile-save');
+  const savedProfiles = () => page.evaluate(key => (
+    JSON.parse(localStorage.getItem(key) ?? '[]') as Array<{ name: string; targets: Record<string, number>; finishedIons?: unknown }>
+  ), SAVED_PROFILES_KEY);
+
+  // With nothing mixed yet, Save keeps the targets in use, which are already a profile.
+  await save.click();
+  expect(asked).toEqual(["“Aiki's (Light Roast Pourover)” already has these ion values. Save anyway?"]);
+  const name = page.getByTestId('watermancer-save-current-name');
+  await expect(name).toHaveValue('Saved profile 1');
+  await name.press('Enter');
+  await expect(targetPicker).toContainText('Profile · Saved profile 1');
+
+  answer = false;
+  await save.click();
+  expect(asked[1]).toBe('“Saved profile 1” already has these ion values. Save anyway?');
+  await expect(page.getByTestId('watermancer-save-current-form')).toHaveCount(0);
+  expect((await savedProfiles()).map(profile => profile.name)).toEqual(['Saved profile 1']);
+
+  // Once there is a mix, Save keeps the final mix.
+  await page.getByRole('button', { name: 'Add water source' }).first().click();
+  const water = page.getByTestId('mineral-water-entry').first();
+  await water.getByTestId('mineral-water-volume').fill('500');
+  await water.getByTestId('mineral-water-ion-sodium').fill('30');
+  await expect(save).toHaveAttribute('title', 'Save the final mix as a new profile');
+  await save.click();
+  await expect(name).toHaveValue('Saved profile 2');
+  await name.fill('Spring mix');
+  await page.getByTestId('watermancer-save-current-confirm').click();
+  await expect(targetPicker).toContainText('Profile · Spring mix');
+  expect(asked).toHaveLength(2);
+  const spring = (await savedProfiles()).find(profile => profile.name === 'Spring mix');
+  expect(spring?.targets).toMatchObject({ sodium: 15, calcium: 0, magnesium: 0 });
+  expect(spring?.finishedIons).toEqual(spring?.targets);
+});

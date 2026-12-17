@@ -13,4 +13,6 @@ Recipe JSON must carry the mineral/addition water rows, their volumes, and the f
 
 **Why:** Salt targets and final ions preserve the result but not the water composition that produced it, so dropping source rows makes an imported mineral-water recipe appear salt-only.
 
+A card with no salts is the exception: it opens as Watermancer targets without its waters (see `any-recipe-import.md`).
+
 **How to apply:** Serialize source waters in the recipe payload, generate fresh local row IDs on restore, and keep a synthetic source-water fallback only for older payloads that contain final readings without source rows.

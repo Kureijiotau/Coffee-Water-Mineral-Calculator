@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  findProfileWithSameIons,
+  freeProfileName,
+  nextSavedProfileName,
   hasWatermancerFinalReadingDrift,
   loadWatermancerProfiles,
   overwriteWatermancerProfileWithFinalReadings,
@@ -83,5 +86,30 @@ describe('Watermancer final-reading overwrite', () => {
       targets: { calcium: 42, magnesium: 9, sodium: 0 },
       finishedIons: { calcium: 42, magnesium: 9, sodium: 0 },
     });
+  });
+});
+describe('Saving and importing profiles', () => {
+  it('names a profile with no name of its own', () => {
+    expect(nextSavedProfileName([])).toBe('Saved profile 1');
+    expect(nextSavedProfileName([{ name: 'Saved profile 1' }, { name: 'saved profile 2 ' }, { name: 'Light' }]))
+      .toBe('Saved profile 3');
+    expect(nextSavedProfileName([{ name: 'Saved profile 2' }])).toBe('Saved profile 1');
+  });
+
+  it('keeps two profiles from sharing a name', () => {
+    expect(freeProfileName(' Calcite ', [{ name: 'Hard' }])).toBe('Calcite');
+    expect(freeProfileName('Calcite', [{ name: 'calcite' }, { name: 'Calcite 2' }])).toBe('Calcite 3');
+  });
+
+  it('finds a profile with the same ion values as shown on screen', () => {
+    const profiles = [
+      { name: 'Hard', targets: { calcium: 40, magnesium: 10 } },
+      { name: 'Calcite', targets: { calcium: 28.02, bicarbonate: 86.41, sodium: 1.5 } },
+    ];
+    expect(findProfileWithSameIons(profiles, { calcium: 28.0213, bicarbonate: 86.4099, sodium: 1.5, magnesium: 0 })?.name)
+      .toBe('Calcite');
+    expect(findProfileWithSameIons(profiles, { calcium: 28.03, bicarbonate: 86.41, sodium: 1.5 })).toBeUndefined();
+    // Every ion counts, including one the other profile leaves out.
+    expect(findProfileWithSameIons(profiles, { calcium: 40, magnesium: 10, sodium: 0.1 })).toBeUndefined();
   });
 });

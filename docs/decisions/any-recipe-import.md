@@ -16,5 +16,6 @@ Import accepts any recipe a person can read: Watermancer cards, other calculator
 - Units: weighed amounts and mg/L of a named crystal (Epsom, gypsum) are crystals and are converted to mg/L of the anhydrous salt. mg/L or ppm of a salt with no crystal named is taken as the anhydrous salt.
 - KH may fill in bicarbonate when no salts or bicarbonate were read. GH never fills in calcium or magnesium, because it does not say how they are split.
 - Ions the salts do not explain come in as "Imported source water". If the card's TDS or ions disagree with the amounts, say so.
+- A recipe without salts (ions only, waters only, a Mixer card) goes into the Watermancer targets, saved as a profile; nothing is added to the waters. The profile takes the recipe's own name ("Name 2" if a saved profile has it), or "Saved profile N" when it has none; camera and screenshot file names are no name. If a profile already has the same values, ask "Save anyway?"; No selects that profile instead. Agreed with the owner on 2026-12-17.
 - A file that is our own data format but cannot be opened is refused, never read as loose text.
 - Messy handwriting is hit or miss. Say so; do not promise otherwise.

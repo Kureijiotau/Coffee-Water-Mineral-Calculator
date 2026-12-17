@@ -33,7 +33,8 @@ const tone = (check: boolean) => (check ? 'border-amber-300/70 ring-1 ring-amber
 
 function nameFromFile(file: File): string {
   const name = file.name.replace(/(?:\.water)?\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim();
-  return /^(?:img|image|screenshot|screen shot|photo|dsc|pxl|\d)/i.test(name) || !name ? 'Imported recipe' : name;
+  // A camera's or screenshot's file name is no name; a blank one is filled in on saving.
+  return /^(?:img|image|screenshot|screen shot|photo|dsc|pxl|\d)/i.test(name) ? '' : name;
 }
 
 export default function RecipeReviewDialog({ source, from, onCode, onUse, onClose }: RecipeReviewDialogProps) {
@@ -61,7 +62,7 @@ export default function RecipeReviewDialog({ source, from, onCode, onUse, onClos
       setDraft(draftFromReading(found, name));
     };
     if ('text' in source) {
-      show(readRecipeText(source.text), 'Imported recipe');
+      show(readRecipeText(source.text), '');
       return;
     }
     readPicture(source.picture, setProgress, controller.signal).then(({ lines, codes }) => {

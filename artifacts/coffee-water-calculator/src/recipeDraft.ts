@@ -155,7 +155,7 @@ export function checkDraft(draft: RecipeDraft): DraftCheck {
   }
   return {
     recipe: {
-      name: draft.name.trim() || 'Imported recipe', liters, volumeUnit: draft.volumeUnit, salts, ions, baseIons,
+      name: draft.name.trim(), liters, volumeUnit: draft.volumeUnit, salts, ions, baseIons,
     },
     saltsReady,
     tds: Object.values(ions).reduce((total, value) => total + (value ?? 0), 0),
@@ -172,7 +172,7 @@ export function saltRecipeFromReview(
   const baseWater = Object.keys(review.baseIons).length > 0;
   return {
     id: newRecipeId(),
-    name: review.name,
+    name: review.name || 'Imported recipe',
     salts: review.salts,
     finishedWaterIons: review.ions,
     finishedWaterMetadata: { tds: Object.values(review.ions).reduce((total, value) => total + (value ?? 0), 0) },

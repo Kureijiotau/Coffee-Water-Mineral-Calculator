@@ -64,7 +64,8 @@ import {
   WATER_PLAN_AUTOSAVE_NAME,
 } from './waterPlans';
 import {
-  createWatermancerProfile, loadWatermancerProfiles, saveWatermancerProfiles, WATERMANCER_PROFILES_STORAGE_KEY,
+  createWatermancerProfile, findProfileWithSameIons, freeProfileName, loadWatermancerProfiles, nextSavedProfileName,
+  saveWatermancerProfiles, WATERMANCER_PROFILES_STORAGE_KEY,
   type IonicTargetValues, type WatermancerProfile,
 } from './watermancerProfiles';
 import {
@@ -3855,8 +3856,28 @@ function App() {
   };
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
-  const openIonTarget = (profile: WatermancerProfile, override: IonicTargetValues | null = null) => {
+  /**
+   * An imported water becomes the Watermancer targets, saved as a profile under
+   * its own name, or "Saved profile N" when it has none. Nothing is added to the waters.
+   */
+  const openIonTarget = (
+    name: string | undefined,
+    targets: IonicTargetValues,
+    { metadata, override = null }: {
+      metadata?: Parameters<typeof createWatermancerProfile>[2];
+      override?: IonicTargetValues | null;
+    } = {},
+  ) => {
     if (!showWatermancer) handleCalculatorModeChange('watermancer');
+    const same = findProfileWithSameIons(watermancerComparisonProfiles, targets);
+    if (same && !window.confirm(`“${same.name}” already has these ion values. Save anyway?`)) {
+      setWatermancerTargetOverride(null);
+      setWatermancerImportedRecipeName(null);
+      setWatermancerTargetSource(same.id as WatermancerTargetSourceId);
+      return;
+    }
+    const profileName = name?.trim() ? freeProfileName(name, wmProfiles) : nextSavedProfileName(wmProfiles);
+    const profile = createWatermancerProfile(profileName, targets, metadata);
     setWmProfiles(prev => [...prev, profile]);
     setWatermancerTargetOverride(override);
     setWatermancerImportedRecipeName(profile.name);
@@ -3886,24 +3907,19 @@ function App() {
 
       const waterRecipe = parseWaterRecipeFile(text);
       if (waterRecipe) {
-        const importedProfileName = waterRecipe.profile?.name?.trim() || file.name
-          .replace(/(?:\.WATER)?\.png$/i, '')
-          .replace(/\.WATER$/i, '')
-          .replace(/\.json$/i, '')
-          .trim() || waterRecipe.name;
-        const importedTargets = waterRecipe.profile?.targets ?? waterRecipe.ions;
-        const importedProfile = createWatermancerProfile(
-          importedProfileName,
-          importedTargets as IonicTargetValues,
+        openIonTarget(
+          waterRecipe.profile?.name || waterRecipe.name,
+          (waterRecipe.profile?.targets ?? waterRecipe.ions) as IonicTargetValues,
           waterRecipe.profile
             ? {
-              source: waterRecipe.profile.source,
-              details: waterRecipe.profile.details,
-              finishedIons: waterRecipe.ions as IonicTargetValues,
+              metadata: {
+                source: waterRecipe.profile.source,
+                details: waterRecipe.profile.details,
+                finishedIons: waterRecipe.ions as IonicTargetValues,
+              },
             }
-            : undefined,
+            : { override: waterRecipe.ions as IonicTargetValues },
         );
-        openIonTarget(importedProfile, waterRecipe.profile ? null : waterRecipe.ions as IonicTargetValues);
         return true;
       }
 
@@ -3915,16 +3931,12 @@ function App() {
         const [name, ions] = mixed.kind === 'blend'
           ? [mixed.blend.name, calculateMixerBlend(mixed.blend).finalIons]
           : [mixed.source.name, mixed.source.ions];
-        openIonTarget(createWatermancerProfile(name || 'Mixer blend', ions as IonicTargetValues));
+        openIonTarget(name, ions as IonicTargetValues);
         return true;
       }
       if (Object.keys(recipe.salts).length === 0) {
-        // A recipe made only of waters: nothing to weigh, so it is a target plus its waters.
-        openIonTarget(createWatermancerProfile(
-          recipe.name,
-          saltRecipeToWaterMixerSource(recipe, 'alchemist').ions as IonicTargetValues,
-        ));
-        applyRecipeObject(recipe);
+        // A recipe made only of waters has nothing to weigh: what it makes is the target.
+        openIonTarget(recipe.name, saltRecipeToWaterMixerSource(recipe, 'alchemist').ions as IonicTargetValues);
         return true;
       }
       setSavedRecipes(prev => [...prev, recipe]);
@@ -3958,7 +3970,7 @@ function App() {
     if (recipeReview?.finish) {
       recipeReview.finish({
         source: {
-          name: review.name,
+          name: review.name || 'Imported recipe',
           sourceKind: 'saved-recipe',
           ions: Object.fromEntries(ACTIVE_ION_IDS.map(id => [id, review.ions[id] ?? 0])) as Record<IonId, number>,
         },
@@ -3969,7 +3981,7 @@ function App() {
     }
     setRecipeReview(null);
     if (Object.keys(review.salts).length === 0) {
-      openIonTarget(createWatermancerProfile(review.name, review.ions as IonicTargetValues));
+      openIonTarget(review.name, review.ions as IonicTargetValues);
       return;
     }
     const recipe = saltRecipeFromReview(review, { liters, volumeUnit });

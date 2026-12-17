@@ -129,15 +129,16 @@ test('ignores unrelated text pasted on the Mixer tab', async ({ page }) => {
   await expect(page.getByTestId('recipe-review')).toHaveCount(0);
 });
 
-test('opens a Watermancer card that has waters but no salts', async ({ page }) => {
+test('a card of waters with no salts becomes the targets, saved as a profile', async ({ page }) => {
   const messages: string[] = [];
-  page.on('dialog', dialog => { messages.push(dialog.message()); void dialog.accept(); });
+  let answer = true;
+  page.on('dialog', dialog => { messages.push(dialog.message()); void (answer ? dialog.accept() : dialog.dismiss()); });
   await page.goto('/');
   const ONE_PIXEL_PNG = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
     'base64',
   );
-  await importPicture(page, Buffer.from(embedWaterRecipeJsonInPng(ONE_PIXEL_PNG, JSON.stringify({
+  const card = Buffer.from(embedWaterRecipeJsonInPng(ONE_PIXEL_PNG, JSON.stringify({
     kind: 'coffee-water-recipe',
     version: 1,
     name: 'RO over calcite',
@@ -149,8 +150,43 @@ test('opens a Watermancer card that has waters but no salts', async ({ page }) =
       mineralWaters: [{ name: 'Calcite', ions: { calcium: '28', bicarbonate: '86' }, metadata: {}, volumeMl: '1000' }],
       additionWaters: [],
     },
-  }))));
-  await expect(page.getByText('Profile · RO over calcite').first()).toBeVisible();
+  })));
+  const savedNames = () => page.evaluate(() => (
+    JSON.parse(localStorage.getItem('cwm.watermancerProfiles') ?? '[]') as Array<{ name: string }>
+  ).map(profile => profile.name));
+  await importPicture(page, card);
+  const targetPicker = page.getByRole('button', { name: 'Select mineral recipe' });
+  await expect(targetPicker).toContainText('Profile · RO over calcite');
+  await expect(page.getByText('Ceiling: 28.0 ppm')).toBeVisible();
+  await expect(page.getByText('Ceiling: 86.0 ppm')).toBeVisible();
+  // The values go in as targets, not as a water of their own.
+  await expect(page.getByTestId('mineral-water-entry')).toHaveCount(0);
   await expect(page.getByTestId('recipe-review')).toHaveCount(0);
   expect(messages).toEqual([]);
+  await expect.poll(savedNames).toEqual(['RO over calcite']);
+
+  // The same card again is asked about, and a copy gets a name of its own.
+  answer = false;
+  await importPicture(page, card);
+  await expect.poll(() => messages.length).toBe(1);
+  expect(messages[0]).toBe('“RO over calcite” already has these ion values. Save anyway?');
+  await expect.poll(savedNames).toEqual(['RO over calcite']);
+  answer = true;
+  await importPicture(page, card);
+  await expect(targetPicker).toContainText('Profile · RO over calcite 2');
+  await expect.poll(savedNames).toEqual(['RO over calcite', 'RO over calcite 2']);
+});
+
+test('a recipe read without a name is saved as "Saved profile 1"', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('tab', { name: 'Mixer', exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'Ca 12 ppm\nMg 18 ppm\nHCO3 35 ppm');
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+  });
+  await expect(page.getByTestId('review-name')).toHaveValue('');
+  await page.getByTestId('review-use-watermancer').click();
+  await expect(page.getByRole('button', { name: 'Select mineral recipe' })).toContainText('Profile · Saved profile 1');
+  await expect(page.getByText('Ceiling: 18.0 ppm')).toBeVisible();
 });

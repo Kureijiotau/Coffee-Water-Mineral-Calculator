@@ -5,7 +5,7 @@ import { type IonId, ION_MAP, type SupplementalIonId, type WaterProfile, type Sa
 import { type ProfilePickerSortMode, sortSavedProfileGroups } from './savedProfileSorting';
 import { FlaskConical, ChevronDown, ListChecks, Check, Gauge, Pencil, Save, X, Trash2, Download, Import, RotateCcw, Scale, Sparkles, PinOff, Pin } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { type WatermancerProfile, type IonicTargetValues, createWatermancerProfile, hasWatermancerFinalReadingDrift, overwriteWatermancerProfileWithFinalReadings } from './watermancerProfiles';
+import { type WatermancerProfile, type IonicTargetValues, createWatermancerProfile, findProfileWithSameIons, hasWatermancerFinalReadingDrift, nextSavedProfileName, overwriteWatermancerProfileWithFinalReadings } from './watermancerProfiles';
 import { type ExternalRecipe } from './externalRecipes';
 import { type WateringHoleWaterRecipe } from './wateringHoleWaterRecipes';
 import { type LotusRecipe } from './lotusRecipes';
@@ -471,6 +471,8 @@ export function WatermancerIonProfileCard({
   const [draftProfileName, setDraftProfileName] = useState('');
   const [recipeRenameMessage, setRecipeRenameMessage] = useState('');
   const [zeroProfileNamePromptOpen, setZeroProfileNamePromptOpen] = useState(false);
+  /** The ion values the Save button is about to keep, while their name is asked for. */
+  const [savingIons, setSavingIons] = useState<{ ions: IonicTargetValues; fromMix: boolean } | null>(null);
   const zeroProfileSaveInFlightRef = useRef(false);
   const importRecipeInputRef = useRef<HTMLInputElement>(null);
   const [compareProfilesOpen, setCompareProfilesOpen] = useState(false);
@@ -675,6 +677,7 @@ export function WatermancerIonProfileCard({
   };
 
   const cancelEditing = () => {
+    setSavingIons(null);
     setEditing(false);
     setEditingIonId(null);
     setDraftTargets({});
@@ -696,6 +699,37 @@ export function WatermancerIonProfileCard({
     if (!newName.trim()) return;
     const targets = draftAsTargets();
     const profile = createWatermancerProfile(newName.trim(), targets);
+    onSaveWmProfile(profile);
+    onTargetSourceChange(`saved:${profile.id}` as WatermancerTargetSourceId);
+    finishEditing();
+  };
+
+  // Save keeps what the water is now: the final mix once there is one, else the targets shown.
+  const ionsToSave = finalReadingsAvailable ? currentFinalIons : effectiveTargetIons;
+  const hasIonsToSave = ACTIVE_ION_IDS.some(id => Number(ionsToSave[id] ?? 0) >= 0.005);
+
+  const startSavingCurrent = () => {
+    const ions = Object.fromEntries(
+      ACTIVE_ION_IDS.map(id => [id, Math.max(Number(ionsToSave[id] ?? 0), 0)]),
+    ) as IonicTargetValues;
+    // The target in use is named first, even when it is not in the comparison list.
+    const same = findProfileWithSameIons(
+      [{ name: selectedTargetSourceName, targets: targetIons }, ...comparisonProfiles],
+      ions,
+    );
+    if (same && !window.confirm(`“${same.name}” already has these ion values. Save anyway?`)) return;
+    setNewName(nextSavedProfileName(wmProfiles));
+    setSavingIons({ ions, fromMix: finalReadingsAvailable });
+  };
+
+  const handleSaveCurrent = () => {
+    const name = newName.trim();
+    if (!savingIons || !name) return;
+    const profile = createWatermancerProfile(
+      name,
+      savingIons.ions,
+      savingIons.fromMix ? { finishedIons: savingIons.ions } : undefined,
+    );
     onSaveWmProfile(profile);
     onTargetSourceChange(`saved:${profile.id}` as WatermancerTargetSourceId);
     finishEditing();
@@ -802,6 +836,7 @@ export function WatermancerIonProfileCard({
   };
 
   const finishEditing = () => {
+    setSavingIons(null);
     setEditing(false);
     setEditingIonId(null);
     setNamingMode(null);
@@ -832,6 +867,11 @@ export function WatermancerIonProfileCard({
   };
 
   const isEditingAny = editing || editingIonId !== null;
+  const nameForm = zeroProfileNamePromptOpen
+    ? 'zero'
+    : savingIons
+      ? 'current'
+      : isEditingAny && namingMode === 'new' ? 'draft' : null;
   const canOverwrite = Boolean(selectedSavedProfile);
   const savedTargetSourcePickerGroups = useMemo<RecipePickerGroup[]>(() => {
     if (wmProfiles.length === 0 && savedRecipes.length === 0) return [];
@@ -1023,7 +1063,7 @@ export function WatermancerIonProfileCard({
             className="flex w-full flex-wrap items-center gap-1 rounded-xl border border-slate-700/60 bg-slate-950/25 p-1 md:flex-nowrap"
           >
             <div className="flex flex-wrap items-center gap-1 md:flex-nowrap">
-              {!isEditingAny && !zeroProfileNamePromptOpen ? (
+              {!isEditingAny && !zeroProfileNamePromptOpen && !savingIons ? (
                 <>
                   <button
                     type="button"
@@ -1035,6 +1075,18 @@ export function WatermancerIonProfileCard({
                   >
                     <span className="text-base leading-none" aria-hidden="true">+</span>
                     <span>New</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={startSavingCurrent}
+                    disabled={!hasIonsToSave}
+                    data-testid="watermancer-profile-save"
+                    aria-label="Save these ion values as a new profile"
+                    title={finalReadingsAvailable ? 'Save the final mix as a new profile' : 'Save these targets as a new profile'}
+                    className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-cyan-300/35 bg-cyan-500/10 px-2 py-1.5 text-xs font-semibold text-cyan-100 transition hover:border-cyan-200/60 hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Save</span>
                   </button>
                   <button
                     type="button"
@@ -1085,7 +1137,7 @@ export function WatermancerIonProfileCard({
                  </button>
                </>
               ) : null}
-              {!zeroProfileNamePromptOpen && (selectedSavedProfile || selectedSavedRecipe) && (
+              {!zeroProfileNamePromptOpen && !savingIons && (selectedSavedProfile || selectedSavedRecipe) && (
                 <button
                   type="button"
                   onClick={selectedSavedProfile ? handleDeleteSelectedProfile : handleDeleteSelectedRecipe}
@@ -1252,38 +1304,38 @@ export function WatermancerIonProfileCard({
            />
             </div>
           </div>
-          {(zeroProfileNamePromptOpen || (isEditingAny && namingMode === 'new')) && (
+          {nameForm && (
             <form
-              data-testid={zeroProfileNamePromptOpen ? 'watermancer-new-profile-form' : 'watermancer-save-as-new-form'}
+              data-testid={{ zero: 'watermancer-new-profile-form', current: 'watermancer-save-current-form', draft: 'watermancer-save-as-new-form' }[nameForm]}
               onSubmit={event => {
                 event.preventDefault();
-                if (zeroProfileNamePromptOpen) {
-                  handleCreateZeroProfile();
-                } else {
-                  handleSaveAsNew();
-                }
+                if (nameForm === 'zero') handleCreateZeroProfile();
+                else if (nameForm === 'current') handleSaveCurrent();
+                else handleSaveAsNew();
               }}
               className="w-full basis-full flex flex-col gap-3 rounded-xl border border-emerald-300/20 bg-slate-950/25 p-3 sm:flex-row sm:items-end sm:justify-between"
             >
               <div className="min-w-0 flex-1">
                 <label
-                  htmlFor={zeroProfileNamePromptOpen ? 'watermancer-zero-profile-name' : 'watermancer-profile-name'}
+                  htmlFor={nameForm === 'zero' ? 'watermancer-zero-profile-name' : 'watermancer-profile-name'}
                   className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-emerald-100/80"
                 >
                   {zeroProfileNamePromptOpen ? 'New zero-target profile' : 'Save as new profile'}
                 </label>
                 <input
-                  id={zeroProfileNamePromptOpen ? 'watermancer-zero-profile-name' : 'watermancer-profile-name'}
-                  data-testid={zeroProfileNamePromptOpen ? 'watermancer-new-profile-name' : 'watermancer-profile-name'}
+                  id={nameForm === 'zero' ? 'watermancer-zero-profile-name' : 'watermancer-profile-name'}
+                  data-testid={{ zero: 'watermancer-new-profile-name', current: 'watermancer-save-current-name', draft: 'watermancer-profile-name' }[nameForm]}
                   type="text"
                   value={newName}
                   onChange={event => setNewName(event.target.value)}
                   placeholder={zeroProfileNamePromptOpen ? 'Name your zero-target profile' : 'Name your profile'}
                   autoFocus
+                  onFocus={nameForm === 'current' ? event => event.currentTarget.select() : undefined}
                   className="w-full rounded-lg border border-slate-600/60 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 transition focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                   onKeyDown={event => {
                     if (event.key === 'Escape') {
-                      if (zeroProfileNamePromptOpen) cancelZeroProfileCreation();
+                      if (nameForm === 'zero') cancelZeroProfileCreation();
+                      else if (nameForm === 'current') setSavingIons(null);
                       else cancelEditing();
                     }
                   }}
@@ -1292,18 +1344,18 @@ export function WatermancerIonProfileCard({
               <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="submit"
-                  data-testid={zeroProfileNamePromptOpen ? 'watermancer-new-profile-create' : 'watermancer-profile-save-as-new-confirm'}
+                  data-testid={{ zero: 'watermancer-new-profile-create', current: 'watermancer-save-current-confirm', draft: 'watermancer-profile-save-as-new-confirm' }[nameForm]}
                   disabled={!newName.trim()}
                   aria-label={zeroProfileNamePromptOpen ? 'Create zero-target profile' : 'Save as new Watermancer profile'}
                   className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  {zeroProfileNamePromptOpen ? 'Create profile' : 'Save as new'}
+                  {{ zero: 'Create profile', current: 'Save', draft: 'Save as new' }[nameForm]}
                 </button>
                 <button
                   type="button"
-                  onClick={zeroProfileNamePromptOpen ? cancelZeroProfileCreation : cancelEditing}
-                  aria-label={zeroProfileNamePromptOpen ? 'Cancel new profile' : 'Cancel save as new'}
+                  onClick={{ zero: cancelZeroProfileCreation, current: () => setSavingIons(null), draft: cancelEditing }[nameForm]}
+                  aria-label={{ zero: 'Cancel new profile', current: 'Cancel saving', draft: 'Cancel save as new' }[nameForm]}
                   className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-600/60 bg-slate-700/50 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-700/80 hover:text-white"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1542,7 +1594,7 @@ export function WatermancerIonProfileCard({
          {ACTIVE_ION_IDS.map((id, idx) => {
           const ion = ION_MAP[id];
           const ppm = ions[id] ?? 0;
-           const cardCanOpenEditor = !editing && !zeroProfileNamePromptOpen;
+           const cardCanOpenEditor = !editing && !zeroProfileNamePromptOpen && !savingIons;
            const cardEditing = editing || editingIonId === id;
            const draftBaseTarget = cardEditing ? parseFloat(draftTargets[id] ?? '0') : 0;
           const target = cardEditing
