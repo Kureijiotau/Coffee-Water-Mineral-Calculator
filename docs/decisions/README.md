@@ -5,6 +5,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Added-water mineral-first matching](added-water-mineral-first.md) — Quality-first Watermancer strategy that adjusts Added waters before tightly constrained salt finishing.
 - [Aiki hover reference range](aiki-hover-reference-range.md) — Watermancer coverage bars reveal Aiki’s fixed range comparison only on hover or focus
 - [Alchemist and Watermancer language](alchemist-watermancer-language.md) — Alchemist labels should use Watermancer vocabulary for waters, hydration forms, salt choice, and dose
+- [Any recipe can be imported](any-recipe-import.md) — Pictures and text from anywhere are read on the device and checked by the person before use; no paid service.
 - [API health route](api-health-route.md) — The calculator API exposes health at the versioned /api/healthz endpoint.
 - [Archived optional workspaces](archived-optional-workspaces.md) — Product boundary for retired Brewer, assistant, scanner, and guide/profile features
 - [Attention animation dismissal](attention-animation-dismissal.md) — Interactive nudges should stop after the user acts or the prompted state is achieved, with reduced-motion support.
@@ -30,7 +31,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Editable drop contribution](editable-drop-contribution.md) — The all-in-one concentrate can pin physical salt ppm per drop and solve stock strength around that target.
 - [Empirical reference waters](empirical-reference-waters.md) — Modeling published Empirical Water mineral profiles
 - [Finished-water export readings](finished-water-export-readings.md) — Why recipe exports need final ion readings instead of only salt targets
-- [Gemini recipe image reading](gemini-recipe-image-reading.md) — Multimodal recipe screenshots need a dedicated recipe-analysis prompt rather than the label scanner
+- [Gemini recipe image reading](gemini-recipe-image-reading.md) — Superseded by on-device reading; background on the old Gemini route
 - [Gemini water assistant constraints](gemini-water-assistant-constraints.md) — Durable billing, latency, and model-selection constraints for the natural-language water planner
 - [Guided tours show new steps once](guided-tour-updates.md) — Steps added to a calculator tour carry addedInUpdate; returning visitors see only those steps once.
 - [Ion deviation reporting](ion-deviation-reporting.md) — Show final mixed-water under- and over-target ions using the currently selected Watermancer salt doses.
@@ -58,7 +59,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Profile-seeded ion ratios](profile-seeded-ion-ratios.md) — Product boundary for initializing the standalone ratio editor from Watermancer targets.
 - [Ratio preview usefulness](ratio-preview-usefulness.md) — User feedback on the role of colored ion ratios in recipe comprehension.
 - [Recipe-card recovery QR](recipe-card-recovery-qr.md) — Product boundary for presenting recovery and share QR codes on exported recipe cards.
-- [Recipe-card salt import boundary](recipe-card-salt-import.md) — Rules for restoring Watermancer salts from structured or Gemini-read recipe cards
+- [Recipe-card salt import boundary](recipe-card-salt-import.md) — Rules for restoring Watermancer salts from saved or read recipe cards
 - [Recipe concentrate stock mass](recipe-concentrate-bottle-volume.md) — Recipe equivalents and total stock weight are separate; historical mL stocks must not become grams.
 - [Recipe image export](recipe-image-export.md) — The stable approach for exporting a deterministic recipe share card without capturing modal layout
 - [Recipe picker personal section](recipe-picker-personal-section.md) — How saved recipes and Watermancer profiles are grouped with catalog sources
@@ -79,7 +80,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Vite worker ES format](vite-worker-es-format.md) — Vite workers that import code-split application modules require ES output format
 - [Water auto-fill constraints](water-auto-fill-constraints.md) — Auto-fill must mix source waters under all recipe-ion ceilings rather than greedily filling one source at a time.
 - [WATER recipe files](water-recipe-files.md) — File naming and compatibility rule for exported coffee-water recipes
-- [Water recipe share and image import](water-recipe-share-import.md) — Rules for share-link payloads and QR-versus-PNG metadata precedence.
+- [Water recipe share and image import](water-recipe-share-import.md) — Rules for share-link payloads and what is tried first in an imported picture.
 - [WATER QR capacity](water-recovery-qr-capacity.md) — Constraints for keeping large recipe recovery and share-link QRs exportable
 - [Watermancer active-set minimum doses](watermancer-active-set-minimum-dose.md) — Practical salt-dose floors must compete with omitting the salt during coupled optimization
 - [Watermancer best-match dimensions](watermancer-best-match-dimensions.md) — Best-match search varies strategy, salt objective, built-in priority preset, and tolerance while preserving added-water volumes.

@@ -1154,7 +1154,7 @@ export function WatermancerIonProfileCard({
              data-testid="watermancer-import-recipe"
                 className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-600/70 bg-slate-800/55 px-2 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 hover:bg-slate-700/70 hover:text-white"
               aria-label="Import water profile"
-             title="Import water profile"
+             title="Import any recipe: card, photo, screenshot or text"
            >
              <Import className="h-3.5 w-3.5" aria-hidden="true" />
              <span className="hidden sm:inline">Import</span>
@@ -1242,7 +1242,7 @@ export function WatermancerIonProfileCard({
            <input
              ref={importRecipeInputRef}
              type="file"
-              accept=".WATER,.water,.WATER.png,.water.png,.webp,.jpg,.jpeg,.json,.png,image/png,image/webp,image/jpeg,application/json"
+              accept={RECIPE_IMPORT_ACCEPT}
              className="hidden"
              onChange={event => {
                const file = event.target.files?.[0];
@@ -1845,6 +1845,7 @@ function WatermancerIonReadingRow({
 
 export type { RatioSwapKey } from './compactDockReadings';
 import type { RatioSwapKey } from './compactDockReadings';
+import { RECIPE_IMPORT_ACCEPT } from './recipeImport';
 
 export function WatermancerIonCoverageBars({
   actualIons,

@@ -397,7 +397,7 @@ test('shows returning visitors only the new steps, once, and keeps the full tour
   await expect(page.getByRole('dialog', { name: 'New in the Alchemist tour' })).toBeVisible();
   await expect(progress).toHaveText('1 of 1');
   await expect(spotlight).toHaveAttribute('data-target-testid', 'recipe-import-button');
-  await expect(page.getByRole('heading', { name: 'Import a saved recipe card' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Import any recipe card' })).toBeVisible();
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('watermancer.alchemist-tour.update'))).toBe('1');
 

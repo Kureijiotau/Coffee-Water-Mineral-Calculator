@@ -12,6 +12,7 @@ import { computeRecipeStockSaltMassMg } from './calculatorScreenShared';
 import type { SaltTableEntry } from './waterComparisonSource';
 
 import { saltColor } from './ChemColor';
+import { RECIPE_IMPORT_ACCEPT } from './recipeImport';
 export type MineralRecipeCardProps = {
   activeProfile: import("./waterData").WaterProfile;
   activeRecipe: import("./waterData").SaltRecipe | undefined;
@@ -158,7 +159,7 @@ export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId,
                 onClick={() => importInputRef.current?.click()}
                 data-testid="recipe-import-button"
                  className="flex items-center gap-1.5 text-xs text-sky-200 hover:text-sky-100 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-400/25 hover:border-sky-300/45 min-h-9 rounded-lg px-3 py-1.5 transition sm:min-h-0 sm:px-2.5"
-                title="Import water profile"
+                title="Import any recipe: card, photo, screenshot or text"
               >
                  <Import className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Import</span>
@@ -174,7 +175,7 @@ export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId,
               <input
                 ref={importInputRef}
                 type="file"
-                 accept=".WATER,.water,.WATER.png,.water.png,.webp,.jpg,.jpeg,.json,.png,image/png,image/webp,image/jpeg,application/json"
+                 accept={RECIPE_IMPORT_ACCEPT}
                 className="hidden"
                 onChange={e => {
                   const f = e.target.files?.[0];

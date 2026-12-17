@@ -41,8 +41,8 @@ export const MIXER_TOUR_STEPS: GuidedTourStep[] = [
   },
   {
     targetTestId: 'button-import-mixer-recipe',
-    title: 'Import a saved recipe card',
-    description: 'Recipe cards keep their recipe inside the image. Import a Mixer card to get every row back, or any other recipe card to pour it as one recipe.',
+    title: 'Import any recipe card',
+    description: 'A Mixer card brings every row back. Any other recipe (a saved card, a photo, a screenshot or text) is poured as one recipe, after you check what was read.',
   },
 ];
 

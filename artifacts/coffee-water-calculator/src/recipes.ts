@@ -191,7 +191,18 @@ function parseRecipeWaterSources(value: unknown): RecipeWaterSources | undefined
   };
 }
 
-/** Parse a shared recipe file. Returns null when the file is not a valid recipe. */
+/** A card for water that needs no salts, such as RO passed over calcite. */
+function isWaterOnlyRecipe(recipe: SaltRecipe): boolean {
+  return Boolean(recipe.name)
+    && Boolean(recipe.salts) && typeof recipe.salts === 'object' && !Array.isArray(recipe.salts)
+    && Object.keys(recipe.salts).length === 0
+    && Boolean(recipe.finishedWaterIons || recipe.sourceWaters?.mineralWaters.length);
+}
+
+/**
+ * Parse a shared recipe file. Returns null when the file is not a valid
+ * recipe. One made only of waters comes back with no salts.
+ */
 export function parseRecipeFile(text: string): SaltRecipe | null {
   try {
     const o = JSON.parse(text);
@@ -212,7 +223,7 @@ export function parseRecipeFile(text: string): SaltRecipe | null {
         ? { sourceWaters: parseRecipeWaterSources(object.sourceWaters) }
         : {}),
     };
-    return isValidRecipe(candidate) ? candidate : null;
+    return isValidRecipe(candidate) || isWaterOnlyRecipe(candidate) ? candidate : null;
   } catch {
     return null;
   }

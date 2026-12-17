@@ -166,7 +166,7 @@ function ImportCardDiagram() {
       <div className="flex items-center justify-center gap-2">
         <div className={`${card} flex flex-1 flex-col items-center gap-1 text-center`}>
           <ImageIcon className="h-5 w-5 text-violet-200" aria-hidden="true" />
-          <span className="text-[10px] text-slate-200">Saved recipe card</span>
+          <span className="text-[10px] text-slate-200">Card, photo or text</span>
         </div>
         <ArrowRight className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
         <div className="flex flex-col items-center gap-1 rounded-lg border border-sky-300/35 bg-sky-400/10 px-3 py-2 text-center">
@@ -176,10 +176,10 @@ function ImportCardDiagram() {
         <ArrowRight className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
         <div className={`${card} flex flex-1 flex-col items-center gap-1 text-center`}>
           <ClipboardList className="h-5 w-5 text-cyan-200" aria-hidden="true" />
-          <span className="text-[10px] text-slate-200">Recipe, ready to edit</span>
+          <span className="text-[10px] text-slate-200">Check, then use</span>
         </div>
       </div>
-      <p className="text-center text-[9px] text-slate-500">The recipe travels inside the card image</p>
+      <p className="text-center text-[9px] text-slate-500">Read on your device, nothing is sent</p>
     </div>
   );
 }

@@ -108,7 +108,7 @@ describe('calculator guided tours', () => {
   it('explains importing recipe cards in every calculator tour', () => {
     for (const mode of ['brewer', 'alchemist', 'watermancer'] as const) {
       const step = getCalculatorTourSteps(mode).find(candidate => candidate.illustrationKey === 'import-recipe-card');
-      expect(step?.title).toBe('Import a saved recipe card');
+      expect(step?.title).toBe('Import any recipe card');
       expect(step?.description).toContain('recipe card');
     }
     const strength = getCalculatorTourSteps('watermancer').find(step => step.targetTestId === 'watermancer-strength-toggle');

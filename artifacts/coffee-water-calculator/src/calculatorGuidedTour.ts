@@ -16,12 +16,12 @@ const TOUR_UPDATE_STORAGE_KEYS: Record<CalculatorTourMode, string> = {
 };
 
 /** Steps added in update 1 (2026-12): importing recipe cards, and Watermancer's Strength. */
-const IMPORT_CARD_DESCRIPTION = 'Every recipe card you save as an image keeps its recipe inside. Tap Import and pick the card (or a .water file), yours or one someone shared, to open the recipe again here.';
+const IMPORT_CARD_DESCRIPTION = 'Tap Import and pick a recipe card, yours or someone else’s: a saved card, a screenshot, a photo or a text file. You can also paste or drop it here. You check what was read before it’s used.';
 
 function importCardStep(targetTestId: string): GuidedTourStep {
   return {
     targetTestId,
-    title: 'Import a saved recipe card',
+    title: 'Import any recipe card',
     description: IMPORT_CARD_DESCRIPTION,
     illustrationKey: 'import-recipe-card',
     addedInUpdate: 1,

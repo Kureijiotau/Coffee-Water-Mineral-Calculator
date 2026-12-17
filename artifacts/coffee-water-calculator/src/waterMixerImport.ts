@@ -4,10 +4,10 @@ import { parseMixerBlendFile, type MixerBlendState } from './mixerBlend';
 import type { WaterMetadata } from '@/localWaters';
 import {
   extractWaterRecipeJsonFromPng,
-  extractWaterRecipeJsonFromQrImage,
   resolveRecipeImageMimeType,
   isPngImageBytes,
 } from './waterRecipeImage';
+import { isPictureFile, isWatermancerData } from './recipeImport';
 import {
   parseWaterPlanFile,
   type WaterPlan,
@@ -44,6 +44,9 @@ export type ParsedWaterMixerImport =
   | { kind: 'plan'; plan: WaterPlan }
   | { kind: 'error'; message: string };
 
+/** A picture or plain text with no recipe data inside; it has to be read. */
+export type UnreadMixerImport = { kind: 'unread'; text?: string };
+
 export type WaterMixerImportResult =
   | {
       source: WaterMixSourceSnapshot;
@@ -54,7 +57,8 @@ export type WaterMixerImportResult =
       blend: MixerBlendState;
       provenance?: string;
     }
-  | { error: string };
+  | { error: string }
+  | { cancelled: true };
 
 const isRecord = (value: unknown): value is RecordValue =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -94,7 +98,8 @@ function importedSourceFromSharePayload(payload: WaterRecipeSharePayload): Water
   if (payload.finishedIons) {
     ions = Object.fromEntries(ACTIVE_ION_IDS.map(id => [id, Number(payload.finishedIons?.[id] ?? 0)]));
   } else {
-    const liters = Number(payload.liters) * (payload.volumeUnit === 'gallons' ? 3.785411784 : 1);
+    // `liters` is litres whatever unit the person was shown.
+    const liters = Number(payload.liters);
     if (!Number.isFinite(liters) || liters <= 0) return null;
     const entries: MineralWaterEntry[] = [...payload.mineralWaters, ...payload.additionWaters].map(water => ({
       id: water.id,
@@ -266,35 +271,18 @@ export function parseWaterMixerImportText(text: string): ParsedWaterMixerImport 
   };
 }
 
-export async function readWaterMixerImportFile(file: File): Promise<ParsedWaterMixerImport> {
+export async function readWaterMixerImportFile(
+  file: File,
+): Promise<ParsedWaterMixerImport | UnreadMixerImport> {
   const bytes = await file.arrayBuffer();
-  const isPng = isPngImageBytes(bytes);
-  const imageMimeType = resolveRecipeImageMimeType(file.name, file.type, bytes);
-  try {
-    const importedText = (imageMimeType
-      ? await extractWaterRecipeJsonFromQrImage(bytes, imageMimeType)
-      : null)
-      ?? (isPng ? extractWaterRecipeJsonFromPng(bytes) : null)
-      ?? (imageMimeType ? null : new TextDecoder().decode(bytes));
-    if (!importedText) {
-      return {
-        kind: 'error',
-        message: isPng
-          ? 'That PNG does not contain embedded recipe readings for the Mixer.'
-          : imageMimeType
-            ? 'That image does not contain a readable recipe QR code.'
-            : 'That file does not contain a readable recipe.',
-      };
-    }
-    return parseWaterMixerImportText(importedText);
-  } catch {
-    return {
-      kind: 'error',
-      message: isPng
-        ? 'That PNG is not a readable recipe card.'
-        : imageMimeType
-          ? 'That image is not a readable recipe card.'
-          : 'That file is not a readable recipe.',
-    };
-  }
+  const isPicture = Boolean(resolveRecipeImageMimeType(file.name, file.type, bytes)) || isPictureFile(file);
+  const embedded = isPngImageBytes(bytes) ? extractWaterRecipeJsonFromPng(bytes) : null;
+  if (isPicture && !embedded) return { kind: 'unread' };
+  const text = embedded ?? new TextDecoder().decode(bytes);
+  const parsed = parseWaterMixerImportText(text);
+  if (parsed.kind !== 'error') return parsed;
+  if (isPicture) return { kind: 'unread' };
+  if (isWatermancerData(text)) return parsed;
+  const { hasRecipe, readRecipeText } = await import('./recipeTextParser');
+  return hasRecipe(readRecipeText(text)) ? { kind: 'unread', text } : parsed;
 }

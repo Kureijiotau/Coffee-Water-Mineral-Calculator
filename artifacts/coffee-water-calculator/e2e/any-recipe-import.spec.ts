@@ -1,0 +1,156 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import {
+  TWO_WATER_RECIPE_CARD_FIXTURE,
+  TWO_WATER_RECIPE_CARD_SHARE_TOKEN,
+} from '../src/testFixtures/twoWaterRecipeCard.ts';
+import { createWaterRecipeQrDataUrl, embedWaterRecipeJsonInPng } from '../src/waterRecipeImage.ts';
+
+/** A picture of somebody else's recipe, with nothing hidden inside. */
+async function pictureOf(browser: Browser, rows: string[], height = 120 + rows.length * 60): Promise<Buffer> {
+  const page = await browser.newPage({ viewport: { width: 700, height } });
+  await page.setContent(`<body style="margin:40px;background:#fff;color:#111;font:30px/60px Arial, sans-serif">${
+    rows.map(row => `<div>${row}</div>`).join('')
+  }</body>`);
+  const picture = await page.screenshot();
+  await page.close();
+  return picture;
+}
+
+async function importPicture(page: Page, buffer: Buffer, testId = ''): Promise<void> {
+  const input = testId
+    ? page.getByTestId(testId)
+    : page.locator('input[type="file"][accept^="image/*,.WATER"]').first();
+  await input.setInputFiles({ name: 'their-recipe.png', mimeType: 'image/png', buffer });
+}
+
+// Reading a picture keeps a processor busy, so these take turns: other tests measure speed.
+test.describe.configure({ mode: 'default' });
+
+const WEIGHED = ['Morning water', 'Epsom salt 2.4 g', 'Baking soda 1.7 g', 'Makes 20 L'];
+
+test('reads a picture of any recipe, on the device, and applies it after a check', async ({ page, browser }) => {
+  const requests: string[] = [];
+  page.on('request', request => requests.push(request.url()));
+  await page.goto('/');
+  await expect(page.getByRole('tab', { name: 'Mixer', exact: true })).toBeVisible();
+  // The reader costs nothing until it is needed.
+  expect(requests.filter(url => /\.onnx|\.wasm/.test(url))).toEqual([]);
+
+  await importPicture(page, await pictureOf(browser, WEIGHED));
+  const review = page.getByTestId('recipe-review');
+  await expect(page.getByTestId('review-name')).toHaveValue('Morning water', { timeout: 45_000 });
+  await expect(page.getByTestId('review-volume')).toHaveValue('20');
+  await expect(review.getByLabel('Magnesium Sulfate amount')).toHaveValue('2.4');
+  await expect(review.getByLabel('Sodium Bicarbonate amount')).toHaveValue('1.7');
+  // Nothing was written about calcium, so nothing is filled in.
+  await expect(page.getByTestId('review-ion-calcium')).toHaveValue('');
+  expect(requests.filter(url => url.includes('/api/scan'))).toEqual([]);
+  expect(requests.filter(url => !/^(?:blob:|data:|http:\/\/127\.0\.0\.1)/.test(url) && /onnx|wasm/.test(url))).toEqual([]);
+
+  await page.getByTestId('review-use-alchemist').click();
+  await expect(review).toHaveCount(0);
+  await expect(page.getByTestId('recipe-import-button')).toBeVisible();
+  // 120 mg/L of Epsom crystals is 58.6 mg/L of MgSO4.
+  await expect.poll(() => page.locator('input').evaluateAll(
+    inputs => inputs.map(input => Number((input as HTMLInputElement).value)).some(value => Math.abs(value - 58.6) < 0.05),
+  )).toBe(true);
+});
+
+test('restores the exact recipe from the QR code in a screenshot of our own card', async ({ page, browser }) => {
+  const code = await createWaterRecipeQrDataUrl(TWO_WATER_RECIPE_CARD_SHARE_TOKEN, 420);
+  const picture = await pictureOf(browser, [
+    'WATERMANCER · COFFEE WATER RECIPE', 'Calcium 99 mg/L', 'SHARE LINK', `<img src="${code}" width="420">`,
+  ], 900);
+  await page.goto('/');
+  await importPicture(page, picture);
+  await expect(page.getByTestId('recipe-review')).toBeVisible();
+  // Exact data needs no checking, and wins over the words on the card.
+  await expect(page.getByText(`Imported “${TWO_WATER_RECIPE_CARD_FIXTURE.name}” into Watermancer`)).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByTestId('recipe-review')).toHaveCount(0);
+});
+
+test('asks for what is missing and never ends in a dead end', async ({ page, browser }) => {
+  await page.goto('/');
+  await importPicture(page, await pictureOf(browser, ['Epsom salt 2.4 g', 'Baking soda 1.7 g']));
+  await expect(page.getByTestId('review-notes')).toContainText('Set the batch size', { timeout: 45_000 });
+  await expect(page.getByTestId('review-use-alchemist')).toBeDisabled();
+  await page.getByTestId('review-volume').fill('20');
+  await expect(page.getByTestId('review-use-alchemist')).toBeEnabled();
+  await page.keyboard.press('Escape');
+
+  await importPicture(page, await pictureOf(browser, ['~']));
+  await expect(page.getByTestId('review-notes')).toContainText('No amounts could be read', { timeout: 45_000 });
+  await page.getByTestId('review-ion-calcium').fill('40');
+  await expect(page.getByTestId('review-use-watermancer')).toBeEnabled();
+});
+
+test('pours a read recipe into the Mixer, and cancelling leaves it usable', async ({ page, browser }) => {
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Mixer', exact: true }).click();
+  const picture = await pictureOf(browser, WEIGHED);
+  await importPicture(page, picture, 'input-import-mixer-recipe');
+  await page.getByTestId('review-use-mixer').click({ timeout: 45_000 });
+  await expect(page.getByTestId('status-mixer-import')).toContainText('Added “Morning water” as a recipe row.');
+  await importPicture(page, picture, 'input-import-mixer-recipe');
+  await expect(page.getByTestId('recipe-review')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mixer-part')).toHaveCount(1);
+  await expect(page.getByTestId('button-import-mixer-recipe')).toBeEnabled();
+});
+
+test('opens a pasted recipe, and ignores other pasted text', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('tab', { name: 'Mixer', exact: true })).toBeVisible();
+  const paste = (text: string) => page.evaluate(value => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', value);
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+  }, text);
+  await paste('Meet me at 5 on 12 May');
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('recipe-review')).toHaveCount(0);
+  await paste('Light roast\nCa 12 ppm\nMg 18 ppm\nHCO3 35 ppm');
+  await expect(page.getByTestId('review-ion-magnesium')).toHaveValue('18');
+  await page.getByTestId('review-use-watermancer').click();
+  await expect(page.getByText('Profile · Light roast').first()).toBeVisible();
+});
+
+test('ignores unrelated text pasted on the Mixer tab', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Mixer', exact: true }).click();
+  await expect(page.getByTestId('button-import-mixer-recipe')).toBeEnabled();
+  await page.evaluate(() => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'Meet me at 5 on 12 May');
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+  });
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('status-mixer-import')).toHaveCount(0);
+  await expect(page.getByTestId('recipe-review')).toHaveCount(0);
+});
+
+test('opens a Watermancer card that has waters but no salts', async ({ page }) => {
+  const messages: string[] = [];
+  page.on('dialog', dialog => { messages.push(dialog.message()); void dialog.accept(); });
+  await page.goto('/');
+  const ONE_PIXEL_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  );
+  await importPicture(page, Buffer.from(embedWaterRecipeJsonInPng(ONE_PIXEL_PNG, JSON.stringify({
+    kind: 'coffee-water-recipe',
+    version: 1,
+    name: 'RO over calcite',
+    salts: {},
+    finishedWaterIons: { calcium: 28, bicarbonate: 86 },
+    sourceWaters: {
+      liters: '1',
+      volumeUnit: 'liters',
+      mineralWaters: [{ name: 'Calcite', ions: { calcium: '28', bicarbonate: '86' }, metadata: {}, volumeMl: '1000' }],
+      additionWaters: [],
+    },
+  }))));
+  await expect(page.getByText('Profile · RO over calcite').first()).toBeVisible();
+  await expect(page.getByTestId('recipe-review')).toHaveCount(0);
+  expect(messages).toEqual([]);
+});

@@ -29,6 +29,10 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
+  optimizeDeps: {
+    // Only the text reader's worker uses these. Found late, they make the dev server reload the page.
+    include: ['onnxruntime-web/wasm', 'jsqr'],
+  },
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,

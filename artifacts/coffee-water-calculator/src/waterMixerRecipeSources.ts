@@ -35,11 +35,8 @@ export function saltRecipeToWaterMixerSource(
   group: Extract<WaterMixerSourceGroupId, 'alchemist' | 'built-in'>,
 ): WaterMixerRecipeSource {
   const sourceWaters = recipeSourceWaters(recipe);
-  const recipeLiters = recipe.sourceWaters
-    ? recipe.sourceWaters.volumeUnit === 'gallons'
-      ? Number(recipe.sourceWaters.liters) * 3.785411784
-      : Number(recipe.sourceWaters.liters)
-    : 1;
+  // `liters` is litres whatever unit the person was shown.
+  const recipeLiters = recipe.sourceWaters ? Number(recipe.sourceWaters.liters) : 1;
   const batchMl = Number.isFinite(recipeLiters) && recipeLiters > 0
     ? recipeLiters * 1000
     : 1000;

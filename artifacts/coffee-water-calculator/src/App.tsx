@@ -100,7 +100,6 @@ import {
 import {
   embedWaterRecipeJsonInPng,
   extractWaterRecipeJsonFromPng,
-  getRecipeImageMimeType,
   isPngImageBytes,
 } from './waterRecipeImage';
 import { ROBERT_ASAMI_RECIPES, type ExternalRecipe } from './externalRecipes';
@@ -121,13 +120,11 @@ import { EMPIRICAL_WATERS } from './empiricalWaters';
 import type { WaterMixerDatabaseWater, WaterMixerSavedSource } from './WaterMixer.tsx';
 import { saltRecipeToWaterMixerSource } from './waterMixerRecipeSources';
 import { buildCoffeeWaterOptions } from './coffeeGrading';
-import { readWaterMixerImportFile, type WaterMixerImportResult } from './waterMixerImport';
-import {
-  recipeCardIonTargets,
-  recipeCardRecord,
-  recipeCardSaltRecipe,
-  scanRecipeCardImage,
-} from './recipeCardReader';
+import { parseWaterMixerImportText, readWaterMixerImportFile, type ParsedWaterMixerImport, type WaterMixerImportResult } from './waterMixerImport';
+import { calculateMixerBlend } from './mixerBlend';
+import { saltRecipeFromReview, type ReviewedRecipe } from './recipeDraft';
+import { isPictureFile, isWatermancerData, PASTED_TEXT_NAME, recipeTextFromCode, useRecipeDrop } from './recipeImport';
+import type { RecipeReviewDialogProps, ReviewDestination } from './RecipeReviewDialog';
 import {
   LEGACY_WATER_PAYLOAD_VERSION,
   migrateLegacyWaterPayload,
@@ -282,6 +279,7 @@ const CONCENTRATE_BUILT_IN_RECIPES: SaltRecipe[] = [...BUILT_IN_SALT_RECIPES, ..
 
 const WatermancerGuide = lazy(() => import('./WatermancerGuide'));
 const WaterMixer = lazy(() => import('./WaterMixer.tsx'));
+const RecipeReviewDialog = lazy(() => import('./RecipeReviewDialog'));
 const CoffeeGradingTab = lazy(() => import('./CoffeeGradingTab').then(module => ({
   default: module.CoffeeGradingTab,
 })));
@@ -2071,14 +2069,33 @@ function App() {
     ],
     [mixerBuiltInRecipeSources, mixerSavedAlchemistRecipeSources, mixerSavedPlanSources, mixerWatermancerProfileSources],
   );
+  const [recipeReview, setRecipeReview] = useState<{
+    source: RecipeReviewDialogProps['source'];
+    /** Restores the recipe from a QR code's text. True when it worked. */
+    onCode?: (text: string) => boolean;
+    /** Set when the Mixer is waiting for the recipe. */
+    finish?: (result: WaterMixerImportResult) => void;
+  } | null>(null);
+  const [droppedMixerFile, setDroppedMixerFile] = useState<File | null>(null);
   const handleImportMixerRecipeFile = useCallback(async (file: File): Promise<WaterMixerImportResult> => {
+    const toResult = (parsed: ParsedWaterMixerImport): WaterMixerImportResult => {
+      if (parsed.kind === 'error') return { error: parsed.message };
+      if (parsed.kind === 'blend') return { blend: parsed.blend, provenance: parsed.provenance };
+      if (parsed.kind === 'source') return { source: parsed.source, provenance: parsed.provenance };
+      return { source: waterPlanToMixerSource(parsed.plan, mixerCatalogWaters) };
+    };
     const parsed = await readWaterMixerImportFile(file);
-    if (parsed.kind === 'error') return { error: parsed.message };
-    if (parsed.kind === 'blend') {
-      return { blend: parsed.blend, provenance: parsed.provenance };
-    }
-    if (parsed.kind === 'source') return { source: parsed.source, provenance: parsed.provenance };
-    return { source: waterPlanToMixerSource(parsed.plan, mixerCatalogWaters) };
+    if (parsed.kind !== 'unread') return toResult(parsed);
+    return new Promise(resolve => setRecipeReview({
+      source: parsed.text === undefined ? { picture: file } : { text: parsed.text },
+      onCode: text => {
+        const coded = parseWaterMixerImportText(text);
+        if (coded.kind === 'error') return false;
+        resolve(toResult(coded));
+        return true;
+      },
+      finish: resolve,
+    }));
   }, [mixerCatalogWaters]);
   const allRecipesForWatermancer = useMemo(
     () => [...BUILT_IN_SALT_RECIPES, ...savedRecipes],
@@ -3838,10 +3855,16 @@ function App() {
   };
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const openIonTarget = (profile: WatermancerProfile, override: IonicTargetValues | null = null) => {
+    if (!showWatermancer) handleCalculatorModeChange('watermancer');
+    setWmProfiles(prev => [...prev, profile]);
+    setWatermancerTargetOverride(override);
+    setWatermancerImportedRecipeName(profile.name);
+    setWatermancerTargetSource(`saved:${profile.id}`);
+  };
   const handleImportFile = async (file: File) => {
     const fileBytes = await file.arrayBuffer();
     const isPng = isPngImageBytes(fileBytes);
-    const imageMimeType = getRecipeImageMimeType(file.name, file.type);
     const embeddedMetadata = isPng ? extractWaterRecipeJsonFromPng(fileBytes) : null;
 
     const tryApplyStructuredImport = (text: string): boolean => {
@@ -3863,10 +3886,6 @@ function App() {
 
       const waterRecipe = parseWaterRecipeFile(text);
       if (waterRecipe) {
-        if (!showWatermancer && !waterRecipe.profile) {
-          window.alert('Switch to Watermancer before importing an ion recipe.');
-          return true;
-        }
         const importedProfileName = waterRecipe.profile?.name?.trim() || file.name
           .replace(/(?:\.WATER)?\.png$/i, '')
           .replace(/\.WATER$/i, '')
@@ -3884,15 +3903,30 @@ function App() {
             }
             : undefined,
         );
-        setWmProfiles(prev => [...prev, importedProfile]);
-        setWatermancerTargetOverride(waterRecipe.profile ? null : waterRecipe.ions as IonicTargetValues);
-        setWatermancerImportedRecipeName(importedProfile.name);
-        setWatermancerTargetSource(`saved:${importedProfile.id}`);
+        openIonTarget(importedProfile, waterRecipe.profile ? null : waterRecipe.ions as IonicTargetValues);
         return true;
       }
 
       const recipe = parseRecipeFile(text);
-      if (!recipe) return false;
+      if (!recipe) {
+        // A Mixer card opens here as the finished water it makes.
+        const mixed = parseWaterMixerImportText(text);
+        if (mixed.kind !== 'blend' && mixed.kind !== 'source') return false;
+        const [name, ions] = mixed.kind === 'blend'
+          ? [mixed.blend.name, calculateMixerBlend(mixed.blend).finalIons]
+          : [mixed.source.name, mixed.source.ions];
+        openIonTarget(createWatermancerProfile(name || 'Mixer blend', ions as IonicTargetValues));
+        return true;
+      }
+      if (Object.keys(recipe.salts).length === 0) {
+        // A recipe made only of waters: nothing to weigh, so it is a target plus its waters.
+        openIonTarget(createWatermancerProfile(
+          recipe.name,
+          saltRecipeToWaterMixerSource(recipe, 'alchemist').ions as IonicTargetValues,
+        ));
+        applyRecipeObject(recipe);
+        return true;
+      }
       setSavedRecipes(prev => [...prev, recipe]);
       if (showWatermancer) {
         if (recipe.sourceWaters) {
@@ -3907,80 +3941,56 @@ function App() {
       return true;
     };
 
-    if (imageMimeType) {
-      if (embeddedMetadata && tryApplyStructuredImport(embeddedMetadata)) return;
-      try {
-        await importRecipeCardWithGemini(file);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : '';
-        window.alert(message || "Couldn't read that recipe card. Try a clearer exported card.");
-      }
+    if (embeddedMetadata && tryApplyStructuredImport(embeddedMetadata)) return;
+    if (isPictureFile(file)) {
+      setRecipeReview({ source: { picture: file }, onCode: tryApplyStructuredImport });
       return;
     }
-
     const text = new TextDecoder().decode(fileBytes);
     if (tryApplyStructuredImport(text)) return;
-    window.alert("Couldn't read that file — it doesn't look like a valid coffee water recipe.");
+    const { hasRecipe, readRecipeText } = await import('./recipeTextParser');
+    if (!isWatermancerData(text) && hasRecipe(readRecipeText(text))) setRecipeReview({ source: { text } });
+    // Something unrelated pasted onto the page is not an import gone wrong.
+    else if (file.name !== PASTED_TEXT_NAME) window.alert('No recipe found in that file. Try a picture of it.');
   };
 
-  const importRecipeCardWithGemini = async (file: File): Promise<void> => {
-    const scan = await scanRecipeCardImage(file);
-    const confidenceRecord = recipeCardRecord(scan.confidence);
-    const overallConfidence = typeof confidenceRecord?.overall === 'number'
-      ? confidenceRecord.overall
-      : 0;
-    const warnings = [
-      ...(Array.isArray(scan.warnings) ? scan.warnings.filter((item): item is string => typeof item === 'string') : []),
-      ...(Array.isArray(confidenceRecord?.uncertainFields)
-        ? confidenceRecord.uncertainFields.filter((item): item is string => typeof item === 'string')
-        : []),
-    ];
-
-    if (showWatermancer) {
-      const targets = recipeCardIonTargets(scan.finalIons);
-      if (Object.keys(targets).length < 4) {
-        throw new Error('The card did not contain enough readable final ion readings for Watermancer.');
-      }
-      const importedRecipe = recipeCardSaltRecipe(scan);
-      const name = typeof scan.name === 'string' && scan.name.trim() ? scan.name.trim() : 'Imported recipe card';
-      const needsReview = overallConfidence < 0.85 || warnings.length > 0;
-      const reviewMessage = [
-        `Read "${name}" as a Watermancer ion target.`,
-        `Detected ${Object.keys(targets).length} final ion readings.`,
-        ...(importedRecipe
-          ? [`Detected ${Object.keys(importedRecipe.salts).length} explicit salt rows; their targets and hydration forms will be restored.`]
-          : ['No readable explicit salt rows were found; the current salt inventory will be left unchanged.']),
-        ...(warnings.length > 0 ? [`Warnings: ${warnings.join('; ')}`] : []),
-        'Apply these readings to Watermancer?',
-      ].join('\n');
-      if (needsReview && !window.confirm(reviewMessage)) return;
-      if (importedRecipe) {
-        setSavedRecipes(prev => [...prev, importedRecipe]);
-        applyRecipeObject(importedRecipe, { syncWatermancerSaltInventory: true });
-      }
-      const importedProfile = createWatermancerProfile(name, targets);
-      setWmProfiles(prev => [...prev, importedProfile]);
-      setWatermancerTargetOverride(targets);
-      setWatermancerImportedRecipeName(importedProfile.name);
-      setWatermancerTargetSource(`saved:${importedProfile.id}`);
+  const applyReviewedRecipe = (review: ReviewedRecipe, destination: ReviewDestination) => {
+    if (recipeReview?.finish) {
+      recipeReview.finish({
+        source: {
+          name: review.name,
+          sourceKind: 'saved-recipe',
+          ions: Object.fromEntries(ACTIVE_ION_IDS.map(id => [id, review.ions[id] ?? 0])) as Record<IonId, number>,
+        },
+        provenance: 'Read from a picture or text',
+      });
+      setRecipeReview(null);
       return;
     }
-
-    const importedRecipe = recipeCardSaltRecipe(scan);
-    if (!importedRecipe) {
-      throw new Error('The card did not contain readable salt targets for Alchemist.');
+    setRecipeReview(null);
+    if (Object.keys(review.salts).length === 0) {
+      openIonTarget(createWatermancerProfile(review.name, review.ions as IonicTargetValues));
+      return;
     }
-    const needsReview = overallConfidence < 0.85 || warnings.length > 0;
-    const reviewMessage = [
-      `Read "${importedRecipe.name}" as an Alchemist salt recipe.`,
-      `Detected ${Object.keys(importedRecipe.salts).length} salt rows.`,
-      ...(warnings.length > 0 ? [`Warnings: ${warnings.join('; ')}`] : []),
-      'Apply these salt targets to Alchemist?',
-    ].join('\n');
-    if (needsReview && !window.confirm(reviewMessage)) return;
-    setSavedRecipes(prev => [...prev, importedRecipe]);
-    applyRecipeObject(importedRecipe);
+    const recipe = saltRecipeFromReview(review, { liters, volumeUnit });
+    const inWatermancer = destination === 'watermancer' || nerdLevelForRecipe(recipe) === 'watermancer';
+    setSavedRecipes(prev => [...prev, recipe]);
+    if (inWatermancer !== showWatermancer) handleCalculatorModeChange(inWatermancer ? 'watermancer' : 'alchemist');
+    applyRecipeObject(recipe, { syncWatermancerSaltInventory: inWatermancer });
+    if (!inWatermancer) return;
+    setWatermancerTargetOverride(null);
+    setWatermancerTargetSource(`recipe:${recipe.id}`);
+    setWatermancerImportedRecipeName(recipe.name);
   };
+  const closeRecipeReview = () => {
+    recipeReview?.finish?.({ cancelled: true });
+    setRecipeReview(null);
+  };
+  const recipeDropTarget = appTab === 'calculator' || appTab === 'mixer';
+  const isRecipeHeldOver = useRecipeDrop(file => {
+    if (appTab === 'mixer') setDroppedMixerFile(file);
+    else void handleImportFile(file);
+  }, recipeDropTarget && !recipeReview);
 
   const updateRow = (i: number, patch: Partial<SaltRow>) => {
     enterWatermancerManualMode();
@@ -4957,6 +4967,30 @@ function App() {
        </div>
   );
 
+  const recipeImportLayer = (
+    <>
+      {isRecipeHeldOver && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-4 border-dashed border-sky-300/60 bg-slate-950/70 text-lg font-semibold text-sky-100">
+          Drop a recipe to import it
+        </div>
+      )}
+      {recipeReview && (
+        <Suspense fallback={null}>
+          <RecipeReviewDialog
+            source={recipeReview.source}
+            from={recipeReview.finish ? 'mixer' : showWatermancer ? 'watermancer' : 'alchemist'}
+            onCode={code => {
+              const text = recipeTextFromCode(code);
+              return Boolean(text && recipeReview.onCode?.(text));
+            }}
+            onUse={applyReviewedRecipe}
+            onClose={closeRecipeReview}
+          />
+        </Suspense>
+      )}
+    </>
+  );
+
   if (appTab === 'coffee-grading') {
     return (
       <div className="app-shell min-h-screen bg-slate-900 font-sans text-slate-100">
@@ -4979,6 +5013,7 @@ function App() {
       <div className="app-shell min-h-screen bg-slate-900 font-sans text-slate-100">
         <div className="flex min-h-screen items-start justify-center p-4 sm:p-6">
           <div className="app-page-stack flex w-full max-w-7xl flex-col">
+            {recipeImportLayer}
             {appHeader}
             <DeferredPanelBoundary label="Mixer">
               <Suspense fallback={<DeferredPanelFallback label="Mixer" />}>
@@ -4990,6 +5025,8 @@ function App() {
                   databaseError={communityLoadError}
                   onLoadCommunityWaters={loadCommunityWaters}
                   onImportRecipeFile={handleImportMixerRecipeFile}
+                  droppedFile={droppedMixerFile}
+                  onDroppedFileTaken={() => setDroppedMixerFile(null)}
                   onOpenConcentrates={() => setAppTab('concentrates')}
                 />
               </Suspense>
@@ -5444,6 +5481,7 @@ function App() {
            onFinish={finishCalculatorTour}
          />
        )}
+      {recipeImportLayer}
       {/* Reset confirmation */}
       {showResetConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">

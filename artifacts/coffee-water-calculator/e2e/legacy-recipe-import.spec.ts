@@ -107,21 +107,6 @@ test('imports packaged legacy recipe-card PNG readings into Mixer', async ({ pag
   await expectReadings(page, legacyReadings);
 });
 
-test('keeps the invalid PNG feedback visible when recipe metadata is missing', async ({ page }) => {
-  await openMixer(page);
-
-  await page.getByTestId('input-import-mixer-recipe').setInputFiles({
-    name: 'plain.WATER.png',
-    mimeType: 'image/png',
-    buffer: ONE_PIXEL_PNG,
-  });
-
-  await expect(page.getByTestId('status-mixer-import')).toHaveText(
-    'That PNG does not contain embedded recipe readings for the Mixer.',
-  );
-  await expect(page.getByTestId('mixer-part')).toHaveCount(0);
-});
-
 test('rejects unsupported versions and does not migrate a same-name custom recipe', async ({ page }) => {
   await openMixer(page);
 

@@ -1,4 +1,3 @@
-import jsQR from 'jsqr';
 import QRCode from 'qrcode';
 import {
   ACTIVE_ION_IDS,
@@ -273,78 +272,6 @@ export async function createWaterRecipeShareQrDataUrl(
   width = 460,
 ): Promise<string> {
   return createAdaptiveQrDataUrl(url, width);
-}
-
-export async function extractWaterRecipeJsonFromQrImage(
-  imageBytes: ArrayBuffer | Uint8Array,
-  mimeType: RecipeImageMimeType = 'image/png',
-): Promise<string | null> {
-  if (typeof document === 'undefined' || typeof Image === 'undefined') return null;
-  const bytes = imageBytes instanceof Uint8Array ? imageBytes : new Uint8Array(imageBytes);
-  const imageBuffer = bytes.buffer.slice(
-    bytes.byteOffset,
-    bytes.byteOffset + bytes.byteLength,
-  ) as ArrayBuffer;
-  const sourceUrl = URL.createObjectURL(new Blob([imageBuffer], { type: mimeType }));
-  try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const element = new Image();
-      element.onload = () => resolve(element);
-      element.onerror = () => reject(new Error('Could not decode the recipe card image.'));
-      element.src = sourceUrl;
-    });
-    const width = image.naturalWidth || image.width;
-    const height = image.naturalHeight || image.height;
-    if (width <= 0 || height <= 0) return null;
-    const canvas = document.createElement('canvas');
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) return null;
-
-    const scanRegion = (x: number, y: number, regionWidth: number, regionHeight: number): string | null => {
-      canvas.width = regionWidth;
-      canvas.height = regionHeight;
-      context.drawImage(image, x, y, regionWidth, regionHeight, 0, 0, regionWidth, regionHeight);
-      const imageData = context.getImageData(0, 0, regionWidth, regionHeight);
-      const decoded = jsQR(imageData.data, imageData.width, imageData.height, {
-        inversionAttempts: 'attemptBoth',
-      });
-      return decoded ? extractWaterRecipeJsonFromQrText(decoded.data) : null;
-    };
-
-    // Share cards contain both a recovery QR and a share-link QR. jsQR returns
-    // only one code for a full card, so scan overlapping tiles when the first
-    // code is the share link rather than the recovery payload.
-    const fullCard = scanRegion(0, 0, width, height);
-    if (fullCard) return fullCard;
-    const tileColumns = 3;
-    const tileRows = 3;
-    const overlap = 0.2;
-    for (let row = 0; row < tileRows; row += 1) {
-      for (let column = 0; column < tileColumns; column += 1) {
-        const baseX = Math.round((column * width) / tileColumns);
-        const baseY = Math.round((row * height) / tileRows);
-        const baseWidth = Math.ceil(width / tileColumns);
-        const baseHeight = Math.ceil(height / tileRows);
-        const x = Math.max(0, Math.round(baseX - baseWidth * overlap / 2));
-        const y = Math.max(0, Math.round(baseY - baseHeight * overlap / 2));
-        const right = Math.min(width, Math.round(baseX + baseWidth * (1 + overlap / 2)));
-        const bottom = Math.min(height, Math.round(baseY + baseHeight * (1 + overlap / 2)));
-        const tiled = scanRegion(x, y, right - x, bottom - y);
-        if (tiled) return tiled;
-      }
-    }
-    return null;
-  } catch {
-    return null;
-  } finally {
-    URL.revokeObjectURL(sourceUrl);
-  }
-}
-
-export async function extractWaterRecipeJsonFromQrPng(
-  pngBytes: ArrayBuffer | Uint8Array,
-): Promise<string | null> {
-  return extractWaterRecipeJsonFromQrImage(pngBytes, 'image/png');
 }
 
 export const RECIPE_SHARE_CARD_WIDTH = 1200;

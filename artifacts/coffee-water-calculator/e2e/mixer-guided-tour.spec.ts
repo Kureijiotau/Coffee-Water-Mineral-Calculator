@@ -10,7 +10,7 @@ const EXPECTED_STEPS = [
   ['mixer-section-target', 'Aim for a recipe (optional)'],
   ['mixer-readings', 'Watch the readings'],
   ['mixer-section-finish', 'Save the blend or its recipe card'],
-  ['button-import-mixer-recipe', 'Import a saved recipe card'],
+  ['button-import-mixer-recipe', 'Import any recipe card'],
 ];
 
 async function openMixerFirstTime(page: Page, width = 1280, height = 900) {

@@ -75,6 +75,7 @@ import { StableNumberInput } from './components/StableNumberInput';
 import { WatermancerCompactReadings } from './WatermancerCompactReadings';
 import type { WatermancerMetricSource } from './WatermancerMetricSummary';
 import { computeWatermancerMetricValues } from './watermancerMetricValues';
+import { PASTED_TEXT_NAME, RECIPE_IMPORT_ACCEPT } from './recipeImport';
 import { compactDockRatioReadings, formatLiveIonPpm, useCustomIonRatioPair, type RatioSwapKey } from './compactDockReadings';
 
 export type WaterMixerDatabaseWater = {
@@ -102,6 +103,9 @@ export type WaterMixerProps = {
   databaseError?: string | null;
   onLoadCommunityWaters?: () => void | Promise<unknown>;
   onImportRecipeFile?: (file: File) => Promise<WaterMixerImportResult>;
+  /** A recipe pasted or dropped onto the page. */
+  droppedFile?: File | null;
+  onDroppedFileTaken?: () => void;
   /** Opens the Concentrates tab, where bottles are saved to My bottles. */
   onOpenConcentrates?: () => void;
 };
@@ -781,6 +785,8 @@ export default function WaterMixer({
   databaseError = null,
   onLoadCommunityWaters,
   onImportRecipeFile,
+  droppedFile,
+  onDroppedFileTaken,
   onOpenConcentrates,
 }: WaterMixerProps) {
   const [mix, setMix] = useState<MixerBlendState>(loadMixerDraft);
@@ -951,14 +957,22 @@ export default function WaterMixer({
     });
   };
 
+  useEffect(() => {
+    if (!droppedFile) return;
+    onDroppedFileTaken?.();
+    void handleImportFile(droppedFile);
+  }, [droppedFile]);
+
   const handleImportFile = async (file: File) => {
     if (!onImportRecipeFile) return;
     setNotice(null);
     setIsImporting(true);
     try {
       const parsed = await onImportRecipeFile(file);
+      if ('cancelled' in parsed) return;
       if ('error' in parsed) {
-        setNotice({ tone: 'error', text: parsed.error });
+        // Something unrelated pasted onto the page is not an import gone wrong.
+        if (file.name !== PASTED_TEXT_NAME) setNotice({ tone: 'error', text: parsed.error });
       } else if ('blend' in parsed) {
         replaceMix(parsed.blend, 'Import', {
           tone: 'ok',
@@ -1097,7 +1111,7 @@ export default function WaterMixer({
               ref={importInputRef}
               type="file"
               className="hidden"
-              accept=".json,.WATER,.water,.WATER.png,.water.png,.png,.webp,.jpg,.jpeg,application/json,image/png,image/webp,image/jpeg"
+              accept={RECIPE_IMPORT_ACCEPT}
               data-testid="input-import-mixer-recipe"
               onChange={event => {
                 const file = event.target.files?.[0];

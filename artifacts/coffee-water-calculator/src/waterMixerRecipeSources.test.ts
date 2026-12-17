@@ -3,6 +3,22 @@ import { saltRecipeToWaterMixerSource } from './waterMixerRecipeSources';
 import type { SaltRecipe } from './waterData';
 
 describe('salt recipe Mixer sources', () => {
+  it('gives the same water whether the batch is shown in litres or gallons', () => {
+    const ionsIn = (volumeUnit: 'liters' | 'gallons') => saltRecipeToWaterMixerSource({
+      id: 'gallon-batch',
+      name: 'Gallon batch',
+      salts: {},
+      sourceWaters: {
+        liters: '3.785411784',
+        volumeUnit,
+        mineralWaters: [{ name: 'Base', ions: { calcium: '12' }, metadata: {}, volumeMl: '3785.411784' }],
+        additionWaters: [],
+      },
+    }, 'alchemist').ions;
+    expect(ionsIn('gallons').calcium).toBeCloseTo(12, 6);
+    expect(ionsIn('gallons')).toEqual(ionsIn('liters'));
+  });
+
   it('prefers saved finished-water readings when a recipe has them', () => {
     const recipe: SaltRecipe = {
       id: 'finished-example',
