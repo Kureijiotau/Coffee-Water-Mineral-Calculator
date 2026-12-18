@@ -1,12 +1,19 @@
 import { useId } from 'react';
 
-/** The mark for the owner's signature recipes: a water drop inside a star, with a slow glow. */
+function sparklePath(cx: number, cy: number, size: number) {
+  return `M${cx} ${cy - size} Q${cx} ${cy} ${cx + size} ${cy} Q${cx} ${cy} ${cx} ${cy + size} Q${cx} ${cy} ${cx - size} ${cy} Q${cx} ${cy} ${cx} ${cy - size} Z`;
+}
+
+/**
+ * The mark for the owner's signature recipes: a water drop inside a star, with a slow glow
+ * and two small sparkles that twinkle in turn.
+ */
 export function SignatureSigil({ className = 'h-4 w-4' }: { className?: string }) {
   const id = useId().replace(/:/g, '');
   return (
     <svg
       viewBox="0 0 24 24"
-      className={`signature-sigil shrink-0 ${className}`}
+      className={`signature-sigil shrink-0 overflow-visible ${className}`}
       aria-hidden="true"
       data-testid="signature-sigil"
     >
@@ -33,6 +40,8 @@ export function SignatureSigil({ className = 'h-4 w-4' }: { className?: string }
         fill={`url(#${id}-drop)`}
       />
       <path d="M10.9 13.4 Q11 12.2 11.8 11.3" stroke="rgba(255,255,255,0.75)" strokeWidth="0.7" strokeLinecap="round" fill="none" />
+      <path className="signature-sparkle" d={sparklePath(22.4, 2.2, 3.6)} fill="#fef3c7" />
+      <path className="signature-sparkle signature-sparkle-late" d={sparklePath(1.4, 19.4, 2.9)} fill="#a5f3fc" />
     </svg>
   );
 }

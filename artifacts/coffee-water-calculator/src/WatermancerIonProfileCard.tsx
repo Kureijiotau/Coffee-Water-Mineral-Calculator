@@ -80,6 +80,8 @@ export type RecipePickerGroup = {
   label: string;
   options: RecipePickerOption[];
   accent: 'cyan' | 'violet' | 'emerald' | 'amber';
+  /** 'signature' heads the group with the sigil and a shimmering label. */
+  flair?: 'signature';
 };
 
 const PROFILE_PICKER_SORT_OPTIONS: Array<{
@@ -109,6 +111,7 @@ export function MineralRecipePicker({
   ariaLabel = 'Select mineral recipe',
   testId,
   fullWidth = false,
+  placeholder,
 }: {
   value: string;
   groups: RecipePickerGroup[];
@@ -120,6 +123,8 @@ export function MineralRecipePicker({
   testId?: string;
   /** Stretch the trigger across its container instead of the compact header width. */
   fullWidth?: boolean;
+  /** Shown when the value is not in the list, instead of borrowing the first entry's name. */
+  placeholder?: string;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -135,7 +140,7 @@ export function MineralRecipePicker({
     openAbove: false,
   });
   const options = useMemo(() => groups.flatMap(group => group.options), [groups]);
-  const selectedOption = options.find(option => option.value === value) ?? options[0];
+  const selectedOption = options.find(option => option.value === value) ?? (placeholder ? undefined : options[0]);
   const [sorting, setSorting] = useState(false);
   const canSort = Boolean(onSortModeChange)
     && options.some(option => sortableValues.includes(option.value));
@@ -252,7 +257,9 @@ export function MineralRecipePicker({
         onClick={() => setOpen(previous => !previous)}
         onKeyDown={handleKeyDown}
         className={`inline-flex h-10 ${fullWidth ? 'w-full' : 'max-w-[260px]'} items-center gap-2 rounded-xl border px-3 text-left text-[11px] font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-300/70 ${
-          open
+          selectedOption?.flair === 'signature'
+            ? 'signature-recipe-trigger border-amber-200/45 bg-gradient-to-r from-amber-950/40 via-slate-950/90 to-cyan-950/70 text-amber-50 hover:border-cyan-200/70'
+            : open
             ? 'border-cyan-300/70 bg-indigo-900/80 text-white shadow-lg shadow-cyan-950/30'
             : 'border-indigo-300/35 bg-gradient-to-r from-indigo-950/80 via-slate-900/80 to-cyan-950/70 text-indigo-100 hover:border-cyan-300/60 hover:text-white'
         }`}
@@ -260,7 +267,7 @@ export function MineralRecipePicker({
         {selectedOption?.flair === 'signature'
           ? <SignatureSigil className="h-4 w-4" />
           : <FlaskConical className="h-3.5 w-3.5 shrink-0 text-cyan-300" aria-hidden="true" />}
-        <span className={`min-w-0 flex-1 truncate ${selectedOption?.flair === 'signature' ? 'signature-recipe-name' : ''}`}>{selectedOption?.label ?? 'Custom'}</span>
+        <span className={`min-w-0 flex-1 truncate ${selectedOption?.flair === 'signature' ? 'signature-recipe-name' : ''}`}>{selectedOption?.label ?? placeholder ?? 'Custom'}</span>
         <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-cyan-300 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
@@ -349,8 +356,10 @@ export function MineralRecipePicker({
               {groups.map(group => (
                 <div key={group.label} role="group" aria-label={group.label} className="mb-1.5 last:mb-0">
                   <div className={`flex items-center gap-2 px-2.5 pb-1 pt-2 text-[9px] font-bold uppercase tracking-[0.18em] ${accentStyles[group.accent]}`}>
-                    <span className="h-1.5 w-1.5 rounded-full bg-current shadow-[0_0_8px_currentColor]" aria-hidden="true" />
-                    {group.label}
+                    {group.flair === 'signature'
+                      ? <SignatureSigil className="h-3 w-3" />
+                      : <span className="h-1.5 w-1.5 rounded-full bg-current shadow-[0_0_8px_currentColor]" aria-hidden="true" />}
+                    <span className={group.flair === 'signature' ? 'signature-recipe-name' : undefined}>{group.label}</span>
                   </div>
                   {group.options.map(option => {
                     const optionIndex = options.findIndex(item => item.value === option.value);
@@ -366,18 +375,18 @@ export function MineralRecipePicker({
                         aria-selected={selected}
                         onMouseEnter={() => setActiveIndex(optionIndex)}
                         onClick={() => selectOption(option)}
-                        className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[11px] transition ${
-                          selected
-                            ? 'bg-cyan-400/15 text-cyan-50 ring-1 ring-cyan-300/35'
-                            : active
-                            ? 'bg-indigo-400/15 text-indigo-50'
-                            : signature
-                            ? 'bg-gradient-to-r from-amber-300/[0.07] via-cyan-400/[0.06] to-transparent text-slate-200 ring-1 ring-amber-200/15 hover:bg-indigo-400/10'
-                            : 'text-slate-300 hover:bg-indigo-400/10 hover:text-white'
+                        className={`flex w-full items-center gap-2 rounded-xl px-2.5 text-left text-[11px] transition ${
+                          signature
+                            ? `signature-recipe-option my-0.5 py-2.5 ${selected ? 'bg-cyan-400/15 text-cyan-50' : active ? 'bg-indigo-400/15 text-indigo-50' : 'bg-gradient-to-r from-amber-300/[0.08] via-cyan-400/[0.06] to-transparent text-slate-200'}`
+                            : `py-2 ${selected
+                              ? 'bg-cyan-400/15 text-cyan-50 ring-1 ring-cyan-300/35'
+                              : active
+                              ? 'bg-indigo-400/15 text-indigo-50'
+                              : 'text-slate-300 hover:bg-indigo-400/10 hover:text-white'}`
                         }`}
                       >
                         {signature
-                          ? <SignatureSigil className="h-4 w-4 -ml-0.5" />
+                          ? <SignatureSigil className="h-[18px] w-[18px] -ml-0.5" />
                           : <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${selected ? 'bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.9)]' : 'bg-slate-700'}`} aria-hidden="true" />}
                         <span className={`min-w-0 flex-1 truncate ${signature ? 'signature-recipe-name text-[12px]' : ''}`}>{option.label}</span>
                         {selected && <Check className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />}
@@ -925,6 +934,7 @@ export function WatermancerIonProfileCard({
     {
       label: SIGNATURE_RECIPE_PICKER_GROUP.label,
       accent: 'amber',
+      flair: 'signature',
       options: SIGNATURE_RECIPE_PICKER_GROUP.options,
     },
     {
@@ -1031,6 +1041,7 @@ export function WatermancerIonProfileCard({
               )}
               <MineralRecipePicker
                 value={currentDropdownValue}
+                placeholder="Choose a recipe"
                 groups={targetSourcePickerGroups}
                 onChange={handleDropdownChange}
                 sortMode={profileSortMode}

@@ -122,5 +122,6 @@ export function findSignatureRecipe(id: string | null | undefined): SignatureRec
 
 export const SIGNATURE_RECIPE_PICKER_GROUP = {
   label: 'Watermancer signature',
+  flair: 'signature' as const,
   options: SIGNATURE_RECIPES.map(recipe => ({ value: `recipe:${recipe.id}`, label: recipe.name, flair: 'signature' as const })),
 };

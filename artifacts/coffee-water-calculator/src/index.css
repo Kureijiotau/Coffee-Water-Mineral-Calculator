@@ -950,6 +950,52 @@ body {
   animation: signature-name-shimmer 7s ease-in-out infinite;
 }
 
+/* Two small sparkles on the sigil twinkle in turn, slowly. */
+.signature-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: signature-sparkle-twinkle 4.8s ease-in-out infinite;
+}
+
+.signature-sparkle-late {
+  animation-delay: 2.4s;
+}
+
+@keyframes signature-sparkle-twinkle {
+  0%, 30%, 100% {
+    opacity: 0;
+    transform: scale(0.3) rotate(0deg);
+  }
+  45%, 55% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+/* The signature row, the picker button and the About note breathe a soft gold-to-aqua edge. */
+.signature-recipe-option,
+.signature-recipe-trigger,
+.signature-recipe-about {
+  animation: signature-edge-breathe 6s ease-in-out infinite;
+}
+
+/* Keep the keyboard focus ring visible over the breathing edge. */
+.signature-recipe-trigger:focus,
+.signature-recipe-option:focus-visible {
+  animation: none;
+  box-shadow: 0 0 0 2px rgba(165, 180, 252, 0.7);
+}
+
+@keyframes signature-edge-breathe {
+  0%, 100% {
+    box-shadow: inset 0 0 0 1px rgba(253, 230, 138, 0.32), 0 0 10px rgba(253, 230, 138, 0.08);
+  }
+  50% {
+    box-shadow: inset 0 0 0 1px rgba(103, 232, 249, 0.42), 0 0 16px rgba(103, 232, 249, 0.18);
+  }
+}
+
 @keyframes signature-name-shimmer {
   0%, 100% {
     background-position: 0% 50%;
@@ -963,8 +1009,21 @@ body {
   .taste-profile-steam,
   .mineral-water-beaker.is-active .mineral-water-liquid,
   .signature-sigil,
-  .signature-recipe-name {
+  .signature-recipe-name,
+  .signature-recipe-option,
+  .signature-recipe-trigger,
+  .signature-recipe-about {
     animation: none;
+  }
+  .signature-sparkle {
+    animation: none;
+    opacity: 0.85;
+    transform: none;
+  }
+  .signature-recipe-option,
+  .signature-recipe-trigger,
+  .signature-recipe-about {
+    box-shadow: inset 0 0 0 1px rgba(253, 230, 138, 0.32);
   }
   .watermancer-best-match-button {
     transition-duration: 0.01ms !important;

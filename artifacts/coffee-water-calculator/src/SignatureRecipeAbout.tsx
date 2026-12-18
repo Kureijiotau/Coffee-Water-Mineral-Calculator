@@ -14,11 +14,11 @@ export function SignatureRecipeAbout({ recipe, onOpenConcentrate }: {
   return (
     <details
       data-testid="signature-recipe-about"
-      className="group mt-2 rounded-xl border border-amber-300/25 bg-amber-400/[0.05] text-sm text-slate-300"
+      className="signature-recipe-about group mt-2 rounded-xl border border-amber-200/30 bg-gradient-to-br from-amber-400/[0.07] via-slate-950/0 to-cyan-400/[0.06] text-sm text-slate-300"
     >
       <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-amber-100 marker:text-amber-300/70">
         <span className="inline-flex items-center gap-1.5 align-middle">
-          About <SignatureSigil className="h-3.5 w-3.5" /> <span className="signature-recipe-name">{recipe.name}</span>
+          About <SignatureSigil className="h-4 w-4" /> <span className="signature-recipe-name">{recipe.name}</span>
         </span>
       </summary>
       <div className="space-y-3 px-3 pb-3 leading-6">

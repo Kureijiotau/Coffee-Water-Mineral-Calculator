@@ -12,6 +12,9 @@ test.beforeEach(async ({ page }) => {
 test('Daily driver fills in Evian and its salts, and opens its master concentrate', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Watermancer', exact: true }).click();
+  // Nothing is picked yet, so the picker must not borrow the first entry's name.
+  await expect(page.getByRole('button', { name: 'Select mineral recipe' })).toHaveText('Choose a recipe');
+  await expect(page.getByTestId('signature-sigil')).toHaveCount(0);
   await page.getByRole('button', { name: 'Select mineral recipe' }).click();
   const picker = page.getByRole('dialog', { name: 'Mineral recipes' });
   await expect(picker.getByRole('group', { name: 'Watermancer signature' })).toBeVisible();
