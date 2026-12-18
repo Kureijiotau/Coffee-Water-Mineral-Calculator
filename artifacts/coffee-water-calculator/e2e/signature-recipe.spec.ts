@@ -15,7 +15,10 @@ test('Daily driver fills in Evian and its salts, and opens its master concentrat
   await page.getByRole('button', { name: 'Select mineral recipe' }).click();
   const picker = page.getByRole('dialog', { name: 'Mineral recipes' });
   await expect(picker.getByRole('group', { name: 'Watermancer signature' })).toBeVisible();
-  await picker.getByRole('option', { name: 'Daily driver', exact: true }).click();
+  const dailyDriver = picker.getByRole('option', { name: 'Daily driver', exact: true });
+  await expect(dailyDriver.getByTestId('signature-sigil')).toBeVisible();
+  await dailyDriver.click();
+  await expect(page.getByRole('button', { name: 'Select mineral recipe' }).getByTestId('signature-sigil')).toBeVisible();
 
   const waters = page.getByTestId('mineral-water-entry');
   await expect(waters).toHaveCount(1);

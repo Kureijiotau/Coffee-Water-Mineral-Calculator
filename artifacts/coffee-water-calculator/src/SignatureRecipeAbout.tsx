@@ -1,6 +1,7 @@
 import { FlaskConical } from 'lucide-react';
 import { SaltName } from './ChemColor';
 import type { SignatureRecipe } from './signatureRecipes';
+import { SignatureSigil } from './SignatureSigil';
 
 const grams = (value: number) => `${value.toFixed(2)} g`;
 
@@ -16,7 +17,9 @@ export function SignatureRecipeAbout({ recipe, onOpenConcentrate }: {
       className="group mt-2 rounded-xl border border-amber-300/25 bg-amber-400/[0.05] text-sm text-slate-300"
     >
       <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-amber-100 marker:text-amber-300/70">
-        About {recipe.name}
+        <span className="inline-flex items-center gap-1.5 align-middle">
+          About <SignatureSigil className="h-3.5 w-3.5" /> <span className="signature-recipe-name">{recipe.name}</span>
+        </span>
       </summary>
       <div className="space-y-3 px-3 pb-3 leading-6">
         <p>{description}</p>

@@ -7,6 +7,7 @@ import { FlaskConical, ChevronDown, ListChecks, Check, Gauge, Pencil, Save, X, T
 import { createPortal } from 'react-dom';
 import { SIGNATURE_RECIPE_PICKER_GROUP, findSignatureRecipe, type SignatureRecipe } from './signatureRecipes';
 import { SignatureRecipeAbout } from './SignatureRecipeAbout';
+import { SignatureSigil } from './SignatureSigil';
 import { type WatermancerProfile, type WatermancerProfileRecipe, type IonicTargetValues, createWatermancerProfile, findProfileWithSameIons, hasWatermancerFinalReadingDrift, nextSavedProfileName, overwriteWatermancerProfileWithFinalReadings } from './watermancerProfiles';
 import { type ExternalRecipe } from './externalRecipes';
 import { type WateringHoleWaterRecipe } from './wateringHoleWaterRecipes';
@@ -71,6 +72,8 @@ function formatLiveIonPpm(value: number): string {
 type RecipePickerOption = {
   value: string;
   label: string;
+  /** 'signature' marks the owner's own recipes with the sigil and a shimmering name. */
+  flair?: 'signature';
 };
 
 export type RecipePickerGroup = {
@@ -254,8 +257,10 @@ export function MineralRecipePicker({
             : 'border-indigo-300/35 bg-gradient-to-r from-indigo-950/80 via-slate-900/80 to-cyan-950/70 text-indigo-100 hover:border-cyan-300/60 hover:text-white'
         }`}
       >
-        <FlaskConical className="h-3.5 w-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate">{selectedOption?.label ?? 'Custom'}</span>
+        {selectedOption?.flair === 'signature'
+          ? <SignatureSigil className="h-4 w-4" />
+          : <FlaskConical className="h-3.5 w-3.5 shrink-0 text-cyan-300" aria-hidden="true" />}
+        <span className={`min-w-0 flex-1 truncate ${selectedOption?.flair === 'signature' ? 'signature-recipe-name' : ''}`}>{selectedOption?.label ?? 'Custom'}</span>
         <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-cyan-300 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
@@ -351,6 +356,7 @@ export function MineralRecipePicker({
                     const optionIndex = options.findIndex(item => item.value === option.value);
                     const selected = option.value === value;
                     const active = optionIndex === activeIndex;
+                    const signature = option.flair === 'signature';
                     return (
                       <button
                         key={option.value}
@@ -365,11 +371,15 @@ export function MineralRecipePicker({
                             ? 'bg-cyan-400/15 text-cyan-50 ring-1 ring-cyan-300/35'
                             : active
                             ? 'bg-indigo-400/15 text-indigo-50'
+                            : signature
+                            ? 'bg-gradient-to-r from-amber-300/[0.07] via-cyan-400/[0.06] to-transparent text-slate-200 ring-1 ring-amber-200/15 hover:bg-indigo-400/10'
                             : 'text-slate-300 hover:bg-indigo-400/10 hover:text-white'
                         }`}
                       >
-                        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${selected ? 'bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.9)]' : 'bg-slate-700'}`} aria-hidden="true" />
-                        <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                        {signature
+                          ? <SignatureSigil className="h-4 w-4 -ml-0.5" />
+                          : <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${selected ? 'bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.9)]' : 'bg-slate-700'}`} aria-hidden="true" />}
+                        <span className={`min-w-0 flex-1 truncate ${signature ? 'signature-recipe-name text-[12px]' : ''}`}>{option.label}</span>
                         {selected && <Check className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />}
                       </button>
                     );

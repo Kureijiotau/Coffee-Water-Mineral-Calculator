@@ -49,7 +49,7 @@ describe('Daily driver', () => {
   });
 
   it('is listed and found by its id', () => {
-    expect(SIGNATURE_RECIPE_PICKER_GROUP.options).toEqual([{ value: 'recipe:daily-driver', label: 'Daily driver' }]);
+    expect(SIGNATURE_RECIPE_PICKER_GROUP.options).toEqual([{ value: 'recipe:daily-driver', label: 'Daily driver', flair: 'signature' }]);
     expect(findSignatureRecipe('daily-driver')).toBe(DAILY_DRIVER);
     expect(findSignatureRecipe('kimoi')).toBeUndefined();
   });
