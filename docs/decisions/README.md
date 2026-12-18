@@ -66,6 +66,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Salt-mass stock-weight anchor](salt-mass-bottle-volume-anchor.md) — Separate-salt mass edits preserve potency while scaling target stock weight and prepared recipe equivalents.
 - [Saved water picker](saved-water-picker.md) — Idempotent behavior for saved and community water selection
 - [Shared water fallback catalog](shared-water-fallback-catalog.md) — Keep the public bundled water catalog synchronized with shared database entries.
+- [Signature recipes](signature-recipes.md) — The owner's own recipes ship as a small group in the Watermancer picker, with a folded About note, not a guide or tab.
 - [Silica target scope](silica-target-scope.md) — Product boundary for editable Watermancer targets and Use/Not used behavior.
 - [Sodium NaCl correction](sodium-nacl-correction.md) — Optional sodium-gap correction adds NaCl and reports its coupled chloride effect.
 - [Stale linked worktree metadata](stale-linked-worktree-metadata.md) — Safe cleanup when a linked worktree path loses its .git pointer.

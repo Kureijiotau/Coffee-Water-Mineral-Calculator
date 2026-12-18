@@ -631,9 +631,11 @@ function renderSaltSection(model: RecipeShareCardModel, x: number, y: number, wi
     size: 14,
     lineHeight: 20,
   });
+  svg += intro.svg;
   cursor += intro.lines.length * 20 + 15;
   for (const [index, step] of model.saltSteps.entries()) {
-    const nameLines = wrapRecipeShareCardText(`${index + 1}. ${step.name}`, 41);
+    // Step names come numbered ("1. Magnesium Sulfate").
+    const nameLines = wrapRecipeShareCardText(step.name, 41);
     const meta = [step.form, step.formula].filter(Boolean).join(' · ');
     const metaLines = meta ? wrapRecipeShareCardText(meta, 50) : [];
     const noteLines = step.note ? wrapRecipeShareCardText(step.note, 57) : [];

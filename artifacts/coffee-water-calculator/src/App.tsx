@@ -9,7 +9,7 @@ import { SiDiscord } from 'react-icons/si';
 import {
   SALTS, IONS, ACTIVE_ION_IDS, ION_MAP, AIKI_DEFAULT_PROFILE, WATERMANCER_SENSORY_PROFILE, RECIPES, WATERMANCER_SALT_ORDER, classifyIon, computeSaltMg,
   computeIonTotals, computeSupplementalIonTotals, computeNaClTargetForSodiumGap, computeGH, computeKH, checkConcentrate, splitIntoStockGroups, type IonId, type WaterProfile, type RangeSet,
-  type SaltRecipe, type SaltRecipeEntry, type ConcentrateWarning,
+  type SaltRecipe, type SaltRecipeEntry, type RecipeWaterSource, type ConcentrateWarning,
 } from '@/waterData';
 import {
   loadSavedRecipes, saveSavedRecipes, serializeRecipeFile, parseRecipeFile, newRecipeId,
@@ -260,6 +260,7 @@ import { WatermancerRouteCard } from './WatermancerRouteCard';
 import { MineralWaterCard } from './MineralWaterCard';
 import { BatchVolumeCard } from './BatchVolumeCard';
 import { MineralRecipeCard } from './MineralRecipeCard';
+import { SIGNATURE_RECIPES, findSignatureRecipe, type SignatureRecipe } from './signatureRecipes';
 import { WatermancerTargetSection } from './WatermancerTargetSection';
 import { type WaterComparisonSource } from './waterComparisonSource';
 import type { SaltTableEntry } from './waterComparisonSource';
@@ -267,7 +268,8 @@ export { computeRecipeConcentrateDropEquivalents, type RecipeConcentrateDropEqui
 
 const Week1Guide = lazy(() => import('./Week1Guide'));
 const OPTIONAL_SALT_RECIPES = getOptionalSaltRecipes();
-const BUILT_IN_SALT_RECIPES = [
+const BUILT_IN_SALT_RECIPES: SaltRecipe[] = [
+  ...SIGNATURE_RECIPES,
   ...RECIPES,
   ...ROBERT_ASAMI_WEEK1_SALT_RECIPES,
   ...OPTIONAL_SALT_RECIPES,
@@ -275,8 +277,12 @@ const BUILT_IN_SALT_RECIPES = [
 /**
  * Every built-in recipe whose salts alone make the water, so Concentrates can bottle it.
  * HustinJam's finished waters are left out: their salts sit on top of a bottled base water.
+ * Signature recipes also pour a bottled water, so they open from their own note instead.
  */
-const CONCENTRATE_BUILT_IN_RECIPES: SaltRecipe[] = [...BUILT_IN_SALT_RECIPES, ...ROBERT_ASAMI_RECIPES];
+const CONCENTRATE_BUILT_IN_RECIPES: SaltRecipe[] = [
+  ...BUILT_IN_SALT_RECIPES.filter(recipe => !findSignatureRecipe(recipe.id)),
+  ...ROBERT_ASAMI_RECIPES,
+];
 
 const WatermancerGuide = lazy(() => import('./WatermancerGuide'));
 const WaterMixer = lazy(() => import('./WaterMixer.tsx'));
@@ -1863,6 +1869,37 @@ function App() {
     }
   }, [savedRecipes, watermancerTargetSource, wmProfiles]);
 
+  /** A recipe that lists its waters, as the waters and salt weights to put in the workspace. */
+  const watermancerRecipeFromSaltRecipe = (recipe: SaltRecipe | undefined): WatermancerProfileRecipe | undefined => {
+    const waters = recipe?.sourceWaters;
+    const batchLiters = num(waters?.liters ?? '');
+    if (!recipe || !waters || !(batchLiters > 0)) return undefined;
+    const salts: WatermancerProfileRecipe['salts'] = {};
+    for (const [saltId, entry] of Object.entries(recipe.salts)) {
+      const salt = SALTS.find(item => item.id === saltId);
+      const form = salt?.hydrationForms[entry.formIdx];
+      const mgPerLiter = num(entry.target);
+      // Salt targets are mg/L of the anhydrous salt; the scale weighs the form in use.
+      if (salt && form && mgPerLiter > 0) {
+        salts[saltId] = { mg: mgPerLiter * batchLiters * form.molarMass / salt.anhydrousMass, formIdx: entry.formIdx };
+      }
+    }
+    const toWater = (water: RecipeWaterSource): WatermancerRecipeWater => ({
+      id: newMwId(),
+      name: water.name,
+      ions: Object.fromEntries(Object.entries(water.ions).flatMap(([id, value]) => value === undefined ? [] : [[id, value]])),
+      metadata: Object.fromEntries(Object.entries(water.metadata).flatMap(([key, value]) => value === undefined ? [] : [[key, value]])),
+      volumeMl: water.volumeMl,
+      ...(water.sourceLocalId ? { sourceLocalId: water.sourceLocalId } : {}),
+    });
+    return {
+      liters: waters.liters,
+      volumeUnit: waters.volumeUnit,
+      mineralWaters: waters.mineralWaters.map(toWater),
+      additionWaters: waters.additionWaters.map(toWater),
+      salts,
+    };
+  };
   /** Puts back the waters and salts a profile was saved from, at the amounts they had. */
   const restoreWatermancerProfileRecipe = (recipe: WatermancerProfileRecipe) => {
     const toEntry = (water: WatermancerRecipeWater): MineralWaterEntry => ({
@@ -1896,9 +1933,15 @@ function App() {
     setWatermancerTargetOverride(null);
     setWatermancerImportedRecipeName(null);
     setWatermancerTargetSource(source);
-    const recipe = options?.restoreRecipe && source.startsWith('saved:')
-      ? wmProfiles.find(profile => profile.id === source.slice('saved:'.length))?.recipe
-      : undefined;
+    const recipe = !options?.restoreRecipe
+      ? undefined
+      : source.startsWith('saved:')
+        ? wmProfiles.find(profile => profile.id === source.slice('saved:'.length))?.recipe
+        : source.startsWith('recipe:')
+          ? watermancerRecipeFromSaltRecipe(
+            [...BUILT_IN_SALT_RECIPES, ...savedRecipes].find(item => item.id === source.slice('recipe:'.length)),
+          )
+          : undefined;
     if (recipe) restoreWatermancerProfileRecipe(recipe);
     if (source.startsWith('recipe:')) {
       const silicaTargetPpm = getOptionalSaltSilicaTargetPpm(source.slice('recipe:'.length));
@@ -3836,6 +3879,43 @@ function App() {
     setAppTab('concentrates');
   };
 
+  /** Opens a signature recipe's master concentrate in Concentrates, set to its own bottle. */
+  const openSignatureConcentrate = (recipe: SignatureRecipe) => {
+    const { bottleG, makesLiters } = recipe.about.concentrate;
+    const handoff: ConcentrateRecipeHandoff = {
+      name: `${recipe.name} · master concentrate`,
+      salts: { ...recipe.salts },
+      finalLiters: 1,
+    };
+    // One all-in-one bottle holding the salts for makesLiters litres: 1 g per litre here.
+    const plan: MassConcentratePlanSnapshot = {
+      version: 2,
+      basis: 'mass',
+      strategy: 'all-in-one',
+      finalLiters: 1,
+      workspaceMode: 'recipe',
+      toolMode: 'recipe',
+      recipe: Object.fromEntries(
+        Object.entries(recipe.salts).map(([saltId, entry]) => [saltId, { target: num(entry.target), formIdx: entry.formIdx }]),
+      ),
+      groups: [{
+        id: 'all-in-one',
+        totalStockMassG: bottleG,
+        strength: makesLiters,
+        saltIds: Object.keys(recipe.salts),
+        calibration: null,
+      }],
+    };
+    updateConcentrateWorkspaceState(previous => ({
+      ...previous,
+      selectedGoal: 'diy',
+      diyMode: 'recipe',
+      diyRecipe: { selectedRecipeId: null, handoff, plan },
+    }));
+    setConcentrateSnapshot(previous => ({ ...previous, recipeConcentratePlan: plan }));
+    setAppTab('concentrates');
+  };
+
   const handleSendRecipeToConcentrate = () => {
     const salts = buildCurrentSalts(activeConcentrateSaltTargets);
     if (Object.keys(salts).length === 0) {
@@ -5438,7 +5518,7 @@ function App() {
           </div>
         </div>
 
-          <WatermancerTargetSection activeProfileId={activeProfileId} captureWatermancerRecipe={captureWatermancerRecipe} allRecipes={allRecipes} handleDeleteRecipe={handleDeleteRecipe} handleDeleteWmProfile={handleDeleteWmProfile} handleImportFile={handleImportFile} handleOpenIonRatios={handleOpenIonRatios} handleProfileSortModeChange={handleProfileSortModeChange} handleRenameSavedRecipe={handleRenameSavedRecipe} handleSaveWmProfile={handleSaveWmProfile} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} handleShareWatermancerPlan={handleShareWatermancerPlan} handleWatermancerMatchingModeChange={handleWatermancerMatchingModeChange} handleWatermancerSilicaTargetChange={handleWatermancerSilicaTargetChange} handleWatermancerTargetOverrideChange={handleWatermancerTargetOverrideChange} handleWatermancerTargetSourceChange={handleWatermancerTargetSourceChange} hasSaltRecipeTargets={hasSaltRecipeTargets} ionProfileIons={ionProfileIons} profiles={profiles} profileSortMode={profileSortMode} savedProfileValues={savedProfileValues} savedRecipes={savedRecipes} setShowResetConfirm={setShowResetConfirm} setWatermancerStrengthPercent={setWatermancerStrengthPercent} showWatermancer={showWatermancer} watermancerComparisonProfiles={watermancerComparisonProfiles} watermancerCurrentFinalIons={watermancerCurrentFinalIons} watermancerCurrentStatus={watermancerCurrentStatus} watermancerEffectiveIonTargets={watermancerEffectiveIonTargets} watermancerIonTargets={watermancerIonTargets} watermancerMatchingMode={watermancerMatchingMode} watermancerRatioModeAvailable={watermancerRatioModeAvailable} watermancerShareStatus={watermancerShareStatus} watermancerSilicaTargetEnabled={watermancerSilicaTargetEnabled} watermancerSilicaTargetPpmInput={watermancerSilicaTargetPpmInput} watermancerStrengthPercent={watermancerStrengthPercent} watermancerSupplementalIonTotals={watermancerSupplementalIonTotals} watermancerTargetSource={watermancerTargetSource} wmProfiles={wmProfiles} />
+          <WatermancerTargetSection activeProfileId={activeProfileId} openSignatureConcentrate={openSignatureConcentrate} captureWatermancerRecipe={captureWatermancerRecipe} allRecipes={allRecipes} handleDeleteRecipe={handleDeleteRecipe} handleDeleteWmProfile={handleDeleteWmProfile} handleImportFile={handleImportFile} handleOpenIonRatios={handleOpenIonRatios} handleProfileSortModeChange={handleProfileSortModeChange} handleRenameSavedRecipe={handleRenameSavedRecipe} handleSaveWmProfile={handleSaveWmProfile} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} handleShareWatermancerPlan={handleShareWatermancerPlan} handleWatermancerMatchingModeChange={handleWatermancerMatchingModeChange} handleWatermancerSilicaTargetChange={handleWatermancerSilicaTargetChange} handleWatermancerTargetOverrideChange={handleWatermancerTargetOverrideChange} handleWatermancerTargetSourceChange={handleWatermancerTargetSourceChange} hasSaltRecipeTargets={hasSaltRecipeTargets} ionProfileIons={ionProfileIons} profiles={profiles} profileSortMode={profileSortMode} savedProfileValues={savedProfileValues} savedRecipes={savedRecipes} setShowResetConfirm={setShowResetConfirm} setWatermancerStrengthPercent={setWatermancerStrengthPercent} showWatermancer={showWatermancer} watermancerComparisonProfiles={watermancerComparisonProfiles} watermancerCurrentFinalIons={watermancerCurrentFinalIons} watermancerCurrentStatus={watermancerCurrentStatus} watermancerEffectiveIonTargets={watermancerEffectiveIonTargets} watermancerIonTargets={watermancerIonTargets} watermancerMatchingMode={watermancerMatchingMode} watermancerRatioModeAvailable={watermancerRatioModeAvailable} watermancerShareStatus={watermancerShareStatus} watermancerSilicaTargetEnabled={watermancerSilicaTargetEnabled} watermancerSilicaTargetPpmInput={watermancerSilicaTargetPpmInput} watermancerStrengthPercent={watermancerStrengthPercent} watermancerSupplementalIonTotals={watermancerSupplementalIonTotals} watermancerTargetSource={watermancerTargetSource} wmProfiles={wmProfiles} />
          {/* Mineral Table */}
             <MineralRecipeCard activeProfile={activeProfile} activeRecipe={activeRecipe} activeRecipeId={activeRecipeId} concentrateOn={concentrateOn} concentrateStrength={concentrateStrength} concFeasibility={concFeasibility} directDoseInputDrafts={directDoseInputDrafts} directDoseInputRefs={directDoseInputRefs} displayedRecipeName={displayedRecipeName} dosingSaltTargets={dosingSaltTargets} handleDeleteRecipe={handleDeleteRecipe} handleExportRecipe={handleExportRecipe} handleImportFile={handleImportFile} handleMineralRecipeChange={handleMineralRecipeChange} handleProfileSortModeChange={handleProfileSortModeChange} handleSaveRecipe={handleSaveRecipe} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} hasMineralWater={hasMineralWater} hasSaltRecipeTargets={hasSaltRecipeTargets} importInputRef={importInputRef} isSavedRecipeActive={isSavedRecipeActive} L={L} memeSaltFlashNonce={memeSaltFlashNonce} mineralRecipePickerGroups={mineralRecipePickerGroups} mineralRecipeSelectorValue={mineralRecipeSelectorValue} profileSortMode={profileSortMode} publishedTargetLabel={publishedTargetLabel} publishedTargetRecipe={publishedTargetRecipe} safeRows={safeRows} saltOnlyIons={saltOnlyIons} saltTableEntries={saltTableEntries} saltTargets={saltTargets} savedProfileValues={savedProfileValues} selectedSourceRecipe={selectedSourceRecipe} setDirectDoseInputDrafts={setDirectDoseInputDrafts} setMemeSaltFlashNonce={setMemeSaltFlashNonce} setShowAdvancedHydrationForms={setShowAdvancedHydrationForms} setShowMemeSalts={setShowMemeSalts} setShowResetConfirm={setShowResetConfirm} setTargetInputDrafts={setTargetInputDrafts} showAdvancedHydrationForms={showAdvancedHydrationForms} showAlchemist={showAlchemist} showBrewer={showBrewer} showMemeSalts={showMemeSalts} showRecipeMode={showRecipeMode} splitFeasibility={splitFeasibility} splitMode={splitMode} targetInputDrafts={targetInputDrafts} updateRow={updateRow} />
          {/* Water amount + Concentrate */}

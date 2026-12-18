@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const key of ['concentrates', 'mixer', 'brewer', 'alchemist', 'watermancer']) {
+      localStorage.setItem(`watermancer.${key}-tour.v1`, 'seen');
+      localStorage.setItem(`watermancer.${key}-tour.update`, '1');
+    }
+  });
+});
+
+test('Daily driver fills in Evian and its salts, and opens its master concentrate', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Watermancer', exact: true }).click();
+  await page.getByRole('button', { name: 'Select mineral recipe' }).click();
+  const picker = page.getByRole('dialog', { name: 'Mineral recipes' });
+  await expect(picker.getByRole('group', { name: 'Watermancer signature' })).toBeVisible();
+  await picker.getByRole('option', { name: 'Daily driver', exact: true }).click();
+
+  const waters = page.getByTestId('mineral-water-entry');
+  await expect(waters).toHaveCount(1);
+  await expect(waters.first().getByTestId('mineral-water-name')).toHaveValue('Evian');
+  await expect(waters.first().getByTestId('mineral-water-volume')).toHaveValue('34');
+  const dose = (salt: string) => page.getByRole('textbox', { name: `${salt} dose in milligrams` });
+  await expect(dose('Magnesium Sulfate')).toHaveValue('11');
+  await expect(dose('Magnesium Chloride')).toHaveValue('24');
+  await expect(dose('Sodium Chloride')).toHaveValue('5');
+  await expect(dose('Potassium Chloride')).toHaveValue('2');
+  await expect(dose('Calcium Chloride')).toBeDisabled();
+
+  const about = page.getByTestId('signature-recipe-about');
+  await expect(about).toBeVisible();
+  await about.locator('summary').click();
+  await expect(about.getByTestId('signature-recipe-concentrate-salts')).toContainText('6.00 g');
+  await about.getByTestId('signature-recipe-open-concentrate').click();
+
+  const dropper = page.getByTestId('dropper-calibration-dialog');
+  if (await dropper.isVisible().catch(() => false)) await dropper.getByTestId('dropper-calibration-done').click();
+  await expect(page.getByText('Daily driver · master concentrate').first()).toBeVisible();
+  await expect(page.getByText('250 g total stock').first()).toBeVisible();
+  await expect(page.getByText('Add 1 g of this bottle per 1 L brewing water').first()).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Water parts per concentrate part' })).toHaveValue('1000');
+});
+
+test('Daily driver is not offered in Alchemist, which would trim its salts for the Evian', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Alchemist', exact: true }).click();
+  await page.getByRole('button', { name: 'Select mineral recipe' }).first().click();
+  const picker = page.getByRole('dialog', { name: 'Mineral recipes' });
+  await expect(picker.getByRole('option', { name: /Kimoi Water/ }).first()).toBeVisible();
+  await expect(picker.getByRole('option', { name: 'Daily driver', exact: true })).toHaveCount(0);
+});

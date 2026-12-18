@@ -5,6 +5,8 @@ import { type IonId, ION_MAP, type SupplementalIonId, type WaterProfile, type Sa
 import { type ProfilePickerSortMode, sortSavedProfileGroups } from './savedProfileSorting';
 import { FlaskConical, ChevronDown, ListChecks, Check, Gauge, Pencil, Save, X, Trash2, Download, Import, RotateCcw, Scale, Sparkles, PinOff, Pin } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { SIGNATURE_RECIPE_PICKER_GROUP, findSignatureRecipe, type SignatureRecipe } from './signatureRecipes';
+import { SignatureRecipeAbout } from './SignatureRecipeAbout';
 import { type WatermancerProfile, type WatermancerProfileRecipe, type IonicTargetValues, createWatermancerProfile, findProfileWithSameIons, hasWatermancerFinalReadingDrift, nextSavedProfileName, overwriteWatermancerProfileWithFinalReadings } from './watermancerProfiles';
 import { type ExternalRecipe } from './externalRecipes';
 import { type WateringHoleWaterRecipe } from './wateringHoleWaterRecipes';
@@ -412,6 +414,7 @@ export function WatermancerIonProfileCard({
   onTargetSourceChange,
   onTargetOverrideChange,
   captureRecipe,
+  onOpenSignatureConcentrate,
   onSaveWmProfile,
   onDeleteWmProfile,
   onDeleteRecipe,
@@ -454,6 +457,7 @@ export function WatermancerIonProfileCard({
   onTargetOverrideChange: (targets: IonicTargetValues | null) => void;
   /** The waters and salts in the mix now, if there are any. */
   captureRecipe?: () => WatermancerProfileRecipe | undefined;
+  onOpenSignatureConcentrate?: (recipe: SignatureRecipe) => void;
   onSaveWmProfile: (profile: WatermancerProfile) => void;
   onDeleteWmProfile: (id: string) => void;
   onDeleteRecipe: (id: string) => void;
@@ -777,6 +781,9 @@ export function WatermancerIonProfileCard({
     : undefined;
   const finalReadingsDifferFromSelectedProfile = finalReadingsAvailable
     && hasWatermancerFinalReadingDrift(selectedSavedProfile, currentFinalIons);
+  const selectedSignatureRecipe = currentDropdownValue.startsWith('recipe:')
+    ? findSignatureRecipe(currentDropdownValue.slice('recipe:'.length))
+    : undefined;
   const selectedSavedRecipe = currentDropdownValue.startsWith('recipe:')
     ? savedRecipes.find(recipe => recipe.id === currentDropdownValue.slice('recipe:'.length))
     : undefined;
@@ -906,6 +913,11 @@ export function WatermancerIonProfileCard({
   }, [profileSortMode, savedProfileValues, savedRecipes, wmProfiles]);
   const builtInTargetSourcePickerGroups = useMemo<RecipePickerGroup[]>(() => [
     {
+      label: SIGNATURE_RECIPE_PICKER_GROUP.label,
+      accent: 'amber',
+      options: SIGNATURE_RECIPE_PICKER_GROUP.options,
+    },
+    {
       label: 'Kimoi.coffee Recipes',
       accent: 'emerald',
       options: RECIPES.map(recipe => ({
@@ -1017,6 +1029,11 @@ export function WatermancerIonProfileCard({
               />
             </div>
           </div>
+          {selectedSignatureRecipe && onOpenSignatureConcentrate && (
+            <div className="w-full">
+              <SignatureRecipeAbout recipe={selectedSignatureRecipe} onOpenConcentrate={onOpenSignatureConcentrate} />
+            </div>
+          )}
           {editing && (selectedSavedProfile || selectedSavedRecipe) && namingMode !== 'new' && (
             <div className="w-full max-w-md">
               <div className="flex items-end gap-2">

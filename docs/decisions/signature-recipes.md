@@ -1,0 +1,10 @@
+---
+name: Signature recipes
+description: The owner's own recipes ship as a small group in the Watermancer picker, with a folded About note, not a guide or tab.
+---
+
+The owner's own recipes (first: Daily driver) live in `src/signatureRecipes.ts` and show as a "Watermancer signature" group at the top of the Watermancer target picker. Picking one fills in the whole water: its bottled water with the amount, and each salt pinned at the weight the owner uses, so the final mix matches the recipe card. A folded "About" note under the picker holds the owner's description and dialing notes, the master concentrate (salts in grams, steps, and how much of each goes into a litre), and "Open in Concentrates", which opens an all-in-one bottle of the owner's size and strength. Agreed with the owner on 2026-12-18.
+
+**Why:** The owner wanted their recipe built in at a smaller scale than a guide or a tab. The concentrate is the way they make it often, but it is optional: the recipe works from weighed salts straight away.
+
+**How to apply:** Keep the owner's weights exact (salt targets are written from the weighed form, and a unit test ties the concentrate grams to them). List signature recipes in Watermancer only: Alchemist reads a recipe's salts as the whole finished water and trims them for what the bottled water brings, which would change the owner's weights. Keep them out of the Concentrates recipe list for the same reason (they need their bottled water too); the About note's button opens them there instead. Daily driver uses the Evian figures it was dialed with, which list no chloride.

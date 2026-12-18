@@ -24,6 +24,7 @@ export type WatermancerTargetSectionProps = {
   handleWatermancerTargetOverrideChange: (targets: Partial<Record<import("./waterData").IonId, number>> | null) => void;
   handleWatermancerTargetSourceChange: (source: import("./WatermancerIonProfileCard").WatermancerTargetSourceId, options?: { restoreRecipe?: boolean }) => void;
   captureWatermancerRecipe: () => import("./watermancerProfiles").WatermancerProfileRecipe | undefined;
+  openSignatureConcentrate: (recipe: import("./signatureRecipes").SignatureRecipe) => void;
   hasSaltRecipeTargets: boolean;
   ionProfileIons: Record<import("./waterData").IonId, number>;
   profiles: import("./waterData").WaterProfile[];
@@ -49,7 +50,7 @@ export type WatermancerTargetSectionProps = {
   wmProfiles: import("./watermancerProfiles").WatermancerProfile[];
 };
 
-export function WatermancerTargetSection({ activeProfileId, captureWatermancerRecipe, allRecipes, handleDeleteRecipe, handleDeleteWmProfile, handleImportFile, handleOpenIonRatios, handleProfileSortModeChange, handleRenameSavedRecipe, handleSaveWmProfile, handleSendRecipeToConcentrate, handleShareWatermancerPlan, handleWatermancerMatchingModeChange, handleWatermancerSilicaTargetChange, handleWatermancerTargetOverrideChange, handleWatermancerTargetSourceChange, hasSaltRecipeTargets, ionProfileIons, profiles, profileSortMode, savedProfileValues, savedRecipes, setShowResetConfirm, setWatermancerStrengthPercent, showWatermancer, watermancerComparisonProfiles, watermancerCurrentFinalIons, watermancerCurrentStatus, watermancerEffectiveIonTargets, watermancerIonTargets, watermancerMatchingMode, watermancerRatioModeAvailable, watermancerShareStatus, watermancerSilicaTargetEnabled, watermancerSilicaTargetPpmInput, watermancerStrengthPercent, watermancerSupplementalIonTotals, watermancerTargetSource, wmProfiles }: WatermancerTargetSectionProps): ReactNode {
+export function WatermancerTargetSection({ activeProfileId, captureWatermancerRecipe, openSignatureConcentrate, allRecipes, handleDeleteRecipe, handleDeleteWmProfile, handleImportFile, handleOpenIonRatios, handleProfileSortModeChange, handleRenameSavedRecipe, handleSaveWmProfile, handleSendRecipeToConcentrate, handleShareWatermancerPlan, handleWatermancerMatchingModeChange, handleWatermancerSilicaTargetChange, handleWatermancerTargetOverrideChange, handleWatermancerTargetSourceChange, hasSaltRecipeTargets, ionProfileIons, profiles, profileSortMode, savedProfileValues, savedRecipes, setShowResetConfirm, setWatermancerStrengthPercent, showWatermancer, watermancerComparisonProfiles, watermancerCurrentFinalIons, watermancerCurrentStatus, watermancerEffectiveIonTargets, watermancerIonTargets, watermancerMatchingMode, watermancerRatioModeAvailable, watermancerShareStatus, watermancerSilicaTargetEnabled, watermancerSilicaTargetPpmInput, watermancerStrengthPercent, watermancerSupplementalIonTotals, watermancerTargetSource, wmProfiles }: WatermancerTargetSectionProps): ReactNode {
   return (
     <>{showWatermancer && (
             <div className="order-1 scroll-mt-4 outline-none" data-testid="watermancer-ion-targets" data-watermancer-stage="target" tabIndex={-1}>
@@ -118,6 +119,7 @@ export function WatermancerTargetSection({ activeProfileId, captureWatermancerRe
               onTargetSourceChange={handleWatermancerTargetSourceChange}
               onTargetOverrideChange={handleWatermancerTargetOverrideChange}
               captureRecipe={captureWatermancerRecipe}
+              onOpenSignatureConcentrate={openSignatureConcentrate}
               onSaveWmProfile={handleSaveWmProfile}
               onDeleteWmProfile={handleDeleteWmProfile}
                onDeleteRecipe={handleDeleteRecipe}

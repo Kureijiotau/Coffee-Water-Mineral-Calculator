@@ -328,6 +328,14 @@ describe('Watermancer recipe share card', () => {
     expect(svg).toContain('<tspan fill="#5eead4">KH</tspan>');
   });
 
+  it('numbers each salt step once and shows the line above them', () => {
+    const { svg } = buildRecipeShareCardSvg(shareCardFixture);
+
+    expect(svg).toContain('>1. Magnesium chloride');
+    expect(svg).not.toContain('1. 1.');
+    expect(svg).toContain('Add one salt at a time.');
+  });
+
   it('exports a separate silica dose with its drop count, mass, and mg/L value', () => {
     const card = buildRecipeShareCardSvg({
       ...shareCardFixture,
