@@ -4,15 +4,95 @@ import { getAccountSyncStorageKey, writeAccountSyncStorageValue } from './accoun
 
 export type IonicTargetValues = Partial<Record<IonId, number>>;
 
+/** One water poured into a saved recipe, as the water card holds it. */
+export interface WatermancerRecipeWater {
+  id: string;
+  name: string;
+  ions: Record<string, string>;
+  metadata: Record<string, string>;
+  volumeMl: string;
+  sourceLocalId?: string;
+}
+
+/** The waters and salts a profile was saved from, so picking the profile puts them back. */
+export interface WatermancerProfileRecipe {
+  liters: string;
+  volumeUnit: 'liters' | 'gallons';
+  mineralWaters: WatermancerRecipeWater[];
+  additionWaters: WatermancerRecipeWater[];
+  /** Each salt in the mix: mg of the form weighed, for the whole batch. */
+  salts: Record<string, { mg: number; formIdx: number }>;
+  silicaDrops?: number;
+}
+
 export interface WatermancerProfile {
   id: string;
   name: string;
   targets: IonicTargetValues;
   /** Final readings from the recipe that produced this saved target profile. */
   finishedIons?: IonicTargetValues;
+  /** The waters and salts behind those readings, when the profile was saved from a mix. */
+  recipe?: WatermancerProfileRecipe;
   source?: string;
   sourceUrl?: string;
   details?: string;
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+    && Object.values(value as object).every(item => typeof item === 'string');
+}
+
+function readRecipeWaters(value: unknown): WatermancerRecipeWater[] | null {
+  if (!Array.isArray(value)) return null;
+  const waters: WatermancerRecipeWater[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') return null;
+    const water = item as Partial<WatermancerRecipeWater>;
+    if (
+      typeof water.id !== 'string' || typeof water.name !== 'string' || typeof water.volumeMl !== 'string'
+      || !isStringRecord(water.ions) || !isStringRecord(water.metadata)
+    ) return null;
+    waters.push({
+      id: water.id,
+      name: water.name,
+      ions: { ...water.ions },
+      metadata: { ...water.metadata },
+      volumeMl: water.volumeMl,
+      ...(typeof water.sourceLocalId === 'string' ? { sourceLocalId: water.sourceLocalId } : {}),
+    });
+  }
+  return waters;
+}
+
+/** A stored recipe, or undefined when it is missing or not one this app wrote. */
+export function readWatermancerProfileRecipe(value: unknown): WatermancerProfileRecipe | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const recipe = value as Partial<WatermancerProfileRecipe>;
+  const mineralWaters = readRecipeWaters(recipe.mineralWaters);
+  const additionWaters = readRecipeWaters(recipe.additionWaters ?? []);
+  if (
+    typeof recipe.liters !== 'string'
+    || (recipe.volumeUnit !== 'liters' && recipe.volumeUnit !== 'gallons')
+    || !mineralWaters || !additionWaters
+    || !recipe.salts || typeof recipe.salts !== 'object'
+  ) return undefined;
+  const salts: WatermancerProfileRecipe['salts'] = {};
+  for (const [saltId, dose] of Object.entries(recipe.salts)) {
+    const mg = Number(dose?.mg);
+    const formIdx = Number(dose?.formIdx);
+    if (!Number.isFinite(mg) || mg < 0 || !Number.isInteger(formIdx) || formIdx < 0) return undefined;
+    salts[saltId] = { mg, formIdx };
+  }
+  const silicaDrops = Number(recipe.silicaDrops);
+  return {
+    liters: recipe.liters,
+    volumeUnit: recipe.volumeUnit,
+    mineralWaters,
+    additionWaters,
+    salts,
+    ...(Number.isFinite(silicaDrops) && silicaDrops > 0 ? { silicaDrops } : {}),
+  };
 }
 
 export function hasWatermancerFinalReadingDrift(
@@ -32,6 +112,7 @@ export function hasWatermancerFinalReadingDrift(
 export function overwriteWatermancerProfileWithFinalReadings(
   profile: WatermancerProfile,
   finalIons: IonicTargetValues,
+  recipe?: WatermancerProfileRecipe,
 ): WatermancerProfile {
   const finalReadings = Object.fromEntries(
     ACTIVE_ION_IDS.map(id => {
@@ -40,10 +121,12 @@ export function overwriteWatermancerProfileWithFinalReadings(
     }),
   ) as IonicTargetValues;
 
+  const { recipe: _oldRecipe, ...rest } = profile;
   return {
-    ...profile,
+    ...rest,
     targets: finalReadings,
     finishedIons: finalReadings,
+    ...(recipe ? { recipe } : {}),
   };
 }
 
@@ -103,11 +186,13 @@ function readProfiles(): WatermancerProfile[] {
           return Number.isFinite(value) && value >= 0 ? [[id, value]] : [];
         }),
       ) as IonicTargetValues;
+      const recipe = readWatermancerProfileRecipe(profile.recipe);
       return [{
         id: profile.id,
         name: profile.name,
         targets,
         ...(Object.keys(finishedIons).length > 0 ? { finishedIons } : {}),
+        ...(recipe ? { recipe } : {}),
         ...(typeof profile.source === 'string' && profile.source.trim() ? { source: profile.source.trim() } : {}),
         ...(typeof profile.sourceUrl === 'string' && profile.sourceUrl.trim() ? { sourceUrl: profile.sourceUrl.trim() } : {}),
         ...(typeof profile.details === 'string' && profile.details.trim() ? { details: profile.details.trim() } : {}),
@@ -137,7 +222,7 @@ export function saveWatermancerProfiles(
 export function createWatermancerProfile(
   name: string,
   targets: IonicTargetValues,
-  metadata?: Pick<WatermancerProfile, 'source' | 'sourceUrl' | 'details' | 'finishedIons'>,
+  metadata?: Pick<WatermancerProfile, 'source' | 'sourceUrl' | 'details' | 'finishedIons' | 'recipe'>,
 ): WatermancerProfile {
   return {
     id: `watermancer-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -152,6 +237,7 @@ export function createWatermancerProfile(
         ) as IonicTargetValues,
       }
       : {}),
+    ...(metadata?.recipe ? { recipe: metadata.recipe } : {}),
     ...(metadata?.source?.trim() ? { source: metadata.source.trim() } : {}),
     ...(metadata?.sourceUrl?.trim() ? { sourceUrl: metadata.sourceUrl.trim() } : {}),
     ...(metadata?.details?.trim() ? { details: metadata.details.trim() } : {}),

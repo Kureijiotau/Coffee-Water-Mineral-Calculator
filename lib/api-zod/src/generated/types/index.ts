@@ -66,6 +66,7 @@ export * from './shelfBottleOrigin';
 export * from './stockDropMassCalibration';
 export * from './stockDropMassCalibrationBasis';
 export * from './watermancerProfile';
+export * from './watermancerProfileRecipe';
 export * from './waterTastingAffectiveScores';
 export * from './waterTastingCoffeeDetails';
 export * from './waterTastingCvaRecord';

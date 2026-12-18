@@ -129,6 +129,10 @@ components:
           $ref: "#/components/schemas/IonicTargets"
         finishedIons:
           $ref: "#/components/schemas/IonicTargets"
+        recipe:
+          description: The waters and salts the profile was saved from; the app checks its shape.
+          type: object
+          additionalProperties: true
         source:
           type: string
           maxLength: 500

@@ -484,6 +484,7 @@ export const GetAccountSyncDataResponse = zod.object({
   "name": zod.string().max(getAccountSyncDataResponseWatermancerProfilesItemNameMax),
   "targets": zod.record(zod.string(), zod.number().min(getAccountSyncDataResponseWatermancerProfilesItemTargetsMinOne)),
   "finishedIons": zod.record(zod.string(), zod.number().min(getAccountSyncDataResponseWatermancerProfilesItemFinishedIonsMinOne)).optional(),
+  "recipe": zod.record(zod.string(), zod.unknown()).optional().describe('The waters and salts the profile was saved from; the app checks its shape.'),
   "source": zod.string().max(getAccountSyncDataResponseWatermancerProfilesItemSourceMax).optional(),
   "sourceUrl": zod.string().max(getAccountSyncDataResponseWatermancerProfilesItemSourceUrlMax).optional(),
   "details": zod.string().max(getAccountSyncDataResponseWatermancerProfilesItemDetailsMax).optional()
@@ -1293,6 +1294,7 @@ export const SaveAccountSyncDataBody = zod.object({
   "name": zod.string().max(saveAccountSyncDataBodyWatermancerProfilesItemNameMax),
   "targets": zod.record(zod.string(), zod.number().min(saveAccountSyncDataBodyWatermancerProfilesItemTargetsMinOne)),
   "finishedIons": zod.record(zod.string(), zod.number().min(saveAccountSyncDataBodyWatermancerProfilesItemFinishedIonsMinOne)).optional(),
+  "recipe": zod.record(zod.string(), zod.unknown()).optional().describe('The waters and salts the profile was saved from; the app checks its shape.'),
   "source": zod.string().max(saveAccountSyncDataBodyWatermancerProfilesItemSourceMax).optional(),
   "sourceUrl": zod.string().max(saveAccountSyncDataBodyWatermancerProfilesItemSourceUrlMax).optional(),
   "details": zod.string().max(saveAccountSyncDataBodyWatermancerProfilesItemDetailsMax).optional()
@@ -2099,6 +2101,7 @@ export const SaveAccountSyncDataResponse = zod.object({
   "name": zod.string().max(saveAccountSyncDataResponseWatermancerProfilesItemNameMax),
   "targets": zod.record(zod.string(), zod.number().min(saveAccountSyncDataResponseWatermancerProfilesItemTargetsMinOne)),
   "finishedIons": zod.record(zod.string(), zod.number().min(saveAccountSyncDataResponseWatermancerProfilesItemFinishedIonsMinOne)).optional(),
+  "recipe": zod.record(zod.string(), zod.unknown()).optional().describe('The waters and salts the profile was saved from; the app checks its shape.'),
   "source": zod.string().max(saveAccountSyncDataResponseWatermancerProfilesItemSourceMax).optional(),
   "sourceUrl": zod.string().max(saveAccountSyncDataResponseWatermancerProfilesItemSourceUrlMax).optional(),
   "details": zod.string().max(saveAccountSyncDataResponseWatermancerProfilesItemDetailsMax).optional()

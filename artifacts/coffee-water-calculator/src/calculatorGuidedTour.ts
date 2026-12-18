@@ -112,7 +112,7 @@ const WATERMANCER_STEPS: GuidedTourStep[] = [
   {
     targetTestId: 'watermancer-ion-targets',
     title: 'Choose your ion targets',
-    description: 'Start with a saved profile or set ion goals directly. You can also work backwards: add water and salts first, then tap Save to keep the result as a new profile.',
+    description: 'Start with a saved profile or set ion goals directly. You can also work backwards: add water and salts first, then tap Save to keep the result as a new profile. Picking it later brings the same waters and salts back.',
     illustrationKey: 'ion-targets',
   },
   importCardStep('watermancer-import-recipe'),

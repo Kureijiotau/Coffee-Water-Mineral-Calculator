@@ -501,7 +501,7 @@ test('saves the water as it is now, and asks before saving the same values twice
   const water = page.getByTestId('mineral-water-entry').first();
   await water.getByTestId('mineral-water-volume').fill('500');
   await water.getByTestId('mineral-water-ion-sodium').fill('30');
-  await expect(save).toHaveAttribute('title', 'Save the final mix as a new profile');
+  await expect(save).toHaveAttribute('title', 'Save the final mix as a new profile, with its waters and salts');
   await save.click();
   await expect(name).toHaveValue('Saved profile 2');
   await name.fill('Spring mix');
@@ -511,4 +511,52 @@ test('saves the water as it is now, and asks before saving the same values twice
   const spring = (await savedProfiles()).find(profile => profile.name === 'Spring mix');
   expect(spring?.targets).toMatchObject({ sodium: 15, calcium: 0, magnesium: 0 });
   expect(spring?.finishedIons).toEqual(spring?.targets);
+});
+
+test('a profile saved from a mix brings its waters and salts back when picked', async ({ page }) => {
+  page.on('dialog', dialog => void dialog.accept());
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Watermancer', exact: true }).click();
+  const batch = page.getByRole('textbox', { name: 'Final batch volume in liters' }).first();
+  const dose = (salt: string) => page.getByRole('textbox', { name: `${salt} dose in milligrams` });
+  const waters = page.getByTestId('mineral-water-entry');
+
+  await page.getByRole('button', { name: 'Add water source' }).first().click();
+  const water = waters.first();
+  await water.getByTestId('mineral-water-name').fill('Evian');
+  await water.getByTestId('mineral-water-volume').fill('200');
+  await water.getByRole('textbox', { name: 'Calcium in this water, mg/L' }).fill('80');
+  await water.getByRole('textbox', { name: 'Bicarbonate in this water, mg/L' }).fill('360');
+  await page.getByRole('button', { name: 'Use all salts' }).click();
+  for (const [salt, mg] of [['Magnesium Sulfate', '45'], ['Sodium Bicarbonate', '18']]) {
+    await dose(salt).fill(mg);
+    await dose(salt).press('Tab');
+  }
+
+  await page.getByTestId('watermancer-profile-save').click();
+  await page.getByTestId('watermancer-save-current-name').fill('Evian mix');
+  await page.getByTestId('watermancer-save-current-confirm').click();
+  const picker = page.getByRole('button', { name: 'Select mineral recipe' });
+  await expect(picker).toContainText('Profile · Evian mix');
+
+  // Change everything: another profile, no water, no salts, a bigger batch.
+  await picker.click();
+  await page.getByRole('dialog', { name: 'Mineral recipes' }).getByRole('option').filter({ hasText: 'Terebat Water' }).first().click();
+  await expect(waters).toHaveCount(1);
+  await waters.first().getByRole('button', { name: /remove|delete/i }).first().click();
+  await expect(waters).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reset salt doses' }).click();
+  await batch.fill('2');
+  await batch.press('Tab');
+
+  await picker.click();
+  await page.getByRole('dialog', { name: 'Mineral recipes' }).getByRole('option', { name: 'Profile · Evian mix' }).click();
+  await expect(waters).toHaveCount(1);
+  await expect(waters.first().getByTestId('mineral-water-name')).toHaveValue('Evian');
+  await expect(waters.first().getByTestId('mineral-water-volume')).toHaveValue('200');
+  await expect(waters.first().getByRole('textbox', { name: 'Calcium in this water, mg/L' })).toHaveValue('80');
+  await expect(batch).toHaveValue('1');
+  await expect(dose('Magnesium Sulfate')).toHaveValue('45');
+  await expect(dose('Sodium Bicarbonate')).toHaveValue('18');
+  await expect(dose('Calcium Chloride')).toBeDisabled();
 });

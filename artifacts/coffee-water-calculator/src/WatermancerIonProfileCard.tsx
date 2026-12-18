@@ -5,7 +5,7 @@ import { type IonId, ION_MAP, type SupplementalIonId, type WaterProfile, type Sa
 import { type ProfilePickerSortMode, sortSavedProfileGroups } from './savedProfileSorting';
 import { FlaskConical, ChevronDown, ListChecks, Check, Gauge, Pencil, Save, X, Trash2, Download, Import, RotateCcw, Scale, Sparkles, PinOff, Pin } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { type WatermancerProfile, type IonicTargetValues, createWatermancerProfile, findProfileWithSameIons, hasWatermancerFinalReadingDrift, nextSavedProfileName, overwriteWatermancerProfileWithFinalReadings } from './watermancerProfiles';
+import { type WatermancerProfile, type WatermancerProfileRecipe, type IonicTargetValues, createWatermancerProfile, findProfileWithSameIons, hasWatermancerFinalReadingDrift, nextSavedProfileName, overwriteWatermancerProfileWithFinalReadings } from './watermancerProfiles';
 import { type ExternalRecipe } from './externalRecipes';
 import { type WateringHoleWaterRecipe } from './wateringHoleWaterRecipes';
 import { type LotusRecipe } from './lotusRecipes';
@@ -411,6 +411,7 @@ export function WatermancerIonProfileCard({
   watermancerTargetSource,
   onTargetSourceChange,
   onTargetOverrideChange,
+  captureRecipe,
   onSaveWmProfile,
   onDeleteWmProfile,
   onDeleteRecipe,
@@ -448,8 +449,11 @@ export function WatermancerIonProfileCard({
   savedProfileValues: string[];
   onProfileSortModeChange: (mode: ProfilePickerSortMode) => void;
   watermancerTargetSource: WatermancerTargetSourceId;
-  onTargetSourceChange: (source: WatermancerTargetSourceId) => void;
+  /** restoreRecipe: picked from the list, so a saved profile's waters and salts come back too. */
+  onTargetSourceChange: (source: WatermancerTargetSourceId, options?: { restoreRecipe?: boolean }) => void;
   onTargetOverrideChange: (targets: IonicTargetValues | null) => void;
+  /** The waters and salts in the mix now, if there are any. */
+  captureRecipe?: () => WatermancerProfileRecipe | undefined;
   onSaveWmProfile: (profile: WatermancerProfile) => void;
   onDeleteWmProfile: (id: string) => void;
   onDeleteRecipe: (id: string) => void;
@@ -472,7 +476,11 @@ export function WatermancerIonProfileCard({
   const [recipeRenameMessage, setRecipeRenameMessage] = useState('');
   const [zeroProfileNamePromptOpen, setZeroProfileNamePromptOpen] = useState(false);
   /** The ion values the Save button is about to keep, while their name is asked for. */
-  const [savingIons, setSavingIons] = useState<{ ions: IonicTargetValues; fromMix: boolean } | null>(null);
+  const [savingIons, setSavingIons] = useState<{
+    ions: IonicTargetValues;
+    fromMix: boolean;
+    recipe?: WatermancerProfileRecipe;
+  } | null>(null);
   const zeroProfileSaveInFlightRef = useRef(false);
   const importRecipeInputRef = useRef<HTMLInputElement>(null);
   const [compareProfilesOpen, setCompareProfilesOpen] = useState(false);
@@ -624,11 +632,7 @@ export function WatermancerIonProfileCard({
 
   const handleDropdownChange = (value: string) => {
     cancelEditing();
-    if (value.startsWith('profile:')) {
-      onTargetSourceChange(value as WatermancerTargetSourceId);
-    } else {
-      onTargetSourceChange(value as WatermancerTargetSourceId);
-    }
+    onTargetSourceChange(value as WatermancerTargetSourceId, { restoreRecipe: true });
   };
 
   const startEditing = () => {
@@ -719,7 +723,11 @@ export function WatermancerIonProfileCard({
     );
     if (same && !window.confirm(`“${same.name}” already has these ion values. Save anyway?`)) return;
     setNewName(nextSavedProfileName(wmProfiles));
-    setSavingIons({ ions, fromMix: finalReadingsAvailable });
+    setSavingIons({
+      ions,
+      fromMix: finalReadingsAvailable,
+      recipe: finalReadingsAvailable ? captureRecipe?.() : undefined,
+    });
   };
 
   const handleSaveCurrent = () => {
@@ -728,7 +736,7 @@ export function WatermancerIonProfileCard({
     const profile = createWatermancerProfile(
       name,
       savingIons.ions,
-      savingIons.fromMix ? { finishedIons: savingIons.ions } : undefined,
+      savingIons.fromMix ? { finishedIons: savingIons.ions, recipe: savingIons.recipe } : undefined,
     );
     onSaveWmProfile(profile);
     onTargetSourceChange(`saved:${profile.id}` as WatermancerTargetSourceId);
@@ -790,10 +798,15 @@ export function WatermancerIonProfileCard({
   const handleOverwrite = () => {
     const name = draftProfileName.trim();
     if (!selectedSavedProfile || !name) return;
+    const targets = draftAsTargets();
+    const { recipe, ...rest } = selectedSavedProfile;
+    // New ion values no longer come from the saved waters and salts.
+    const keepRecipe = recipe && findProfileWithSameIons([selectedSavedProfile], targets);
     onSaveWmProfile({
-      ...selectedSavedProfile,
+      ...rest,
       name,
-      targets: draftAsTargets(),
+      targets,
+      ...(keepRecipe ? { recipe } : {}),
     });
     finishEditing();
   };
@@ -829,7 +842,7 @@ export function WatermancerIonProfileCard({
     )) return;
 
     onSaveWmProfile(
-      overwriteWatermancerProfileWithFinalReadings(selectedSavedProfile, currentFinalIons),
+      overwriteWatermancerProfileWithFinalReadings(selectedSavedProfile, currentFinalIons, captureRecipe?.()),
     );
     setZeroProfileNamePromptOpen(false);
     finishEditing();
@@ -1082,7 +1095,7 @@ export function WatermancerIonProfileCard({
                     disabled={!hasIonsToSave}
                     data-testid="watermancer-profile-save"
                     aria-label="Save these ion values as a new profile"
-                    title={finalReadingsAvailable ? 'Save the final mix as a new profile' : 'Save these targets as a new profile'}
+                    title={finalReadingsAvailable ? 'Save the final mix as a new profile, with its waters and salts' : 'Save these targets as a new profile'}
                     className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-cyan-300/35 bg-cyan-500/10 px-2 py-1.5 text-xs font-semibold text-cyan-100 transition hover:border-cyan-200/60 hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Save className="h-3.5 w-3.5" aria-hidden="true" />

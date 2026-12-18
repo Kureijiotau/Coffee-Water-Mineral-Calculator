@@ -6,7 +6,10 @@ import {
   hasWatermancerFinalReadingDrift,
   loadWatermancerProfiles,
   overwriteWatermancerProfileWithFinalReadings,
+  readWatermancerProfileRecipe,
+  WATERMANCER_PROFILES_STORAGE_KEY,
   type WatermancerProfile,
+  type WatermancerProfileRecipe,
 } from './watermancerProfiles';
 
 const storage: Record<string, string> = {};
@@ -111,5 +114,54 @@ describe('Saving and importing profiles', () => {
     expect(findProfileWithSameIons(profiles, { calcium: 28.03, bicarbonate: 86.41, sodium: 1.5 })).toBeUndefined();
     // Every ion counts, including one the other profile leaves out.
     expect(findProfileWithSameIons(profiles, { calcium: 40, magnesium: 10, sodium: 0.1 })).toBeUndefined();
+  });
+});
+
+describe('Profiles saved with their waters and salts', () => {
+  const recipe: WatermancerProfileRecipe = {
+    liters: '1',
+    volumeUnit: 'liters',
+    mineralWaters: [{
+      id: 'water-1',
+      name: 'Evian',
+      ions: { calcium: '80', bicarbonate: '360' },
+      metadata: { tds: '345' },
+      volumeMl: '200',
+    }],
+    additionWaters: [],
+    salts: { mgso4: { mg: 61.5, formIdx: 1 }, nahco3: { mg: 12, formIdx: 0 } },
+    silicaDrops: 2,
+  };
+
+  beforeEach(() => localStorageMock.clear());
+
+  it('keeps the recipe through storage', () => {
+    localStorageMock.setItem(WATERMANCER_PROFILES_STORAGE_KEY, JSON.stringify([
+      { id: 'p1', name: 'Evian + salts', targets: { calcium: 16 }, recipe },
+    ]));
+    expect(loadWatermancerProfiles()[0].recipe).toEqual(recipe);
+  });
+
+  it('drops a recipe it cannot use, and keeps the profile', () => {
+    localStorageMock.setItem(WATERMANCER_PROFILES_STORAGE_KEY, JSON.stringify([
+      { id: 'p1', name: 'Broken', targets: { calcium: 16 }, recipe: { ...recipe, salts: { mgso4: { mg: -1, formIdx: 0 } } } },
+    ]));
+    const [profile] = loadWatermancerProfiles();
+    expect(profile.name).toBe('Broken');
+    expect(profile.recipe).toBeUndefined();
+    expect(readWatermancerProfileRecipe({ ...recipe, volumeUnit: 'cups' })).toBeUndefined();
+    expect(readWatermancerProfileRecipe({ ...recipe, mineralWaters: [{ name: 'no id' }] })).toBeUndefined();
+  });
+
+  it('reads recipes saved before added waters were kept', () => {
+    const { additionWaters: _unused, ...older } = recipe;
+    expect(readWatermancerProfileRecipe(older)?.additionWaters).toEqual([]);
+  });
+
+  it('updates the recipe along with the final readings', () => {
+    const profile: WatermancerProfile = { id: 'p1', name: 'Mix', targets: { calcium: 1 }, recipe };
+    const changed = { ...recipe, salts: {} };
+    expect(overwriteWatermancerProfileWithFinalReadings(profile, { calcium: 2 }, changed).recipe).toEqual(changed);
+    expect(overwriteWatermancerProfileWithFinalReadings(profile, { calcium: 2 }).recipe).toBeUndefined();
   });
 });

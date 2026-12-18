@@ -35,6 +35,11 @@ export interface AlchemistProfile {
 
 export interface IonicTargets {[key: string]: number}
 
+/**
+ * The waters and salts the profile was saved from; the app checks its shape.
+ */
+export type WatermancerProfileRecipe = { [key: string]: unknown };
+
 export interface WatermancerProfile {
   /**
      * @minLength 1
@@ -45,6 +50,8 @@ export interface WatermancerProfile {
   name: string;
   targets: IonicTargets;
   finishedIons?: IonicTargets;
+  /** The waters and salts the profile was saved from; the app checks its shape. */
+  recipe?: WatermancerProfileRecipe;
   /** @maxLength 500 */
   source?: string;
   /** @maxLength 2000 */

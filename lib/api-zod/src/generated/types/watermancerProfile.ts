@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { IonicTargets } from './ionicTargets';
+import type { WatermancerProfileRecipe } from './watermancerProfileRecipe';
 
 export interface WatermancerProfile {
   /**
@@ -17,6 +18,8 @@ export interface WatermancerProfile {
   name: string;
   targets: IonicTargets;
   finishedIons?: IonicTargets;
+  /** The waters and salts the profile was saved from; the app checks its shape. */
+  recipe?: WatermancerProfileRecipe;
   /** @maxLength 500 */
   source?: string;
   /** @maxLength 2000 */
