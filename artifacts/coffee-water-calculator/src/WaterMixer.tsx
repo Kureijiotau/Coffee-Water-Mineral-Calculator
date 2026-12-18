@@ -73,6 +73,7 @@ import { buildRecipeShareCardSvg, embedWaterRecipeJsonInPng, rasterizeRecipeShar
 import { recipeFilenameSlug } from './recipes';
 import { StableNumberInput } from './components/StableNumberInput';
 import { WatermancerCompactReadings } from './WatermancerCompactReadings';
+import { TasteCupPanel } from './TasteCup';
 import type { WatermancerMetricSource } from './WatermancerMetricSummary';
 import { computeWatermancerMetricValues } from './watermancerMetricValues';
 import { PASTED_TEXT_NAME, RECIPE_IMPORT_ACCEPT } from './recipeImport';
@@ -1285,6 +1286,8 @@ export default function WaterMixer({
           <strong className="font-mono text-emerald-100" data-testid="mixer-topup-amount">{volume(result.topUpMl)}</strong>
         )}
       </div>
+
+      <TasteCupPanel ions={result.finalIons} />
 
       <section className="app-card rounded-2xl border border-amber-300/20 bg-slate-900/70 p-4 sm:p-5" data-testid="mixer-section-target">
         <div className="flex flex-wrap items-start justify-between gap-2">

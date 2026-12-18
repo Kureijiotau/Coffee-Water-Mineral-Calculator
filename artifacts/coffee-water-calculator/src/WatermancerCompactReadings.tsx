@@ -7,6 +7,7 @@ import { WatermancerCustomIonRatio } from './WatermancerCustomIonRatio.tsx';
 import type { WatermancerMetricValues } from './watermancerMetricValues';
 import type { CustomIonRatioPair, CustomIonRatioSide } from './watermancerCustomIonRatio';
 import { WatermancerBicarbonateEquivalent } from './WatermancerBicarbonateEquivalent';
+import { TasteCupMini } from './TasteCup';
 
 type RatioSummary = {
   id: 'gh-kh' | 'mg-ca' | 'cl-so4';
@@ -161,6 +162,7 @@ export function WatermancerCompactReadings({
     >
       <div className="flex min-h-10 items-center justify-between gap-2 px-2.5 py-1.5 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
+          <TasteCupMini ions={actualIons} />
           <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-200">
             <span className="sm:hidden">Ions</span>
             <span className="hidden sm:inline">Current ion readings</span>

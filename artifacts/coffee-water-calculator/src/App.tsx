@@ -244,6 +244,7 @@ export { type SaltRow, mergeRecipeStepTargets, computeModeledTds } from './calcu
 import { type SaltRow, computeModeledTds } from './calculatorShared';
 import { BrewerRecipeStepsModal } from './BrewerRecipeStepsModal';
 import { BottleShelfPanel } from './BottleShelfControls';
+import { TasteCupPanel } from './TasteCup';
 import { useBottleShelf } from './bottleShelfStore';
 import { fmt, } from './calculatorControls';
 export { volumeToLiters, litersToVolumeInput } from './calculatorControls';
@@ -3279,6 +3280,9 @@ function App() {
     [effectiveSuggestedSaltTargets],
   );
   const reviewFinalIons = showWatermancer ? watermancerCurrentFinalIons : suggestedIonTotals;
+  // The water Brewer and Alchemist actually make: the salt recipe, or with mineral water the cut-back salts
+  // plus that water (see docs/decisions/base-water-final-mixture.md). Never the full recipe on top of the water.
+  const recipeModeTasteIons = hasMineralWater ? suggestedIonTotals : saltOnlyIons;
   const reviewSaltIons = showWatermancer
     ? computeIonTotals(activeWatermancerSaltTargets, {}, 1)
     : finalSaltIons;
@@ -5580,6 +5584,8 @@ function App() {
             </SaltUnitsExplainer>
           </div>
         )}
+        {/* The finished water's taste: salts plus any mineral water, kept apart from the salt-only summary. */}
+        {showRecipeMode && <TasteCupPanel ions={recipeModeTasteIons} className="order-4" />}
 
         {/* Mineral Water Base */}
           <MineralWaterCard addMineralWater={addMineralWater} importWaterFile={importWaterFile} alchemistMineralWaterOpen={alchemistMineralWaterOpen} batchMl={batchMl} closestWaterMatch={closestWaterMatch} communityLoading={communityLoading} communityShareStatus={communityShareStatus} communityWatersLoaded={communityWatersLoaded} editingSavedWaterIds={editingSavedWaterIds} handleScannedMineralWater={handleScannedMineralWater} hasMineralWater={hasMineralWater} loadCommunityWaters={loadCommunityWaters} localWaters={localWaters} mineralWaters={mineralWaters} openCommunityModal={openCommunityModal} removeMineralWater={removeMineralWater} saveWaters={saveWaters} selectedWaterComparisonSource={selectedWaterComparisonSource} setAlchemistMineralWaterOpen={setAlchemistMineralWaterOpen} setCommunityShareStatus={setCommunityShareStatus} setEditingSavedWaterIds={setEditingSavedWaterIds} setSelectedWaterComparisonKey={setSelectedWaterComparisonKey} setWaterComparisonOpen={setWaterComparisonOpen} showAlchemist={showAlchemist} showWatermancer={showWatermancer} swapWatermancerRatio={swapWatermancerRatio} updateMineralWater={updateMineralWater} waterComparisonOpen={waterComparisonOpen} waterComparisonSources={waterComparisonSources} watermancerRatioSwaps={watermancerRatioSwaps} />
@@ -5618,7 +5624,7 @@ function App() {
           </div>
         )}
 
-         <WatermancerRouteCard activeWatermancerRoute={activeWatermancerRoute} originalTargetGh={originalTargetGh} originalTargetKh={originalTargetKh} originalTargetTds={originalTargetTds} ratioRouteIsMatched={ratioRouteIsMatched} reviewDeviationCount={reviewDeviationCount} reviewFinalGh={reviewFinalGh} reviewFinalKh={reviewFinalKh} reviewFinalTds={reviewFinalTds} reviewSaltGh={reviewSaltGh} reviewSaltKh={reviewSaltKh} reviewSaltTds={reviewSaltTds} reviewTotalDeviation={reviewTotalDeviation} reviewWaterGh={reviewWaterGh} reviewWaterKh={reviewWaterKh} reviewWaterTds={reviewWaterTds} showWatermancer={showWatermancer} watermancerCurrentDeviations={watermancerCurrentDeviations} watermancerCurrentRatioEvaluation={watermancerCurrentRatioEvaluation} watermancerMatchingMode={watermancerMatchingMode} watermancerPlan={watermancerPlan} watermancerTargetSourceLabel={watermancerTargetSourceLabel} />
+         <WatermancerRouteCard activeWatermancerRoute={activeWatermancerRoute} originalTargetGh={originalTargetGh} originalTargetKh={originalTargetKh} originalTargetTds={originalTargetTds} ratioRouteIsMatched={ratioRouteIsMatched} reviewDeviationCount={reviewDeviationCount} reviewFinalGh={reviewFinalGh} reviewFinalKh={reviewFinalKh} reviewFinalTds={reviewFinalTds} reviewSaltGh={reviewSaltGh} reviewSaltKh={reviewSaltKh} reviewSaltTds={reviewSaltTds} reviewTotalDeviation={reviewTotalDeviation} reviewWaterGh={reviewWaterGh} reviewWaterKh={reviewWaterKh} reviewWaterTds={reviewWaterTds} showWatermancer={showWatermancer} watermancerCurrentDeviations={watermancerCurrentDeviations} watermancerCurrentRatioEvaluation={watermancerCurrentRatioEvaluation} watermancerMatchingMode={watermancerMatchingMode} watermancerPlan={watermancerPlan} watermancerTargetSourceLabel={watermancerTargetSourceLabel} tasteIons={watermancerCurrentFinalIons} />
 
         {/* Mineral Water Addition */}
         <WatermancerSaltTable activeWatermancerSaltTargets={activeWatermancerSaltTargets} adjustWatermancerDose={adjustWatermancerDose} batchMl={batchMl} changeWatermancerSilicaDrops={changeWatermancerSilicaDrops} enterWatermancerManualMode={enterWatermancerManualMode} handleWatermancerSilicaTargetToggle={handleWatermancerSilicaTargetToggle} L={L} resetWatermancerSaltTable={resetWatermancerSaltTable} rows={rows} setRows={setRows} setShowWatermancerMemeSalts={setShowWatermancerMemeSalts} setWatermancerDoseInputDrafts={setWatermancerDoseInputDrafts} setWatermancerDoseOverridesMg={setWatermancerDoseOverridesMg} setWatermancerMemeSaltFlashNonce={setWatermancerMemeSaltFlashNonce} setWatermancerUsedSaltIds={setWatermancerUsedSaltIds} showWatermancer={showWatermancer} showWatermancerMemeSalts={showWatermancerMemeSalts} spotlightWatermancerIons={spotlightWatermancerIons} watermancerDoseInputDrafts={watermancerDoseInputDrafts} watermancerDoseInputRefs={watermancerDoseInputRefs} watermancerDoseOverridesMg={watermancerDoseOverridesMg} watermancerMemeSaltFlashNonce={watermancerMemeSaltFlashNonce} watermancerSaltRows={watermancerSaltRows} watermancerSilicaConcentrationPpm={watermancerSilicaConcentrationPpm} watermancerSilicaDrops={watermancerSilicaDrops} watermancerSilicaTargetEnabled={watermancerSilicaTargetEnabled} watermancerUsedSaltIds={watermancerUsedSaltIds} />

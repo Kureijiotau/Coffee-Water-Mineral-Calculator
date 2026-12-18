@@ -5,6 +5,8 @@ import { ION_MAP } from '@/waterData';
 import { SectionHeader as SharedSectionHeader } from './components/SectionHeader';
 import { HardnessCard as SharedHardnessCard, SimpleMetricCard as SharedSimpleMetricCard, TdsCard as SharedTdsCard } from './components/MetricCards';
 import { watermancerDeviationBeyondPolicy } from './watermancerSolver';
+import { TasteCupPanel } from './TasteCup';
+import type { IonId } from './waterData';
 
 export type WatermancerRouteCardProps = {
   activeWatermancerRoute: import("./watermancerPlan").WatermancerRouteCandidate;
@@ -29,9 +31,10 @@ export type WatermancerRouteCardProps = {
   watermancerMatchingMode: import("./watermancerPlan").WatermancerMatchingMode;
   watermancerPlan: import("./watermancerPlan").WatermancerPlan;
   watermancerTargetSourceLabel: string;
+  tasteIons?: Partial<Record<IonId, number>>;
 };
 
-export function WatermancerRouteCard({ activeWatermancerRoute, originalTargetGh, originalTargetKh, originalTargetTds, ratioRouteIsMatched, reviewDeviationCount, reviewFinalGh, reviewFinalKh, reviewFinalTds, reviewSaltGh, reviewSaltKh, reviewSaltTds, reviewTotalDeviation, reviewWaterGh, reviewWaterKh, reviewWaterTds, showWatermancer, watermancerCurrentDeviations, watermancerCurrentRatioEvaluation, watermancerMatchingMode, watermancerPlan, watermancerTargetSourceLabel }: WatermancerRouteCardProps): ReactNode {
+export function WatermancerRouteCard({ activeWatermancerRoute, originalTargetGh, originalTargetKh, originalTargetTds, ratioRouteIsMatched, reviewDeviationCount, reviewFinalGh, reviewFinalKh, reviewFinalTds, reviewSaltGh, reviewSaltKh, reviewSaltTds, reviewTotalDeviation, reviewWaterGh, reviewWaterKh, reviewWaterTds, showWatermancer, watermancerCurrentDeviations, watermancerCurrentRatioEvaluation, watermancerMatchingMode, watermancerPlan, watermancerTargetSourceLabel, tasteIons }: WatermancerRouteCardProps): ReactNode {
   return (
     <>{showWatermancer && activeWatermancerRoute && (
              <div className="app-card app-panel-surface order-5 scroll-mt-4 outline-none bg-slate-800/70 backdrop-blur rounded-2xl shadow-xl border border-indigo-400/25 overflow-hidden" data-testid="watermancer-final-mixture" data-watermancer-stage="final-mixture" tabIndex={-1}>
@@ -40,6 +43,7 @@ export function WatermancerRouteCard({ activeWatermancerRoute, originalTargetGh,
                The active route's modeled final mixture at the selected batch volume, including visible dose overrides.
             </div>
              <div className="app-card-body">
+              {tasteIons && <div className="mb-4"><TasteCupPanel ions={tasteIons} /></div>}
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className="space-y-3 rounded-xl border border-indigo-400/20 bg-indigo-500/5 p-3 lg:grid lg:grid-rows-[auto_repeat(3,minmax(0,1fr))_auto] lg:gap-3 lg:space-y-0">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-200">
