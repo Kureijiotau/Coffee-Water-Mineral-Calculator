@@ -927,27 +927,27 @@ body {
 
 /* The owner's signature recipes: a slow glow on the sigil and a gold-to-aqua shimmer on the name. */
 .signature-sigil {
-  filter: drop-shadow(0 0 3px rgba(103, 232, 249, 0.55));
-  animation: signature-sigil-glow 4s ease-in-out infinite;
+  filter: drop-shadow(0 0 2px rgba(103, 232, 249, 0.35));
+  animation: signature-sigil-glow 5s ease-in-out infinite;
 }
 
 @keyframes signature-sigil-glow {
   0%, 100% {
-    filter: drop-shadow(0 0 2px rgba(103, 232, 249, 0.45));
+    filter: drop-shadow(0 0 1.5px rgba(103, 232, 249, 0.3));
   }
   50% {
-    filter: drop-shadow(0 0 6px rgba(103, 232, 249, 0.95)) drop-shadow(0 0 2px rgba(253, 230, 138, 0.6));
+    filter: drop-shadow(0 0 4px rgba(103, 232, 249, 0.55)) drop-shadow(0 0 1.5px rgba(253, 230, 138, 0.3));
   }
 }
 
 .signature-recipe-name {
-  background-image: linear-gradient(90deg, #fde68a 0%, #fcd34d 30%, #a5f3fc 55%, #fde68a 80%, #fcd34d 100%);
+  background-image: linear-gradient(90deg, #fde68a 0%, #f6dc8c 30%, #c4eef5 55%, #fde68a 80%, #f6dc8c 100%);
   background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  font-weight: 700;
-  animation: signature-name-shimmer 7s ease-in-out infinite;
+  font-weight: 600;
+  animation: signature-name-shimmer 9s ease-in-out infinite;
 }
 
 /* Two small sparkles on the sigil twinkle in turn, slowly. */
@@ -955,11 +955,11 @@ body {
   transform-box: fill-box;
   transform-origin: center;
   opacity: 0;
-  animation: signature-sparkle-twinkle 4.8s ease-in-out infinite;
+  animation: signature-sparkle-twinkle 6s ease-in-out infinite;
 }
 
 .signature-sparkle-late {
-  animation-delay: 2.4s;
+  animation-delay: 3s;
 }
 
 @keyframes signature-sparkle-twinkle {
@@ -968,8 +968,8 @@ body {
     transform: scale(0.3) rotate(0deg);
   }
   45%, 55% {
-    opacity: 1;
-    transform: scale(1) rotate(45deg);
+    opacity: 0.7;
+    transform: scale(0.85) rotate(45deg);
   }
 }
 
@@ -977,7 +977,7 @@ body {
 .signature-recipe-option,
 .signature-recipe-trigger,
 .signature-recipe-about {
-  animation: signature-edge-breathe 6s ease-in-out infinite;
+  animation: signature-edge-breathe 8s ease-in-out infinite;
 }
 
 /* Keep the keyboard focus ring visible over the breathing edge. */
@@ -989,10 +989,10 @@ body {
 
 @keyframes signature-edge-breathe {
   0%, 100% {
-    box-shadow: inset 0 0 0 1px rgba(253, 230, 138, 0.32), 0 0 10px rgba(253, 230, 138, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(253, 230, 138, 0.22), 0 0 8px rgba(253, 230, 138, 0.05);
   }
   50% {
-    box-shadow: inset 0 0 0 1px rgba(103, 232, 249, 0.42), 0 0 16px rgba(103, 232, 249, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(103, 232, 249, 0.3), 0 0 12px rgba(103, 232, 249, 0.1);
   }
 }
 
@@ -1017,13 +1017,13 @@ body {
   }
   .signature-sparkle {
     animation: none;
-    opacity: 0.85;
+    opacity: 0.6;
     transform: none;
   }
   .signature-recipe-option,
   .signature-recipe-trigger,
   .signature-recipe-about {
-    box-shadow: inset 0 0 0 1px rgba(253, 230, 138, 0.32);
+    box-shadow: inset 0 0 0 1px rgba(253, 230, 138, 0.22);
   }
   .watermancer-best-match-button {
     transition-duration: 0.01ms !important;
