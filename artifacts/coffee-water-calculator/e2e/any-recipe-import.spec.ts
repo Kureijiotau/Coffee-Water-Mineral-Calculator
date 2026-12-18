@@ -177,6 +177,54 @@ test('a card of waters with no salts becomes the targets, saved as a profile', a
   await expect.poll(savedNames).toEqual(['RO over calcite', 'RO over calcite 2']);
 });
 
+test('fills in a water from a recipe card, or from text after a check', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('mode-watermancer').click();
+  await page.getByRole('button', { name: 'Add water source' }).first().click();
+  const water = page.getByTestId('mineral-water-entry').first();
+  const ion = (name: string) => water.getByRole('textbox', { name: `${name} in this water, mg/L` });
+  await water.getByTestId('mineral-water-volume').fill('500');
+
+  const ONE_PIXEL_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  );
+  await water.getByTestId('mineral-water-import').setInputFiles({
+    name: 'calcite.WATER.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(embedWaterRecipeJsonInPng(ONE_PIXEL_PNG, JSON.stringify({
+      kind: 'coffee-water-recipe',
+      version: 1,
+      name: 'Calcite + Brita',
+      salts: {},
+      finishedWaterIons: { sodium: 1.5, calcium: 28.02, bicarbonate: 86.41 },
+      finishedWaterMetadata: { tds: 117.53999999999999 },
+    }))),
+  });
+  await expect(water.getByTestId('mineral-water-name')).toHaveValue('Calcite + Brita');
+  await expect(ion('Calcium')).toHaveValue('28.02');
+  await expect(ion('Bicarbonate')).toHaveValue('86.41');
+  await expect(ion('Magnesium')).toHaveValue('');
+  await expect(water.getByTestId('mineral-water-volume')).toHaveValue('500');
+  await water.getByText('Reported water metadata').click();
+  await expect(water.locator('input[value="117.54"]')).toHaveCount(1);
+  // Filling in a water never adds one, and never touches the targets.
+  await expect(page.getByTestId('mineral-water-entry')).toHaveCount(1);
+
+  await water.getByTestId('mineral-water-import').setInputFiles({
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Ca 12 ppm\nMg 18 ppm\nHCO3 35 ppm\nTDS 70'),
+  });
+  await page.getByTestId('review-use-water').click();
+  await expect(ion('Magnesium')).toHaveValue('18');
+  await expect(ion('Calcium')).toHaveValue('12');
+  await expect(ion('Sodium')).toHaveValue('');
+  // Text with no name keeps the water's own.
+  await expect(water.getByTestId('mineral-water-name')).toHaveValue('Calcite + Brita');
+  await expect(water.locator('input[value="70"]')).toHaveCount(1);
+});
+
 test('a recipe read without a name is saved as "Saved profile 1"', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('tab', { name: 'Mixer', exact: true })).toBeVisible();

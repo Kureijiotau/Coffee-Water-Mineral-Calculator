@@ -250,7 +250,7 @@ import { volumeToLiters } from './calculatorControls';
 import { WaterPlanManager } from './WaterPlanManager';
 import { HardnessBalanceScale, numericIons, } from './calculatorReadings';
 import { WatermancerMark, AlchemistMark } from './appMarks';
-import { metadataToNumbers, COMPARISON_ION_IDS, API_BASE, type CommunityWater, } from './calculatorScreenShared';
+import { metadataToNumbers, metadataToStrings, COMPARISON_ION_IDS, API_BASE, type CommunityWater, } from './calculatorScreenShared';
 export { computeRecipeStockSaltMassMg } from './calculatorScreenShared';
 import { computeRecipeStockSaltMassMg } from './calculatorScreenShared';
 import { CommunityWatersModal } from './CommunityWatersModal';
@@ -1190,6 +1190,31 @@ function App() {
     enterWatermancerManualMode();
     setMineralWaters(prev => prev.map(e => e.id === id ? { ...e, ...patch } : e));
   };
+  /** Any recipe card, picture or text fills in one water: its ions, name and readings. */
+  const importWaterFile = async (id: string, file: File) => {
+    const result = await handleImportMixerRecipeFile(file, 'water');
+    if ('cancelled' in result) return;
+    if ('error' in result) {
+      window.alert(result.error);
+      return;
+    }
+    const water = 'blend' in result
+      ? { name: result.blend.name, ions: calculateMixerBlend(result.blend).finalIons, metadata: undefined }
+      : result.source;
+    updateMineralWater(id, {
+      ...(water.name?.trim() ? { name: water.name.trim() } : {}),
+      ions: Object.fromEntries(
+        Object.entries(water.ions)
+          .filter(([, value]) => Number(value) > 0)
+          .map(([ion, value]) => [ion, String(Number(Number(value).toFixed(3)))]),
+      ) as MineralWaterEntry['ions'],
+      metadata: metadataToStrings(water.metadata && Object.fromEntries(
+        Object.entries(water.metadata).map(([key, value]) => [key, Number(Number(value).toFixed(2))]),
+      )),
+      // A different water now: no longer the saved one it may have come from.
+      sourceLocalId: undefined,
+    });
+  };
   const removeMineralWater = (id: string) => {
     enterWatermancerManualMode();
     setMineralWaters(prev => prev.filter(e => e.id !== id));
@@ -2074,11 +2099,15 @@ function App() {
     source: RecipeReviewDialogProps['source'];
     /** Restores the recipe from a QR code's text. True when it worked. */
     onCode?: (text: string) => boolean;
-    /** Set when the Mixer is waiting for the recipe. */
+    /** Set when the Mixer, or a water being filled in, is waiting for the recipe. */
     finish?: (result: WaterMixerImportResult) => void;
+    destination?: 'mixer' | 'water';
   } | null>(null);
   const [droppedMixerFile, setDroppedMixerFile] = useState<File | null>(null);
-  const handleImportMixerRecipeFile = useCallback(async (file: File): Promise<WaterMixerImportResult> => {
+  const handleImportMixerRecipeFile = useCallback(async (
+    file: File,
+    destination: 'mixer' | 'water' = 'mixer',
+  ): Promise<WaterMixerImportResult> => {
     const toResult = (parsed: ParsedWaterMixerImport): WaterMixerImportResult => {
       if (parsed.kind === 'error') return { error: parsed.message };
       if (parsed.kind === 'blend') return { blend: parsed.blend, provenance: parsed.provenance };
@@ -2096,6 +2125,7 @@ function App() {
         return true;
       },
       finish: resolve,
+      destination,
     }));
   }, [mixerCatalogWaters]);
   const allRecipesForWatermancer = useMemo(
@@ -3970,9 +4000,11 @@ function App() {
     if (recipeReview?.finish) {
       recipeReview.finish({
         source: {
-          name: review.name || 'Imported recipe',
+          // A water keeps its own name when the recipe has none.
+          name: review.name || (recipeReview.destination === 'water' ? '' : 'Imported recipe'),
           sourceKind: 'saved-recipe',
           ions: Object.fromEntries(ACTIVE_ION_IDS.map(id => [id, review.ions[id] ?? 0])) as Record<IonId, number>,
+          ...(review.statedTds ? { metadata: { tds: review.statedTds } } : {}),
         },
         provenance: 'Read from a picture or text',
       });
@@ -4990,7 +5022,7 @@ function App() {
         <Suspense fallback={null}>
           <RecipeReviewDialog
             source={recipeReview.source}
-            from={recipeReview.finish ? 'mixer' : showWatermancer ? 'watermancer' : 'alchemist'}
+            from={recipeReview.finish ? recipeReview.destination ?? 'mixer' : showWatermancer ? 'watermancer' : 'alchemist'}
             onCode={code => {
               const text = recipeTextFromCode(code);
               return Boolean(text && recipeReview.onCode?.(text));
@@ -5399,7 +5431,7 @@ function App() {
         )}
 
         {/* Mineral Water Base */}
-          <MineralWaterCard addMineralWater={addMineralWater} alchemistMineralWaterOpen={alchemistMineralWaterOpen} batchMl={batchMl} closestWaterMatch={closestWaterMatch} communityLoading={communityLoading} communityShareStatus={communityShareStatus} communityWatersLoaded={communityWatersLoaded} editingSavedWaterIds={editingSavedWaterIds} handleScannedMineralWater={handleScannedMineralWater} hasMineralWater={hasMineralWater} loadCommunityWaters={loadCommunityWaters} localWaters={localWaters} mineralWaters={mineralWaters} openCommunityModal={openCommunityModal} removeMineralWater={removeMineralWater} saveWaters={saveWaters} selectedWaterComparisonSource={selectedWaterComparisonSource} setAlchemistMineralWaterOpen={setAlchemistMineralWaterOpen} setCommunityShareStatus={setCommunityShareStatus} setEditingSavedWaterIds={setEditingSavedWaterIds} setSelectedWaterComparisonKey={setSelectedWaterComparisonKey} setWaterComparisonOpen={setWaterComparisonOpen} showAlchemist={showAlchemist} showWatermancer={showWatermancer} swapWatermancerRatio={swapWatermancerRatio} updateMineralWater={updateMineralWater} waterComparisonOpen={waterComparisonOpen} waterComparisonSources={waterComparisonSources} watermancerRatioSwaps={watermancerRatioSwaps} />
+          <MineralWaterCard addMineralWater={addMineralWater} importWaterFile={importWaterFile} alchemistMineralWaterOpen={alchemistMineralWaterOpen} batchMl={batchMl} closestWaterMatch={closestWaterMatch} communityLoading={communityLoading} communityShareStatus={communityShareStatus} communityWatersLoaded={communityWatersLoaded} editingSavedWaterIds={editingSavedWaterIds} handleScannedMineralWater={handleScannedMineralWater} hasMineralWater={hasMineralWater} loadCommunityWaters={loadCommunityWaters} localWaters={localWaters} mineralWaters={mineralWaters} openCommunityModal={openCommunityModal} removeMineralWater={removeMineralWater} saveWaters={saveWaters} selectedWaterComparisonSource={selectedWaterComparisonSource} setAlchemistMineralWaterOpen={setAlchemistMineralWaterOpen} setCommunityShareStatus={setCommunityShareStatus} setEditingSavedWaterIds={setEditingSavedWaterIds} setSelectedWaterComparisonKey={setSelectedWaterComparisonKey} setWaterComparisonOpen={setWaterComparisonOpen} showAlchemist={showAlchemist} showWatermancer={showWatermancer} swapWatermancerRatio={swapWatermancerRatio} updateMineralWater={updateMineralWater} waterComparisonOpen={waterComparisonOpen} waterComparisonSources={waterComparisonSources} watermancerRatioSwaps={watermancerRatioSwaps} />
 
           {showWatermancer && activeWatermancerRoute && (
              <div className="order-5 scroll-mt-4 outline-none" data-watermancer-stage="closest-match" tabIndex={-1}>

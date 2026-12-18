@@ -1,7 +1,8 @@
 // Part of the calculator screen, moved out of App.tsx unchanged.
 import type { ReactNode, Dispatch, SetStateAction } from 'react';
 import { Suspense } from 'react';
-import { Droplet, Gauge, Info, Check, Share2, Trash2, X, RotateCcw, Plus, Pencil, ScanLine } from 'lucide-react';
+import { Droplet, Gauge, Info, Check, Share2, Trash2, X, RotateCcw, Plus, Pencil, ScanLine, Import } from 'lucide-react';
+import { RECIPE_IMPORT_ACCEPT } from './recipeImport';
 import { ACTIVE_ION_IDS, ION_MAP, type IonId } from '@/waterData';
 import { newLocalWaterId } from '@/localWaters';
 import { DeferredPanelBoundary, DeferredPanelFallback } from './components/DeferredPanelBoundary';
@@ -15,6 +16,8 @@ import { metadataToNumbers, formatIonDeviation, MineralWaterBeaker, LabelScanner
 import type { WaterComparisonSource } from './waterComparisonSource';
 
 export type MineralWaterCardProps = {
+  /** Fills in one water from any recipe card, picture or text. */
+  importWaterFile: (id: string, file: File) => Promise<void>;
   addMineralWater: (partial?: { name?: string | undefined; ions?: Partial<Record<import("./waterData").IonId, string>> | undefined; metadata?: Partial<Record<keyof import("./localWaters").WaterMetadata, string>> | undefined; volumeMl?: string | undefined; sourceLocalId?: string | undefined; } | undefined) => import("./watermancerSolver").MineralWaterEntry;
   alchemistMineralWaterOpen: boolean;
   batchMl: number;
@@ -46,7 +49,7 @@ export type MineralWaterCardProps = {
   watermancerRatioSwaps: Record<import("./WatermancerIonProfileCard").RatioSwapKey, boolean>;
 };
 
-export function MineralWaterCard({ addMineralWater, alchemistMineralWaterOpen, batchMl, closestWaterMatch, communityLoading, communityShareStatus, communityWatersLoaded, editingSavedWaterIds, handleScannedMineralWater, hasMineralWater, loadCommunityWaters, localWaters, mineralWaters, openCommunityModal, removeMineralWater, saveWaters, selectedWaterComparisonSource, setAlchemistMineralWaterOpen, setCommunityShareStatus, setEditingSavedWaterIds, setSelectedWaterComparisonKey, setWaterComparisonOpen, showAlchemist, showWatermancer, swapWatermancerRatio, updateMineralWater, waterComparisonOpen, waterComparisonSources, watermancerRatioSwaps }: MineralWaterCardProps): ReactNode {
+export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMineralWaterOpen, batchMl, closestWaterMatch, communityLoading, communityShareStatus, communityWatersLoaded, editingSavedWaterIds, handleScannedMineralWater, hasMineralWater, loadCommunityWaters, localWaters, mineralWaters, openCommunityModal, removeMineralWater, saveWaters, selectedWaterComparisonSource, setAlchemistMineralWaterOpen, setCommunityShareStatus, setEditingSavedWaterIds, setSelectedWaterComparisonKey, setWaterComparisonOpen, showAlchemist, showWatermancer, swapWatermancerRatio, updateMineralWater, waterComparisonOpen, waterComparisonSources, watermancerRatioSwaps }: MineralWaterCardProps): ReactNode {
   return (
     <>{(showAlchemist || showWatermancer) && <div
             data-testid={showAlchemist ? 'alchemist-mineral-water-base' : showWatermancer ? 'watermancer-water-sources' : undefined}
@@ -348,6 +351,7 @@ export function MineralWaterCard({ addMineralWater, alchemistMineralWaterOpen, b
                         inputMode="decimal"
                         value={entry.ions[id] ?? ''}
                           data-testid={id === 'sodium' ? 'mineral-water-ion-sodium' : undefined}
+                          aria-label={`${ION_MAP[id].name} in this water, mg/L`}
                          disabled={ionsLocked}
                         onChange={e => updateMineralWater(entry.id, {
                           ions: { ...entry.ions, [id]: e.target.value }
@@ -487,6 +491,24 @@ export function MineralWaterCard({ addMineralWater, alchemistMineralWaterOpen, b
                           ? 'Retry share'
                           : <><Share2 className="w-3 h-3 inline mr-1" />Share</>}
                   </button>
+                  <label
+                    title="Fill in this water from a recipe card, screenshot, photo or text"
+                    className="cursor-pointer text-xs font-medium rounded-lg px-3 py-1.5 transition shrink-0 text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 focus-within:ring-2 focus-within:ring-cyan-400/60"
+                  >
+                    <Import className="w-3 h-3 inline mr-1" aria-hidden="true" />Import
+                    <input
+                      type="file"
+                      accept={RECIPE_IMPORT_ACCEPT}
+                      data-testid="mineral-water-import"
+                      aria-label={`Import a recipe into ${entry.name.trim() || 'this water'}`}
+                      className="sr-only"
+                      onChange={event => {
+                        const file = event.target.files?.[0];
+                        event.target.value = '';
+                        if (file) void importWaterFile(entry.id, file);
+                      }}
+                    />
+                  </label>
                   {isSavedWater && (
                     <button
                       type="button"

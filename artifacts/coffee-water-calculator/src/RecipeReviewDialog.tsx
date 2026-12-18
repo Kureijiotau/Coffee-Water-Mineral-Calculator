@@ -10,7 +10,7 @@ import { hasRecipe, readRecipePicture, readRecipeText, type RecipeReading, type 
 import { readPicture } from './textReader';
 import { ION_MAP, SALTS, type IonId } from './waterData';
 
-export type ReviewDestination = 'alchemist' | 'watermancer' | 'mixer';
+export type ReviewDestination = 'alchemist' | 'watermancer' | 'mixer' | 'water';
 
 export interface RecipeReviewDialogProps {
   source: { picture: File } | { text: string };
@@ -106,7 +106,9 @@ export default function RecipeReviewDialog({ source, from, onCode, onUse, onClos
 
   const destinations: { id: ReviewDestination; label: string; enabled: boolean }[] = from === 'mixer'
     ? [{ id: 'mixer', label: 'Add to mix', enabled: ready && hasIons }]
-    : [
+    : from === 'water'
+      ? [{ id: 'water', label: 'Fill in the water', enabled: ready && hasIons }]
+      : [
       { id: 'alchemist', label: 'Open in Alchemist', enabled: ready && hasSalts },
       { id: 'watermancer', label: 'Open in Watermancer', enabled: ready && hasIons },
     ];
@@ -346,7 +348,10 @@ export default function RecipeReviewDialog({ source, from, onCode, onUse, onClos
               type="button"
               disabled={!item.enabled}
               data-testid={`review-use-${item.id}`}
-              onClick={() => { if (check) onUse(check.recipe, item.id); }}
+              onClick={() => {
+                if (!check) return;
+                onUse(reading?.tds ? { ...check.recipe, statedTds: reading.tds } : check.recipe, item.id);
+              }}
               className={`min-h-10 rounded-lg border px-3 text-sm sm:px-4 font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${item.id === primary?.id
                 ? 'border-sky-300/60 bg-sky-400/20 text-sky-50 hover:bg-sky-400/30'
                 : 'border-slate-600 bg-slate-900/60 text-slate-300 hover:border-slate-400'}`}

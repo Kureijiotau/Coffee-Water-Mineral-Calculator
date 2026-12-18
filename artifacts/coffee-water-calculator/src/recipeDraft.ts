@@ -112,6 +112,8 @@ export interface ReviewedRecipe {
   ions: Partial<Record<IonId, number>>;
   /** What the card's own base water must have held, beyond the salts. */
   baseIons: Partial<Record<IonId, number>>;
+  /** The TDS written on the recipe, when there is one. */
+  statedTds?: number;
 }
 
 export interface DraftCheck {
