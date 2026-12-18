@@ -494,7 +494,8 @@ test('saves the water as it is now, and asks before saving the same values twice
   await save.click();
   expect(asked[1]).toBe('“Saved profile 1” already has these ion values. Save anyway?');
   await expect(page.getByTestId('watermancer-save-current-form')).toHaveCount(0);
-  expect((await savedProfiles()).map(profile => profile.name)).toEqual(['Saved profile 1']);
+  // The app writes saved profiles to storage just after the screen updates, so wait for it.
+  await expect.poll(async () => (await savedProfiles()).map(profile => profile.name)).toEqual(['Saved profile 1']);
 
   // Once there is a mix, Save keeps the final mix.
   await page.getByRole('button', { name: 'Add water source' }).first().click();
@@ -508,8 +509,9 @@ test('saves the water as it is now, and asks before saving the same values twice
   await page.getByTestId('watermancer-save-current-confirm').click();
   await expect(targetPicker).toContainText('Profile · Spring mix');
   expect(asked).toHaveLength(2);
+  await expect.poll(async () => (await savedProfiles()).find(profile => profile.name === 'Spring mix')?.targets)
+    .toMatchObject({ sodium: 15, calcium: 0, magnesium: 0 });
   const spring = (await savedProfiles()).find(profile => profile.name === 'Spring mix');
-  expect(spring?.targets).toMatchObject({ sodium: 15, calcium: 0, magnesium: 0 });
   expect(spring?.finishedIons).toEqual(spring?.targets);
 });
 
