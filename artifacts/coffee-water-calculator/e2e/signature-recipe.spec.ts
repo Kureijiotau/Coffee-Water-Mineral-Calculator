@@ -56,3 +56,30 @@ test('Daily driver is not offered in Alchemist, which would trim its salts for t
   await expect(picker.getByRole('option', { name: /Kimoi Water/ }).first()).toBeVisible();
   await expect(picker.getByRole('option', { name: 'Daily driver', exact: true })).toHaveCount(0);
 });
+
+test('once its master concentrate is in My bottles, the recipe steps offer it instead of the salts', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Watermancer', exact: true }).click();
+  await page.getByRole('button', { name: 'Select mineral recipe' }).click();
+  await page.getByRole('dialog', { name: 'Mineral recipes' }).getByRole('option', { name: 'Daily driver', exact: true }).click();
+
+  const steps = page.getByRole('button', { name: 'Open recipe steps' }).first();
+  await steps.click();
+  await expect(page.getByText('Add the minerals in order').first()).toBeVisible();
+  await expect(page.getByTestId('recipe-saved-concentrate-step')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Add the minerals in order')).toHaveCount(0);
+
+  const about = page.getByTestId('signature-recipe-about');
+  await about.locator('summary').click();
+  await about.getByTestId('signature-recipe-open-concentrate').click();
+  const dropper = page.getByTestId('dropper-calibration-dialog');
+  if (await dropper.isVisible().catch(() => false)) await dropper.getByTestId('dropper-calibration-done').click();
+  await page.getByRole('button', { name: /^Save .* to My bottles$/ }).first().click();
+
+  await page.getByRole('tab', { name: 'Calculator' }).click();
+  await steps.click();
+  const line = page.getByTestId('recipe-saved-concentrate-step');
+  await expect(line).toContainText('Or, instead of the salts');
+  await expect(line).toContainText('1.00 g · 20 drops');
+});

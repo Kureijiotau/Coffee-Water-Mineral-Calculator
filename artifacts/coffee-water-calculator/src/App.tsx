@@ -244,6 +244,7 @@ export { type SaltRow, mergeRecipeStepTargets, computeModeledTds } from './calcu
 import { type SaltRow, computeModeledTds } from './calculatorShared';
 import { BrewerRecipeStepsModal } from './BrewerRecipeStepsModal';
 import { BottleShelfPanel } from './BottleShelfControls';
+import { useBottleShelf } from './bottleShelfStore';
 import { fmt, } from './calculatorControls';
 export { volumeToLiters, litersToVolumeInput } from './calculatorControls';
 import { volumeToLiters } from './calculatorControls';
@@ -1679,6 +1680,13 @@ function App() {
   const showBrewer = calculatorMode === 'brewer';
   const showAlchemist = calculatorMode === 'alchemist';
   const showWatermancer = calculatorMode === 'watermancer';
+  // Signature recipes only, for now: their recipe steps offer a saved My bottles concentrate in place of the salts.
+  const { bottles: shelfBottles } = useBottleShelf();
+  const signatureRecipeStepsBottles = showWatermancer
+    && watermancerTargetSource.startsWith('recipe:')
+    && findSignatureRecipe(watermancerTargetSource.slice('recipe:'.length))
+    ? shelfBottles
+    : undefined;
   const showRecipeMode = showBrewer || showAlchemist;
   const currentCalculatorTourMode: CalculatorTourMode | null = showBrewer
     ? 'brewer'
@@ -5758,6 +5766,7 @@ function App() {
            dropsPerMl={brewerDropsPerMl}
           dosingMethod={showBrewerSteps}
            profile={recipeShareProfile}
+          concentrateBottles={signatureRecipeStepsBottles}
           onClose={() => setShowBrewerSteps(null)}
         />
       )}

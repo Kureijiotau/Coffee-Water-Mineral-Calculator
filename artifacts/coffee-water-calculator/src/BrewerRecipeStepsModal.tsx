@@ -11,6 +11,8 @@ import { serializeRecipeFile, recipeFilenameSlug } from '@/recipes';
 import { useState, useEffect, type CSSProperties } from 'react';
 import { X, AlertTriangle, Download, Share2, Droplet } from 'lucide-react';
 import MilligramTooltip, { MilligramTooltipText } from './MilligramTooltip';
+import type { ShelfBottle } from './bottleShelf';
+import { formatSavedConcentrateDose, savedConcentrateDose } from './savedConcentrateDose';
 
 export function BrewerRecipeStepsModal({
   recipeName,
@@ -33,6 +35,7 @@ export function BrewerRecipeStepsModal({
   dropsPerMl,
   dosingMethod,
   profile,
+  concentrateBottles,
   onClose,
 }: {
   recipeName: string;
@@ -55,6 +58,8 @@ export function BrewerRecipeStepsModal({
   dropsPerMl: number;
   dosingMethod: 'dry' | 'dropper';
   profile: NonNullable<ReturnType<typeof createRecipeShareCardModel>['profile']>;
+  /** My bottles, for a signature recipe whose salts a saved concentrate can replace. */
+  concentrateBottles?: ShelfBottle[];
   onClose: () => void;
 }) {
   const configuredBaseWaters = baseWaters
@@ -128,6 +133,10 @@ export function BrewerRecipeStepsModal({
   // user actually selected. Fall back to the suggested dose for salts supplied
   // by the current water or matching route.
   const stepSaltTargets = mergeRecipeStepTargets(saltTargets, suggestedSaltTargets);
+  // A saved bottle holding exactly these salts can be dosed instead of weighing each one.
+  const savedConcentrate = concentrateBottles && !concentrateOn
+    ? savedConcentrateDose(stepSaltTargets, liters, concentrateBottles)
+    : undefined;
   const recipeCardLactatePpm = computeSupplementalIonTotals(stepSaltTargets).lactate;
   const stepSalts = SALTS.filter(salt => (stepSaltTargets[salt.id] ?? 0) > 0);
   const dosedStepSaltCount = stepSalts.filter(salt => (stepSaltTargets[salt.id] ?? 0) > 0).length;
@@ -243,6 +252,9 @@ export function BrewerRecipeStepsModal({
         }]
         : []),
     ],
+    concentrateAlternative: savedConcentrate
+      ? { name: savedConcentrate.bottleName, amount: formatSavedConcentrateDose(savedConcentrate) }
+      : undefined,
     mixingNote: useMixingVessel
       ? `Reserve ${formatWaterVolume(mixingVesselMl)} of the prepared water for the salt concentrate. Dissolve the salts completely, then add the concentrate to the remaining water, rinse the vessel into the batch, and stir thoroughly.`
       : undefined,
@@ -599,6 +611,23 @@ export function BrewerRecipeStepsModal({
                               {silicaConcentrationPpm.toFixed(2)} mg/L
                             </div>
                           </div>
+                        </div>
+                      </div>
+                    )}
+                    {savedConcentrate && (
+                      <div
+                        className="rounded-lg border border-amber-200/45 bg-gradient-to-r from-amber-400/[0.12] via-slate-900/40 to-cyan-400/[0.08] px-2 py-1.5"
+                        data-testid="recipe-saved-concentrate-step"
+                      >
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-200/80">Or, instead of the salts</div>
+                        <div className="mt-0.5 flex items-start justify-between gap-2">
+                          <div className="min-w-0 text-xs font-semibold text-amber-50 sm:text-sm">
+                            {savedConcentrate.bottleName}
+                            <div className="mt-0.5 text-[10px] font-normal text-amber-100/65">From My bottles</div>
+                          </div>
+                          <span className="inline-block shrink-0 rounded-md border border-amber-200/40 bg-amber-300/15 px-2 py-1 font-mono text-base font-bold leading-none tabular-nums text-amber-50 sm:text-lg">
+                            {formatSavedConcentrateDose(savedConcentrate)}
+                          </span>
                         </div>
                       </div>
                     )}

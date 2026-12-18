@@ -380,6 +380,8 @@ export type RecipeShareCardModel = {
   /** Shown in the salt section when it has no steps. */
   emptySaltText?: string;
   mixingNote?: string;
+  /** A saved My bottles concentrate that can replace the salts, shown at the end of the salt section. */
+  concentrateAlternative?: { name: string; amount: string };
   finalStep: string;
   tdsTarget: number;
   analysis: {
@@ -689,6 +691,27 @@ function renderSaltSection(model: RecipeShareCardModel, x: number, y: number, wi
   if (model.saltSteps.length === 0) {
     svg += svgText(innerX, cursor + 16, model.emptySaltText?.trim() || 'No mineral salts are needed for this recipe.', { fill: '#a8c3cc', size: 14 });
     cursor += 36;
+  }
+  if (model.concentrateAlternative) {
+    const alternative = model.concentrateAlternative;
+    const nameLines = wrapRecipeShareCardText(alternative.name, 30);
+    const rowHeight = Math.max(72, 46 + nameLines.length * 21);
+    svg += roundedRect(innerX, cursor, innerWidth, rowHeight, '#2e2a1d', '#c9a94e');
+    svg += svgText(innerX + 16, cursor + 22, 'OR, INSTEAD OF THE SALTS', { fill: '#f3d98b', size: 10, weight: 700, letterSpacing: 1.4 });
+    svg += nameLines.map((line, lineIndex) => svgText(
+      innerX + 16,
+      cursor + 45 + lineIndex * 21,
+      line,
+      { fill: '#fff6d8', size: 17, weight: 700 },
+    )).join('');
+    svg += svgText(innerX + innerWidth - 16, cursor + 45, alternative.amount, {
+      fill: '#ffe9a8',
+      size: 20,
+      weight: 700,
+      family: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+      anchor: 'end',
+    });
+    cursor += rowHeight + 10;
   }
   if (model.mixingNote) {
     const noteLines = wrapRecipeShareCardText(model.mixingNote, 72);

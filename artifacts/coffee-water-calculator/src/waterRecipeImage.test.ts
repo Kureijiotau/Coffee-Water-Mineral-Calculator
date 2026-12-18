@@ -336,6 +336,20 @@ describe('Watermancer recipe share card', () => {
     expect(svg).toContain('Add one salt at a time.');
   });
 
+  it('offers a saved concentrate in place of the salts, below them, when there is one', () => {
+    const plain = buildRecipeShareCardSvg(shareCardFixture);
+    expect(plain.svg).not.toContain('OR, INSTEAD OF THE SALTS');
+    const card = buildRecipeShareCardSvg({
+      ...shareCardFixture,
+      concentrateAlternative: { name: 'Daily driver master', amount: '1.00 g · 20 drops' },
+    });
+    expect(card.svg).toContain('OR, INSTEAD OF THE SALTS');
+    expect(card.svg).toContain('Daily driver master');
+    expect(card.svg).toContain('1.00 g · 20 drops');
+    expect(card.svg.indexOf('OR, INSTEAD OF THE SALTS')).toBeGreaterThan(card.svg.indexOf('>1. Magnesium chloride'));
+    expect(card.height).toBeGreaterThan(plain.height);
+  });
+
   it('exports a separate silica dose with its drop count, mass, and mg/L value', () => {
     const card = buildRecipeShareCardSvg({
       ...shareCardFixture,
