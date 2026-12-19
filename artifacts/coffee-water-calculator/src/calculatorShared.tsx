@@ -38,6 +38,11 @@ export function volumeUnitShortLabel(unit: VolumeUnit): string {
   return unit === 'gallons' ? 'gal' : 'L';
 }
 
+/** Keep fractional mg and mL when resizing an already weighed Watermancer recipe. */
+export function formatBatchAmount(value: number, decimals = 3): string {
+  return String(Number(value.toFixed(decimals)));
+}
+
 export function formatVolumeValue(liters: number, unit: VolumeUnit): string {
   const value = unit === 'gallons' ? liters / US_GALLON_IN_LITERS : liters;
   return value.toFixed(2).replace(/\.?0+$/, '');

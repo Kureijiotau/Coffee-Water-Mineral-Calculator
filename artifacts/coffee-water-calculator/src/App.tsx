@@ -2019,6 +2019,29 @@ function App() {
 
   const L = num(liters);
   const batchMl = L * 1000;
+  // Clearing the field or typing "0." must not erase the recipe being resized.
+  const lastBatchLiters = useRef(L);
+  const changeBatchVolume = (value: string) => {
+    setLiters(value);
+    if (!showWatermancer) return;
+    const nextLiters = num(value);
+    const previousLiters = L || lastBatchLiters.current;
+    lastBatchLiters.current = nextLiters || previousLiters;
+    if (!previousLiters || !nextLiters || previousLiters === nextLiters) return;
+
+    // Suggested doses are already per litre. Only the physical amounts need scaling.
+    enterWatermancerManualMode();
+    const factor = nextLiters / previousLiters;
+    const scaleWaters = (waters: MineralWaterEntry[]) => waters.map(water => {
+      const ml = num(water.volumeMl);
+      return ml > 0 ? { ...water, volumeMl: String(ml * factor) } : water;
+    });
+    setMineralWaters(scaleWaters);
+    setAdditionWaters(scaleWaters);
+    setWatermancerDoseOverridesMg(current => Object.fromEntries(
+      Object.entries(current).map(([id, mg]) => [id, mg * factor]),
+    ));
+  };
 
   // Combined mineral-water state. Both base and addition sources contribute to
   // the final batch; sourceScale keeps overfilled entries physically possible.
@@ -5551,7 +5574,7 @@ function App() {
          {/* Mineral Table */}
             <MineralRecipeCard activeProfile={activeProfile} activeRecipe={activeRecipe} activeRecipeId={activeRecipeId} concentrateOn={concentrateOn} concentrateStrength={concentrateStrength} concFeasibility={concFeasibility} directDoseInputDrafts={directDoseInputDrafts} directDoseInputRefs={directDoseInputRefs} displayedRecipeName={displayedRecipeName} dosingSaltTargets={dosingSaltTargets} handleDeleteRecipe={handleDeleteRecipe} handleExportRecipe={handleExportRecipe} handleImportFile={handleImportFile} handleMineralRecipeChange={handleMineralRecipeChange} handleProfileSortModeChange={handleProfileSortModeChange} handleSaveRecipe={handleSaveRecipe} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} hasMineralWater={hasMineralWater} hasSaltRecipeTargets={hasSaltRecipeTargets} importInputRef={importInputRef} isSavedRecipeActive={isSavedRecipeActive} L={L} memeSaltFlashNonce={memeSaltFlashNonce} mineralRecipePickerGroups={mineralRecipePickerGroups} mineralRecipeSelectorValue={mineralRecipeSelectorValue} profileSortMode={profileSortMode} publishedTargetLabel={publishedTargetLabel} publishedTargetRecipe={publishedTargetRecipe} safeRows={safeRows} saltOnlyIons={saltOnlyIons} saltTableEntries={saltTableEntries} saltTargets={saltTargets} savedProfileValues={savedProfileValues} selectedSourceRecipe={selectedSourceRecipe} setDirectDoseInputDrafts={setDirectDoseInputDrafts} setMemeSaltFlashNonce={setMemeSaltFlashNonce} setShowAdvancedHydrationForms={setShowAdvancedHydrationForms} setShowMemeSalts={setShowMemeSalts} setShowResetConfirm={setShowResetConfirm} setTargetInputDrafts={setTargetInputDrafts} showAdvancedHydrationForms={showAdvancedHydrationForms} showAlchemist={showAlchemist} showBrewer={showBrewer} showMemeSalts={showMemeSalts} showRecipeMode={showRecipeMode} splitFeasibility={splitFeasibility} splitMode={splitMode} targetInputDrafts={targetInputDrafts} updateRow={updateRow} />
          {/* Water amount + Concentrate */}
-              <BatchVolumeCard activeWatermancerSaltTargets={activeWatermancerSaltTargets} concDoseMlPerBatch={concDoseMlPerBatch} concDoseMlPerLiter={concDoseMlPerLiter} concentrateMl={concentrateMl} concentrateOn={concentrateOn} concentrateStrength={concentrateStrength} concFeasibility={concFeasibility} concL={concL} concSaltTargets={concSaltTargets} concWarnings={concWarnings} enterWatermancerManualMode={enterWatermancerManualMode} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} L={L} rows={rows} setConcentrateMl={setConcentrateMl} setConcentrateStrength={setConcentrateStrength} setLiters={setLiters} setSplitMls={setSplitMls} setSplitMode={setSplitMode} setSplitStrengths={setSplitStrengths} setVolumeUnit={setVolumeUnit} showAlchemist={showAlchemist} showBrewer={showBrewer} showRecipeMode={showRecipeMode} showWatermancer={showWatermancer} splitGroupWarnings={splitGroupWarnings} splitMls={splitMls} splitMode={splitMode} splitStrengths={splitStrengths} stockGroups={stockGroups} volumeUnit={volumeUnit} />
+              <BatchVolumeCard activeWatermancerSaltTargets={activeWatermancerSaltTargets} concDoseMlPerBatch={concDoseMlPerBatch} concDoseMlPerLiter={concDoseMlPerLiter} concentrateMl={concentrateMl} concentrateOn={concentrateOn} concentrateStrength={concentrateStrength} concFeasibility={concFeasibility} concL={concL} concSaltTargets={concSaltTargets} concWarnings={concWarnings} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} L={L} rows={rows} setConcentrateMl={setConcentrateMl} setConcentrateStrength={setConcentrateStrength} onChangeLiters={changeBatchVolume} setSplitMls={setSplitMls} setSplitMode={setSplitMode} setSplitStrengths={setSplitStrengths} setVolumeUnit={setVolumeUnit} showAlchemist={showAlchemist} showBrewer={showBrewer} showRecipeMode={showRecipeMode} showWatermancer={showWatermancer} splitGroupWarnings={splitGroupWarnings} splitMls={splitMls} splitMode={splitMode} splitStrengths={splitStrengths} stockGroups={stockGroups} volumeUnit={volumeUnit} />
 
         {/* GH / KH Summary */}
         {showRecipeMode && (

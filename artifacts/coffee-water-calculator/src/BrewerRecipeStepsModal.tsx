@@ -1,7 +1,7 @@
 // Moved out of App.tsx unchanged; see the commit history there for earlier changes.
-import { type SaltRow, num, formatVolumeValue, volumeUnitShortLabel, mergeRecipeStepTargets, computeModeledTds, saltVisualStyle, SaltIonBadges, MineralAnalysisLabel } from './calculatorShared';
+import { type SaltRow, num, formatBatchAmount, formatVolumeValue, volumeUnitShortLabel, mergeRecipeStepTargets, computeModeledTds, saltVisualStyle, SaltIonBadges, MineralAnalysisLabel } from './calculatorShared';
 import { type VolumeUnit, US_GALLON_IN_LITERS } from './volumeUnits';
-import { type MineralWaterEntry, formatWatermancerSaltDoseMg, computeWatermancerBottledIons, completeIonTotals } from './watermancerSolver';
+import { type MineralWaterEntry, computeWatermancerBottledIons, completeIonTotals } from './watermancerSolver';
 import { type NerdLevel } from '@/profiles';
 import { createRecipeShareCardModel, buildRecipeCardAdditionalIonRows, buildRecipeShareCardSvg, rasterizeRecipeShareCard, embedWaterRecipeJsonInPng } from './waterRecipeImage';
 import { SALTS, computeSaltMg, computeSupplementalIonTotals, computeIonTotals, computeGH, computeKH, type IonId, computeSaltIonPpmTotal, ION_MAP, getSaltColorTokens } from '@/waterData';
@@ -85,6 +85,14 @@ export function BrewerRecipeStepsModal({
     kcl: 'Potassium chloride',
     nacl: 'Table salt',
   };
+  const formatAmount = (value: number, unit: string, largeUnit: string) => {
+    if (nerdLevel === 'watermancer') {
+      return value >= 1000
+        ? `${formatBatchAmount(value / 1000, 6)} ${largeUnit}`
+        : `${formatBatchAmount(value)} ${unit}`;
+    }
+    return value >= 1000 ? `${(value / 1000).toFixed(2)} ${largeUnit}` : `${value.toFixed(0)} ${unit}`;
+  };
   const amount = (salt: typeof SALTS[number], targets = saltTargets) => {
     const target = targets[salt.id] ?? 0;
     if (target <= 0) return 'None needed';
@@ -96,10 +104,7 @@ export function BrewerRecipeStepsModal({
     const volume = concentrateOn && concentrateLiters > 0 ? concentrateLiters : liters;
     const mass = computeSaltMg(target, volume || 1, form.molarMass, salt.anhydrousMass)
       * (concentrateOn ? concentrateStrength : 1);
-    const displayMass = nerdLevel === 'watermancer'
-      ? Number(formatWatermancerSaltDoseMg(mass))
-      : mass;
-    return displayMass >= 1000 ? `${(displayMass / 1000).toFixed(2)} g` : `${displayMass.toFixed(0)} mg`;
+    return formatAmount(mass, 'mg', 'g');
   };
   const amountLabel = (salt: typeof SALTS[number], targets = saltTargets) => {
     const target = targets[salt.id] ?? 0;
@@ -118,8 +123,7 @@ export function BrewerRecipeStepsModal({
   const volumeLabel = concentrateOn
     ? `${formatVolumeValue(concentrateLiters || 0, volumeUnit)} ${volumeUnitShortLabel(volumeUnit)} stock`
     : `${formatVolumeValue(liters || 1, volumeUnit)} ${volumeUnitShortLabel(volumeUnit)} water`;
-  const formatWaterVolume = (volumeMl: number) =>
-    volumeMl >= 1000 ? `${(volumeMl / 1000).toFixed(2)} L` : `${volumeMl.toFixed(0)} mL`;
+  const formatWaterVolume = (volumeMl: number) => formatAmount(volumeMl, 'mL', 'L');
   const concentrateWaterVolume = concentrateLiters > 0
     ? formatWaterVolume(concentrateLiters * 1000)
     : 'the selected amount of water';

@@ -48,6 +48,79 @@ test('Daily driver fills in Evian and its salts, and opens its master concentrat
   await expect(page.getByRole('textbox', { name: 'Water parts per concentrate part' })).toHaveValue('1000');
 });
 
+test('changing the final batch scales Daily driver without a new match', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Watermancer', exact: true }).click();
+  await page.getByRole('button', { name: 'Select mineral recipe' }).click();
+  await page.getByRole('dialog', { name: 'Mineral recipes' }).getByRole('option', { name: 'Daily driver', exact: true }).click();
+
+  const batch = page.getByRole('textbox', { name: 'Final batch volume in liters' });
+  const evian = page.getByTestId('mineral-water-volume');
+  const dose = (salt: string) => page.getByRole('textbox', { name: `${salt} dose in milligrams` });
+  const cup = page.getByTestId('watermancer-final-mixture').getByTestId('taste-cup-panel');
+  await batch.clear();
+  await batch.pressSequentially('20');
+  await expect(evian).toHaveValue('680');
+  await expect(dose('Magnesium Chloride')).toHaveValue('480');
+  await expect(dose('Sodium Chloride')).toHaveValue('100');
+  await expect(dose('Potassium Chloride')).toHaveValue('40');
+  await expect(dose('Magnesium Sulfate')).toHaveValue('220');
+  await expect(cup).toContainText('40.2 mg/L of minerals');
+
+  await batch.fill('1');
+  await page.getByRole('button', { name: 'Increase Final batch volume in liters' }).click();
+  await expect(evian).toHaveValue('37.4');
+  await expect(dose('Magnesium Chloride')).toHaveValue('26.4');
+  await expect(dose('Sodium Chloride')).toHaveValue('5.5');
+  await expect(dose('Potassium Chloride')).toHaveValue('2.2');
+  await expect(dose('Magnesium Sulfate')).toHaveValue('12.1');
+  await expect(cup).toContainText('40.2 mg/L of minerals');
+
+  await page.getByRole('button', { name: 'Open recipe steps' }).first().click();
+  const steps = page.getByRole('dialog');
+  await expect(steps.getByText('37.4 mL', { exact: true })).toBeVisible();
+  await expect(steps.getByText('26.4 mg', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await batch.press('ArrowDown');
+  await expect(batch).toHaveValue('1');
+  await expect(evian).toHaveValue('34');
+  await expect(dose('Magnesium Chloride')).toHaveValue('24');
+});
+
+test('resizing keeps water edits, dose locks and zero doses through smaller batches and unit changes', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Watermancer', exact: true }).click();
+  await page.getByRole('button', { name: 'Select mineral recipe' }).click();
+  await page.getByRole('dialog', { name: 'Mineral recipes' }).getByRole('option', { name: 'Daily driver', exact: true }).click();
+
+  const batch = page.getByRole('textbox', { name: 'Final batch volume in liters' });
+  const evian = page.getByTestId('mineral-water-volume');
+  const magnesium = page.getByRole('textbox', { name: 'Magnesium Chloride dose in milligrams' });
+  const sodium = page.getByRole('textbox', { name: 'Sodium Chloride dose in milligrams' });
+  const lock = page.getByTestId('watermancer-dose-lock-mgcl2');
+  await evian.fill('35');
+  await magnesium.fill('30');
+  await lock.click();
+  await sodium.fill('0');
+  await batch.clear();
+  await batch.pressSequentially('0.25');
+  await expect(evian).toHaveValue('8.75');
+  await expect(magnesium).toHaveValue('7.5');
+  await expect(page.getByRole('textbox', { name: 'Potassium Chloride dose in milligrams' })).toHaveValue('0.5');
+  await page.getByRole('button', { name: 'Increase water volume by 1 mL' }).click();
+  await expect(evian).toHaveValue('9.75');
+
+  await page.getByRole('button', { name: 'Switch volume units to gallons' }).click();
+  await expect(magnesium).toHaveValue('113.562');
+  await page.getByRole('button', { name: 'Switch volume units to liters' }).click();
+  await expect(batch).toHaveValue('0.25');
+  await batch.fill('1');
+  await expect(evian).toHaveValue('39');
+  await expect(magnesium).toHaveValue('30');
+  await expect(lock).toHaveText('Locked');
+  await expect(sodium).toHaveValue('0');
+});
+
 test('Daily driver is not offered in Alchemist, which would trim its salts for the Evian', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Alchemist', exact: true }).click();

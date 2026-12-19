@@ -1,12 +1,13 @@
 // Part of the calculator screen, moved out of App.tsx unchanged.
-import type { ReactNode, Dispatch, SetStateAction } from 'react';
+import { useRef, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import { Droplet, FlaskConical, AlertTriangle, Layers, X } from 'lucide-react';
 import { findStrongestSafeConcentrateStrength } from '@/waterData';
 import { SectionHeader as SharedSectionHeader } from './components/SectionHeader';
 import { StableNumberInput } from './components/StableNumberInput';
 import { MilligramTooltipText } from './MilligramTooltip';
 import { volumeUnitShortLabel, num } from './calculatorShared';
-import { VolumeInput } from './calculatorControls';
+import { VolumeInput, litersToVolumeInput, volumeToLiters } from './calculatorControls';
+import { createVolumeInputValues, updateVolumeInputValue } from './volumeUnits';
 import { SplitStockCard, STRENGTH_OPTIONS } from './calculatorReadings';
 import { volumeUnitLabel, VolumeUnitToggle } from './calculatorScreenShared';
 
@@ -21,13 +22,12 @@ export type BatchVolumeCardProps = {
   concL: number;
   concSaltTargets: Record<string, number>;
   concWarnings: import("./waterData").ConcentrateWarning[];
-  enterWatermancerManualMode: () => void;
   handleSendRecipeToConcentrate: () => void;
   L: number;
   rows: import("./calculatorShared").SaltRow[];
   setConcentrateMl: Dispatch<SetStateAction<string>>;
   setConcentrateStrength: Dispatch<SetStateAction<number>>;
-  setLiters: Dispatch<SetStateAction<string>>;
+  onChangeLiters: (value: string) => void;
   setSplitMls: Dispatch<SetStateAction<Record<string, string>>>;
   setSplitMode: Dispatch<SetStateAction<boolean>>;
   setSplitStrengths: Dispatch<SetStateAction<Record<string, number>>>;
@@ -44,7 +44,17 @@ export type BatchVolumeCardProps = {
   volumeUnit: import("./volumeUnits").VolumeUnit;
 };
 
-export function BatchVolumeCard({ activeWatermancerSaltTargets, concDoseMlPerBatch, concDoseMlPerLiter, concentrateMl, concentrateOn, concentrateStrength, concFeasibility, concL, concSaltTargets, concWarnings, enterWatermancerManualMode, handleSendRecipeToConcentrate, L, rows, setConcentrateMl, setConcentrateStrength, setLiters, setSplitMls, setSplitMode, setSplitStrengths, setVolumeUnit, showAlchemist, showBrewer, showRecipeMode, showWatermancer, splitGroupWarnings, splitMls, splitMode, splitStrengths, stockGroups, volumeUnit }: BatchVolumeCardProps): ReactNode {
+export function BatchVolumeCard({ activeWatermancerSaltTargets, concDoseMlPerBatch, concDoseMlPerLiter, concentrateMl, concentrateOn, concentrateStrength, concFeasibility, concL, concSaltTargets, concWarnings, handleSendRecipeToConcentrate, L, rows, setConcentrateMl, setConcentrateStrength, onChangeLiters, setSplitMls, setSplitMode, setSplitStrengths, setVolumeUnit, showAlchemist, showBrewer, showRecipeMode, showWatermancer, splitGroupWarnings, splitMls, splitMode, splitStrengths, stockGroups, volumeUnit }: BatchVolumeCardProps): ReactNode {
+  // Only the toggle recalls the other unit's batch. Restoring a recipe supplies
+  // its own volume and amounts together and must never trigger another resize.
+  const batches = useRef(createVolumeInputValues('1'));
+  const toggleUnit = () => {
+    const nextUnit = volumeUnit === 'liters' ? 'gallons' : 'liters';
+    batches.current = updateVolumeInputValue(batches.current, volumeUnit, litersToVolumeInput(L, volumeUnit));
+    setVolumeUnit(nextUnit);
+    onChangeLiters(String(volumeToLiters(batches.current[nextUnit], nextUnit)));
+  };
+
   return (
     <>{(showRecipeMode || showWatermancer) && <div
                 data-testid={showBrewer ? 'brewer-batch-volume' : showAlchemist ? 'alchemist-batch-volume' : showWatermancer ? 'watermancer-batch-volume' : undefined}
@@ -86,11 +96,7 @@ export function BatchVolumeCard({ activeWatermancerSaltTargets, concDoseMlPerBat
                    liters={L}
                    unit={volumeUnit}
                     showStepper
-                   onChangeLiters={value => {
-                     if (showWatermancer) enterWatermancerManualMode();
-                     setLiters(value);
-                   }}
-                   onUnitChangeLiters={setLiters}
+                   onChangeLiters={onChangeLiters}
                    placeholder={volumeUnitLabel(volumeUnit)}
                    ariaLabel={`Final batch volume in ${volumeUnitLabel(volumeUnit)}`}
                     className="w-full border-0 bg-transparent px-0 py-2 text-center text-base font-semibold tabular-nums text-slate-100 placeholder:text-cyan-100/30 focus:outline-none focus:ring-0"
@@ -101,7 +107,7 @@ export function BatchVolumeCard({ activeWatermancerSaltTargets, concDoseMlPerBat
                </div>
                <VolumeUnitToggle
                  unit={volumeUnit}
-                 onToggle={() => setVolumeUnit(unit => unit === 'liters' ? 'gallons' : 'liters')}
+                 onToggle={toggleUnit}
                  className="h-11 min-w-[76px] justify-center rounded-xl border-cyan-300/35 bg-cyan-400/10 px-3 text-[11px] uppercase tracking-wider shadow-sm shadow-cyan-950/30"
                />
             </div>

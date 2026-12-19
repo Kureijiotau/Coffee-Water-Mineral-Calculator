@@ -9,7 +9,7 @@ import { DeferredPanelBoundary, DeferredPanelFallback } from './components/Defer
 import { SectionHeader as SharedSectionHeader } from './components/SectionHeader';
 import { StableNumberInput } from './components/StableNumberInput';
 import { ionVisualStyle } from './WatermancerIonProfileCard';
-import { num } from './calculatorShared';
+import { formatBatchAmount, num } from './calculatorShared';
 import { WaterVolumeStepper, fmt } from './calculatorControls';
 import { WaterMetadataFields, MineralWaterContributionSummary, WaterHardnessRatioFooter } from './calculatorReadings';
 import { metadataToNumbers, formatIonDeviation, MineralWaterBeaker, LabelScanner, COMPARISON_ION_LABELS, COMPARISON_ION_IDS, API_BASE, metadataToStrings } from './calculatorScreenShared';
@@ -304,7 +304,7 @@ export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMi
                     <div className="flex items-center gap-2">
                      <StableNumberInput
                         inputMode="decimal"
-                        value={entry.volumeMl}
+                        value={showWatermancer && entry.volumeMl ? formatBatchAmount(num(entry.volumeMl)) : entry.volumeMl}
                         data-testid="mineral-water-volume"
                         onChange={e => updateMineralWater(entry.id, { volumeMl: e.target.value })}
                         placeholder="0"

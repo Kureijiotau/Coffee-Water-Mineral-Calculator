@@ -1,9 +1,9 @@
 // Moved out of App.tsx unchanged; see the commit history there for earlier changes.
 import { type ReactNode, useRef, useEffect, useCallback, useState } from 'react';
-import { type VolumeUnit, volumeInputToLiters, US_GALLON_IN_LITERS, createVolumeInputValues, updateVolumeInputValue } from './volumeUnits';
-import { StableNumberInput } from './components/StableNumberInput';
+import { type VolumeUnit, volumeInputToLiters, US_GALLON_IN_LITERS } from './volumeUnits';
+
 import { Minus, Plus } from 'lucide-react';
-import { num } from './calculatorShared';
+import { formatBatchAmount, num } from './calculatorShared';
 
 export function HoldStepperButton({
   onStep,
@@ -96,14 +96,13 @@ export function litersToVolumeInput(liters: string | number, unit: VolumeUnit): 
   const parsed = typeof liters === 'number' ? liters : parseFloat(liters);
   if (!Number.isFinite(parsed) || parsed < 0) return '';
   if (unit === 'liters') return String(liters);
-  return String(parsed / US_GALLON_IN_LITERS);
+  return String(Number((parsed / US_GALLON_IN_LITERS).toPrecision(14)));
 }
 
 export function VolumeInput({
   liters,
   unit,
   onChangeLiters,
-  onUnitChangeLiters,
   ariaLabel,
   placeholder,
   className,
@@ -112,79 +111,32 @@ export function VolumeInput({
   liters: number;
   unit: VolumeUnit;
   onChangeLiters: (value: string) => void;
-  onUnitChangeLiters?: (value: string) => void;
   ariaLabel: string;
   placeholder?: string;
   className: string;
   showStepper?: boolean;
 }) {
-  const [inputValues, setInputValues] = useState(() =>
-    createVolumeInputValues(litersToVolumeInput(liters, 'liters')),
-  );
-  const inputRef = useRef<HTMLInputElement>(null);
-  const inputValuesRef = useRef(inputValues);
-  inputValuesRef.current = inputValues;
-  const onChangeLitersRef = useRef(onChangeLiters);
-  onChangeLitersRef.current = onChangeLiters;
-  const onUnitChangeLitersRef = useRef(onUnitChangeLiters);
-  onUnitChangeLitersRef.current = onUnitChangeLiters;
-  const previousUnitRef = useRef(unit);
-  const hasInitializedRef = useRef(false);
-  const pendingUnitSyncLitersRef = useRef<number | null>(null);
-  const notifyUnitValue = (value: string) => {
-    (onUnitChangeLitersRef.current ?? onChangeLitersRef.current)(value);
-  };
-
-  useEffect(() => {
-    if (!hasInitializedRef.current) {
-      hasInitializedRef.current = true;
-      previousUnitRef.current = unit;
-      const nextLiters = volumeToLiters(inputValuesRef.current[unit], unit);
-      pendingUnitSyncLitersRef.current = nextLiters;
-      notifyUnitValue(String(nextLiters));
-      return;
-    }
-
-    if (previousUnitRef.current !== unit) {
-      previousUnitRef.current = unit;
-      const nextLiters = volumeToLiters(inputValuesRef.current[unit], unit);
-      pendingUnitSyncLitersRef.current = nextLiters;
-      notifyUnitValue(String(nextLiters));
-      return;
-    }
-
-    if (pendingUnitSyncLitersRef.current !== null) {
-      const pendingLiters = pendingUnitSyncLitersRef.current;
-      pendingUnitSyncLitersRef.current = null;
-      if (Number(liters) === pendingLiters) return;
-    }
-
-    if (inputRef.current === document.activeElement) return;
-    setInputValues(previous => updateVolumeInputValue(
-      previous,
-      unit,
-      litersToVolumeInput(liters, unit),
-    ));
-  }, [liters, unit]);
-
+  // Keep partial decimals while typing, but show arrow-key changes immediately.
+  const [draft, setDraft] = useState<string | null>(null);
+  const displayVolume = litersToVolumeInput(liters, unit);
   const stepValue = (direction: -1 | 1) => {
-    const currentValue = Number(inputValues[unit]) || 0;
-    const nextValue = Math.max(0, Number((currentValue + direction * 0.1).toFixed(2)));
-    const nextInput = String(nextValue);
-    setInputValues(previous => updateVolumeInputValue(previous, unit, nextInput));
-    onChangeLiters(String(volumeToLiters(nextInput, unit)));
+    const currentValue = Number(displayVolume) || 0;
+    const nextValue = Math.max(0, Number((currentValue + direction * 0.1).toPrecision(14)));
+    setDraft(null);
+    onChangeLiters(String(volumeToLiters(nextValue, unit)));
   };
 
   const input = (
-    <StableNumberInput
-      ref={inputRef}
+    <input
+      type="text"
       inputMode="decimal"
       min="0"
       step="0.1"
-      value={inputValues[unit]}
+      value={draft ?? displayVolume}
+      onBlur={() => setDraft(null)}
       onChange={event => {
         const nextValue = event.target.value;
-        setInputValues(previous => updateVolumeInputValue(previous, unit, nextValue));
+        setDraft(nextValue);
         if (!nextValue.trim()) {
           onChangeLiters('');
           return;
@@ -254,7 +206,7 @@ export function WaterVolumeStepper({
   const HOLD_REPEAT_INTERVAL_MS = 100;
   const repeatTimeoutRef = useRef<number | null>(null);
   const repeatIntervalRef = useRef<number | null>(null);
-  const currentValue = Math.max(0, Math.round(num(value)));
+  const currentValue = num(value);
   const currentValueRef = useRef(currentValue);
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -308,7 +260,7 @@ export function WaterVolumeStepper({
       >
         −
       </button>
-      <span className="min-w-[4.5rem] text-center text-xs tabular-nums text-slate-300">{fmt(currentValue)} mL</span>
+      <span className="min-w-[4.5rem] text-center text-xs tabular-nums text-slate-300">{formatBatchAmount(currentValue)} mL</span>
       <button
         type="button"
         onContextMenu={event => event.preventDefault()}

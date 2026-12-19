@@ -8,7 +8,7 @@ import { SectionHeader as SharedSectionHeader } from './components/SectionHeader
 import MilligramTooltip from './MilligramTooltip';
 import { formatWatermancerSaltDoseMg } from './watermancerSolver';
 import { ionVisualStyle } from './WatermancerIonProfileCard';
-import { SaltIonBadges, saltVisualStyle, num } from './calculatorShared';
+import { SaltIonBadges, saltVisualStyle, num, formatBatchAmount } from './calculatorShared';
 import { WATERMANCER_ION_SOURCE_OPTIONS } from './calculatorScreenShared';
 
 import { IonName } from './ChemColor';
@@ -339,7 +339,7 @@ export function WatermancerMatchCard({ activeWatermancerSaltTargets, additionWat
                  <div className="rounded-lg border border-slate-700/60 bg-slate-900/35 px-3 py-2">
                    <div className="text-[10px] uppercase tracking-wider text-slate-500">Water volume</div>
                    <div className="mt-1 text-xs font-semibold tabular-nums text-slate-200">
-                     {[...mineralWaters, ...additionWaters].reduce((total, water) => total + num(water.volumeMl), 0).toFixed(0)} mL
+                     {formatBatchAmount([...mineralWaters, ...additionWaters].reduce((total, water) => total + num(water.volumeMl), 0))} mL
                    </div>
                  </div>
                  <div className="rounded-lg border border-slate-700/60 bg-slate-900/35 px-3 py-2">

@@ -6,9 +6,8 @@ import { SALTS, MEME_SALT_IDS, computeSaltMg } from '@/waterData';
 import { SectionHeader as SharedSectionHeader } from './components/SectionHeader';
 import { StableNumberInput } from './components/StableNumberInput';
 import MilligramTooltip, { MilligramTooltipText, formatMilligramsAsGrams } from './MilligramTooltip';
-import { formatWatermancerSaltDoseMg } from './watermancerSolver';
 import { watermancerSilicaDoseMg } from './watermancerSilica';
-import { SaltIonBadges } from './calculatorShared';
+import { formatBatchAmount, SaltIonBadges } from './calculatorShared';
 import { HoldStepperButton } from './calculatorControls';
 import { MemeSaltToggle } from './calculatorReadings';
 
@@ -102,7 +101,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                         : 0;
                        const doseInputValue = Object.prototype.hasOwnProperty.call(watermancerDoseInputDrafts, salt.id)
                          ? watermancerDoseInputDrafts[salt.id]
-                          : (used ? formatWatermancerSaltDoseMg(activeMg) : '0');
+                          : (used ? formatBatchAmount(activeMg) : '0');
                        const updateDoseInput = (
                          value: string,
                          selectionStart: number | null,

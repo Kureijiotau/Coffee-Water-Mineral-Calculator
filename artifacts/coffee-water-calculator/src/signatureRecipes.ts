@@ -41,7 +41,7 @@ function weighedPerLiter(saltId: string, formLabel: string, mgPerLiter: number):
   const formIdx = formIndex(saltId, formLabel);
   const form = salt?.hydrationForms[formIdx];
   if (!salt || !form) throw new Error(`Unknown salt ${saltId}`);
-  return [saltId, { target: String(Number((mgPerLiter * salt.anhydrousMass / form.molarMass).toFixed(4))), formIdx }];
+  return [saltId, { target: String(mgPerLiter * salt.anhydrousMass / form.molarMass), formIdx }];
 }
 
 // The Evian figures the recipe was dialed with (no chloride listed).

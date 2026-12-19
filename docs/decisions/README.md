@@ -85,6 +85,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Water recipe share and image import](water-recipe-share-import.md) — Rules for share-link payloads and what is tried first in an imported picture.
 - [WATER QR capacity](water-recovery-qr-capacity.md) — Constraints for keeping large recipe recovery and share-link QRs exportable
 - [Watermancer active-set minimum doses](watermancer-active-set-minimum-dose.md) — Practical salt-dose floors must compete with omitting the salt during coupled optimization
+- [Watermancer batch volume](watermancer-batch-volume.md) — Changing final batch volume scales the current waters and salt weights together without matching again.
 - [Watermancer best-match dimensions](watermancer-best-match-dimensions.md) — Best-match search varies strategy, salt objective, built-in priority preset, and tolerance while preserving added-water volumes.
 - [Watermancer best-match sweep](watermancer-best-match-sweep.md) — Watermancer can explicitly benchmark all strategy and tolerance combinations before applying the lowest-deviation winner.
 - [SodaStream bicarbonate salt model](watermancer-carbonated-salt-model.md) — The Watermancer magnesium hydroxide and calcium carbonate entries represent the fully carbonated bicarbonate products in final water.
