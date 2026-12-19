@@ -1,6 +1,6 @@
 // Part of the calculator screen, moved out of App.tsx unchanged.
 import type { ReactNode, Dispatch, SetStateAction, RefObject } from 'react';
-import { Plus, Minus } from 'lucide-react';
+import { Plus, Minus, Lock, LockOpen } from 'lucide-react';
 import { GiSaltShaker } from 'react-icons/gi';
 import { SALTS, MEME_SALT_IDS, computeSaltMg } from '@/waterData';
 import { SectionHeader as SharedSectionHeader } from './components/SectionHeader';
@@ -35,6 +35,8 @@ export type WatermancerSaltTableProps = {
   watermancerDoseInputDrafts: Record<string, string>;
   watermancerDoseInputRefs: RefObject<Record<string, HTMLInputElement | null>>;
   watermancerDoseOverridesMg: Record<string, number>;
+  watermancerLockedDoseSaltIds: string[];
+  toggleWatermancerDoseLock: (saltId: string) => void;
   watermancerMemeSaltFlashNonce: number;
   watermancerSaltRows: { salt: import("./waterData").SaltInfo; index: number; option: { salt: import("./waterData").SaltInfo; form: import("./waterData").HydrationForm; targetPpm: number; mg: number; }; }[];
   watermancerSilicaConcentrationPpm: number;
@@ -43,7 +45,7 @@ export type WatermancerSaltTableProps = {
   watermancerUsedSaltIds: string[];
 };
 
-export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWatermancerDose, batchMl, changeWatermancerSilicaDrops, enterWatermancerManualMode, handleWatermancerSilicaTargetToggle, L, resetWatermancerSaltTable, rows, setRows, setShowWatermancerMemeSalts, setWatermancerDoseInputDrafts, setWatermancerDoseOverridesMg, setWatermancerMemeSaltFlashNonce, setWatermancerUsedSaltIds, showWatermancer, showWatermancerMemeSalts, spotlightWatermancerIons, watermancerDoseInputDrafts, watermancerDoseInputRefs, watermancerDoseOverridesMg, watermancerMemeSaltFlashNonce, watermancerSaltRows, watermancerSilicaConcentrationPpm, watermancerSilicaDrops, watermancerSilicaTargetEnabled, watermancerUsedSaltIds }: WatermancerSaltTableProps): ReactNode {
+export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWatermancerDose, batchMl, changeWatermancerSilicaDrops, enterWatermancerManualMode, handleWatermancerSilicaTargetToggle, L, resetWatermancerSaltTable, rows, setRows, setShowWatermancerMemeSalts, setWatermancerDoseInputDrafts, setWatermancerDoseOverridesMg, setWatermancerMemeSaltFlashNonce, setWatermancerUsedSaltIds, showWatermancer, showWatermancerMemeSalts, spotlightWatermancerIons, watermancerDoseInputDrafts, watermancerDoseInputRefs, watermancerDoseOverridesMg, watermancerLockedDoseSaltIds, toggleWatermancerDoseLock, watermancerMemeSaltFlashNonce, watermancerSaltRows, watermancerSilicaConcentrationPpm, watermancerSilicaDrops, watermancerSilicaTargetEnabled, watermancerUsedSaltIds }: WatermancerSaltTableProps): ReactNode {
   return (
     <>{showWatermancer && batchMl > 0 && (
            <div className="app-card app-panel-surface order-3 scroll-mt-4 outline-none bg-slate-800/70 backdrop-blur rounded-2xl shadow-xl border border-indigo-400/25 overflow-hidden" data-testid="watermancer-salts" data-watermancer-stage="salts" tabIndex={-1}>
@@ -93,6 +95,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                        if (MEME_SALT_IDS.has(salt.id) && !showWatermancerMemeSalts) return null;
                       const used = watermancerUsedSaltIds.includes(salt.id);
                        const doseIsAdjusted = Object.prototype.hasOwnProperty.call(watermancerDoseOverridesMg, salt.id);
+                       const doseIsLocked = doseIsAdjusted && watermancerLockedDoseSaltIds.includes(salt.id);
                         const activePpm = used ? Math.max(0, Number(activeWatermancerSaltTargets[salt.id] ?? 0)) : 0;
                        const activeMg = activePpm > 0
                          ? computeSaltMg(activePpm, L, option.form.molarMass, salt.anhydrousMass)
@@ -215,9 +218,30 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                                 className="min-w-0 w-16 rounded-lg border border-cyan-400/30 bg-slate-950/70 px-1.5 py-1.5 text-center text-xs font-semibold tabular-nums text-cyan-100 outline-none transition focus:border-cyan-300/80 focus:ring-2 focus:ring-cyan-400/20 disabled:cursor-not-allowed disabled:opacity-40"
                                 aria-label={`${salt.name} dose in milligrams`}
                               />
-                              <span className={`watermancer-salt-table__dose-status text-[9px] font-semibold uppercase tracking-wider ${doseIsAdjusted ? 'text-amber-300' : 'text-slate-600'}`}>
-                                {used ? (doseIsAdjusted ? 'Adjusted' : 'Suggested') : ''}
-                              </span>
+                              {used && doseIsAdjusted ? (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleWatermancerDoseLock(salt.id)}
+                                  aria-pressed={doseIsLocked}
+                                  aria-label={doseIsLocked ? `${salt.name} dose locked; unlock it` : `${salt.name} dose adjusted; lock it`}
+                                  title={doseIsLocked
+                                    ? 'Locked: Find the best match keeps this dose. Tap to unlock.'
+                                    : 'Tap to lock this dose so Find the best match keeps it.'}
+                                  data-testid={`watermancer-dose-lock-${salt.id}`}
+                                  className={`watermancer-salt-table__dose-status watermancer-salt-table__dose-lock rounded border px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wider transition ${doseIsLocked
+                                    ? 'border-amber-300/70 bg-amber-400/15 text-amber-200'
+                                    : 'border-amber-300/30 text-amber-300 hover:border-amber-300/60 hover:bg-amber-400/10'}`}
+                                >
+                                  {doseIsLocked
+                                    ? <Lock className="mr-0.5 inline h-2.5 w-2.5 align-[-1px]" aria-hidden="true" />
+                                    : <LockOpen className="mr-0.5 inline h-2.5 w-2.5 align-[-1px]" aria-hidden="true" />}
+                                  {doseIsLocked ? 'Locked' : 'Adjusted'}
+                                </button>
+                              ) : (
+                                <span className="watermancer-salt-table__dose-status text-[9px] font-semibold uppercase tracking-wider text-slate-600">
+                                  {used ? 'Suggested' : ''}
+                                </span>
+                              )}
                             </div>
                               <span
                                 className="watermancer-salt-table__dose-unit text-[10px] font-semibold uppercase tracking-wider text-slate-500"

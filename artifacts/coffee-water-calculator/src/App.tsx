@@ -1561,6 +1561,11 @@ function App() {
   const watermancerActionBusyRef = useRef(false);
   const watermancerActionGenerationRef = useRef(0);
    const [watermancerDoseOverridesMg, setWatermancerDoseOverridesMg] = useState<Record<string, number>>({});
+  // Adjusted doses the user locked in: Find the best match keeps these and may replace every other dose.
+  const [watermancerLockedDoseSaltIds, setWatermancerLockedDoseSaltIds] = useState<string[]>([]);
+  const toggleWatermancerDoseLock = (saltId: string) => setWatermancerLockedDoseSaltIds(current => (
+    current.includes(saltId) ? current.filter(id => id !== saltId) : [...current, saltId]
+  ));
    const [watermancerDoseInputDrafts, setWatermancerDoseInputDrafts] = useState<Record<string, string>>({});
    const [watermancerSilicaDrops, setWatermancerSilicaDrops] = useState(0);
     const [watermancerSilicaTargetEnabled, setWatermancerSilicaTargetEnabled] = useState(false);
@@ -1930,6 +1935,7 @@ function App() {
     }));
     setWatermancerUsedSaltIds(salts.map(([id]) => id));
     setWatermancerDoseOverridesMg(Object.fromEntries(salts.map(([id, dose]) => [id, dose.mg])));
+    setWatermancerLockedDoseSaltIds([]);
     setWatermancerDoseInputDrafts({});
     setWatermancerSilicaTargetEnabled(false);
     setWatermancerSilicaDrops(recipe.silicaDrops ?? 0);
@@ -2723,8 +2729,13 @@ function App() {
     setWatermancerBestMatchRunning(true);
     setWatermancerBestMatchMessage(null);
     const actionGeneration = watermancerActionGenerationRef.current;
+    // An adjusted dose is only a starting point: the sweep may replace it unless the user locked it.
+    const bestMatchPlan = cloneWatermancerPlan(watermancerPlan);
+    bestMatchPlan.fixedSaltDoses = Object.fromEntries(
+      Object.entries(bestMatchPlan.fixedSaltDoses).filter(([saltId]) => watermancerLockedDoseSaltIds.includes(saltId)),
+    );
     const snapshot = {
-      plan: cloneWatermancerPlan(watermancerPlan),
+      plan: bestMatchPlan,
       batchMl,
       baseWaters: cloneWatermancerWaters(mineralWaters),
       additionWaters: cloneWatermancerWaters(additionWaters),
@@ -3079,6 +3090,7 @@ function App() {
     setWatermancerMatchMode('automatic');
     setWatermancerUsedSaltIds([]);
     setWatermancerDoseOverridesMg({});
+    setWatermancerLockedDoseSaltIds([]);
     setWatermancerDoseInputDrafts({});
     setWatermancerSilicaDrops(0);
     setWatermancerSilicaTargetEnabled(false);
@@ -3446,6 +3458,7 @@ function App() {
     setWatermancerBestMatchRunning(false);
     setWatermancerRecalculationNonce(0);
     setWatermancerDoseOverridesMg({});
+    setWatermancerLockedDoseSaltIds([]);
     setWatermancerSilicaDrops(0);
     setWatermancerSilicaTargetEnabled(false);
     setWatermancerSilicaTargetPpmInput('');
@@ -3485,6 +3498,7 @@ function App() {
     setWatermancerActionMessage(null);
     setWatermancerRecalculationNonce(0);
     setWatermancerDoseOverridesMg({});
+    setWatermancerLockedDoseSaltIds([]);
     setSodiumCorrectionOn(false);
     setWaterComparisonOpen(false);
     setSelectedWaterComparisonKey('');
@@ -4596,6 +4610,7 @@ function App() {
     watermancerBestMatchDeviationMode,
     watermancerIonSourcePreferences: Object.fromEntries(Object.entries(watermancerIonSourcePreferences)),
     watermancerDoseOverridesMg: { ...watermancerDoseOverridesMg },
+    watermancerLockedDoseSaltIds: [...watermancerLockedDoseSaltIds],
     watermancerSilicaDrops,
     watermancerSilicaTargetEnabled,
     watermancerSilicaTargetPpm: watermancerSilicaTargetPpmInput,
@@ -4761,6 +4776,7 @@ function App() {
     setWatermancerBestMatchDeviationMode(snapshot.watermancerBestMatchDeviationMode);
     setWatermancerIonSourcePreferences(snapshot.watermancerIonSourcePreferences as Record<IonId, WatermancerIonSourcePreference>);
     setWatermancerDoseOverridesMg({ ...snapshot.watermancerDoseOverridesMg });
+    setWatermancerLockedDoseSaltIds([...(snapshot.watermancerLockedDoseSaltIds ?? [])]);
     setWatermancerSilicaDrops(snapshot.watermancerSilicaDrops ?? 0);
     setWatermancerSilicaTargetEnabled(snapshot.watermancerSilicaTargetEnabled ?? false);
     setWatermancerSilicaTargetPpmInput(snapshot.watermancerSilicaTargetPpm ?? '');
@@ -4979,6 +4995,7 @@ function App() {
     watermancerBestMatchDeviationMode,
     watermancerCurrentFinalIons,
     watermancerDoseOverridesMg,
+    watermancerLockedDoseSaltIds,
     watermancerSilicaDrops,
     watermancerSilicaTargetEnabled,
     watermancerSilicaTargetPpmInput,
@@ -5627,7 +5644,7 @@ function App() {
          <WatermancerRouteCard activeWatermancerRoute={activeWatermancerRoute} originalTargetGh={originalTargetGh} originalTargetKh={originalTargetKh} originalTargetTds={originalTargetTds} ratioRouteIsMatched={ratioRouteIsMatched} reviewDeviationCount={reviewDeviationCount} reviewFinalGh={reviewFinalGh} reviewFinalKh={reviewFinalKh} reviewFinalTds={reviewFinalTds} reviewSaltGh={reviewSaltGh} reviewSaltKh={reviewSaltKh} reviewSaltTds={reviewSaltTds} reviewTotalDeviation={reviewTotalDeviation} reviewWaterGh={reviewWaterGh} reviewWaterKh={reviewWaterKh} reviewWaterTds={reviewWaterTds} showWatermancer={showWatermancer} watermancerCurrentDeviations={watermancerCurrentDeviations} watermancerCurrentRatioEvaluation={watermancerCurrentRatioEvaluation} watermancerMatchingMode={watermancerMatchingMode} watermancerPlan={watermancerPlan} watermancerTargetSourceLabel={watermancerTargetSourceLabel} tasteIons={watermancerCurrentFinalIons} />
 
         {/* Mineral Water Addition */}
-        <WatermancerSaltTable activeWatermancerSaltTargets={activeWatermancerSaltTargets} adjustWatermancerDose={adjustWatermancerDose} batchMl={batchMl} changeWatermancerSilicaDrops={changeWatermancerSilicaDrops} enterWatermancerManualMode={enterWatermancerManualMode} handleWatermancerSilicaTargetToggle={handleWatermancerSilicaTargetToggle} L={L} resetWatermancerSaltTable={resetWatermancerSaltTable} rows={rows} setRows={setRows} setShowWatermancerMemeSalts={setShowWatermancerMemeSalts} setWatermancerDoseInputDrafts={setWatermancerDoseInputDrafts} setWatermancerDoseOverridesMg={setWatermancerDoseOverridesMg} setWatermancerMemeSaltFlashNonce={setWatermancerMemeSaltFlashNonce} setWatermancerUsedSaltIds={setWatermancerUsedSaltIds} showWatermancer={showWatermancer} showWatermancerMemeSalts={showWatermancerMemeSalts} spotlightWatermancerIons={spotlightWatermancerIons} watermancerDoseInputDrafts={watermancerDoseInputDrafts} watermancerDoseInputRefs={watermancerDoseInputRefs} watermancerDoseOverridesMg={watermancerDoseOverridesMg} watermancerMemeSaltFlashNonce={watermancerMemeSaltFlashNonce} watermancerSaltRows={watermancerSaltRows} watermancerSilicaConcentrationPpm={watermancerSilicaConcentrationPpm} watermancerSilicaDrops={watermancerSilicaDrops} watermancerSilicaTargetEnabled={watermancerSilicaTargetEnabled} watermancerUsedSaltIds={watermancerUsedSaltIds} />
+        <WatermancerSaltTable activeWatermancerSaltTargets={activeWatermancerSaltTargets} adjustWatermancerDose={adjustWatermancerDose} batchMl={batchMl} changeWatermancerSilicaDrops={changeWatermancerSilicaDrops} enterWatermancerManualMode={enterWatermancerManualMode} handleWatermancerSilicaTargetToggle={handleWatermancerSilicaTargetToggle} L={L} resetWatermancerSaltTable={resetWatermancerSaltTable} rows={rows} setRows={setRows} setShowWatermancerMemeSalts={setShowWatermancerMemeSalts} setWatermancerDoseInputDrafts={setWatermancerDoseInputDrafts} setWatermancerDoseOverridesMg={setWatermancerDoseOverridesMg} setWatermancerMemeSaltFlashNonce={setWatermancerMemeSaltFlashNonce} setWatermancerUsedSaltIds={setWatermancerUsedSaltIds} showWatermancer={showWatermancer} showWatermancerMemeSalts={showWatermancerMemeSalts} spotlightWatermancerIons={spotlightWatermancerIons} watermancerDoseInputDrafts={watermancerDoseInputDrafts} watermancerDoseInputRefs={watermancerDoseInputRefs} watermancerDoseOverridesMg={watermancerDoseOverridesMg} watermancerLockedDoseSaltIds={watermancerLockedDoseSaltIds} toggleWatermancerDoseLock={toggleWatermancerDoseLock} watermancerMemeSaltFlashNonce={watermancerMemeSaltFlashNonce} watermancerSaltRows={watermancerSaltRows} watermancerSilicaConcentrationPpm={watermancerSilicaConcentrationPpm} watermancerSilicaDrops={watermancerSilicaDrops} watermancerSilicaTargetEnabled={watermancerSilicaTargetEnabled} watermancerUsedSaltIds={watermancerUsedSaltIds} />
 
          <WatermancerMatchCard activeWatermancerSaltTargets={activeWatermancerSaltTargets} additionWaters={additionWaters} handleDismissWatermancerBestMatch={handleDismissWatermancerBestMatch} handleFindBestWatermancerMatch={handleFindBestWatermancerMatch} handleUseWatermancerBestMatch={handleUseWatermancerBestMatch} L={L} mineralWaters={mineralWaters} rows={rows} setWatermancerBestMatchMessage={setWatermancerBestMatchMessage} setWatermancerIonSourcePreferences={setWatermancerIonSourcePreferences} showWatermancer={showWatermancer} watermancerActionRunning={watermancerActionRunning} watermancerBestMatchMessage={watermancerBestMatchMessage} watermancerBestMatchPreview={watermancerBestMatchPreview} watermancerBestMatchRunning={watermancerBestMatchRunning} watermancerCurrentStatus={watermancerCurrentStatus} watermancerIonSourcePreferences={watermancerIonSourcePreferences} watermancerLiveResult={watermancerLiveResult} watermancerStatusLabel={watermancerStatusLabel} />
        </div>

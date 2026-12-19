@@ -226,6 +226,17 @@ describe('water plan persistence', () => {
     }))).toBe(false);
   });
 
+  it('keeps locked Watermancer doses, and accepts plans saved before locking', () => {
+    const locked = createWaterPlan('Locked dose', { ...snapshot, watermancerLockedDoseSaltIds: ['mgso4'] });
+    expect(isValidWaterPlan(locked)).toBe(true);
+    expect(locked.snapshot.watermancerLockedDoseSaltIds).toEqual(['mgso4']);
+    expect(isValidWaterPlan(createWaterPlan('Before locking', { ...snapshot }))).toBe(true);
+    expect(isValidWaterPlan(createWaterPlan('Bad lock list', {
+      ...snapshot,
+      watermancerLockedDoseSaltIds: 'mgso4' as unknown as string[],
+    }))).toBe(false);
+  });
+
   it('rejects files with the wrong kind or version', () => {
     expect(parseWaterPlanFile(JSON.stringify({ kind: 'coffee-water-recipe', version: 1 }))).toBeNull();
     expect(parseWaterPlanFile(JSON.stringify({ kind: 'coffee-water-plan', version: 99 }))).toBeNull();

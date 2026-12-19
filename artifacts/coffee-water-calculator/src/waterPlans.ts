@@ -81,6 +81,8 @@ export type WaterPlanSnapshot = {
   watermancerBestMatchDeviationMode: 'strict' | 'permissive' | null;
   watermancerIonSourcePreferences: Record<string, string>;
   watermancerDoseOverridesMg: Record<string, number>;
+  /** Adjusted doses locked against Find the best match; optional for sessions saved before locking. */
+  watermancerLockedDoseSaltIds?: string[];
   /** Optional for compatibility with version-1 sessions created before silica dosing. */
   watermancerSilicaDrops?: number;
   /** Optional for compatibility with sessions created before silica target dosing. */
@@ -211,6 +213,7 @@ function isWaterPlanSnapshot(value: unknown): value is WaterPlanSnapshot {
   if (value.watermancerBestMatchDeviationMode !== null
     && !['strict', 'permissive'].includes(String(value.watermancerBestMatchDeviationMode))) return false;
   if (!isStringRecord(value.watermancerIonSourcePreferences) || !isNumberRecord(value.watermancerDoseOverridesMg)) return false;
+  if (value.watermancerLockedDoseSaltIds !== undefined && !isStringArray(value.watermancerLockedDoseSaltIds)) return false;
   if (value.watermancerSilicaDrops !== undefined
     && (typeof value.watermancerSilicaDrops !== 'number'
       || !Number.isInteger(value.watermancerSilicaDrops)
