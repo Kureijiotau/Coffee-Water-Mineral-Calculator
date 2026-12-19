@@ -8,8 +8,9 @@ Read this before starting; update it before stopping or switching between Claude
 
 - Shipped `dev` to `main` at 9604b76 on 2026-12-19 after [GitHub checks passed](https://github.com/Kureijiotau/Coffee-Water-Mineral-Calculator/actions/runs/50444679512). Both Vercel production deployments succeeded.
 - Live at [watermancer.quest](https://www.watermancer.quest/). This release includes Daily driver styling, taste cup tuning, dose locks and [automatic batch scaling](docs/decisions/watermancer-batch-volume.md).
-- Both Daily driver batch tests passed on production as a guest, including 1 L to 20 L, fractional doses, water edits, locks, zeros and unit switches. Local Chrome works with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
-- No unshipped app changes. Only this handoff is ahead of `main`. Check the current `dev` run and wait for the owner's shipping instruction before the next release.
+- Unshipped on `dev` (a2ccdcb): the taste cup heading now says “How this water may taste”. The original disclaimer is larger and brighter, with “A rough guide” emphasized. The taste model is unchanged.
+- Verified desktop, tablet and phone layouts. Three taste cup browser tests, ten model tests, app type check and unused-code check passed. Local Chrome works with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
+- Check GitHub Actions on the latest `dev` commit and wait for the owner's shipping instruction before the next release.
 
 ## Open, waiting on the owner
 
