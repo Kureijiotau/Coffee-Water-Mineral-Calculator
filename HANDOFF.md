@@ -6,11 +6,10 @@ Read this before starting; update it before stopping or switching between Claude
 
 ## Where things stand
 
-- Shipped `dev` to `main` at 9604b76 on 2026-12-19 after [GitHub checks passed](https://github.com/Kureijiotau/Coffee-Water-Mineral-Calculator/actions/runs/50444679512). Both Vercel production deployments succeeded.
-- Live at [watermancer.quest](https://www.watermancer.quest/). This release includes Daily driver styling, taste cup tuning, dose locks and [automatic batch scaling](docs/decisions/watermancer-batch-volume.md).
-- Unshipped on `dev` (a2ccdcb): the taste cup heading now says “How this water may taste”. The original disclaimer is larger and brighter, with “A rough guide” emphasized. The taste model is unchanged.
-- Verified desktop, tablet and phone layouts. Three taste cup browser tests, ten model tests, app type check and unused-code check passed. Local Chrome works with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
-- Check GitHub Actions on the latest `dev` commit and wait for the owner's shipping instruction before the next release.
+- Shipped `dev` to `main` at aadc98a on 2026-12-19 after [GitHub checks passed](https://github.com/Kureijiotau/Coffee-Water-Mineral-Calculator/actions/runs/50449556899). Both Vercel production deployments succeeded.
+- [Watermancer](https://www.watermancer.quest/) now says “How this water may taste” and highlights “A rough guide” beneath the taste bars. The [taste model](docs/decisions/taste-cup.md) is unchanged.
+- All three taste cup browser tests passed in guest sessions on production. Local Chrome works with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
+- Only this handoff is ahead of `main`. No unshipped app changes. Check GitHub Actions on the latest `dev` commit and wait for the owner's shipping instruction before the next release.
 
 ## Open, waiting on the owner
 
