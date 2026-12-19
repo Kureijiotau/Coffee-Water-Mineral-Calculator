@@ -6,14 +6,10 @@ Read this before starting; update it before stopping or switching between Claude
 
 ## Where things stand
 
-- `main` (live at watermancer.quest) is at d684067, the taste cup.
-- `dev` has four unshipped app changes plus the project rules and handoff (629caec):
-  - c077baa: Daily driver's signature look dialed back a little.
-  - 185827d: taste cup tuned to the owner's grades of 20 test waters (`docs/decisions/taste-cup.md`).
-  - 5383b7f: Watermancer's Adjusted dose label is now a lock button; Find the best match replaces unlocked adjusted doses (`docs/decisions/watermancer-dose-overrides.md`).
-  - 7d5648b: changing Final batch volume in Watermancer scales the current waters and salt weights, including locked doses. Find the best match remains separate (`docs/decisions/watermancer-batch-volume.md`).
-- Local type and unused-code checks, 842 unit tests and 30 targeted desktop/mobile browser tests passed. Used installed Chrome via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
-- Check GitHub Actions on the latest `dev` commit before shipping. Only merge into `main` and push when the owner says "ship" and checks pass.
+- Shipped `dev` to `main` at 9604b76 on 2026-12-19 after [GitHub checks passed](https://github.com/Kureijiotau/Coffee-Water-Mineral-Calculator/actions/runs/50444679512). Both Vercel production deployments succeeded.
+- Live at [watermancer.quest](https://www.watermancer.quest/). This release includes Daily driver styling, taste cup tuning, dose locks and [automatic batch scaling](docs/decisions/watermancer-batch-volume.md).
+- Both Daily driver batch tests passed on production as a guest, including 1 L to 20 L, fractional doses, water edits, locks, zeros and unit switches. Local Chrome works with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
+- No unshipped app changes. Only this handoff is ahead of `main`. Check the current `dev` run and wait for the owner's shipping instruction before the next release.
 
 ## Open, waiting on the owner
 
