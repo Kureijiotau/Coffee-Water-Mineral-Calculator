@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { HelpTip } from './HelpTip';
 import { TASTE_CUP_GUIDE_WINDOW, readTasteCup, type TasteCupReading, type TasteCupWord } from './tasteCupModel';
@@ -7,7 +7,10 @@ import type { IonId } from './waterData';
 type Ions = Partial<Record<IonId, number>>;
 type Rgb = number[];
 
-const DISCLAIMER = 'A rough guide to how this water may taste, not an exact picture of your final cup.';
+const DISCLAIMER = {
+  lead: 'A rough guide',
+  detail: 'to how this water may taste, not an exact picture of your final cup.',
+};
 const HELP = 'Reads the finished water (salts plus any mineral water) against the Watermancer all-rounder (the Guide’s starting framework blended with Daily driver). '
   + 'The gauge runs from hollow to muddy; gold marks the Guide’s 31–45 mg/L. Chloride with magnesium brings juiciness, calcium sweetness and body, '
   + 'magnesium acidity; sulfate dries the finish and KH softens acidity. Straying from the all-rounder’s proportions turns the cup muddy sooner. '
@@ -313,6 +316,7 @@ export function TasteCupPanel({ ions, className = '' }: { ions: Ions; className?
 function TasteCupPanelBody({ ions, className }: { ions: Ions; className: string }) {
   const reading = useMemo(() => readTasteCup(ions), [ions]);
   const canvasRef = useCupCanvas(reading, 300, 290, false);
+  const disclaimerId = useId();
   const rows: [string, string, number][] = [
     ...NOTES.map((note): [string, string, number] => [note.name, css(note.rgb, 1), reading[note.key]]),
     ['Dryness', css(DRYNESS_RGB, 1), reading.dryness],
@@ -322,6 +326,7 @@ function TasteCupPanelBody({ ions, className }: { ions: Ions; className: string 
       className={`relative rounded-xl border border-cyan-300/20 bg-slate-950/35 p-3 sm:p-4 ${className}`}
       data-testid="taste-cup-panel"
       aria-label="Taste cup"
+      aria-describedby={disclaimerId}
     >
       <button
         type="button"
@@ -340,9 +345,9 @@ function TasteCupPanelBody({ ions, className }: { ions: Ions; className: string 
           role="img"
           aria-label={`Taste cup: ${reading.word}`}
         />
-        <div className="min-w-0">
+        <div className="min-w-0 sm:max-md:pt-5">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            How this water should taste
+            How this water may taste
             <HelpTip testId="taste-cup-help" label="How the taste cup works" text={HELP} align="left" />
           </div>
           <div className="mt-1 text-3xl font-bold leading-none" style={{ color: WORD_COLORS[reading.word] }} data-testid="taste-cup-word">
@@ -366,7 +371,13 @@ function TasteCupPanelBody({ ions, className }: { ions: Ions; className: string 
               </div>
             ))}
           </div>
-          <p className="mt-3 text-[10px] text-slate-500" data-testid="taste-cup-disclaimer">{DISCLAIMER}</p>
+          <p
+            id={disclaimerId}
+            className="mt-4 border-l-2 border-cyan-300/50 bg-gradient-to-r from-cyan-400/[0.07] to-transparent py-2 pl-3 text-balance text-[13px] leading-[1.45] text-slate-300"
+            data-testid="taste-cup-disclaimer"
+          >
+            <strong className="font-semibold text-cyan-200">{DISCLAIMER.lead}</strong> {DISCLAIMER.detail}
+          </p>
         </div>
       </div>
     </section>
@@ -383,7 +394,7 @@ function TasteCupMiniBody({ ions }: { ions: Ions }) {
   const reading = useMemo(() => readTasteCup(ions), [ions]);
   const canvasRef = useCupCanvas(reading, 30, 30, true);
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5" data-testid="taste-cup-mini" title={DISCLAIMER}>
+    <span className="inline-flex shrink-0 items-center gap-1.5" data-testid="taste-cup-mini" title={`${DISCLAIMER.lead} ${DISCLAIMER.detail}`}>
       <canvas ref={canvasRef} style={{ width: 30, height: 30 }} role="img" aria-label={`Taste cup: ${reading.word}`} />
       {/* The narrowest phones keep just the cup, so the bar's own label still fits. */}
       <span className="text-[11px] font-bold max-[359px]:sr-only" style={{ color: WORD_COLORS[reading.word] }}>{reading.word}</span>

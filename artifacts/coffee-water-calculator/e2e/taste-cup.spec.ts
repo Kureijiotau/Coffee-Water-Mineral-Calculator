@@ -20,6 +20,7 @@ test('the taste cup reads Daily driver in Review match and in the readings bar, 
   await expect(panel.getByTestId('taste-cup-word')).toHaveText('Clear, juicy');
   await expect(panel).toContainText('40.2 mg/L of minerals');
   await expect(panel.getByTestId('taste-cup-disclaimer')).toBeVisible();
+  await expect(panel).toHaveAccessibleDescription(/A rough guide .*final cup\./);
   await expect(panel.getByRole('img', { name: 'Taste cup: Clear, juicy' })).toBeVisible();
   await expect(page.getByTestId('taste-cup-mini')).toContainText('Clear, juicy');
 
