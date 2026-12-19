@@ -9,8 +9,9 @@ type Rgb = number[];
 
 const DISCLAIMER = 'A rough guide to how this water may taste, not an exact picture of your final cup.';
 const HELP = 'Reads the finished water (salts plus any mineral water) against the Watermancer all-rounder (the Guide’s starting framework blended with Daily driver). '
-  + 'The gauge runs from hollow to muddy; gold marks the Guide’s 31–45 mg/L. Chloride brings juiciness, sulfate dries the finish, '
-  + 'KH softens acidity, and straying from the all-rounder’s proportions turns the cup muddy sooner. The sharper the swirl, the clearer the notes should pop.';
+  + 'The gauge runs from hollow to muddy; gold marks the Guide’s 31–45 mg/L. Chloride with magnesium brings juiciness, calcium sweetness and body, '
+  + 'magnesium acidity; sulfate dries the finish and KH softens acidity. Straying from the all-rounder’s proportions turns the cup muddy sooner. '
+  + 'The sharper the swirl, the clearer the notes should pop.';
 
 // Taste notes share the cupping colors in Coffee grading: sweetness, flavor (juiciness), acidity, mouthfeel (body).
 const hslRgb = (h: number, s: number, l: number): Rgb => {
