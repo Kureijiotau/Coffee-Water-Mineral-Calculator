@@ -3,10 +3,11 @@ import { ConcentrateGoalCards } from './ConcentrateGoalCards';
 import { DropperCalibrationDialog } from './DropperCalibrationDialog';
 import watermancerMarkImage from '@assets/image_1787373159788.png';
 import watermancerHeaderImage from '@assets/watermancer-header-256.webp';
-import { MobileMenu, WorkspaceTabs, type AppTab } from './WorkspaceNavigation';
+import { FeedbackLink, MobileMenu, WorkspaceTabs, type AppTab } from './WorkspaceNavigation';
 import { HelpTip } from './HelpTip';
 import { Gauge, RotateCcw, ListChecks, Coffee, ChevronLeft, CircleHelp } from 'lucide-react';
-import { SiDiscord } from 'react-icons/si';
+import { PwaControls } from './PwaControls';
+import { resume, saveForUpdate } from './updateSession';
 import {
   SALTS, IONS, ACTIVE_ION_IDS, ION_MAP, AIKI_DEFAULT_PROFILE, WATERMANCER_SENSORY_PROFILE, RECIPES, WATERMANCER_SALT_ORDER, classifyIon, computeSaltMg,
   computeIonTotals, computeSupplementalIonTotals, computeNaClTargetForSodiumGap, computeGH, computeKH, checkConcentrate, splitIntoStockGroups, type IonId, type WaterProfile, type RangeSet,
@@ -1348,6 +1349,7 @@ function App() {
     const request = (async () => {
       setCommunityLoading(true);
       try {
+        if (!navigator.onLine) throw new Error('Offline');
         const resp = await fetch(`${API_BASE}/api/waters`);
         if (!resp.ok) throw new Error(`Water catalog request failed (${resp.status})`);
         const data = await resp.json();
@@ -1356,7 +1358,9 @@ function App() {
         setCommunityLoadError(null);
         return waters;
       } catch {
-        setCommunityLoadError('The community water catalog is unavailable right now.');
+        setCommunityLoadError(navigator.onLine
+          ? 'The community water catalog is unavailable right now.'
+          : 'Connect to the internet to browse community waters.');
         return [];
       }
       finally {
@@ -1411,7 +1415,7 @@ function App() {
   const [activeProfileId, setActiveProfileId] = useState<string>(AIKI_DEFAULT_PROFILE.id);
   const [showBrewerSteps, setShowBrewerSteps] = useState<'dry' | 'dropper' | null>(null);
   const [recipeStepsPromptDismissed, setRecipeStepsPromptDismissed] = useState(false);
-  const [appTab, setAppTab] = useState<AppTab>('calculator');
+  const [appTab, setAppTab] = useState<AppTab>(resume?.tab ?? 'calculator');
   const previousTab = useRef(appTab);
   useEffect(() => {
     if (previousTab.current !== appTab && window.matchMedia('(max-width: 1023px)').matches) {
@@ -4749,7 +4753,7 @@ function App() {
     setSavedPlans(previous => previous.filter(plan => plan.id !== id));
   };
 
-  const restoreWaterPlan = (plan: WaterPlan) => {
+  const restoreWaterPlan = (plan: WaterPlan, afterUpdate = false) => {
     const snapshot = plan.snapshot;
     watermancerActionGenerationRef.current += 1;
     watermancerActionBusyRef.current = false;
@@ -4815,7 +4819,15 @@ function App() {
     setWatermancerMatchMode('automatic');
     setPendingConcentrateRestore({ ...snapshot.concentrate });
     setConcentrateSnapshot({ ...snapshot.concentrate });
-    if (snapshot.appTab === 'concentrate' || snapshot.appTab === 'diy-concentrate') {
+    if (afterUpdate && resume) {
+      // Concentrates and Mixer already restore their own workspaces on startup.
+      setPendingConcentrateRestore(null);
+      setAlchemistMineralWaterOpen(resume.mineralWaterOpen);
+      watermancerMatchModeRef.current = resume.manual ? 'manual' : 'automatic';
+      setWatermancerMatchMode(watermancerMatchModeRef.current);
+      setWatermancerManualRoute(resume.manualRoute);
+      setWatermancerAppliedBestMatchRoute(resume.appliedRoute);
+    } else if (snapshot.appTab === 'concentrate' || snapshot.appTab === 'diy-concentrate') {
       const restored = readConcentrateStockRecord(snapshot.concentrate.recipeConcentratePlan);
       const restoredPlan = restored.kind === 'mass' ? restored.plan : null;
       const restoredToolMode = restoredPlan?.toolMode
@@ -4848,6 +4860,10 @@ function App() {
     setPlansOpen(false);
     commitSessionBaseline(snapshot);
   };
+
+  useEffect(() => {
+    if (resume) restoreWaterPlan(resume.plan, true);
+  }, []);
 
   const applyImportedSharePayload = (payload: WaterRecipeSharePayload) => {
     const restoredRows = SALTS.map((salt, index) => {
@@ -5120,16 +5136,15 @@ function App() {
           </div>
         </div>
         <div className="app-header__controls flex items-center gap-2">
-          <a
-            href="https://discord.com/users/361929925449482240"
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Send app feedback on Discord"
-            title="Send app feedback on Discord"
-            className="app-header__discord inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-black/15 text-white/80 transition hover:border-white/40 hover:bg-white/15 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/70 focus:ring-offset-2 focus:ring-offset-transparent sm:h-8 sm:w-8"
-          >
-            <SiDiscord className="h-4 w-4" aria-hidden="true" />
-          </a>
+          <FeedbackLink />
+          <PwaControls save={() => saveForUpdate({
+            plan: createWaterPlan('Update', captureWaterPlanSnapshot()),
+            tab: appTab,
+            manual: watermancerMatchMode === 'manual',
+            manualRoute: watermancerManualRoute,
+            appliedRoute: watermancerAppliedBestMatchRoute,
+            mineralWaterOpen: alchemistMineralWaterOpen,
+          })} />
           <WaterPlanManager
             plans={savedPlans}
             open={plansOpen}
@@ -5481,7 +5496,7 @@ function App() {
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">Calculator mode</span>
                   <span className="inline-flex lg:hidden">
-                    <HelpTip testId="mode-hint" label="About this calculator mode" text={showBrewer
+                    <HelpTip testId="calculator-mode-hint" label="About this calculator mode" text={showBrewer
                       ? 'Build a balanced salt recipe with separate GH and KH contributors.'
                       : showAlchemist ? 'Create and share mineral recipes or prepare concentrates.'
                       : 'Balance ions using mineral water and salts.'} />

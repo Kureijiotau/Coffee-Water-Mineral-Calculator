@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { ArrowUp, Beaker, Calculator, Coffee, FlaskConical, Menu, Pipette, X } from 'lucide-react';
+import { SiDiscord } from 'react-icons/si';
 import robertAsamiLogo from '@assets/robert-asami-logo-transparent.png';
 
 export type AppTab = 'calculator' | 'coffee-grading' | 'guide' | 'watermancer-guide' | 'concentrates' | 'ion-ratios' | 'mixer';
@@ -11,7 +12,7 @@ const workspaces: { id: Workspace; label: string; icon: ReactNode; panel?: strin
   { id: 'concentrates', label: 'Concentrates', icon: <FlaskConical className="text-fuchsia-300" />, testId: 'tab-concentrates' },
   { id: 'mixer', label: 'Mixer', icon: <Beaker className="text-amber-300" /> },
   { id: 'coffee-grading', label: 'Coffee grading', icon: <Coffee className="text-orange-300" />, panel: 'coffee-grading', testId: 'tab-coffee-grading' },
-  { id: 'guide', label: 'R. Asami Guide', icon: <img src={robertAsamiLogo} alt="" className="object-cover object-left" /> },
+  { id: 'guide', label: 'R. Asami Guide', icon: <img src={robertAsamiLogo} alt="" aria-hidden="true" className="object-cover object-left" /> },
   { id: 'watermancer-guide', label: 'Watermancer Guide', icon: <Pipette className="text-cyan-300" />, panel: 'watermancer-guide', testId: 'tab-watermancer-guide' },
 ];
 
@@ -44,6 +45,19 @@ function visibleSections() {
     .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
     .map(element => ({ element, label: element.dataset.jump ?? concentrateSections[element.dataset.concentrateSection!] }))
     .filter(({ label }, index, all) => label && all.findIndex(item => item.label === label) === index);
+}
+
+export function FeedbackLink({ inMenu = false }: { inMenu?: boolean }) {
+  return (
+    <a href="https://discord.com/users/361929925449482240" target="_blank" rel="noreferrer"
+      aria-label="Send app feedback on Discord" title="Send app feedback on Discord"
+      className={inMenu
+        ? 'flex min-h-11 items-center justify-center gap-2 text-xs text-slate-300 min-[540px]:hidden'
+        : 'app-header__discord inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-black/15 text-white/80 transition hover:bg-white/15 max-[539px]:hidden'}>
+      <SiDiscord className="h-4 w-4" aria-hidden="true" />
+      {inMenu && 'Discord feedback'}
+    </a>
+  );
 }
 
 export function MobileMenu({ current, onSelect }: NavigationProps) {
@@ -94,6 +108,7 @@ export function MobileMenu({ current, onSelect }: NavigationProps) {
               </button>
             ))}
           </nav>
+          <FeedbackLink inMenu />
         </div>
       </dialog>
     </>

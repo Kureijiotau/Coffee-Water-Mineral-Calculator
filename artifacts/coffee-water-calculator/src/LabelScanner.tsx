@@ -25,6 +25,11 @@ export default function LabelScanner({ onExtracted, disabled }: Props) {
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleScan = useCallback(async (file: File) => {
+    if (!navigator.onLine) {
+      setErrorMsg('Connect to the internet to scan a label.');
+      setState('error');
+      return;
+    }
     setState('scanning');
     setErrorMsg('');
 

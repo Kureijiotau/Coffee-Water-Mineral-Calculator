@@ -34,6 +34,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Gemini recipe image reading](gemini-recipe-image-reading.md) — Superseded by on-device reading; background on the old Gemini route
 - [Gemini water assistant constraints](gemini-water-assistant-constraints.md) — Durable billing, latency, and model-selection constraints for the natural-language water planner
 - [Guided tours show new steps once](guided-tour-updates.md) — Steps added to a calculator tour carry addedInUpdate; returning visitors see only those steps once.
+- [Installable web app](installable-web-app.md) — Direct website installation, offline tools and user-approved updates
 - [Ion deviation reporting](ion-deviation-reporting.md) — Show final mixed-water under- and over-target ions using the currently selected Watermancer salt doses.
 - [Ion guidance profile toggle](ion-guidance-profile-toggle.md) — Relationship between Aiki and Watermancer Sensory flag profiles
 - [Ion overshoot reporting](ion-overshoot-reporting.md) — Final-mixture overshoot warnings must include all modeled ions, including co-ions with zero recipe targets.

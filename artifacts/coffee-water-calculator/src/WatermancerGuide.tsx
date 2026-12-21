@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FlaskConical } from 'lucide-react';
+import { useUpdateState } from './updateSession';
 import straightTipPhoto from '@assets/4_1792294122444.jpg';
 import roundTipPhoto from '@assets/5_1792294122444.jpg';
 import saltPantryPhoto from '@assets/9_1792294122446.jpg';
@@ -274,16 +275,16 @@ export function WatermancerGuideCalibrationCards({
 }
 
 export default function WatermancerGuide({ onOpenWatermancer }: WatermancerGuideProps) {
-  const [stepIndex, setStepIndex] = useState(0);
+  const [stepIndex, setStepIndex] = useUpdateState('guide-step', 0);
   const [savedCalibrations, setSavedCalibrations] = useState(() =>
     migrateLotusCalibrationInputs(loadDiyConcentrateInputs().lotusCalibrationInputs ?? {}).calibrations,
   );
-  const [targetStockMassInput, setTargetStockMassInput] = useState('');
-  const [stockDropperStyle, setStockDropperStyle] = useState<LotusDropperStyle>(() =>
+  const [targetStockMassInput, setTargetStockMassInput] = useUpdateState('guide-mass', '');
+  const [stockDropperStyle, setStockDropperStyle] = useUpdateState<LotusDropperStyle>('guide-style', () =>
     savedCalibrations.straight ? 'straight' : savedCalibrations.round ? 'round' : 'straight',
   );
   const total = WATERMANCER_GUIDE_STEPS.length;
-  const step = WATERMANCER_GUIDE_STEPS[stepIndex];
+  const step = WATERMANCER_GUIDE_STEPS[stepIndex] ?? WATERMANCER_GUIDE_STEPS[0];
   const isBlankWorkspace = Boolean(step.blankWorkspace);
   const useCalibration = (style: LotusDropperStyle, calibration: LotusDropperCalibration) => {
     const next = withDiyLotusCalibration(loadDiyConcentrateInputs(), style, calibration);

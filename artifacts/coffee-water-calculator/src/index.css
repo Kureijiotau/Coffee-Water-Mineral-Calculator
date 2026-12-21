@@ -336,6 +336,20 @@ html:has(.mobile-menu[open]) {
   }
 }
 
+@media (min-width: 1024px) and (max-width: 1150px) {
+  .app-header__brand {
+    gap: 0.5rem;
+  }
+
+  .app-header__brand h1 {
+    font-size: 1rem;
+  }
+
+  .watermancer-header__mark {
+    width: 4.5rem;
+  }
+}
+
 @media (max-width: 379px) {
   .watermancer-header__mark {
     width: 2rem;

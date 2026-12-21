@@ -1,6 +1,7 @@
 import path from 'path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { watermancerOffline } from './pwa/build';
 
 // Optional overrides: PORT (dev server, default 3000) and BASE_PATH (default '/').
 const rawPort = process.env.PORT;
@@ -17,7 +18,7 @@ export default defineConfig({
       ],
     },
   },
-  plugins: [react()],
+  plugins: [react(), basePath === '/' && watermancerOffline()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),

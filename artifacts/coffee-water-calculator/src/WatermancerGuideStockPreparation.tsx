@@ -1,5 +1,5 @@
 import parchmentPaperPhoto from '@assets/1_1792294122443.jpg';
-import { useState } from 'react';
+import { useUpdateState } from './updateSession';
 import { ConcentratePreparationSteps, WATER_MASS_NOTE } from './concentratePreparation';
 import {
   LOTUS_NOMINAL_STRAIGHT_DROPS_PER_ML,
@@ -79,9 +79,9 @@ export function WatermancerGuideStockPreparation({
   const waterDropMassG = measuredDropsPerMl !== null && savedCalibration
     ? Number(savedCalibration.weightInput) / Number(savedCalibration.dropsInput)
     : 1 / estimatedDropsPerMl;
-  const [stockDrops, setStockDrops] = useState('');
-  const [stockMass, setStockMass] = useState('');
-  const [verification, setVerification] = useState<{ key: string; gramsPerDrop: number } | null>(null);
+  const [stockDrops, setStockDrops] = useUpdateState('guide-drops', '');
+  const [stockMass, setStockMass] = useUpdateState('guide-weight', '');
+  const [verification, setVerification] = useUpdateState<{ key: string; gramsPerDrop: number } | null>('guide-verification', null);
   const totalStockMassG = Number(targetStockMassInput);
   const verificationKey = `${totalStockMassG}:${dropperStyle}:${waterDropMassG}`;
   const plan = targetStockMassInput.trim() !== '' && Number.isFinite(totalStockMassG)

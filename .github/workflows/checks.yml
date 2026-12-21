@@ -56,6 +56,10 @@ jobs:
         # "github" also posts each failing test on the run page, readable without signing in.
         run: pnpm exec playwright test --reporter=line,github
 
+      - name: Offline and update tests
+        working-directory: artifacts/coffee-water-calculator
+        run: pnpm run test:pwa
+
       - name: Keep the browser test report
         if: failure()
         uses: actions/upload-artifact@v4

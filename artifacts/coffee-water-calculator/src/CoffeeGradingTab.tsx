@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { HelpTip } from './HelpTip';
 import { ACCOUNT_SYNC_REMOTE_CHANGE_EVENT } from './accountSyncStorage';
 import { LOWEST_SCORE, scoreColor, sectionColor } from './coffeeGradeColors';
+import { useUpdateState } from './updateSession';
 import { saveCoffeeGradeLabel } from './coffeeGradeLabel';
 import {
   BREW_METHODS,
@@ -221,8 +222,8 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
   const [records, setRecords] = useState<CoffeeGrade[]>(() => (
     initialLoad.ok ? sortCoffeeGradesNewestFirst(initialLoad.collection.records) : []
   ));
-  const [card, setCard] = useState<CardState>(freshCard);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [card, setCard] = useUpdateState<CardState>('grade', freshCard);
+  const [editingId, setEditingId] = useUpdateState<string | null>('editing-grade', null);
   const [lastTouched, setLastTouched] = useState<CvaSectionId | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [justSavedId, setJustSavedId] = useState<string | null>(null);
