@@ -324,7 +324,7 @@ function TasteCupPanelBody({ ions, className }: { ions: Ions; className: string 
   return (
     <section
       className={`relative rounded-xl border border-cyan-300/20 bg-slate-950/35 p-3 sm:p-4 ${className}`}
-      data-testid="taste-cup-panel"
+      data-jump="Taste cup" data-testid="taste-cup-panel"
       aria-label="Taste cup"
       aria-describedby={disclaimerId}
     >

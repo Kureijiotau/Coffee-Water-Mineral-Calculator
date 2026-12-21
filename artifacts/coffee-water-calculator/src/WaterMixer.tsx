@@ -463,7 +463,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="app-card rounded-2xl border border-slate-700/70 bg-slate-900/70 p-4 shadow-xl shadow-slate-950/20 sm:p-5" data-testid={testId}>
+    <section className="app-card rounded-2xl border border-slate-700/70 bg-slate-900/70 p-4 shadow-xl shadow-slate-950/20 sm:p-5" data-jump={title} data-testid={testId}>
       <div className="flex items-start gap-3">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cyan-400/15 font-mono text-xs font-bold text-cyan-100 ring-1 ring-cyan-300/25">{number}</span>
         <div className="min-w-0">
@@ -1289,7 +1289,7 @@ export default function WaterMixer({
 
       <TasteCupPanel ions={result.finalIons} />
 
-      <section className="app-card rounded-2xl border border-amber-300/20 bg-slate-900/70 p-4 sm:p-5" data-testid="mixer-section-target">
+      <section className="app-card rounded-2xl border border-amber-300/20 bg-slate-900/70 p-4 sm:p-5" data-jump="Target recipe" data-testid="mixer-section-target">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-100">
@@ -1326,7 +1326,7 @@ export default function WaterMixer({
         />
       </section>
 
-      <section className="app-card rounded-2xl border border-slate-700/70 bg-slate-900/70 p-4 sm:p-5" data-testid="mixer-section-finish">
+      <section className="app-card rounded-2xl border border-slate-700/70 bg-slate-900/70 p-4 sm:p-5" data-jump="Finish" data-testid="mixer-section-finish">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <label className="min-w-0 flex-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
             Blend name
@@ -1371,7 +1371,7 @@ export default function WaterMixer({
       </section>
 
       {blendStore.blends.length > 0 && (
-        <section className="app-card rounded-2xl border border-slate-700/70 bg-slate-900/60 p-4" data-testid="mixer-saved-blends">
+        <section className="app-card rounded-2xl border border-slate-700/70 bg-slate-900/60 p-4" data-jump="Saved blends" data-testid="mixer-saved-blends">
           <div className="flex items-center justify-between gap-3 border-b border-slate-700/60 pb-3">
             <h2 className="text-sm font-bold text-slate-100">Saved blends</h2>
             <span className="font-mono text-[10px] text-slate-500">{blendStore.blends.length} saved</span>

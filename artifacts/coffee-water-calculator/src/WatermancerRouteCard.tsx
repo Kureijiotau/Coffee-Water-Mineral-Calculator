@@ -37,7 +37,7 @@ export type WatermancerRouteCardProps = {
 export function WatermancerRouteCard({ activeWatermancerRoute, originalTargetGh, originalTargetKh, originalTargetTds, ratioRouteIsMatched, reviewDeviationCount, reviewFinalGh, reviewFinalKh, reviewFinalTds, reviewSaltGh, reviewSaltKh, reviewSaltTds, reviewTotalDeviation, reviewWaterGh, reviewWaterKh, reviewWaterTds, showWatermancer, watermancerCurrentDeviations, watermancerCurrentRatioEvaluation, watermancerMatchingMode, watermancerPlan, watermancerTargetSourceLabel, tasteIons }: WatermancerRouteCardProps): ReactNode {
   return (
     <>{showWatermancer && activeWatermancerRoute && (
-             <div className="app-card app-panel-surface order-5 scroll-mt-4 outline-none bg-slate-800/70 backdrop-blur rounded-2xl shadow-xl border border-indigo-400/25 overflow-hidden" data-testid="watermancer-final-mixture" data-watermancer-stage="final-mixture" tabIndex={-1}>
+             <div className="app-card app-panel-surface order-5 scroll-mt-4 outline-none bg-slate-800/70 backdrop-blur rounded-2xl shadow-xl border border-indigo-400/25 overflow-hidden" data-testid="watermancer-final-mixture" data-jump="Final mixture" data-watermancer-stage="final-mixture" tabIndex={-1}>
               <SharedSectionHeader icon={<Droplet className="w-4 h-4" />} title="4. Review match — Final mixture" />
             <div className="border-b border-slate-700/40 px-4 pt-3 text-xs text-slate-400 sm:px-6">
                The active route's modeled final mixture at the selected batch volume, including visible dose overrides.

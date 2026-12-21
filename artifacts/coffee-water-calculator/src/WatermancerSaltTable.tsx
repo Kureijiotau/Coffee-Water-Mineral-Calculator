@@ -47,7 +47,7 @@ export type WatermancerSaltTableProps = {
 export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWatermancerDose, batchMl, changeWatermancerSilicaDrops, enterWatermancerManualMode, handleWatermancerSilicaTargetToggle, L, resetWatermancerSaltTable, rows, setRows, setShowWatermancerMemeSalts, setWatermancerDoseInputDrafts, setWatermancerDoseOverridesMg, setWatermancerMemeSaltFlashNonce, setWatermancerUsedSaltIds, showWatermancer, showWatermancerMemeSalts, spotlightWatermancerIons, watermancerDoseInputDrafts, watermancerDoseInputRefs, watermancerDoseOverridesMg, watermancerLockedDoseSaltIds, toggleWatermancerDoseLock, watermancerMemeSaltFlashNonce, watermancerSaltRows, watermancerSilicaConcentrationPpm, watermancerSilicaDrops, watermancerSilicaTargetEnabled, watermancerUsedSaltIds }: WatermancerSaltTableProps): ReactNode {
   return (
     <>{showWatermancer && batchMl > 0 && (
-           <div className="app-card app-panel-surface order-3 scroll-mt-4 outline-none bg-slate-800/70 backdrop-blur rounded-2xl shadow-xl border border-indigo-400/25 overflow-hidden" data-testid="watermancer-salts" data-watermancer-stage="salts" tabIndex={-1}>
+           <div className="app-card app-panel-surface order-3 scroll-mt-4 outline-none bg-slate-800/70 backdrop-blur rounded-2xl shadow-xl border border-indigo-400/25 overflow-hidden" data-testid="watermancer-salts" data-jump="Choose salts" data-watermancer-stage="salts" tabIndex={-1}>
             <SharedSectionHeader
               icon={<GiSaltShaker className="w-4 h-4" />}
              title="3. Choose salts"
@@ -156,7 +156,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                               </div>
                           </div>
                            <label className="watermancer-salt-table__hydration flex items-center gap-2">
-                            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:hidden">Hydration form</span>
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 min-[896px]:hidden">Hydration form</span>
                             <select
                               value={rows[index]?.formIdx ?? salt.defaultFormIdx ?? 0}
                               onChange={event => {
@@ -175,7 +175,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                             </select>
                           </label>
                             <div className="watermancer-salt-table__dose">
-                             <span className="watermancer-salt-table__dose-label text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:hidden">Dose</span>
+                             <span className="watermancer-salt-table__dose-label text-[10px] font-semibold uppercase tracking-wider text-slate-500 min-[896px]:hidden">Dose</span>
                              <div className="watermancer-salt-table__dose-controls">
                             <HoldStepperButton
                               onStep={() => adjustWatermancerDose(salt.id, activeMg, -1)}
@@ -305,7 +305,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                       </div>
                     </div>
                     <div className="watermancer-salt-table__hydration watermancer-salt-table__silica-strength flex items-center gap-2">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:hidden">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 min-[896px]:hidden">
                         Form / strength
                       </span>
                       <span className="text-[11px] font-medium text-slate-300">
@@ -313,7 +313,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                       </span>
                     </div>
                     <div className="watermancer-salt-table__dose">
-                      <span className="watermancer-salt-table__dose-label text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:hidden">
+                      <span className="watermancer-salt-table__dose-label text-[10px] font-semibold uppercase tracking-wider text-slate-500 min-[896px]:hidden">
                         Dose
                       </span>
                       <div className="watermancer-salt-table__dose-controls">

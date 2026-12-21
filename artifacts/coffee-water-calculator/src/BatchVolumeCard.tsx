@@ -57,7 +57,7 @@ export function BatchVolumeCard({ activeWatermancerSaltTargets, concDoseMlPerBat
 
   return (
     <>{(showRecipeMode || showWatermancer) && <div
-                data-testid={showBrewer ? 'brewer-batch-volume' : showAlchemist ? 'alchemist-batch-volume' : showWatermancer ? 'watermancer-batch-volume' : undefined}
+                data-jump="Batch volume" data-testid={showBrewer ? 'brewer-batch-volume' : showAlchemist ? 'alchemist-batch-volume' : showWatermancer ? 'watermancer-batch-volume' : undefined}
                 data-watermancer-stage={showWatermancer ? 'waters' : undefined}
                 tabIndex={showWatermancer ? -1 : undefined}
                 className={`app-card app-panel-surface ${showRecipeMode ? 'order-1' : 'order-2'} relative scroll-mt-4 overflow-hidden rounded-2xl border outline-none ${showRecipeMode ? 'border-emerald-400/25 shadow-emerald-950/15' : 'border-indigo-400/25 shadow-indigo-950/15'} bg-slate-800/75 shadow-xl backdrop-blur`}

@@ -3,8 +3,9 @@ import { ConcentrateGoalCards } from './ConcentrateGoalCards';
 import { DropperCalibrationDialog } from './DropperCalibrationDialog';
 import watermancerMarkImage from '@assets/image_1787373159788.png';
 import watermancerHeaderImage from '@assets/watermancer-header-256.webp';
-import robertAsamiLogo from '@assets/robert-asami-logo-transparent.png';
-import { FlaskConical, Gauge, RotateCcw, ListChecks, Beaker, Pipette, Calculator as CalculatorIcon, Coffee, ChevronLeft, CircleHelp } from 'lucide-react';
+import { MobileMenu, WorkspaceTabs, type AppTab } from './WorkspaceNavigation';
+import { HelpTip } from './HelpTip';
+import { Gauge, RotateCcw, ListChecks, Coffee, ChevronLeft, CircleHelp } from 'lucide-react';
 import { SiDiscord } from 'react-icons/si';
 import {
   SALTS, IONS, ACTIVE_ION_IDS, ION_MAP, AIKI_DEFAULT_PROFILE, WATERMANCER_SENSORY_PROFILE, RECIPES, WATERMANCER_SALT_ORDER, classifyIon, computeSaltMg,
@@ -440,7 +441,6 @@ type BrewerFlavorInput = {
   sweetness: number;
 };
 type MagnesiumPreference = 'original' | 'chlorides' | 'sulfates';
-type AppTab = 'calculator' | 'coffee-grading' | 'guide' | 'watermancer-guide' | 'concentrates' | 'ion-ratios' | 'mixer';
 
 const DEFAULT_WATER_PLAN_CONCENTRATE: WaterPlanConcentrateSnapshot = {
   mode: 'builder',
@@ -1412,6 +1412,13 @@ function App() {
   const [showBrewerSteps, setShowBrewerSteps] = useState<'dry' | 'dropper' | null>(null);
   const [recipeStepsPromptDismissed, setRecipeStepsPromptDismissed] = useState(false);
   const [appTab, setAppTab] = useState<AppTab>('calculator');
+  const previousTab = useRef(appTab);
+  useEffect(() => {
+    if (previousTab.current !== appTab && window.matchMedia('(max-width: 1023px)').matches) {
+      window.scrollTo({ top: 0 });
+    }
+    previousTab.current = appTab;
+  }, [appTab]);
   const [calculatorMode, setCalculatorMode] = useState<CalculatorMode>(() => loadCalculatorMode());
   const [calculatorTourMode, setCalculatorTourMode] = useState<CalculatorTourMode | null>(null);
   // True while showing only the steps added since this person last took the tour.
@@ -2686,13 +2693,14 @@ function App() {
           ? 'details summary'
           : null;
     const anchor = anchorSelector ? stage.querySelector<HTMLElement>(anchorSelector) : null;
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
     if (anchor) {
       const dock = document.querySelector<HTMLElement>('[aria-label="Current ion readings"]');
       const dockIsPinned = dock && getComputedStyle(dock).position === 'fixed';
       const visibleBottom = dockIsPinned
         ? Math.min(window.innerHeight, dock.getBoundingClientRect().top) - 12
         : window.innerHeight - 16;
-      const visibleTop = 16;
+      const visibleTop = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 8) + 8;
       const anchorHeight = Math.min(
         anchor.getBoundingClientRect().height,
         Math.max(0, visibleBottom - visibleTop),
@@ -2703,10 +2711,10 @@ function App() {
       );
       window.scrollTo({
         top: Math.max(0, window.scrollY + anchor.getBoundingClientRect().top - anchorTop),
-        behavior: 'smooth',
+        behavior,
       });
     } else {
-      stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      stage.scrollIntoView({ behavior, block: 'start' });
     }
     stage.focus({ preventScroll: true });
   };
@@ -5032,7 +5040,7 @@ function App() {
   ]);
 
   const renderCalculatorModeTabs = (activeMode: CalculatorMode) => (
-    <div className="mode-switcher grid w-full grid-cols-3 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1 sm:w-auto">
+    <div className="mode-switcher grid w-full shrink-0 grid-cols-3 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1 lg:w-[25rem]">
       <button
         type="button"
         onClick={() => handleCalculatorModeChange('brewer')}
@@ -5087,9 +5095,17 @@ function App() {
     </div>
   );
 
+  const navigation = {
+    current: appTab,
+    onSelect: (tab: AppTab) => {
+      if (tab === 'concentrates') handleOpenConcentrates();
+      else setAppTab(tab);
+    },
+  };
+
   const appHeader = (
-    <div className="app-header overflow-hidden rounded-2xl border border-white/10 bg-slate-800/70 shadow-2xl backdrop-blur-xl">
-      <div className={`app-header__bar flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-gradient-to-r py-0 pr-4 sm:pr-6 ${appTab === 'concentrates' ? 'from-violet-950 via-fuchsia-950/80 to-slate-950' : appTab === 'guide' ? 'from-emerald-950 via-cyan-950/80 to-slate-950' : appTab === 'watermancer-guide' ? 'from-cyan-950 via-blue-950/80 to-slate-950' : 'from-slate-950 via-cyan-950/80 to-indigo-950'}`}>
+    <div className={`app-header flex items-center gap-3 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-r pr-4 shadow-2xl ${appTab === 'concentrates' ? 'from-violet-950 via-fuchsia-950/80 to-slate-950' : appTab === 'guide' ? 'from-emerald-950 via-cyan-950/80 to-slate-950' : appTab === 'watermancer-guide' ? 'from-cyan-950 via-blue-950/80 to-slate-950' : 'from-slate-950 via-cyan-950/80 to-indigo-950'}`}>
+      <div className="app-header__bar flex min-w-0 flex-1 items-center justify-between gap-2">
         <div className="app-header__brand flex min-w-0 flex-1 items-center gap-3.5">
           <img
             src={watermancerHeaderImage}
@@ -5103,7 +5119,7 @@ function App() {
             <p className="text-[11px] leading-relaxed text-slate-300/75">Min-Max Your Coffee Water Chemistry</p>
           </div>
         </div>
-        <div className="app-header__controls order-3 flex w-full flex-wrap items-center justify-between gap-2 sm:order-none sm:w-auto sm:flex-nowrap">
+        <div className="app-header__controls flex items-center gap-2">
           <a
             href="https://discord.com/users/361929925449482240"
             target="_blank"
@@ -5126,84 +5142,11 @@ function App() {
             onDelete={handleDeleteWaterPlan}
             onImport={handleImportWaterPlan}
           />
-            <div role="tablist" aria-label="App workspace" className="app-header__tabs grid w-full max-w-full shrink-0 grid-cols-3 gap-1 sm:w-auto">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={appTab === 'calculator' || appTab === 'ion-ratios'}
-              onClick={() => setAppTab('calculator')}
-              className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/20 bg-black/15 px-3 py-2 text-xs font-semibold transition sm:min-h-0 sm:py-1.5 ${appTab === 'calculator' || appTab === 'ion-ratios' ? 'border-white/30 bg-white/10 text-white' : 'text-white/70 hover:border-white/40 hover:bg-white/10 hover:text-white'}`}
-            >
-              <CalculatorIcon className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
-              Calculator
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={appTab === 'concentrates'}
-              data-testid="tab-concentrates"
-              onClick={handleOpenConcentrates}
-              className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/20 bg-black/15 px-3 py-2 text-xs font-semibold transition sm:min-h-0 sm:py-1.5 ${appTab === 'concentrates' ? 'border-white/30 bg-white/10 text-white' : 'text-white/70 hover:border-white/40 hover:bg-white/10 hover:text-white'}`}
-            >
-              <FlaskConical className="h-3.5 w-3.5 text-fuchsia-300" aria-hidden="true" />
-              Concentrates
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={appTab === 'mixer'}
-              onClick={() => setAppTab('mixer')}
-              className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/20 bg-black/15 px-3 py-2 text-xs font-semibold transition sm:min-h-0 sm:py-1.5 ${appTab === 'mixer' ? 'border-white/30 bg-white/10 text-white' : 'text-white/70 hover:border-white/40 hover:bg-white/10 hover:text-white'}`}
-            >
-              <Beaker className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-              Mixer
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="coffee-grading-tab-button"
-              aria-controls="coffee-grading-panel"
-              aria-selected={appTab === 'coffee-grading'}
-              data-testid="tab-coffee-grading"
-              onClick={() => setAppTab('coffee-grading')}
-              className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/20 bg-black/15 px-3 py-2 text-xs font-semibold transition sm:min-h-0 sm:py-1.5 ${appTab === 'coffee-grading' ? 'border-cyan-300/35 bg-cyan-300/10 text-cyan-100' : 'text-white/70 hover:border-white/40 hover:bg-white/10 hover:text-white'}`}
-            >
-              <Coffee className="h-3.5 w-3.5 text-orange-300" aria-hidden="true" />
-              Coffee grading
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={appTab === 'guide'}
-              onClick={() => setAppTab('guide')}
-              className={`inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 whitespace-normal rounded-md border border-white/20 bg-black/15 px-2 py-2 text-center text-xs font-semibold leading-tight transition sm:min-h-0 sm:whitespace-nowrap sm:px-3 sm:py-1.5 ${appTab === 'guide' ? 'border-teal-300/40 bg-teal-300/10 text-teal-100 shadow-sm shadow-teal-950/20' : 'text-white/70 hover:border-teal-300/40 hover:bg-teal-300/5 hover:text-teal-100'}`}
-            >
-              <img
-                src={robertAsamiLogo}
-                alt=""
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0 object-cover object-left"
-              />
-              <span className="min-w-0">R. Asami Guide</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="watermancer-guide-tab-button"
-              aria-controls="watermancer-guide-panel"
-              aria-selected={appTab === 'watermancer-guide'}
-              data-testid="tab-watermancer-guide"
-              title="Watermancer Guide"
-              onClick={() => setAppTab('watermancer-guide')}
-              className={`inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 whitespace-normal rounded-md border border-white/20 bg-black/15 px-2 py-2 text-center text-xs font-semibold leading-tight transition sm:min-h-0 sm:px-3 sm:py-1.5 ${appTab === 'watermancer-guide' ? 'border-cyan-300/35 bg-cyan-300/10 text-cyan-100' : 'text-white/70 hover:border-white/40 hover:bg-white/10 hover:text-white'}`}
-            >
-              <Pipette className="h-3.5 w-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
-              <span className="min-w-0">Watermancer Guide</span>
-            </button>
-          </div>
+          <MobileMenu {...navigation} />
         </div>
-         </div>
-       </div>
+      </div>
+      <WorkspaceTabs {...navigation} />
+    </div>
   );
 
   const recipeImportLayer = (
@@ -5530,13 +5473,21 @@ function App() {
          )}
 
         {/* Experience level */}
-         <div className="app-panel app-panel--quiet app-card rounded-2xl border px-4 py-3 shadow-xl backdrop-blur-xl sm:px-6">
+         <div className="calculator-modes app-panel app-panel--quiet app-card rounded-2xl border px-4 py-3 shadow-xl backdrop-blur-xl sm:px-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-2">
+            <div className="calculator-modes__intro flex items-start gap-2">
               <Gauge className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" />
-              <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-300">Calculator mode</div>
-                <div className="mt-0.5 text-xs text-slate-500">
+              <div className="calculator-modes__summary">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">Calculator mode</span>
+                  <span className="inline-flex lg:hidden">
+                    <HelpTip testId="mode-hint" label="About this calculator mode" text={showBrewer
+                      ? 'Build a balanced salt recipe with separate GH and KH contributors.'
+                      : showAlchemist ? 'Create and share mineral recipes or prepare concentrates.'
+                      : 'Balance ions using mineral water and salts.'} />
+                  </span>
+                </div>
+                <div className="mt-0.5 hidden text-xs text-slate-500 lg:block">
                   {showBrewer
                     ? <>Use salts to build a balanced recipe, with GH and KH contributors clearly separated.</>
                     : showAlchemist
@@ -5561,7 +5512,8 @@ function App() {
                     className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border border-cyan-300/25 bg-cyan-400/[0.07] px-3 py-1 text-xs font-semibold text-cyan-100 transition hover:border-cyan-200/50 hover:bg-cyan-400/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
                   >
                     <CircleHelp className="h-4 w-4" aria-hidden="true" />
-                    {getCalculatorTourLabel(currentCalculatorTourMode)} tour
+                    <span className="hidden lg:inline">{getCalculatorTourLabel(currentCalculatorTourMode)} tour</span>
+                    <span className="lg:hidden">Tour</span>
                   </button>
                 )}
               </div>
@@ -5579,6 +5531,7 @@ function App() {
         {/* GH / KH Summary */}
         {showRecipeMode && (
           <div
+            data-jump="Salt summary"
             data-testid={showBrewer ? 'brewer-salt-summary' : 'alchemist-salt-summary'}
             className="app-card app-panel-surface order-4 overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-800/70 shadow-xl backdrop-blur"
           >
@@ -5631,7 +5584,7 @@ function App() {
           <MineralWaterCard addMineralWater={addMineralWater} importWaterFile={importWaterFile} alchemistMineralWaterOpen={alchemistMineralWaterOpen} batchMl={batchMl} closestWaterMatch={closestWaterMatch} communityLoading={communityLoading} communityShareStatus={communityShareStatus} communityWatersLoaded={communityWatersLoaded} editingSavedWaterIds={editingSavedWaterIds} handleScannedMineralWater={handleScannedMineralWater} hasMineralWater={hasMineralWater} loadCommunityWaters={loadCommunityWaters} localWaters={localWaters} mineralWaters={mineralWaters} openCommunityModal={openCommunityModal} removeMineralWater={removeMineralWater} saveWaters={saveWaters} selectedWaterComparisonSource={selectedWaterComparisonSource} setAlchemistMineralWaterOpen={setAlchemistMineralWaterOpen} setCommunityShareStatus={setCommunityShareStatus} setEditingSavedWaterIds={setEditingSavedWaterIds} setSelectedWaterComparisonKey={setSelectedWaterComparisonKey} setWaterComparisonOpen={setWaterComparisonOpen} showAlchemist={showAlchemist} showWatermancer={showWatermancer} swapWatermancerRatio={swapWatermancerRatio} updateMineralWater={updateMineralWater} waterComparisonOpen={waterComparisonOpen} waterComparisonSources={waterComparisonSources} watermancerRatioSwaps={watermancerRatioSwaps} />
 
           {showWatermancer && activeWatermancerRoute && (
-             <div className="order-5 scroll-mt-4 outline-none" data-watermancer-stage="closest-match" tabIndex={-1}>
+             <div className="order-5 scroll-mt-4 outline-none" data-jump="Ion coverage" data-watermancer-stage="closest-match" tabIndex={-1}>
              <WatermancerIonCoverageBars
                 actualIons={watermancerCurrentFinalIons}
                 supplementalIons={watermancerSupplementalIonTotals}

@@ -68,16 +68,16 @@ export type MineralRecipeCardProps = {
 export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId, concentrateOn, concentrateStrength, concFeasibility, directDoseInputDrafts, directDoseInputRefs, displayedRecipeName, dosingSaltTargets, handleDeleteRecipe, handleExportRecipe, handleImportFile, handleMineralRecipeChange, handleProfileSortModeChange, handleSaveRecipe, handleSendRecipeToConcentrate, hasMineralWater, hasSaltRecipeTargets, importInputRef, isSavedRecipeActive, L, memeSaltFlashNonce, mineralRecipePickerGroups, mineralRecipeSelectorValue, profileSortMode, publishedTargetLabel, publishedTargetRecipe, safeRows, saltOnlyIons, saltTableEntries, saltTargets, savedProfileValues, selectedSourceRecipe, setDirectDoseInputDrafts, setMemeSaltFlashNonce, setShowAdvancedHydrationForms, setShowMemeSalts, setShowResetConfirm, setTargetInputDrafts, showAdvancedHydrationForms, showAlchemist, showBrewer, showMemeSalts, showRecipeMode, splitFeasibility, splitMode, targetInputDrafts, updateRow }: MineralRecipeCardProps): ReactNode {
   return (
     <>{showRecipeMode && <div
-              data-testid={showBrewer ? 'brewer-mineral-recipe' : 'alchemist-mineral-recipe'}
+              data-jump="Mineral recipe" data-testid={showBrewer ? 'brewer-mineral-recipe' : 'alchemist-mineral-recipe'}
               className="app-card app-panel-surface order-2 bg-slate-800/70 backdrop-blur rounded-2xl shadow-2xl shadow-emerald-950/20 border border-emerald-400/25 overflow-hidden"
             >
             <div className="app-section-header flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 border-b border-slate-700/40 bg-gradient-to-r from-sky-500/10 via-transparent to-indigo-500/10 text-slate-300">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <GiSaltShaker className="h-4 w-4 text-cyan-300" aria-hidden="true" />
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-cyan-100">
                    {showRecipeMode ? 'Mineral Recipe' : 'Target Mineral Profile'}
                 </h2>
-               <span className="text-xs text-sky-200/70 font-normal normal-case">
+               <span className="truncate text-xs text-sky-200/70 font-normal normal-case">
                  — {displayedRecipeName}
               </span>
               {concentrateOn && (() => {
@@ -95,7 +95,7 @@ export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId,
                 );
               })()}
             </div>
-               <div className="flex min-w-0 flex-1 flex-wrap items-center justify-start gap-2">
+               <div className="flex min-w-0 flex-1 flex-wrap items-center justify-start gap-2 max-lg:basis-full max-lg:[&>button]:min-h-11 max-sm:[&>button]:min-w-11 max-sm:[&>button]:justify-center max-sm:[&>button[aria-haspopup]]:w-full">
               {selectedSourceRecipe?.sourceUrl && (
                 <a
                   href={selectedSourceRecipe.sourceUrl}

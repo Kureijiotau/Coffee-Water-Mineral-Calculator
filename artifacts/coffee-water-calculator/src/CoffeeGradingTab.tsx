@@ -469,7 +469,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
           onSubmit={event => { event.preventDefault(); save(); }}
           data-testid="form-coffee-grade"
         >
-          <div className="sticky top-0 z-20 flex items-center gap-3 rounded-t-2xl border-b border-cyan-300/15 bg-slate-900/95 px-3 py-2.5 backdrop-blur sm:px-5">
+          <div className="sticky top-[var(--app-bar-height,0px)] z-20 flex items-center gap-3 rounded-t-2xl border-b border-cyan-300/15 bg-slate-900/95 px-3 py-2.5 backdrop-blur sm:px-5">
             <ScoreRing score={score} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
@@ -670,7 +670,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
         </form>
       </div>
 
-      <section aria-labelledby="coffee-grade-history-heading" className="rounded-b-2xl border-t border-cyan-300/15 bg-slate-950/25 px-3 py-5 sm:px-5">
+      <section data-jump="History" aria-labelledby="coffee-grade-history-heading" className="rounded-b-2xl border-t border-cyan-300/15 bg-slate-950/25 px-3 py-5 sm:px-5">
         <div className="flex items-center justify-between gap-3">
           <h3 id="coffee-grade-history-heading" className="flex items-center gap-2 text-base font-semibold text-slate-100">
             Graded cups

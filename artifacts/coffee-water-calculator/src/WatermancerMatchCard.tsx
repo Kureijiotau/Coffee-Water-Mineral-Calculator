@@ -37,7 +37,7 @@ export type WatermancerMatchCardProps = {
 export function WatermancerMatchCard({ activeWatermancerSaltTargets, additionWaters, handleDismissWatermancerBestMatch, handleFindBestWatermancerMatch, handleUseWatermancerBestMatch, L, mineralWaters, rows, setWatermancerBestMatchMessage, setWatermancerIonSourcePreferences, showWatermancer, watermancerActionRunning, watermancerBestMatchMessage, watermancerBestMatchPreview, watermancerBestMatchRunning, watermancerCurrentStatus, watermancerIonSourcePreferences, watermancerLiveResult, watermancerStatusLabel }: WatermancerMatchCardProps): ReactNode {
   return (
     <>{showWatermancer && watermancerLiveResult && (
-            <div className="precision-match-card app-card app-panel-surface order-4 scroll-mt-4 outline-none overflow-hidden rounded-2xl border bg-slate-800/70 backdrop-blur" data-testid="watermancer-auto-match" data-watermancer-stage="match" tabIndex={-1}>
+            <div className="precision-match-card app-card app-panel-surface order-4 scroll-mt-4 outline-none overflow-hidden rounded-2xl border bg-slate-800/70 backdrop-blur" data-testid="watermancer-auto-match" data-jump="Auto-match" data-watermancer-stage="match" tabIndex={-1}>
              <SharedSectionHeader
                 icon={<Sparkles className="h-4 w-4 text-cyan-300" />}
                  after={(

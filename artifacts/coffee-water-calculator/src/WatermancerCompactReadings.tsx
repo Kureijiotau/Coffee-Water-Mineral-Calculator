@@ -156,7 +156,7 @@ export function WatermancerCompactReadings({
       data-tour-target={tourTargetId}
       aria-label="Current ion readings"
       className={`${followEnabled
-        ? 'fixed inset-x-3 bottom-3 z-[45] mx-auto w-[calc(100%-1.5rem)] max-w-[1500px] shadow-2xl shadow-slate-950/50'
+        ? 'fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-[45] mx-auto w-[calc(100%-1.5rem)] max-w-[1500px] shadow-2xl shadow-slate-950/50'
         : 'relative'
       } app-card rounded-2xl border border-cyan-300/25 bg-slate-900/95 shadow-xl shadow-slate-950/30`}
     >
@@ -171,13 +171,13 @@ export function WatermancerCompactReadings({
             role="status"
             aria-live="polite"
             aria-atomic="true"
-            className={`max-w-[34vw] shrink-0 truncate text-[9px] font-semibold uppercase tracking-wider sm:max-w-[20rem] ${updateSummary === 'Live' ? 'text-emerald-300/80' : 'text-cyan-200'}`}
+            className={`min-w-0 max-w-[34vw] truncate text-[9px] font-semibold uppercase tracking-wider sm:max-w-[20rem] ${updateSummary === 'Live' ? 'text-emerald-300/80' : 'text-cyan-200'}`}
           >
             {updateSummary}
           </span>
           <span className="hidden truncate text-[9px] text-slate-500 lg:inline">Final mix · mg/L · {targetLabel} targets</span>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1 max-sm:[&>button]:min-h-10 max-sm:[&>button]:min-w-10">
           {followEnabled && onOpenRecipeSteps && (
             // Phones only: the floating Recipe steps button moves into the pinned dock
             // so it no longer covers the controls scrolling underneath it.

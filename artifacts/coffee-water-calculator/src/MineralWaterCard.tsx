@@ -52,7 +52,7 @@ export type MineralWaterCardProps = {
 export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMineralWaterOpen, batchMl, closestWaterMatch, communityLoading, communityShareStatus, communityWatersLoaded, editingSavedWaterIds, handleScannedMineralWater, hasMineralWater, loadCommunityWaters, localWaters, mineralWaters, openCommunityModal, removeMineralWater, saveWaters, selectedWaterComparisonSource, setAlchemistMineralWaterOpen, setCommunityShareStatus, setEditingSavedWaterIds, setSelectedWaterComparisonKey, setWaterComparisonOpen, showAlchemist, showWatermancer, swapWatermancerRatio, updateMineralWater, waterComparisonOpen, waterComparisonSources, watermancerRatioSwaps }: MineralWaterCardProps): ReactNode {
   return (
     <>{(showAlchemist || showWatermancer) && <div
-            data-testid={showAlchemist ? 'alchemist-mineral-water-base' : showWatermancer ? 'watermancer-water-sources' : undefined}
+            data-jump="Mineral water" data-testid={showAlchemist ? 'alchemist-mineral-water-base' : showWatermancer ? 'watermancer-water-sources' : undefined}
             data-watermancer-stage={showWatermancer ? 'waters' : undefined}
             tabIndex={showWatermancer ? -1 : undefined}
             className={`app-card app-panel-surface scroll-mt-4 outline-none ${showAlchemist ? 'order-1 border border-emerald-400/25 bg-slate-800/70 shadow-xl shadow-emerald-950/15 rounded-2xl' : 'order-2 border-indigo-400/25 bg-slate-800/70 rounded-2xl shadow-xl'} overflow-hidden`}
