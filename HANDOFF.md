@@ -6,9 +6,9 @@ Read this before starting; update it before stopping or switching between Claude
 
 ## Where things stand
 
-- Shipped mobile navigation and the [installable web app](docs/decisions/installable-web-app.md) to production on main at f7114b1 after [checks passed](https://github.com/Kureijiotau/Coffee-Water-Mineral-Calculator/actions/runs/50715999935). Both Vercel production deployments succeeded.
+- Earlier: mobile navigation and the [installable web app](docs/decisions/installable-web-app.md) shipped at f7114b1.
 - A fresh signed-out Chrome profile opened https://www.watermancer.quest/ directly, found the Install button with no manifest or installation errors, and reopened the calculator offline. Physical Android and iOS installation remains untested.
-- Shipping now (dev → main, 2026-12-23), owner-approved on the local server:
+- Shipped to production on main at 88fec7a (2026-12-23) after [checks passed](https://github.com/Kureijiotau/Coffee-Water-Mineral-Calculator/actions/runs/51256861315); both Vercel production deployments are ready and www.watermancer.quest serves the new build. Owner-approved on the local server first:
   - Every DIY single salt and form shows the full Each drop adds box. For NaCl and KCl, ppm counts Na or K, since they add no GH or KH.
   - ppm per drop and mg of salt per drop each keep their own number across salts, saved on the device (`diySingleSaltDropTargets`; not in account sync yet). See `docs/decisions/diy-spreadsheet-concentrate.md`.
   - Make steps show bold amounts and the water amount.
