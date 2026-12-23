@@ -6,6 +6,7 @@ import {
   computeRecipeMassStrengthForPhysicalSaltPpm,
   scaleMassStockForSaltEdit,
   physicalSaltCaCo3EquivalentFactor,
+  singleSaltHardnessCaCo3Factor,
 } from './concentrateMass';
 import * as concentrateMass from './concentrateMass';
 
@@ -100,6 +101,11 @@ it('anchors a separate salt edit without changing potency or another stock', () 
 it('retains spreadsheet CaCO3-equivalent drop targets with physical hydration-correct mass', () => {
   expect(physicalSaltCaCo3EquivalentFactor('mgso4', 1)).toBeCloseTo(100.0869 / 246.474, 10);
   expect(physicalSaltCaCo3EquivalentFactor('mgso4', 0)).toBeCloseTo(100.0869 / 120.365, 10);
+  // ppm per drop counts GH or KH, so salts that add neither have no such reading.
+  expect(singleSaltHardnessCaCo3Factor('mgso4', 0)).toBeCloseTo(100.0869 / 120.365, 10);
+  expect(singleSaltHardnessCaCo3Factor('nahco3', 0)).toBeGreaterThan(0);
+  expect(singleSaltHardnessCaCo3Factor('nacl', 0)).toBe(0);
+  expect(singleSaltHardnessCaCo3Factor('kcl', 0)).toBe(0);
 });
 
 it('converts plain-water liters to equivalent mass without hiding invalid inputs', () => {

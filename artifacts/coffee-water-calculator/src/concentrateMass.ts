@@ -86,6 +86,17 @@ export function physicalSaltCaCo3EquivalentFactor(saltId: string, formIdx: numbe
   const equivalent = ['sodium', 'potassium'].includes(cation.ionId) ? 100.0869 / 2 : 100.0869;
   return cation.fraction * equivalent / molar[cation.ionId]! * salt.anhydrousMass / form.molarMass;
 }
+/**
+ * The CaCO₃ factor for "ppm per drop", which counts the hardness (GH) or alkalinity (KH) a drop adds.
+ * Salts that add neither, such as sodium or potassium chloride, have no such reading: 0.
+ */
+export function singleSaltHardnessCaCo3Factor(saltId: string, formIdx: number) {
+  const salt = SALTS.find(s => s.id === saltId);
+  const addsHardnessOrAlkalinity = salt?.ions.some(ion => (
+    ['calcium', 'magnesium', 'bicarbonate', 'carbonate'] as IonId[]
+  ).includes(ion.ionId));
+  return addsHardnessOrAlkalinity ? physicalSaltCaCo3EquivalentFactor(saltId, formIdx) : 0;
+}
 export function computeRecipeMassDropEquivalents(input: RecipeMassStockInput) {
   const salts = recipeStockSaltMasses(input.saltTargets, input.formIdxBySaltId, input.strength);
   const plan = buildMassStockPlan({ totalStockMassG: input.totalStockMassG, salts });

@@ -411,20 +411,26 @@ test('uses consistent visible concentration units across all three goal cards', 
   await expect.poll(visibleCopy).not.toMatch(/\bppm\b/);
 });
 
-test('hides the desired-dose editor for sodium chloride and potassium chloride', async ({ page }) => {
+test('shows what each drop adds for sodium chloride and potassium chloride, in mg of salt', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
 
   const saltPicker = page.getByRole('combobox', { name: 'DIY concentrate salt' });
   const doseEditor = page.getByTestId('mass-stock-dose');
-  await saltPicker.selectOption('nacl');
-  await expect(doseEditor).toHaveCount(0);
-
-  await saltPicker.selectOption('kcl');
-  await expect(doseEditor).toHaveCount(0);
+  for (const saltId of ['nacl', 'kcl']) {
+    await saltPicker.selectOption(saltId);
+    await expect(doseEditor).toBeVisible();
+    // Neither salt adds hardness, so only the mg-of-salt basis is offered.
+    await expect(doseEditor.getByRole('button', { name: 'ppm per drop' })).toHaveCount(0);
+    await expect(doseEditor.getByRole('button', { name: 'mg of salt per drop' })).toHaveAttribute('aria-pressed', 'true');
+    const perDrop = doseEditor.getByRole('textbox', { name: 'DIY mg of salt per drop' });
+    await perDrop.fill('2');
+    await expect(perDrop).toHaveValue('2');
+  }
 
   await saltPicker.selectOption('mgso4');
   await expect(doseEditor).toBeVisible();
+  await expect(doseEditor.getByRole('button', { name: 'ppm per drop' })).toBeVisible();
 });
 
 test('matches the first-open Single salt preparation to its displayed per-drop target', async ({ page }) => {

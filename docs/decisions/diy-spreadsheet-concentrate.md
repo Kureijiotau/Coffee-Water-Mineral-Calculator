@@ -12,3 +12,5 @@ Show the live per-drop readout in this same CaCO3-equivalent basis. Prefer a val
 **How to apply:** Keep this basis isolated to the top-level DIY single-salt workflow. Recipe concentrates should retain their existing recipe-target and physical-salt semantics. Do not present the planning target as a measured stock result.
 
 **Update 2026-12-03:** On screen this basis is called "ppm per drop" (hardness as CaCO₃, counted for the brewing water set in Mix brewing water). The alternative "mg of salt per drop" fixes the salt in one drop and never depends on the mixer.
+
+**Update 2026-12-23:** Every DIY single salt shows the Each drop adds box. "ppm per drop" is offered only for salts that add hardness (calcium, magnesium) or alkalinity (bicarbonate, carbonate); salts that add neither, such as sodium and potassium chloride, are dosed in mg of salt per drop. The owner found the box missing for those two chlorides, and a CaCO₃ figure for them would describe no GH or KH.

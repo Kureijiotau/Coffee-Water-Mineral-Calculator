@@ -3,7 +3,7 @@ import { AlertTriangle, BookOpen, Check, CircleHelp, Droplet, FlaskConical, List
 import { ION_MAP, SALTS, computeGH, computeIonTotals, computeKH, getMassStockDissolvingLimit, getSaltColorTokens, splitIntoStockGroups, type SaltRecipe, type SaltRecipeEntry } from './waterData';
 import { buildMassStockPlan, computeRecipeMassDropEquivalents, recipeStockSaltMasses, stockCompositionKey,
   waterLitersToEquivalentMassKg,
-  resolveStockDropCalibration, computeRecipeMassStrengthForDose, computeRecipeMassStrengthForPhysicalSaltPpm, scaleMassStockForSaltEdit, physicalSaltCaCo3EquivalentFactor, type StockDropCalibration } from './concentrateMass';
+  resolveStockDropCalibration, computeRecipeMassStrengthForDose, computeRecipeMassStrengthForPhysicalSaltPpm, scaleMassStockForSaltEdit, physicalSaltCaCo3EquivalentFactor, singleSaltHardnessCaCo3Factor, type StockDropCalibration } from './concentrateMass';
 import {
   buildDiyRecipeDilutionPlan,
   checkMassConcentrate,
@@ -1454,9 +1454,9 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
   const [targetMgInput, setTargetMgInput] = useState(String(state.desiredSaltMassMg ?? 40));
   const initialSaltId = Object.keys(saltTargets)[0] ?? '';
   const canUseCaCo3Target = Object.keys(saltTargets).length === 1
-    && physicalSaltCaCo3EquivalentFactor(initialSaltId, forms[initialSaltId] ?? 0) > 0;
+    && singleSaltHardnessCaCo3Factor(initialSaltId, forms[initialSaltId] ?? 0) > 0;
   const [dropTargetInput, setDropTargetInput] = useState(String(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop ?? (canUseCaCo3Target ? 5 : 1)));
-  const [dropBasis, setDropBasis] = useState<'salt-mg' | 'caco3'>(state.caCo3PpmPerDrop ? 'caco3' : state.physicalSaltPpmPerDrop ? 'salt-mg' : canUseCaCo3Target ? 'caco3' : 'salt-mg');
+  const [dropBasis, setDropBasis] = useState<'salt-mg' | 'caco3'>(state.caCo3PpmPerDrop && canUseCaCo3Target ? 'caco3' : state.physicalSaltPpmPerDrop ? 'salt-mg' : canUseCaCo3Target ? 'caco3' : 'salt-mg');
   // Single salt can be dosed by drops (per-drop target) or by weight (a round mg of salt per gram).
   const doseByGrams = diySingleSalt && Boolean(state.saltMgPerStockG);
   const [perGramInput, setPerGramInput] = useState(String(state.saltMgPerStockG ?? SALT_PER_GRAM_PRESETS[0]));
@@ -1510,7 +1510,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
     ));
     dropTargetEditedRef.current = Boolean(state.caCo3PpmPerDrop || state.physicalSaltPpmPerDrop);
     setDropBasis(
-      state.caCo3PpmPerDrop
+      state.caCo3PpmPerDrop && canUseCaCo3Target
         ? 'caco3'
         : state.physicalSaltPpmPerDrop
           ? 'salt-mg'
@@ -1566,7 +1566,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
   const salts = recipeStockSaltMasses(saltTargets, forms, resultStrength);
   const activeSingleSaltId = salts[0]?.saltId ?? Object.keys(saltTargets)[0] ?? '';
   const activeSingleSaltFormIdx = forms[activeSingleSaltId] ?? 0;
-  const equivalentFactor = salts.length === 1 ? physicalSaltCaCo3EquivalentFactor(salts[0].saltId, forms[salts[0].saltId] ?? 0) : 0;
+  const equivalentFactor = salts.length === 1 ? singleSaltHardnessCaCo3Factor(salts[0].saltId, forms[salts[0].saltId] ?? 0) : 0;
   const compositionKey = stockCompositionKey(salts, resultStockMassG, forms);
   const measured = resolveStockDropCalibration(state.calibration, compositionKey, tipKey);
   const calibration = measured.basis === 'stock' ? state.calibration : waterEstimate;
@@ -1653,8 +1653,6 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
   const physicalDeliveredMg = result.valid && dropMass ? roundedDrops * dropMass * result.totalSaltMgPerStockG : NaN;
   const recipeDeliveredIons = result.valid && result.ionPpmPerDrop && Number.isFinite(roundedDrops)
     ? Object.entries(result.ionPpmPerDrop).map(([ion, ppm]) => `${ion}: ${n(ppm * roundedDrops)} mg/L`).join(' · ') : '';
-  const isChlorideSaltWithoutDoseEditor = diySingleSalt
-    && (Object.hasOwn(saltTargets, 'nacl') || Object.hasOwn(saltTargets, 'kcl'));
   const updateDropTarget = (value: string, basis: 'salt-mg' | 'caco3' = dropBasis) => {
     setDropTargetInput(value);
     if (diySingleSalt) {
@@ -1849,7 +1847,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
       {perGramError && <p role="alert" className="mt-2 text-xs text-amber-200">{perGramError}</p>}
     </section>}
 
-    {!doseByGrams && !isChlorideSaltWithoutDoseEditor && !percentMode && <section className={singleCardClass} data-testid="mass-stock-dose">
+    {!doseByGrams && !percentMode && <section className={singleCardClass} data-testid="mass-stock-dose">
       {singleSectionLabel('Each drop adds', {
         testId: `mass-dose-help-${state.id}`,
         text: 'What one drop of this bottle should add. ppm per drop is the hardness one drop adds to the brewing water set in Mix brewing water below (GH, or KH for bicarbonate salts), so changing that amount changes the bottle. mg of salt per drop is the salt in one drop and never depends on the mixer. Drop figures use your dropper calibration.',
@@ -2118,7 +2116,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
           </>}
         </section>
 
-        {!isChlorideSaltWithoutDoseEditor && <section className="rounded-2xl border border-cyan-300/25 bg-slate-800/70 p-4 shadow-xl sm:p-5">
+        <section className="rounded-2xl border border-cyan-300/25 bg-slate-800/70 p-4 shadow-xl sm:p-5">
           <div className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.18em] text-cyan-200/70">
             <Droplet className="h-4 w-4 text-cyan-300/80" aria-hidden="true" />
             <span>Dose target</span>
@@ -2222,7 +2220,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
               {state.calibration && measured.basis === 'unavailable' && <p className="mt-2 text-xs text-amber-200">The stock composition or tip changed. Recalibrate this finished stock before using measured drops.</p>}
             </>}
           </div>}
-        </section>}
+        </section>
       </div>
 
       <div className="space-y-4" data-testid={`mass-recipe-preparation-${state.id}`}>
