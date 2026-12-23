@@ -442,8 +442,10 @@ test('explains mg of salt and ppm per drop for the mixer brew volume', async ({ 
   await expect(explainer).toContainText('2.2 mg');
   await expect(page.getByTestId('single-salt-target-bar-caco3-typed')).toHaveCount(1);
 
+  // Sodium chloride adds no GH, so its ppm row counts the sodium instead.
   await page.getByLabel('DIY concentrate salt').selectOption('nacl');
-  await expect(page.getByRole('button', { name: 'ppm per drop', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'ppm per drop', exact: true })).toBeVisible();
+  await expect(explainer).toContainText('Na added to 450 mL');
 });
 
 test('scales each yardstick row on its own, mg against mg and ppm against ppm', async ({ page }) => {

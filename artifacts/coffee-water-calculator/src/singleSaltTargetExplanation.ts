@@ -2,30 +2,29 @@ import { computeGH, computeKH, IONS, SALTS, type IonId } from './waterData';
 
 export type SingleSaltTargetBasis = 'salt-mg' | 'caco3';
 
+/**
+ * What "ppm per drop" counts for a salt: GH or KH as CaCO₃ for salts that add hardness or
+ * alkalinity, otherwise the mg/L of the salt's sodium or potassium (NaCl, KCl add no GH or KH).
+ */
+export type SingleSaltPpmKind = 'GH' | 'KH' | 'Na' | 'K';
+
 export type SingleSaltTargetExplanation = {
   available: boolean;
-  hardnessKind: 'GH' | 'KH' | null;
+  ppmKind: SingleSaltPpmKind | null;
+  /** The ion whose color marks the ppm row. */
+  ppmIon: IonId | null;
   saltMassMg: number;
-  hardnessCaCo3Mg: number;
+  /** ppm the salt adds to 1 L, on the ppmKind scale. */
+  ppmAdded: number;
 };
 
-export function calculateSingleSaltTargetExplanation(input: {
-  saltId: string;
-  formIdx: number;
-  targetValue: number;
-  targetBasis: SingleSaltTargetBasis;
-}): SingleSaltTargetExplanation {
-  const salt = SALTS.find(item => item.id === input.saltId);
-  const form = salt?.hydrationForms[input.formIdx];
-  if (!salt || !form || !Number.isFinite(input.targetValue) || input.targetValue <= 0) {
-    return { available: false, hardnessKind: null, saltMassMg: 0, hardnessCaCo3Mg: 0 };
-  }
+const UNAVAILABLE: SingleSaltTargetExplanation = { available: false, ppmKind: null, ppmIon: null, saltMassMg: 0, ppmAdded: 0 };
 
-  const isGhSalt = salt.ions.some(({ ionId }) => ionId === 'magnesium' || ionId === 'calcium');
-  const isKhSalt = salt.ions.some(({ ionId }) => ionId === 'bicarbonate' || ionId === 'carbonate');
-  const hardnessKind = isGhSalt ? 'GH' : isKhSalt ? 'KH' : null;
-  if (!hardnessKind) return { available: false, hardnessKind: null, saltMassMg: 0, hardnessCaCo3Mg: 0 };
-
+/** ppm (on the salt's ppmKind scale) that 1 mg of the selected form adds to 1 L of water. */
+export function singleSaltPpmPerMg(saltId: string, formIdx: number): { kind: SingleSaltPpmKind; ion: IonId; ppmPerMg: number } | null {
+  const salt = SALTS.find(item => item.id === saltId);
+  const form = salt?.hydrationForms[formIdx];
+  if (!salt || !form) return null;
   const ionsPerMg: Partial<Record<IonId, number>> = {};
   const anhydrousMassPerMg = salt.anhydrousMass / form.molarMass;
   for (const contribution of salt.ions) {
@@ -33,18 +32,33 @@ export function calculateSingleSaltTargetExplanation(input: {
       + anhydrousMassPerMg * contribution.fraction;
   }
   const completeIons = Object.fromEntries(IONS.map(ion => [ion.id, ionsPerMg[ion.id] ?? 0])) as Record<IonId, number>;
-  const hardnessPerMgSalt = hardnessKind === 'GH'
-    ? computeGH(completeIons)
-    : computeKH(completeIons);
-  if (!Number.isFinite(hardnessPerMgSalt) || hardnessPerMgSalt <= 0) {
-    return { available: false, hardnessKind: null, saltMassMg: 0, hardnessCaCo3Mg: 0 };
-  }
+  const has = (ionId: IonId) => (ionsPerMg[ionId] ?? 0) > 0;
+  const pick = has('calcium') || has('magnesium')
+    ? { kind: 'GH' as const, ion: 'calcium' as const, ppmPerMg: computeGH(completeIons) }
+    : has('bicarbonate') || has('carbonate')
+      ? { kind: 'KH' as const, ion: 'bicarbonate' as const, ppmPerMg: computeKH(completeIons) }
+      : has('sodium')
+        ? { kind: 'Na' as const, ion: 'sodium' as const, ppmPerMg: completeIons.sodium }
+        : has('potassium')
+          ? { kind: 'K' as const, ion: 'potassium' as const, ppmPerMg: completeIons.potassium }
+          : null;
+  return pick && Number.isFinite(pick.ppmPerMg) && pick.ppmPerMg > 0 ? pick : null;
+}
 
+export function calculateSingleSaltTargetExplanation(input: {
+  saltId: string;
+  formIdx: number;
+  targetValue: number;
+  targetBasis: SingleSaltTargetBasis;
+}): SingleSaltTargetExplanation {
+  if (!Number.isFinite(input.targetValue) || input.targetValue <= 0) return UNAVAILABLE;
+  const scale = singleSaltPpmPerMg(input.saltId, input.formIdx);
+  if (!scale) return UNAVAILABLE;
   const saltMassMg = input.targetBasis === 'caco3'
-    ? input.targetValue / hardnessPerMgSalt
+    ? input.targetValue / scale.ppmPerMg
     : input.targetValue;
-  const hardnessCaCo3Mg = input.targetBasis === 'caco3'
+  const ppmAdded = input.targetBasis === 'caco3'
     ? input.targetValue
-    : input.targetValue * hardnessPerMgSalt;
-  return { available: true, hardnessKind, saltMassMg, hardnessCaCo3Mg };
+    : input.targetValue * scale.ppmPerMg;
+  return { available: true, ppmKind: scale.kind, ppmIon: scale.ion, saltMassMg, ppmAdded };
 }

@@ -6,7 +6,7 @@ import {
   computeRecipeMassStrengthForPhysicalSaltPpm,
   scaleMassStockForSaltEdit,
   physicalSaltCaCo3EquivalentFactor,
-  singleSaltHardnessCaCo3Factor,
+  singleSaltPpmPerDropFactor,
 } from './concentrateMass';
 import * as concentrateMass from './concentrateMass';
 
@@ -101,11 +101,11 @@ it('anchors a separate salt edit without changing potency or another stock', () 
 it('retains spreadsheet CaCO3-equivalent drop targets with physical hydration-correct mass', () => {
   expect(physicalSaltCaCo3EquivalentFactor('mgso4', 1)).toBeCloseTo(100.0869 / 246.474, 10);
   expect(physicalSaltCaCo3EquivalentFactor('mgso4', 0)).toBeCloseTo(100.0869 / 120.365, 10);
-  // ppm per drop counts GH or KH, so salts that add neither have no such reading.
-  expect(singleSaltHardnessCaCo3Factor('mgso4', 0)).toBeCloseTo(100.0869 / 120.365, 10);
-  expect(singleSaltHardnessCaCo3Factor('nahco3', 0)).toBeGreaterThan(0);
-  expect(singleSaltHardnessCaCo3Factor('nacl', 0)).toBe(0);
-  expect(singleSaltHardnessCaCo3Factor('kcl', 0)).toBe(0);
+  // ppm per drop: GH or KH as CaCO3, or the sodium / potassium for salts that add neither.
+  expect(singleSaltPpmPerDropFactor('mgso4', 0)).toBeCloseTo(physicalSaltCaCo3EquivalentFactor('mgso4', 0), 3);
+  expect(singleSaltPpmPerDropFactor('nahco3', 0)).toBeCloseTo(physicalSaltCaCo3EquivalentFactor('nahco3', 0), 3);
+  expect(singleSaltPpmPerDropFactor('nacl', 0)).toBeCloseTo(22.99 / 58.44, 10);
+  expect(singleSaltPpmPerDropFactor('kcl', 0)).toBeCloseTo(39.098 / 74.551, 10);
 });
 
 it('converts plain-water liters to equivalent mass without hiding invalid inputs', () => {

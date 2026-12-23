@@ -13,7 +13,7 @@ import {
 import {
   buildMassStockPlan,
   computeRecipeMassStrengthForPhysicalSaltPpm,
-  singleSaltHardnessCaCo3Factor,
+  singleSaltPpmPerDropFactor,
   recipeStockSaltMasses,
   type StockDropCalibration,
 } from './concentrateMass';
@@ -40,7 +40,7 @@ export function planSingleSaltDropTarget(input: {
 
   const saltId = activeSaltIds[0];
   const equivalentFactor = input.targetBasis === 'caco3'
-    ? singleSaltHardnessCaCo3Factor(saltId, input.formIdxBySaltId[saltId] ?? 0)
+    ? singleSaltPpmPerDropFactor(saltId, input.formIdxBySaltId[saltId] ?? 0)
     : 1;
   if (!Number.isFinite(equivalentFactor) || equivalentFactor <= 0) {
     return { valid: false as const, reason: 'This salt has no supported CaCO₃-equivalent conversion.', maxSafeTarget: null, lowered: false, requestedStrength: null };
@@ -148,7 +148,7 @@ export function computeSingleSaltSafeCap(input: {
     return null;
   }
   const equivalentFactor = input.targetBasis === 'caco3'
-    ? singleSaltHardnessCaCo3Factor(saltId, input.formIdxBySaltId[saltId] ?? salt.defaultFormIdx ?? 0)
+    ? singleSaltPpmPerDropFactor(saltId, input.formIdxBySaltId[saltId] ?? salt.defaultFormIdx ?? 0)
     : 1;
   if (!Number.isFinite(equivalentFactor) || equivalentFactor <= 0) return null;
 

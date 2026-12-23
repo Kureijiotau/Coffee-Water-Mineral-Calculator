@@ -3,7 +3,7 @@ import { AlertTriangle, BookOpen, Check, CircleHelp, Droplet, FlaskConical, List
 import { ION_MAP, SALTS, computeGH, computeIonTotals, computeKH, getMassStockDissolvingLimit, getSaltColorTokens, splitIntoStockGroups, type SaltRecipe, type SaltRecipeEntry } from './waterData';
 import { buildMassStockPlan, computeRecipeMassDropEquivalents, recipeStockSaltMasses, stockCompositionKey,
   waterLitersToEquivalentMassKg,
-  resolveStockDropCalibration, computeRecipeMassStrengthForDose, computeRecipeMassStrengthForPhysicalSaltPpm, scaleMassStockForSaltEdit, physicalSaltCaCo3EquivalentFactor, singleSaltHardnessCaCo3Factor, type StockDropCalibration } from './concentrateMass';
+  resolveStockDropCalibration, computeRecipeMassStrengthForDose, computeRecipeMassStrengthForPhysicalSaltPpm, scaleMassStockForSaltEdit, singleSaltPpmPerDropFactor, type StockDropCalibration } from './concentrateMass';
 import {
   buildDiyRecipeDilutionPlan,
   checkMassConcentrate,
@@ -189,34 +189,34 @@ function SingleSaltTargetIllustration({
   const perLiterSalt = calculateSingleSaltTargetExplanation({ saltId, formIdx, targetValue, targetBasis: 'salt-mg' });
   const perLiterPpm = calculateSingleSaltTargetExplanation({ saltId, formIdx, targetValue, targetBasis: 'caco3' });
   // The salt in a drop is fixed; the ppm it adds depends on how much brewing water it goes into.
-  const saltBasis = { ...perLiterSalt, hardnessCaCo3Mg: perLiterSalt.hardnessCaCo3Mg / brewLiters };
-  const caco3Basis = { ...perLiterPpm, saltMassMg: perLiterPpm.saltMassMg * brewLiters, hardnessCaCo3Mg: perLiterPpm.hardnessCaCo3Mg };
+  const saltBasis = { ...perLiterSalt, ppmAdded: perLiterSalt.ppmAdded / brewLiters };
+  const caco3Basis = { ...perLiterPpm, saltMassMg: perLiterPpm.saltMassMg * brewLiters, ppmAdded: perLiterPpm.ppmAdded };
   const salt = SALTS.find(item => item.id === saltId);
-  if (!saltBasis.available || !caco3Basis.available || !salt) return null;
+  if (!saltBasis.available || !caco3Basis.available || !salt || !saltBasis.ppmIon) return null;
 
   const crystalsColor = getSaltColorTokens(salt).primary;
-  const hardnessColor = ION_MAP[saltBasis.hardnessKind === 'GH' ? 'calcium' : 'bicarbonate'].color.foreground;
+  const hardnessColor = ION_MAP[saltBasis.ppmIon].color.foreground;
   // Each row has its own yardstick (mg against mg, ppm against ppm), so the bars compare the two choices.
   const crystalsMaximum = Math.max(saltBasis.saltMassMg, caco3Basis.saltMassMg, 0.1);
-  const hardnessMaximum = Math.max(saltBasis.hardnessCaCo3Mg, caco3Basis.hardnessCaCo3Mg, 0.1);
+  const hardnessMaximum = Math.max(saltBasis.ppmAdded, caco3Basis.ppmAdded, 0.1);
   // Same order as the basis toggle above: CaCO3 on the left, salt on the right.
   const panels = [
     {
       basis: 'caco3' as const,
       title: 'ppm per drop',
-      description: 'ppm per drop: counts the hardness each drop adds to your brewing water.',
+      description: `ppm per drop: counts the ${saltBasis.ppmKind} each drop adds to your brewing water.`,
       saltMassMg: caco3Basis.saltMassMg,
-      hardnessMg: caco3Basis.hardnessCaCo3Mg,
+      hardnessMg: caco3Basis.ppmAdded,
     },
     {
       basis: 'salt-mg' as const,
       title: 'mg of salt per drop',
       description: 'mg of salt per drop: counts the crystals in each drop.',
       saltMassMg: saltBasis.saltMassMg,
-      hardnessMg: saltBasis.hardnessCaCo3Mg,
+      hardnessMg: saltBasis.ppmAdded,
     },
   ];
-  return <div className="mt-3" data-testid="single-salt-target-explainer" title="ppm is the hardness one drop adds to the brewing water set in the mixer, counted as CaCO₃ (the usual GH/KH scale). For bicarbonate salts it measures KH.">
+  return <div className="mt-3" data-testid="single-salt-target-explainer" title="ppm is what one drop adds to the brewing water set in the mixer: hardness as CaCO₃ (GH, or KH for bicarbonate salts), or the sodium or potassium for salts that add neither.">
     <div className="grid gap-2 sm:grid-cols-2">
       {panels.map(panel => <div
         key={panel.basis}
@@ -228,7 +228,7 @@ function SingleSaltTargetIllustration({
         <div className="mt-3 space-y-2.5">
           {[
             { label: 'Crystals per drop', value: panel.saltMassMg, unit: 'mg', maximum: crystalsMaximum, color: crystalsColor, isTypedTarget: panel.basis === 'salt-mg' },
-            { label: `${saltBasis.hardnessKind} added to ${n(brewVolumeMl, 0)} mL`, value: panel.hardnessMg, unit: 'ppm', maximum: hardnessMaximum, color: hardnessColor, isTypedTarget: panel.basis === 'caco3' },
+            { label: `${saltBasis.ppmKind} added to ${n(brewVolumeMl, 0)} mL`, value: panel.hardnessMg, unit: 'ppm', maximum: hardnessMaximum, color: hardnessColor, isTypedTarget: panel.basis === 'caco3' },
           ].map(row => <div
             key={row.label}
             data-testid={`single-salt-target-bar-${panel.basis}-${row.isTypedTarget ? 'typed' : 'derived'}`}
@@ -830,7 +830,7 @@ export function MassConcentrateWorkspace(props: Props) {
             finalWaterMassKg: state.caCo3PpmPerDrop ? singleSaltPpmWaterKg(props.initialDiySingleSaltMixer?.brewVolumeMl) : SINGLE_SALT_TARGET_WATER_KG,
             calibration: waterEstimate, compositionKey: '', tipKey,
             physicalSaltPpmPerDrop: state.caCo3PpmPerDrop
-              ? state.caCo3PpmPerDrop / physicalSaltCaCo3EquivalentFactor(g.saltIds[0], groupForms[g.saltIds[0]] ?? 0)
+              ? state.caCo3PpmPerDrop / singleSaltPpmPerDropFactor(g.saltIds[0], groupForms[g.saltIds[0]] ?? 0)
               : state.physicalSaltPpmPerDrop! });
           strength = pinned.valid ? pinned.strength : NaN;
         }
@@ -1454,7 +1454,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
   const [targetMgInput, setTargetMgInput] = useState(String(state.desiredSaltMassMg ?? 40));
   const initialSaltId = Object.keys(saltTargets)[0] ?? '';
   const canUseCaCo3Target = Object.keys(saltTargets).length === 1
-    && singleSaltHardnessCaCo3Factor(initialSaltId, forms[initialSaltId] ?? 0) > 0;
+    && singleSaltPpmPerDropFactor(initialSaltId, forms[initialSaltId] ?? 0) > 0;
   const [dropTargetInput, setDropTargetInput] = useState(String(state.caCo3PpmPerDrop ?? state.physicalSaltPpmPerDrop ?? (canUseCaCo3Target ? 5 : 1)));
   const [dropBasis, setDropBasis] = useState<'salt-mg' | 'caco3'>(state.caCo3PpmPerDrop && canUseCaCo3Target ? 'caco3' : state.physicalSaltPpmPerDrop ? 'salt-mg' : canUseCaCo3Target ? 'caco3' : 'salt-mg');
   // Single salt can be dosed by drops (per-drop target) or by weight (a round mg of salt per gram).
@@ -1566,7 +1566,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
   const salts = recipeStockSaltMasses(saltTargets, forms, resultStrength);
   const activeSingleSaltId = salts[0]?.saltId ?? Object.keys(saltTargets)[0] ?? '';
   const activeSingleSaltFormIdx = forms[activeSingleSaltId] ?? 0;
-  const equivalentFactor = salts.length === 1 ? singleSaltHardnessCaCo3Factor(salts[0].saltId, forms[salts[0].saltId] ?? 0) : 0;
+  const equivalentFactor = salts.length === 1 ? singleSaltPpmPerDropFactor(salts[0].saltId, forms[salts[0].saltId] ?? 0) : 0;
   const compositionKey = stockCompositionKey(salts, resultStockMassG, forms);
   const measured = resolveStockDropCalibration(state.calibration, compositionKey, tipKey);
   const calibration = measured.basis === 'stock' ? state.calibration : waterEstimate;
@@ -1850,7 +1850,7 @@ function MassStockCard({ name, state, saltTargets, forms, strength, finalLiters:
     {!doseByGrams && !percentMode && <section className={singleCardClass} data-testid="mass-stock-dose">
       {singleSectionLabel('Each drop adds', {
         testId: `mass-dose-help-${state.id}`,
-        text: 'What one drop of this bottle should add. ppm per drop is the hardness one drop adds to the brewing water set in Mix brewing water below (GH, or KH for bicarbonate salts), so changing that amount changes the bottle. mg of salt per drop is the salt in one drop and never depends on the mixer. Drop figures use your dropper calibration.',
+        text: 'What one drop of this bottle should add. ppm per drop is what one drop adds to the brewing water set in Mix brewing water below: GH, KH for bicarbonate salts, or the sodium or potassium for salts that add neither. Changing that amount changes the bottle. mg of salt per drop is the salt in one drop and never depends on the mixer. Drop figures use your dropper calibration.',
       })}
       <label className="mt-3 block rounded-xl border border-cyan-200/25 bg-slate-950/30 px-3 py-2.5">
         <span className="flex items-baseline gap-2">

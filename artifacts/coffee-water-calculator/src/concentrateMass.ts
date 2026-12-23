@@ -1,4 +1,5 @@
 import { SALTS, type IonId } from './waterData';
+import { singleSaltPpmPerMg } from './singleSaltTargetExplanation';
 export type StockDropCalibration = {
   basis: 'stock' | 'water-estimate';
   drops: number;
@@ -87,15 +88,12 @@ export function physicalSaltCaCo3EquivalentFactor(saltId: string, formIdx: numbe
   return cation.fraction * equivalent / molar[cation.ionId]! * salt.anhydrousMass / form.molarMass;
 }
 /**
- * The CaCO₃ factor for "ppm per drop", which counts the hardness (GH) or alkalinity (KH) a drop adds.
- * Salts that add neither, such as sodium or potassium chloride, have no such reading: 0.
+ * ppm that one mg of the salt adds to 1 L on its "ppm per drop" scale: GH or KH as CaCO₃,
+ * or the sodium / potassium mg/L for salts that add neither (NaCl, KCl). The DIY card's
+ * bars use the same calculation, so the plan and the readout always agree.
  */
-export function singleSaltHardnessCaCo3Factor(saltId: string, formIdx: number) {
-  const salt = SALTS.find(s => s.id === saltId);
-  const addsHardnessOrAlkalinity = salt?.ions.some(ion => (
-    ['calcium', 'magnesium', 'bicarbonate', 'carbonate'] as IonId[]
-  ).includes(ion.ionId));
-  return addsHardnessOrAlkalinity ? physicalSaltCaCo3EquivalentFactor(saltId, formIdx) : 0;
+export function singleSaltPpmPerDropFactor(saltId: string, formIdx: number) {
+  return singleSaltPpmPerMg(saltId, formIdx)?.ppmPerMg ?? 0;
 }
 export function computeRecipeMassDropEquivalents(input: RecipeMassStockInput) {
   const salts = recipeStockSaltMasses(input.saltTargets, input.formIdxBySaltId, input.strength);

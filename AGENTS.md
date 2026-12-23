@@ -27,6 +27,7 @@ Claude Code is the main assistant on this repo; Codex (in the ChatGPT app) is th
 
 ## Owner's standing requests
 
+- Show each fix locally first: run the dev server (http://localhost:3000) so the owner can see it on this PC, and commit and push `dev` only after they have looked.
 - Features are built in and free to run: no paid APIs, nothing that slows the app.
 - The owner enters passwords, API keys and connection strings themselves. Never put secrets in the repo, and don't bypass TLS verification.
 - Ask before downloading anything; say the file, where it comes from and its size.

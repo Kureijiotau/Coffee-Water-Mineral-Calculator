@@ -411,26 +411,54 @@ test('uses consistent visible concentration units across all three goal cards', 
   await expect.poll(visibleCopy).not.toMatch(/\bppm\b/);
 });
 
-test('shows what each drop adds for sodium chloride and potassium chloride, in mg of salt', async ({ page }) => {
+test('shows the full each-drop box for every salt and form', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
 
   const saltPicker = page.getByRole('combobox', { name: 'DIY concentrate salt' });
+  const formPicker = page.getByRole('combobox', { name: 'DIY concentrate hydration form' });
   const doseEditor = page.getByTestId('mass-stock-dose');
-  for (const saltId of ['nacl', 'kcl']) {
-    await saltPicker.selectOption(saltId);
-    await expect(doseEditor).toBeVisible();
-    // Neither salt adds hardness, so only the mg-of-salt basis is offered.
-    await expect(doseEditor.getByRole('button', { name: 'ppm per drop' })).toHaveCount(0);
-    await expect(doseEditor.getByRole('button', { name: 'mg of salt per drop' })).toHaveAttribute('aria-pressed', 'true');
-    const perDrop = doseEditor.getByRole('textbox', { name: 'DIY mg of salt per drop' });
-    await perDrop.fill('2');
-    await expect(perDrop).toHaveValue('2');
-  }
-
-  await saltPicker.selectOption('mgso4');
   await expect(doseEditor).toBeVisible();
-  await expect(doseEditor.getByRole('button', { name: 'ppm per drop' })).toBeVisible();
+  const saltIds = await saltPicker.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value));
+  expect(saltIds.length).toBeGreaterThan(10);
+  for (const saltId of saltIds) {
+    await saltPicker.selectOption(saltId);
+    const formCount = await formPicker.locator('option').count();
+    for (let formIdx = 0; formIdx < formCount; formIdx += 1) {
+      await formPicker.selectOption(String(formIdx));
+      await expect(doseEditor, `${saltId} form ${formIdx}`).toBeVisible();
+      await expect(doseEditor.getByRole('button', { name: 'ppm per drop', exact: true })).toBeVisible();
+      await expect(doseEditor.getByRole('button', { name: 'mg of salt per drop', exact: true })).toBeVisible();
+      await expect(page.getByTestId('single-salt-target-panel-caco3')).toBeVisible();
+      await expect(page.getByTestId('single-salt-target-panel-salt-mg')).toBeVisible();
+    }
+  }
+});
+
+test('counts the sodium or potassium a chloride drop adds, since neither adds GH or KH', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  const saltPicker = page.getByRole('combobox', { name: 'DIY concentrate salt' });
+  const ppmPanel = page.getByTestId('single-salt-target-panel-caco3');
+  const mgPanel = page.getByTestId('single-salt-target-panel-salt-mg');
+
+  await saltPicker.selectOption('nacl');
+  await page.getByRole('button', { name: 'ppm per drop', exact: true }).click();
+  await page.getByLabel('DIY ppm per drop').fill('5');
+  // 5 mg/L Na in 450 mL is 2.25 mg Na, so 2.25 x 58.44 / 22.99 = 5.7 mg NaCl per drop.
+  await expect(ppmPanel).toContainText('Na added to 450 mL');
+  await expect(ppmPanel).toContainText('5.7 mg');
+  await expect(ppmPanel).toContainText('5.0 ppm');
+  // 5 mg NaCl carries 1.97 mg Na, 4.4 mg/L in 450 mL.
+  await expect(mgPanel).toContainText('4.4 ppm');
+
+  await saltPicker.selectOption('kcl');
+  await page.getByRole('button', { name: 'ppm per drop', exact: true }).click();
+  await page.getByLabel('DIY ppm per drop').fill('5');
+  // 2.25 mg K x 74.551 / 39.098 = 4.3 mg KCl per drop; 5 mg KCl is 2.62 mg K, 5.8 mg/L.
+  await expect(ppmPanel).toContainText('K added to 450 mL');
+  await expect(ppmPanel).toContainText('4.3 mg');
+  await expect(mgPanel).toContainText('5.8 ppm');
 });
 
 test('matches the first-open Single salt preparation to its displayed per-drop target', async ({ page }) => {
