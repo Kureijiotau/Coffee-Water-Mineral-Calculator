@@ -23,6 +23,21 @@ describe('concentrate workspace Stage 2 state', () => {
     expect(state?.lotusMixer?.mixDropInputs.sodium).toBe('2');
   });
 
+  it('keeps the DIY per-drop number for each basis and drops anything unusable', () => {
+    const state = readConcentrateWorkspaceState({
+      ...createDefaultConcentrateWorkspaceState(),
+      diySingleSaltDropTargets: { basis: 'salt-mg', caco3: 3, saltMg: 1 },
+    });
+    expect(state?.diySingleSaltDropTargets).toEqual({ basis: 'salt-mg', caco3: 3, saltMg: 1 });
+    const bad = readConcentrateWorkspaceState({
+      ...createDefaultConcentrateWorkspaceState(),
+      diySingleSaltDropTargets: { basis: 'caco3', caco3: -2, saltMg: 'x' },
+    });
+    expect(bad?.diySingleSaltDropTargets).toEqual({ basis: 'caco3' });
+    const none = readConcentrateWorkspaceState({ ...createDefaultConcentrateWorkspaceState(), diySingleSaltDropTargets: { basis: 'ppm' } });
+    expect(none?.diySingleSaltDropTargets).toBeUndefined();
+  });
+
   it('adds default bottle settings when reading the existing account-synced state', () => {
     const previous = {
       ...createDefaultConcentrateWorkspaceState(),

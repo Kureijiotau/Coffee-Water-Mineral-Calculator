@@ -20,6 +20,11 @@ it('shares the salt-first, one-tare preparation sequence and concise scale note'
   expect(html).toContain('100 g');
 });
 
+it('names the water amount in the compact Make steps', () => {
+  const steps = buildConcentratePreparationSteps({ totalStockMassG: 100, waterMassG: 91.417, saltLabel: '8.583 g Potassium Chloride', weightPrecision: 2, compact: true });
+  expect(steps[2]).toBe('Add 91.42 g water (100 g total), leaving room to shake.');
+});
+
 it('uses only 0.1 g precision for scale-readable doses, salts and stock totals', () => {
   const steps = buildConcentratePreparationSteps({
     totalStockMassG: 105.3,

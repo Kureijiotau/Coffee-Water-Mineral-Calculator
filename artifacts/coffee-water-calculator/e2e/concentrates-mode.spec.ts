@@ -435,6 +435,54 @@ test('shows the full each-drop box for every salt and form', async ({ page }) =>
   }
 });
 
+test('paints water in its own color and shows the Make amounts bold', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  await page.getByRole('combobox', { name: 'DIY concentrate salt' }).selectOption('kcl');
+  const make = page.getByTestId('mass-stock-preparation-card');
+  await expect(make).toContainText(/Add [\d.]+ g water \(100 g total\)/);
+  await expect(make.locator('[data-water-word]').first()).toHaveText('water');
+  await expect(make.locator('[data-amount]')).toHaveCount(3);
+  // Every other "water" on the page is painted by the page-wide highlight.
+  await expect.poll(() => page.evaluate(() => (CSS as unknown as { highlights?: Map<string, { size: number }> }).highlights?.get('water')?.size ?? 0)).toBeGreaterThan(2);
+});
+
+test('keeps one per-drop number per basis, whatever the salt', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('tab-concentrates').click();
+  const saltPicker = page.getByRole('combobox', { name: 'DIY concentrate salt' });
+  const ppmButton = page.getByRole('button', { name: 'ppm per drop', exact: true });
+  const mgButton = page.getByRole('button', { name: 'mg of salt per drop', exact: true });
+  const ppmInput = page.getByLabel('DIY ppm per drop');
+  const mgInput = page.getByLabel('DIY mg of salt per drop');
+
+  await saltPicker.selectOption('mgso4');
+  await ppmButton.click();
+  await ppmInput.fill('3');
+  await mgButton.click();
+  await mgInput.fill('1');
+
+  await saltPicker.selectOption('cacl2');
+  await expect(mgButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(mgInput).toHaveValue('1');
+  // 1 mg per drop of the new salt is what Make and the panels now describe.
+  await expect(page.getByTestId('single-salt-target-panel-salt-mg')).toContainText('1.0 mg');
+  await ppmButton.click();
+  await expect(ppmInput).toHaveValue('3');
+  await expect(page.getByTestId('single-salt-target-panel-caco3')).toContainText('3.0 ppm');
+
+  await saltPicker.selectOption('kcl');
+  await expect(ppmInput).toHaveValue('3');
+  await mgButton.click();
+  await expect(mgInput).toHaveValue('1');
+
+  await page.reload();
+  await page.getByTestId('tab-concentrates').click();
+  await expect(mgInput).toHaveValue('1');
+  await ppmButton.click();
+  await expect(ppmInput).toHaveValue('3');
+});
+
 test('counts the sodium or potassium a chloride drop adds, since neither adds GH or KH', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();

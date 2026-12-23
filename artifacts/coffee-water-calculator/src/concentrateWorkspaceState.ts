@@ -27,6 +27,20 @@ export type ConcentrateMixerState = {
   volumeUnit: 'mL' | 'L' | 'Gal';
 };
 
+/**
+ * The DIY single-salt per-drop targets, one per basis. They belong to the basis, not the salt:
+ * switching salts keeps both numbers and the chosen basis.
+ */
+export type DiyDropTargetMemory = { basis: 'caco3' | 'salt-mg'; caco3?: number; saltMg?: number };
+
+function readDropTargetMemory(value: unknown): DiyDropTargetMemory | undefined {
+  if (!isRecord(value) || (value.basis !== 'caco3' && value.basis !== 'salt-mg')) return undefined;
+  const positive = (entry: unknown) => typeof entry === 'number' && Number.isFinite(entry) && entry > 0 ? entry : undefined;
+  const caco3 = positive(value.caco3);
+  const saltMg = positive(value.saltMg);
+  return { basis: value.basis, ...(caco3 ? { caco3 } : {}), ...(saltMg ? { saltMg } : {}) };
+}
+
 function readMixerState(value: unknown): ConcentrateMixerState | undefined {
   if (!isRecord(value) || typeof value.brewVolumeMl !== 'number'
     || !Number.isFinite(value.brewVolumeMl) || value.brewVolumeMl <= 0
@@ -62,6 +76,7 @@ export type ConcentrateWorkspaceStateV1 = {
   apaxMixer?: ConcentrateMixerState;
   diyRecipeMixer?: ConcentrateMixerState;
   diySingleSaltMixer?: ConcentrateMixerState;
+  diySingleSaltDropTargets?: DiyDropTargetMemory;
   apaxLab: {
     recipeId: string;
     /** Kept for compatibility with the account-sync contract; mirrors bottleVolumeMl. */
@@ -214,6 +229,7 @@ export function readConcentrateWorkspaceState(value: unknown): ConcentrateWorksp
     ...(readMixerState(value.apaxMixer) ? { apaxMixer: readMixerState(value.apaxMixer) } : {}),
     ...(readMixerState(value.diyRecipeMixer) ? { diyRecipeMixer: readMixerState(value.diyRecipeMixer) } : {}),
     ...(readMixerState(value.diySingleSaltMixer) ? { diySingleSaltMixer: readMixerState(value.diySingleSaltMixer) } : {}),
+    ...(readDropTargetMemory(value.diySingleSaltDropTargets) ? { diySingleSaltDropTargets: readDropTargetMemory(value.diySingleSaltDropTargets) } : {}),
     apaxLab: {
       recipeId: value.apaxLab.recipeId,
       bottleVolumeMl: apaxBottleVolumeMl,

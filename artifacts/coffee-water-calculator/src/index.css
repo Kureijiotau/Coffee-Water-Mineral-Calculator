@@ -82,6 +82,18 @@
   }
 }
 
+/* "Water" has its own color, used by no salt or ion: pale glacier blue with a faint
+   glow (docs/decisions/water-color.md). Spans use .water-word; every other "water" on
+   the page is painted by the water highlight (src/waterHighlight.ts). */
+.water-word {
+  color: #bae6fd;
+  text-shadow: 0 0 6px rgba(56, 189, 248, 0.45);
+}
+::highlight(water) {
+  color: #bae6fd;
+  text-shadow: 0 0 6px rgba(56, 189, 248, 0.45);
+}
+
 /* Coffee grading hover tips only explain: a click goes through them, even while one fades out. */
 [data-radix-popper-content-wrapper]:has(> .cva-hover-tip),
 .cva-hover-tip {

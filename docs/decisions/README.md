@@ -102,6 +102,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Watermancer unified plan model](watermancer-plan-model.md) — Shared orchestration contract for Watermancer water-fill and salt-match actions
 - [Watermancer precision assistant](watermancer-precision-assistant.md) — Watermancer should guide precision preparation without adding another workflow step.
 - [Watermancer profile comparison](watermancer-profile-comparison.md) — Product boundary for comparing Watermancer target profiles
+- [Water color](water-color.md) — The word "water" has its own pale glacier blue with a faint glow across the app; no salt or ion uses it.
 - [Watermancer profile seeding](watermancer-profile-seeding.md) — Product rule for creating a saved Watermancer profile from the current mixture
 - [React-free Watermancer solver](watermancer-react-free-solver.md) — The route matcher must stay isolated from the React application so all environments can use the worker.
 - [Watermancer recalculation control](watermancer-recalculate-control.md) — Advanced matching changes can be explicitly applied through a full primary-plan recalculation.
