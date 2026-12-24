@@ -93,6 +93,16 @@
   color: #bae6fd;
   text-shadow: 0 0 6px rgba(56, 189, 248, 0.45);
 }
+/* Light cards (the paper-style mineral analysis): the same water, a deep blue to stay legible. */
+[data-light-surface] .water-word {
+  color: #0369a1;
+  text-shadow: 0 0 4px rgba(56, 189, 248, 0.35);
+}
+[data-light-surface]::highlight(water),
+[data-light-surface] ::highlight(water) {
+  color: #0369a1;
+  text-shadow: 0 0 4px rgba(56, 189, 248, 0.35);
+}
 
 /* Coffee grading hover tips only explain: a click goes through them, even while one fades out. */
 [data-radix-popper-content-wrapper]:has(> .cva-hover-tip),

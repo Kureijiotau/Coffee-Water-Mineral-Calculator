@@ -6,6 +6,8 @@ export type SavedConcentrateDose = {
   bottleName: string;
   grams: number;
   drops: number;
+  /** The bottle's saved drop weight, for doses other than this batch (such as one cup). */
+  gramsPerDrop: number;
 };
 
 /** How far apart the bottle's ion amounts may be, as a share, and still count as the same salts. */
@@ -33,7 +35,7 @@ export function savedConcentrateDose(
     const grams = needed.map(id => (saltIons[id]! * liters) / bottle.ionMgPerG[id]!);
     const mean = grams.reduce((sum, value) => sum + value, 0) / grams.length;
     if (!(mean > 0) || grams.some(value => Math.abs(value - mean) / mean > MATCH_TOLERANCE)) continue;
-    return { bottleName: bottle.name, grams: mean, drops: Math.max(1, Math.round(mean / bottle.gramsPerDrop)) };
+    return { bottleName: bottle.name, grams: mean, drops: Math.max(1, Math.round(mean / bottle.gramsPerDrop)), gramsPerDrop: bottle.gramsPerDrop };
   }
   return undefined;
 }

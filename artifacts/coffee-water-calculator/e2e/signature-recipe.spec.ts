@@ -156,3 +156,46 @@ test('once its master concentrate is in My bottles, the recipe steps offer it in
   await expect(line).toContainText('Or, instead of the salts');
   await expect(line).toContainText('1.00 g · 20 drops');
 });
+
+test('post-brew gives Daily driver per cup, with the saved bottle in drops', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Watermancer', exact: true }).click();
+  await page.getByRole('button', { name: 'Select mineral recipe' }).click();
+  await page.getByRole('dialog', { name: 'Mineral recipes' }).getByRole('option', { name: 'Daily driver', exact: true }).click();
+  const about = page.getByTestId('signature-recipe-about');
+  await about.locator('summary').click();
+  await about.getByTestId('signature-recipe-open-concentrate').click();
+  const dropper = page.getByTestId('dropper-calibration-dialog');
+  if (await dropper.isVisible().catch(() => false)) await dropper.getByTestId('dropper-calibration-done').click();
+  await page.getByRole('button', { name: /^Save .* to My bottles$/ }).first().click();
+  await page.getByRole('tab', { name: 'Calculator' }).click();
+
+  const openSteps = page.getByRole('button', { name: 'Open recipe steps' }).first();
+  await openSteps.click();
+  await page.getByTestId('recipe-post-brew-on').click();
+  const cup = page.getByTestId('recipe-post-brew-cup');
+  const steps = page.getByTestId('recipe-post-brew-steps');
+  const bottle = steps.getByTestId('recipe-post-brew-bottle');
+  // The coffee stands in for the 966 mL of distilled water: 250 g takes 250/966 of each pour.
+  await cup.fill('250');
+  await expect(steps.getByTestId('recipe-post-brew-water')).toContainText('Evian');
+  await expect(steps.getByTestId('recipe-post-brew-water')).toContainText('8.80 g');
+  await expect(steps).toContainText('6.21 mg');
+  await expect(bottle).toContainText('0.26 g · 5 drops');
+  await expect(bottle.getByTestId('recipe-post-brew-rounding')).toHaveCount(0);
+  // 217 g needs 4.49 drops of 0.05 g: 4 drops is 11% weak, so weighing is suggested.
+  await cup.fill('217');
+  await expect(bottle).toContainText('0.22 g · 4 drops');
+  await expect(bottle.getByTestId('recipe-post-brew-rounding')).toContainText('11% weak');
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Save Recipe Image/ }).click();
+  expect((await download).suggestedFilename()).toMatch(/-post-brew\.WATER\.png$/);
+
+  await page.keyboard.press('Escape');
+  await openSteps.click();
+  await expect(cup).toHaveValue('217');
+  await page.getByTestId('recipe-post-brew-off').click();
+  await expect(page.getByText('Add the minerals in order').first()).toBeVisible();
+  await expect(steps).toHaveCount(0);
+});

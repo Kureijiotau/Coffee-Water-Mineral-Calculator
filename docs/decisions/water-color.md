@@ -3,7 +3,7 @@ name: Water color
 description: The word "water" has its own color across the app, a pale glacier blue with a faint glow that no salt or ion uses.
 ---
 
-Every "water" (and "waters") on screen is pale glacier blue (`#bae6fd`) with a faint blue glow. No salt or ion uses it: chloride is a stronger blue (`#60a5fa`), sulfate indigo, biphosphates cyan, bicarbonate teal, so water stands apart by being much lighter, and the glow sets it apart again. "Watermancer" is a name, not the word, and stays as it is.
+Every "water" (and "waters") on screen is pale glacier blue (`#bae6fd`) with a faint blue glow. On the light paper-style cards (mineral analysis, concentrate guide, marked `data-light-surface`) it is a deep water blue (`#0369a1`) with a softer glow, so it stays legible. No salt or ion uses it: chloride is a stronger blue (`#60a5fa`), sulfate indigo, biphosphates cyan, bicarbonate teal, so water stands apart by being much lighter, and the glow sets it apart again. "Watermancer" is a name, not the word, and stays as it is.
 
 Two ways carry it, both styled in `index.css`:
 

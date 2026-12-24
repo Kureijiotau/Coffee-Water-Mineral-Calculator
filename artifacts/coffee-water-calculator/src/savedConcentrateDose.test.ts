@@ -35,6 +35,7 @@ describe('savedConcentrateDose', () => {
     expect(dose.grams).toBeCloseTo(1, 2);
     expect(dose.drops).toBe(20);
     expect(formatSavedConcentrateDose(dose)).toBe('1.00 g · 20 drops');
+    expect(dose.gramsPerDrop).toBe(master.gramsPerDrop);
   });
 
   it('scales with the batch', () => {

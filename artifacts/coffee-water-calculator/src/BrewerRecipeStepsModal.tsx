@@ -13,6 +13,8 @@ import { X, AlertTriangle, Download, Share2, Droplet } from 'lucide-react';
 import MilligramTooltip, { MilligramTooltipText } from './MilligramTooltip';
 import type { ShelfBottle } from './bottleShelf';
 import { formatSavedConcentrateDose, savedConcentrateDose } from './savedConcentrateDose';
+import { HelpTip } from './HelpTip';
+import { CUP_DROP_WEIGH_PERCENT, cupDrops, loadPostBrewCupG, loadPostBrewMode, postBrewScale, savePostBrewCupG, savePostBrewMode } from './postBrewCup';
 
 export function BrewerRecipeStepsModal({
   recipeName,
@@ -198,7 +200,7 @@ export function BrewerRecipeStepsModal({
   const concentrateDropsPerGallon = concentrateDropsPerLiter > 0
     ? Math.max(1, Math.round(concentrateDoseMlPerGallon * dropsPerMl))
     : 0;
-  const shareCardModel = createRecipeShareCardModel({
+  const shareCardInput: Parameters<typeof createRecipeShareCardModel>[0] = {
     recipeName: recipeName !== 'Custom' ? recipeName : 'Mineral recipe',
     batchLabel: `${formatVolumeValue(liters || 1, volumeUnit)} ${volumeUnitShortLabel(volumeUnit)} batch · ${concentrateOn ? 'Concentrate dosing' : 'Weighed salts'}`,
     waterSteps: [
@@ -298,7 +300,91 @@ export function BrewerRecipeStepsModal({
         dropsPerMl,
       }
       : undefined,
-  });
+  };
+  const shareCardModel = createRecipeShareCardModel(shareCardInput);
+
+  // Post-brew: brew with RO / distilled water, then add the minerals to the cup. The coffee
+  // takes the place of the recipe's purified water, so every other pour scales by cup ÷ that water.
+  const [postBrewChosen, setPostBrewChosen] = useState(loadPostBrewMode);
+  const [cupInput, setCupInput] = useState(() => String(loadPostBrewCupG()));
+  const canPostBrew = remainingWaterMl > 0;
+  const showPostBrew = postBrewChosen && canPostBrew;
+  const cupG = Number(cupInput);
+  const brewScale = postBrewScale(cupG, remainingWaterMl);
+  const choosePostBrew = (on: boolean) => {
+    setPostBrewChosen(on);
+    savePostBrewMode(on);
+  };
+  const updateCup = (value: string) => {
+    setCupInput(value);
+    savePostBrewCupG(Number(value));
+  };
+  const gramsLabel = (grams: number) => `${grams >= 10 ? grams.toFixed(1) : grams.toFixed(2)} g`;
+  const cupWaters = brewScale
+    ? [...configuredBaseWaters, ...configuredAdditionWaters].map(water => ({
+      id: water.id,
+      name: water.name || 'Unnamed mineral water',
+      grams: water.volume * brewScale,
+    }))
+    : [];
+  const cupSaltMg = (salt: typeof SALTS[number]) => {
+    const saltIndex = SALTS.findIndex(item => item.id === salt.id);
+    const formIndex = saltIndex >= 0
+      ? recipeRows[saltIndex]?.formIdx ?? salt.defaultFormIdx ?? 0
+      : salt.defaultFormIdx ?? 0;
+    const form = salt.hydrationForms[formIndex] ?? salt.hydrationForms[salt.defaultFormIdx ?? 0];
+    return computeSaltMg(stepSaltTargets[salt.id] ?? 0, liters || 1, form.molarMass, salt.anhydrousMass) * (brewScale ?? 0);
+  };
+  const cupMgLabel = (mg: number) => `${mg >= 10 ? mg.toFixed(1) : mg.toFixed(2)} mg`;
+  const cupStockMl = brewScale && concentrateOn ? concentrateDoseMlPerLiter * (liters || 1) * brewScale : 0;
+  const cupStockDrops = cupStockMl > 0 && dropsPerMl > 0 ? cupDrops(cupStockMl, 1 / dropsPerMl) : null;
+  const cupBottleGrams = brewScale && savedConcentrate ? savedConcentrate.grams * brewScale : 0;
+  const cupBottleDrops = savedConcentrate ? cupDrops(cupBottleGrams, savedConcentrate.gramsPerDrop) : null;
+  const cupSilicaMg = silicaDoseMg * (brewScale ?? 0);
+  const cupHasAdditions = cupWaters.length > 0 || (concentrateOn ? cupStockMl > 0 : orderedRecipeSalts.length > 0 || cupSilicaMg > 0);
+  const dropsText = (drops: number) => `${drops} ${drops === 1 ? 'drop' : 'drops'}`;
+  const roundingNote = (drops: ReturnType<typeof cupDrops>) => drops && Math.abs(drops.offPercent) > CUP_DROP_WEIGH_PERCENT
+    ? `${dropsText(drops.drops)} is ${Math.abs(drops.offPercent).toFixed(0)}% ${drops.offPercent > 0 ? 'strong' : 'weak'}; weigh it for an exact cup.`
+    : '';
+  const postBrewCardModel = showPostBrew && brewScale ? createRecipeShareCardModel({
+    ...shareCardInput,
+    batchLabel: `Post-brew · ${gramsLabel(cupG)} cup`,
+    waterSteps: [
+      { label: 'Brew', name: 'Brew with RO / distilled water', amount: `${gramsLabel(cupG)} coffee` },
+      ...cupWaters.map(water => ({ label: 'Add to the cup', name: water.name, amount: gramsLabel(water.grams) })),
+    ],
+    saltTitle: '02 · Add to the cup',
+    saltIntro: 'Stir each into the brewed coffee.',
+    saltSteps: concentrateOn
+      ? (cupStockMl > 0 ? [{
+        name: '1. Concentrate',
+        formula: '',
+        form: 'From the stock',
+        amount: `${cupStockMl.toFixed(2)} mL${cupStockDrops ? ` · ${dropsText(cupStockDrops.drops)}` : ''}`,
+        contributionPpm: 0,
+      }] : [])
+      : [
+        ...orderedRecipeSalts.map((salt, index) => ({
+          ...shareCardInput.saltSteps[index],
+          amount: cupMgLabel(cupSaltMg(salt)),
+          note: undefined,
+        })),
+        ...(cupSilicaMg > 0 ? [{
+          name: `${orderedRecipeSalts.length + 1}. Eidon Silica supplement`,
+          formula: 'SiO₂',
+          form: 'Liquid',
+          amount: cupMgLabel(cupSilicaMg),
+          contributionPpm: silicaConcentrationPpm,
+          contributionLabel: 'mg/L',
+        }] : []),
+      ],
+    concentrateAlternative: savedConcentrate && cupBottleDrops
+      ? { name: savedConcentrate.bottleName, amount: `${gramsLabel(cupBottleGrams)} · ${dropsText(cupBottleDrops.drops)}` }
+      : undefined,
+    mixingNote: undefined,
+    finalStep: 'Stir and taste. Added after brewing, the minerals change body, sweetness and acidity, not extraction.',
+    concentrateGuide: undefined,
+  }) : null;
   const recipeCardPayload = serializeRecipeFile({
     name: recipeName !== 'Custom' ? recipeName : 'Mineral recipe',
     salts: Object.fromEntries(
@@ -395,12 +481,12 @@ export function BrewerRecipeStepsModal({
       window.setTimeout(() => URL.revokeObjectURL(url), 0);
     };
     try {
-      const rendered = buildRecipeShareCardSvg(shareCardModel);
+      const rendered = buildRecipeShareCardSvg(postBrewCardModel ?? shareCardModel);
       const blob = await rasterizeRecipeShareCard(rendered.svg, rendered.width, rendered.height, 'png', 3);
       const packagedPng = embedWaterRecipeJsonInPng(await blob.arrayBuffer(), recipeCardPayload);
        downloadBlob(
          new Blob([packagedPng], { type: 'image/png' }),
-         `${recipeFilenameSlug(recipeName !== 'Custom' ? recipeName : 'Mineral recipe')}.WATER.png`,
+         `${recipeFilenameSlug(recipeName !== 'Custom' ? recipeName : 'Mineral recipe')}${postBrewCardModel ? '-post-brew' : ''}.WATER.png`,
        );
     } catch (error) {
       console.error('[watermancer] recipe share-card export failed', error);
@@ -431,14 +517,157 @@ export function BrewerRecipeStepsModal({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="space-y-4 p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Step-by-step</div>
-            <div className="text-[10px] text-slate-500">
-              {orderedRecipeSalts.length + (silicaDrops > 0 ? 1 : 0) + (useMixingVessel ? 3 : 2)} actions
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-baseline gap-3">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">{showPostBrew ? 'Post-brew, per cup' : 'Step-by-step'}</div>
+              {!showPostBrew && (
+                <div className="text-[10px] text-slate-500">
+                  {orderedRecipeSalts.length + (silicaDrops > 0 ? 1 : 0) + (useMixingVessel ? 3 : 2)} actions
+                </div>
+              )}
             </div>
+            {canPostBrew && (
+              <div className="flex items-center gap-1.5">
+                <div className="inline-flex rounded-lg border border-slate-700/60 bg-slate-950/40 p-0.5" role="group" aria-label="When the minerals go in">
+                  {([['Brewing water', false], ['Post-brew', true]] as const).map(([label, on]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => choosePostBrew(on)}
+                      aria-pressed={showPostBrew === on}
+                      data-testid={on ? 'recipe-post-brew-on' : 'recipe-post-brew-off'}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${showPostBrew === on ? 'bg-cyan-400/15 text-cyan-100 shadow-sm' : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <HelpTip
+                  testId="recipe-post-brew-help"
+                  label="Post-brew explanation"
+                  align="right"
+                  text="Post-brew: brew with RO or distilled water, then add the recipe's minerals to the brewed coffee. The coffee takes the place of the recipe's purified water, so the cup ends up with the same minerals. Added after brewing, they change body, sweetness and acidity, but not extraction."
+                />
+              </div>
+            )}
           </div>
            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.72fr)]">
            <div className="min-w-0">
+          {showPostBrew ? (
+          <ol className="space-y-2.5" data-testid="recipe-post-brew-steps">
+            <li className="flex gap-3 rounded-xl border border-sky-400/15 bg-slate-900/35 p-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-xs font-bold text-sky-100 ring-1 ring-sky-300/20">1</span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium text-slate-200">Brew with RO / distilled water</div>
+                <div className={`mt-3 flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${waterStepStyles[0]}`}>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <div className="min-w-0">
+                      <div className="text-[9px] font-semibold uppercase tracking-[0.14em] opacity-70">Weigh it</div>
+                      <div className="mt-0.5 text-xs font-semibold sm:text-sm">Brewed coffee</div>
+                    </div>
+                    <HelpTip
+                      testId="recipe-post-brew-cup-help"
+                      label="Brewed coffee explanation"
+                      align="left"
+                      text="Weigh the coffee in the cup, not the water you brewed with: the grounds keep about twice their weight in water. 250 g of water and 15 g of coffee leave about 220 g."
+                    />
+                  </div>
+                  <label className={`flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 ${waterStepValueStyles[0]}`}>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="1"
+                      step="1"
+                      value={cupInput}
+                      onChange={event => updateCup(event.target.value)}
+                      aria-label="Brewed coffee in grams"
+                      aria-invalid={!brewScale}
+                      data-testid="recipe-post-brew-cup"
+                      className="w-16 bg-transparent text-right font-mono text-base font-bold leading-none tabular-nums text-cyan-50 outline-none sm:text-lg"
+                    />
+                    <span className="font-mono text-sm font-bold">g</span>
+                  </label>
+                </div>
+                {!brewScale && <p role="alert" className="mt-2 text-xs text-amber-200">Enter the coffee's weight.</p>}
+              </div>
+            </li>
+            {brewScale && (
+            <li className="flex gap-3 rounded-xl border border-sky-400/15 bg-slate-900/35 p-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-xs font-bold text-sky-100 ring-1 ring-sky-300/20">2</span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-slate-200">Add to the cup</div>
+                <div className="mt-2 space-y-2">
+                  {cupWaters.map((water, index) => {
+                    const styleIndex = (index + 1) % waterStepStyles.length;
+                    return (
+                      <div key={`cup-water-${water.id}`} className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${waterStepStyles[styleIndex]}`} data-testid="recipe-post-brew-water">
+                        <div className="min-w-0">
+                          <div className="text-[9px] font-semibold uppercase tracking-[0.14em] opacity-70">Mineral water</div>
+                          <div className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{water.name}</div>
+                        </div>
+                        <span className={`shrink-0 rounded-md border px-2 py-1 font-mono text-base font-bold leading-none tabular-nums sm:text-lg ${waterStepValueStyles[styleIndex]}`}>
+                          {gramsLabel(water.grams)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                  {concentrateOn ? (cupStockMl > 0 && (
+                    <div className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${saltStepStyles[0]}`} data-testid="recipe-post-brew-stock">
+                      <div className="min-w-0 text-xs font-semibold sm:text-sm">Concentrate</div>
+                      <span className={`shrink-0 rounded-md border px-2 py-1 font-mono text-base font-bold leading-none tabular-nums sm:text-lg ${saltStepValueStyles[0]}`}>
+                        {cupStockMl.toFixed(2)} mL{cupStockDrops ? ` · ${dropsText(cupStockDrops.drops)}` : ''}
+                      </span>
+                    </div>
+                  )) : orderedRecipeSalts.map((salt, index) => (
+                    <div key={`cup-salt-${salt.id}`} className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${saltStepStyles[index % saltStepStyles.length]}`} style={saltVisualStyle(salt)} data-testid="recipe-post-brew-salt">
+                      <div
+                        className="min-w-0 text-xs font-semibold text-[color:var(--salt-primary)] sm:text-sm"
+                        style={{ '--salt-primary': getSaltColorTokens(salt).primary } as CSSProperties}
+                      >
+                        {index + 1}. {nerdLevel === 'brewer' ? simpleSaltNames[salt.id] ?? salt.name : salt.name}
+                      </div>
+                      <span className={`inline-block shrink-0 rounded-md border px-2 py-1 font-mono text-base font-bold leading-none tabular-nums sm:text-lg ${saltStepValueStyles[index % saltStepValueStyles.length]}`}>
+                        <MilligramTooltipText text={cupMgLabel(cupSaltMg(salt))} />
+                      </span>
+                    </div>
+                  ))}
+                  {!concentrateOn && cupSilicaMg > 0 && (
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-violet-300/35 bg-violet-500/[0.08] px-2 py-1.5">
+                      <div className="min-w-0 text-xs font-semibold text-violet-100 sm:text-sm">{orderedRecipeSalts.length + 1}. Eidon Silica supplement</div>
+                      <span className="shrink-0 rounded-md border border-violet-300/35 bg-violet-400/10 px-2 py-1 font-mono text-base font-bold leading-none tabular-nums text-violet-100 sm:text-lg">
+                        <MilligramTooltipText text={cupMgLabel(cupSilicaMg)} />
+                      </span>
+                    </div>
+                  )}
+                  {savedConcentrate && cupBottleDrops && (
+                    <div className="rounded-lg border border-amber-200/45 bg-gradient-to-r from-amber-400/[0.12] via-slate-900/40 to-cyan-400/[0.08] px-2 py-1.5" data-testid="recipe-post-brew-bottle">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-200/80">Or, instead of the salts</div>
+                      <div className="mt-0.5 flex items-start justify-between gap-2">
+                        <div className="min-w-0 text-xs font-semibold text-amber-50 sm:text-sm">
+                          {savedConcentrate.bottleName}
+                          <div className="mt-0.5 text-[10px] font-normal text-amber-100/65">From My bottles</div>
+                        </div>
+                        <span className="inline-block shrink-0 rounded-md border border-amber-200/40 bg-amber-300/15 px-2 py-1 font-mono text-base font-bold leading-none tabular-nums text-amber-50 sm:text-lg">
+                          {gramsLabel(cupBottleGrams)} · {dropsText(cupBottleDrops.drops)}
+                        </span>
+                      </div>
+                      {roundingNote(cupBottleDrops) && <p className="mt-1 text-[10px] text-amber-100/80" data-testid="recipe-post-brew-rounding">{roundingNote(cupBottleDrops)}</p>}
+                    </div>
+                  )}
+                  {concentrateOn && roundingNote(cupStockDrops) && <p className="text-[10px] text-amber-100/80">{roundingNote(cupStockDrops)}</p>}
+                  {!cupHasAdditions && <p className="text-xs text-slate-400" data-testid="recipe-post-brew-empty">Nothing to add yet: this recipe has no waters or salts.</p>}
+                </div>
+              </div>
+            </li>
+            )}
+            {brewScale && (
+            <li className="flex gap-3 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] p-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-xs font-bold text-emerald-100 ring-1 ring-emerald-300/20">3</span>
+              <div className="min-w-0 text-sm font-medium text-slate-200">Stir and taste</div>
+            </li>
+            )}
+          </ol>
+          ) : (
           <ol className="space-y-2.5">
             <li className="flex gap-3 rounded-xl border border-sky-400/15 bg-slate-900/35 p-3">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-xs font-bold text-sky-100 ring-1 ring-sky-300/20">1</span>
@@ -660,6 +889,7 @@ export function BrewerRecipeStepsModal({
               </div>
             </li>
           </ol>
+          )}
            {saveImageError && (
              <p className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-[10px] leading-relaxed text-amber-100" role="status">
                 Couldn’t create the share-card image in this browser. Try again, or use the recipe steps on screen.
@@ -712,6 +942,7 @@ export function BrewerRecipeStepsModal({
              <aside
                className="relative mt-3 overflow-hidden rounded-[1.35rem] border border-[#7cc3c5] bg-[#e9f3ee] text-[#173f49] shadow-[0_24px_70px_-35px_rgba(0,0,0,0.9)]"
                aria-label="Concentrate dosing reference"
+               data-light-surface
              >
                <div
                  className="absolute inset-0 opacity-30"

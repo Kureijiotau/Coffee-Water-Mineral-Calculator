@@ -151,6 +151,7 @@ export function MineralAnalysisLabel({
   return (
     <aside
       className="relative overflow-hidden rounded-[1.35rem] border border-[#7cc3c5] bg-[#e9f3ee] text-[#173f49] shadow-[0_24px_70px_-35px_rgba(0,0,0,0.9)]"
+      data-light-surface
       aria-label={isTargetPreview ? 'Target profile mineral preview' : 'Final mineral contribution'}
     >
       <div

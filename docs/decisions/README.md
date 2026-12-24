@@ -56,6 +56,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Mode switch reset boundary](mode-switch-reset-boundary.md) — Entering Brewer starts a lightweight default recipe and pauses Watermancer work without deleting persistent user preferences.
 - [Mode workspace hierarchy](mode-workspace-hierarchy.md) — Durable UX boundaries for the Alchemist and Watermancer workspaces
 - [Optimized practical coverage](optimized-practical-coverage.md) — Optimized matching uses percentile coverage, GH/KH balance, then a small absolute ion margin
+- [Post-brew recipe steps](post-brew-recipe-steps.md) — Recipe steps switch to post-brew, per cup: brew with RO or distilled water, then add the recipe's waters and minerals to the coffee.
 - [Profile picker sorting](profile-picker-order.md) — Shared sort behavior for saved profile and recipe picker entries
 - [Profile-seeded ion ratios](profile-seeded-ion-ratios.md) — Product boundary for initializing the standalone ratio editor from Watermancer targets.
 - [Ratio preview usefulness](ratio-preview-usefulness.md) — User feedback on the role of colored ion ratios in recipe comprehension.
