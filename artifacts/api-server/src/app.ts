@@ -56,6 +56,7 @@ app.use(cors({
     callback(new Error("Origin is not allowed"));
   },
 }));
+app.post("/api/taste-feedback", express.json({ limit: "48kb" }));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 

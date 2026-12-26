@@ -2,6 +2,7 @@ import path from 'path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { watermancerOffline } from './pwa/build';
+import { bootIons } from './pwa/bootIons';
 
 // Optional overrides: PORT (dev server, default 3000) and BASE_PATH (default '/').
 const rawPort = process.env.PORT;
@@ -18,7 +19,7 @@ export default defineConfig({
       ],
     },
   },
-  plugins: [react(), basePath === '/' && watermancerOffline()],
+  plugins: [react(), bootIons(), basePath === '/' && watermancerOffline()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),
@@ -31,8 +32,8 @@ export default defineConfig({
     format: 'es',
   },
   optimizeDeps: {
-    // Only the text reader's worker uses these. Found late, they make the dev server reload the page.
-    include: ['onnxruntime-web/wasm', 'jsqr'],
+    // Avoid reloading the first time the text reader or the tasting form opens.
+    include: ['onnxruntime-web/wasm', 'jsqr', 'zod/v4'],
   },
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist/public'),

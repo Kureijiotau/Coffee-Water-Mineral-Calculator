@@ -75,8 +75,10 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Sodium NaCl correction](sodium-nacl-correction.md) — Optional sodium-gap correction adds NaCl and reports its coupled chloride effect.
 - [Stale linked worktree metadata](stale-linked-worktree-metadata.md) — Safe cleanup when a linked worktree path loses its .git pointer.
 - [Standalone concentrate workspace](standalone-concentrate-workspace.md) — Concentrate creation is an independent one-stock-at-a-time app workspace.
+- [Startup animation](startup-animation.md) — Floating ions above the painted hand settle into the responsive header logo.
 - [Sweep picks, December 2026](sweep-picks-2026-12.md) — Both December 2026 sweeps: calmer motion, one-decimal readings, folded salts, faster opening, dead code removed, no default target, a still small cup, crystal water in the dissolve check, fewer words, Esc on every dialog.
 - [Taste cup](taste-cup.md) — An animated cup shows how the finished water may taste, from the owner's own taste model centred on their all-rounder and tuned to their grades; it can be hidden everywhere.
+- [Private taste feedback](taste-feedback.md) — Voluntary intensity reports paired with the verified recipe and taste cup prediction for owner review.
 - [Taste profile mini triangle](taste-profile-mini-triangle.md) — Brewer-only interaction behavior for the Taste Profile card
 - [Taste starting recipe boundary](taste-starting-recipe-boundary.md) — The coffee-preference questionnaire's intended scope and promise
 - [TDS meter versus modeled ion total](tds-meter-vs-ion-total.md) — The recipe's summed ion ppm is not guaranteed to match a conductivity-based TDS meter.

@@ -8,17 +8,146 @@
     <meta name="theme-color" content="#0f172a" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Coffee Water Lab · Watermancer</title>
-    <!-- A light splash shows at once on slow connections; React replaces it when the app starts. -->
+    <!-- Critical styles stay inline so the logo can move before the app arrives. -->
     <style>
       html, body { margin: 0; background: #020617; }
-      .boot-splash { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font: 600 15px/1.2 system-ui, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #a5f3fc; }
-      .boot-splash svg { width: 44px; height: 44px; animation: boot-splash-breathe 1.6s ease-in-out infinite; }
-      @keyframes boot-splash-breathe { 50% { opacity: .45; transform: translateY(2px); } }
-      @media (prefers-reduced-motion: reduce) { .boot-splash svg { animation: none; } }
+      #boot-splash {
+        --size: min(80vw, 49vh, 352px);
+        position: fixed; inset: 0; z-index: 2147483646; display: grid; place-items: center;
+        overflow: hidden; isolation: isolate; touch-action: none; user-select: none;
+      }
+      .boot-sky {
+        position: absolute; inset: 0;
+        background: radial-gradient(ellipse 48% 56% at 50% 48%, #142c52 0, #09152e 45%, transparent 100%),
+                    radial-gradient(ellipse 45% 55% at 64% 55%, #1d1432, transparent), #020617;
+      }
+      .boot-art {
+        position: relative; width: var(--size); height: var(--size);
+        mask-image: radial-gradient(circle closest-side, black 72%, #000b 88%, transparent 101%);
+      }
+      .boot-title {
+        position: absolute; top: calc(50% + var(--size) / 2 + 12px); margin: 0;
+        display: flex; align-items: center; gap: 1em; color: #ecf6ff;
+        font: 600 clamp(14px, 1.6vw, 19px)/1.3 system-ui, sans-serif;
+        letter-spacing: .26em; text-transform: uppercase; text-shadow: 0 0 22px #8bc9ff77;
+      }
+      .boot-title::before, .boot-title::after {
+        content: ''; width: 1.8em; height: 1px; background: linear-gradient(90deg, transparent, #f9d48a);
+      }
+      .boot-title::after { transform: rotate(180deg); margin-left: -.26em; }
+      .boot-ion { animation: boot-float var(--period) ease-in-out var(--phase) infinite; }
+      .boot-ion text {
+        font-family: ui-rounded, 'Segoe UI', system-ui, sans-serif; font-weight: 600; letter-spacing: -2px;
+        fill: #fff; fill: color-mix(in srgb, currentColor 22%, white);
+        stroke: #1a265d; stroke-opacity: .7; stroke-width: 5; paint-order: stroke;
+      }
+      .boot-trail { stroke-dasharray: 55 945; animation: boot-trace 2.2s linear infinite; }
+      .boot-spark { animation: boot-twinkle 1.6s ease-in-out infinite; }
+      @keyframes boot-float {
+        0%, 100% { transform: translate(0, 0) scale(.98); }
+        28% { transform: translate(calc(var(--dx) * .72), calc(var(--dy) * .6)) scale(1.03); }
+        55% { transform: translate(var(--dx), var(--dy)) scale(1.06); }
+        80% { transform: translate(calc(var(--dx) * .18), calc(var(--dy) * .45)) scale(1); }
+      }
+      @keyframes boot-trace { to { stroke-dashoffset: -1000; } }
+      @keyframes boot-twinkle {
+        0%, 100% { transform: scale(.3) rotate(-12deg); opacity: .25; }
+        50% { transform: scale(1.12) rotate(22deg); opacity: 1; }
+      }
+      .boot-dust { animation: boot-drift 2.6s ease-in-out infinite; }
+      @keyframes boot-drift {
+        0%, 100% { opacity: .28; transform: translateY(12px); }
+        50% { opacity: 1; transform: translateY(-15px); }
+      }
+      #boot-splash ~ #root .watermancer-header__mark { visibility: hidden; }
+      #boot-splash[data-returning] { --size: 80px; }
+      #boot-splash[data-returning] .boot-magic { display: none; }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash * { animation: none; }
+      }
     </style>
   </head>
   <body>
-    <div id="root"><div class="boot-splash" role="status" aria-label="Loading Watermancer"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5c3.6 4.6 6.5 8.3 6.5 11.6a6.5 6.5 0 0 1-13 0C5.5 10.8 8.4 7.1 12 2.5Z" fill="rgba(103,232,249,.16)" stroke="#67e8f9" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 14.5a3 3 0 0 0 3 3" stroke="#e0f2fe" stroke-width="1.4" stroke-linecap="round"/></svg>Watermancer</div></div>
+    <div id="boot-splash" role="status" aria-label="Loading Watermancer">
+      <div class="boot-sky"></div>
+      <svg class="boot-art" viewBox="0 0 1024 1024" aria-hidden="true">
+        <defs>
+          <image id="boot-painting" width="1024" height="1024" href="../../assets/watermancer-header-256.webp" />
+          <radialGradient id="boot-mist" cx=".48" cy=".49" r=".59">
+            <stop stop-color="#779dec"/><stop offset=".55" stop-color="#304e8a"/><stop offset="1" stop-color="#1b2b4f"/>
+          </radialGradient>
+          <radialGradient id="boot-aura">
+            <stop stop-color="#fff0aa" stop-opacity=".84"/><stop offset=".34" stop-color="#ffe19f" stop-opacity=".45"/>
+            <stop offset="1" stop-color="#e1ccff" stop-opacity="0"/>
+          </radialGradient>
+          <pattern id="boot-stardust" patternUnits="userSpaceOnUse" width="230" height="214">
+            <circle cx="32" cy="95" r="3.5" fill="#fff2b6"/><circle cx="111" cy="120" r="2.3" fill="#fff"/>
+            <circle cx="87" cy="190" r="3.2" fill="#fffce3"/><circle cx="196" cy="49" r="4" fill="#ffda8c"/>
+            <circle cx="141" cy="11" r="2" fill="#f7d583"/><circle cx="17" cy="74" r="1.8" fill="#fff"/>
+          </pattern>
+          <path id="boot-cluster" d="M143 451Q141 367 249 323L277 263Q300 167 403 173Q467 173 502 250
+                     L544 255Q647 161 741 320Q851 314 875 411Q891 473 757 540L721 685
+                     Q611 758 470 697Q369 764 294 630L197 586Q150 545 143 451Z"/>
+          <filter id="boot-feather"><feGaussianBlur stdDeviation="9"/></filter>
+          <radialGradient id="boot-depth" cx=".33" cy=".2" r=".85">
+            <stop stop-color="#bfe5fe"/><stop offset=".35" stop-color="#648bc7"/>
+            <stop offset=".77" stop-color="#203b77"/><stop offset="1" stop-color="#719bc6"/>
+          </radialGradient>
+          <radialGradient id="boot-shine" cx=".36" cy=".28" r=".74">
+            <stop stop-color="white" stop-opacity=".56"/><stop offset=".48" stop-color="#e6faff" stop-opacity="0"/>
+            <stop offset=".91" stop-color="#abccff" stop-opacity=".06"/><stop offset="1" stop-color="#e5f5ff" stop-opacity=".56"/>
+          </radialGradient>
+          <g id="boot-glass">
+            <circle r="101" fill="url(#boot-depth)" stroke="#1e2f61" stroke-width="4"/>
+            <circle r="100" fill="currentColor" opacity=".19"/>
+            <circle r="98" fill="url(#boot-shine)" stroke="currentColor" stroke-opacity=".75" stroke-width="3"/>
+            <path d="M-85-26 Q-61-101 21-86" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>
+            <ellipse cx="-47" cy="-49" rx="21" ry="11" transform="rotate(-39 -47 -49)" fill="#fff" opacity=".72"/>
+            <circle cx="-20" cy="-67" r="5" fill="#fff" opacity=".82"/>
+          </g>
+          <path id="boot-star" d="M0-32Q3-3 26 0Q3 3 0 32Q-3 3-26 0Q-3-3 0-32Z" fill="#ffefb4"/>
+          <!-- The painted fingertips and ribbons stay in front of the floating spheres. -->
+          <clipPath id="boot-hand">
+            <path d="M338 848 L353 785 Q366 746 400 717 Q438 718 471 692 Q528 727 577 694
+                     L551 654 Q533 612 564 598 L631 662 L653 708 Q682 711 715 672
+                     L711 630 L691 564 Q690 539 713 535 L754 595 L772 637 L777 550
+                     Q778 517 815 513 Q841 566 801 707 L689 808 L469 924 H340Z"/>
+            <path d="M114 521 Q200 606 333 647 Q218 616 119 553Z M661 551 Q809 528 914 443 L854 507 Q798 544 661 553Z"/>
+          </clipPath>
+        </defs>
+        <use href="#boot-painting"/>
+        <g class="boot-magic">
+          <!-- Clear the original cluster inside the gold orbit until the logo settles. -->
+          <use href="#boot-cluster" fill="url(#boot-mist)" filter="url(#boot-feather)"/>
+          <ellipse cx="511" cy="682" rx="247" ry="195" fill="url(#boot-aura)"/>
+          <use href="#boot-cluster" class="boot-dust" fill="url(#boot-stardust)"/>
+          <g transform="translate(502 602) scale(.72)"><use class="boot-spark" href="#boot-star" style="animation-delay:-.25s"/></g>
+          <g transform="translate(426 655) scale(.5)"><use class="boot-spark" href="#boot-star" style="animation-delay:-1.2s"/></g>
+          <!-- boot-ions -->
+          <use href="#boot-painting" clip-path="url(#boot-hand)"/>
+          <g fill="none" stroke="#fffbda" stroke-width="10" stroke-linecap="round">
+            <path class="boot-trail" pathLength="1000" d="M289 260C-12 333-4 539 325 642"/>
+            <path class="boot-trail" pathLength="1000" style="animation-delay:-1.3s" d="M752 316C1038 343 955 506 711 547"/>
+            <path class="boot-trail" pathLength="1000" style="animation-delay:-.52s" d="M828 565C1139 734 871 927 513 934"/>
+          </g>
+          <g transform="translate(145 320)"><use class="boot-spark" href="#boot-star"/></g>
+          <g transform="translate(833 222) scale(.8)"><use class="boot-spark" href="#boot-star" style="animation-delay:-.8s"/></g>
+          <g transform="translate(495 116) scale(.7)"><use class="boot-spark" href="#boot-star" style="animation-delay:-.4s"/></g>
+          <g transform="translate(226 685) scale(.6)"><use class="boot-spark" href="#boot-star" style="animation-delay:-1.2s"/></g>
+          <g transform="translate(881 614)"><use class="boot-spark" href="#boot-star" style="animation-delay:-.35s"/></g>
+        </g>
+      </svg>
+      <div class="boot-title" aria-hidden="true">Watermancer</div>
+    </div>
+    <script>
+      // A reload can show a small static logo while the app loads, without replaying the intro.
+      try {
+        const key = 'watermancer.intro.v1';
+        if (sessionStorage.getItem(key)) document.getElementById('boot-splash').dataset.returning = '';
+        else sessionStorage.setItem(key, 'seen');
+      } catch { /* Storage is optional. */ }
+    </script>
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

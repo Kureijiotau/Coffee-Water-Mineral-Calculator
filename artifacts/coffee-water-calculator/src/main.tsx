@@ -1,4 +1,5 @@
-import { StrictMode } from "react";
+import { StrictMode, useEffect } from "react";
+import { dockBootSplash } from "./bootSplash";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Redirect, Route, Router as WouterRouter, Switch } from "wouter";
@@ -12,6 +13,10 @@ const queryClient = new QueryClient();
 setAccountSyncScope(null);
 
 function RootApp() {
+  useEffect(() => {
+    const frame = requestAnimationFrame(dockBootSplash);
+    return () => cancelAnimationFrame(frame);
+  }, []);
   return (
     <WouterRouter base={basePath}>
       <QueryClientProvider client={queryClient}>

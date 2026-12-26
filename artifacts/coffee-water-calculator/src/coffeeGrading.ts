@@ -986,7 +986,7 @@ export function flavorFamilyOf(tagId: string): string | undefined {
   return FLAVOR_FAMILY_BY_ID.get(tagId);
 }
 
-export const BREW_METHODS = ['Pour-over', 'Espresso', 'AeroPress', 'Immersion', 'Cupping'] as const;
+export { BREW_METHODS } from './brewMethods';
 
 /** Every slider starts here, so a fresh card already shows 79. */
 export const CVA_START_SCORE = 5;

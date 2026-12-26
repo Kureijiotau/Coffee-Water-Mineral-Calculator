@@ -5,7 +5,7 @@ import watermancerMarkImage from '@assets/image_1787373159788.png';
 import watermancerHeaderImage from '@assets/watermancer-header-256.webp';
 import { FeedbackLink, MobileMenu, WorkspaceTabs, type AppTab } from './WorkspaceNavigation';
 import { HelpTip } from './HelpTip';
-import { Gauge, RotateCcw, ListChecks, Coffee, ChevronLeft, CircleHelp } from 'lucide-react';
+import { Gauge, RotateCcw, ListChecks, Coffee, ChevronLeft, CircleHelp, MessageCircle } from 'lucide-react';
 import { PwaControls } from './PwaControls';
 import { resume, saveForUpdate } from './updateSession';
 import {
@@ -247,6 +247,7 @@ import { type SaltRow, computeModeledTds } from './calculatorShared';
 import { BrewerRecipeStepsModal } from './BrewerRecipeStepsModal';
 import { BottleShelfPanel } from './BottleShelfControls';
 import { TasteCupPanel } from './TasteCup';
+import type { TasteRecipeInput } from './tasteFeedback';
 import { useBottleShelf } from './bottleShelfStore';
 import { fmt, } from './calculatorControls';
 export { volumeToLiters, litersToVolumeInput } from './calculatorControls';
@@ -293,6 +294,7 @@ const CONCENTRATE_BUILT_IN_RECIPES: SaltRecipe[] = [
 
 const WatermancerGuide = lazy(() => import('./WatermancerGuide'));
 const WaterMixer = lazy(() => import('./WaterMixer.tsx'));
+const TasteFeedbackDialog = lazy(() => import('./TasteFeedbackDialog'));
 const RecipeReviewDialog = lazy(() => import('./RecipeReviewDialog'));
 const CoffeeGradingTab = lazy(() => import('./CoffeeGradingTab').then(module => ({
   default: module.CoffeeGradingTab,
@@ -3760,6 +3762,22 @@ function App() {
       ? AIKI_DEFAULT_PROFILE.name
       : watermancerTargetSourceLabel
     : displayedRecipeName;
+  const [tasteFeedback, setTasteFeedback] = useState<TasteRecipeInput | null>(null);
+  const openTasteFeedback = () => {
+    const unnamed = showWatermancer
+      ? !watermancerImportedRecipeName && ['none', 'salt-table'].includes(watermancerTargetSource)
+      : displayedRecipeName === 'Custom';
+    setTasteFeedback({
+      name: unnamed ? '' : recipeStepsProfileName,
+      batchMl,
+      waters: showBrewer ? [] : [...mineralWaters, ...additionWaters],
+      watermancer: showWatermancer,
+      rows: safeRows,
+      targets: showWatermancer ? activeWatermancerSaltTargets : alchemistDosingSaltTargets,
+      silicaDrops: showWatermancer ? watermancerSilicaDrops : 0,
+      finalIons: showWatermancer ? watermancerCurrentFinalIons : recipeModeTasteIons,
+    });
+  };
   const recipeShareProfile = useMemo(() => {
     const sourceId = watermancerTargetSource;
     const sourceProfile = sourceId.startsWith('profile:')
@@ -5555,6 +5573,7 @@ function App() {
                       ? 'Match a target with waters and salts.'
                       : 'Choose how much detail to show for your water recipe.'}
                 </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                 {currentCalculatorTourMode && (
                   <button
                     ref={calculatorTourTriggerRef}
@@ -5568,13 +5587,28 @@ function App() {
                     aria-label={`Open ${getCalculatorTourLabel(currentCalculatorTourMode)} tour`}
                     title={`Learn the ${getCalculatorTourLabel(currentCalculatorTourMode)} workflow`}
                     data-testid="calculator-guided-tour-trigger"
-                    className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border border-cyan-300/25 bg-cyan-400/[0.07] px-3 py-1 text-xs font-semibold text-cyan-100 transition hover:border-cyan-200/50 hover:bg-cyan-400/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
+                    className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-cyan-300/25 bg-cyan-400/[0.07] px-3 py-1 text-xs font-semibold text-cyan-100 transition hover:border-cyan-200/50 hover:bg-cyan-400/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
                   >
                     <CircleHelp className="h-4 w-4" aria-hidden="true" />
                     <span className="hidden lg:inline">{getCalculatorTourLabel(currentCalculatorTourMode)} tour</span>
                     <span className="lg:hidden">Tour</span>
                   </button>
                 )}
+                {(showRecipeMode || showWatermancer) && (
+                  // Up top, where people see it first (owner, 2026-12-26): share how a brewed recipe tasted.
+                  <button
+                    type="button"
+                    onClick={openTasteFeedback}
+                    aria-haspopup="dialog"
+                    title="Share how this recipe tasted"
+                    data-testid="taste-feedback-trigger"
+                    className="taste-feedback-trigger inline-flex min-h-8 items-center gap-1.5 rounded-full border border-amber-200/60 bg-amber-300 px-3 py-1 text-xs font-bold text-slate-950 shadow-[0_0_14px_rgba(252,211,77,0.35)] transition hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/80"
+                  >
+                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                    How did it taste?
+                  </button>
+                )}
+                </div>
               </div>
             </div>
             {renderCalculatorModeTabs(calculatorMode)}
@@ -5739,6 +5773,11 @@ function App() {
            onFinish={finishCalculatorTour}
          />
        )}
+      {tasteFeedback && (
+        <Suspense fallback={null}>
+          <TasteFeedbackDialog input={tasteFeedback} onClose={() => setTasteFeedback(null)} />
+        </Suspense>
+      )}
       {recipeImportLayer}
       {/* Reset confirmation */}
       {showResetConfirm && (
