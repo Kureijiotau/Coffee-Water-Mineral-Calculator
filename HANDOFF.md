@@ -6,7 +6,7 @@ Read this before starting; update it before stopping or switching between Claude
 
 ## Where things stand
 
-- `dev` holds two sweep batches that are **not on main yet** (main needs the owner's "ship"):
+- Shipped to main and www.watermancer.quest on 2026-12-26 at 7c20aae (dev only adds this handoff note). That ship carried:
   - Sweep 1 (63ed18d): grading colors and icons, one-decimal readings, wrapping ion chips with fill bars, folded salts, faster community waters, duplicate-water catching, a hidden label scan, a lighter taste cup and about 8,000 lines of dead code removed.
   - Sweep 2 (this commit), from the "Watermancer sweep 2" brief:
     - Watermancer opens with no target until one is picked.
