@@ -127,7 +127,7 @@ it('recommends a conservative concern-free mass stock without lowering for the d
   expect(recommended!).toBe(500);
 });
 
-it('matches Part F target: MgSO4.7H2O 5 mg/L as CaCO3 per drop is allowed without slow-dissolve note and safe cap is ~7.7', () => {
+it('matches Part F target: MgSO4.7H2O 5 mg/L as CaCO3 per drop is allowed without slow-dissolve note and safe cap is ~9.95 (crystal water counted)', () => {
   const calibration: StockDropCalibration = {
     basis: 'water-estimate', drops: 20, massG: 1, compositionKey: '', tipKey: 'straight',
   };
@@ -167,8 +167,9 @@ it('matches Part F target: MgSO4.7H2O 5 mg/L as CaCO3 per drop is allowed withou
   });
   expect(over.valid).toBe(false);
   expect(over.maxSafeTarget).not.toBeNull();
-  expect(over.maxSafeTarget!).toBeGreaterThanOrEqual(7.6);
-  expect(over.maxSafeTarget!).toBeLessThanOrEqual(7.8);
+  // Counting Epsom's crystal water raises its limit to 113.2 g per 100 g water (96.2 g with the 15% margin).
+  expect(over.maxSafeTarget!).toBeGreaterThanOrEqual(9.85);
+  expect(over.maxSafeTarget!).toBeLessThanOrEqual(10);
 });
 
 it('matches Part F target: Holy Water Separate salts hard stop is limited by KHCO3 (~1:613)', () => {
@@ -278,7 +279,7 @@ it('provides form-specific limits for calcium sulfate and calcium lactate', () =
   expect(getMassStockDissolvingLimit('caso4', 0)?.limitGPer100MlWater).toBeCloseTo(0.17, 6);
   expect(getMassStockDissolvingLimit('caso4', 1)?.limitGPer100MlWater).toBeCloseTo(0.215, 2);
   expect(getMassStockDissolvingLimit('calact', 0)?.limitGPer100MlWater).toBeCloseTo(4.6, 6);
-  expect(getMassStockDissolvingLimit('calact', 1)?.limitGPer100MlWater).toBeCloseTo(6.5, 1);
+  expect(getMassStockDissolvingLimit('calact', 1)?.limitGPer100MlWater).toBeCloseTo(6.62, 1);
 });
 
 it('uses conservative unsupported-solubility ceilings and excludes these salts from safe-cap plans', () => {
@@ -360,7 +361,7 @@ it('offers only a valid larger bottle when salt mass is fixed, never for a pinne
     fixedConcentration: true,
   });
   const pinnedError = pinnedWarnings.find(w => w.severity === 'error');
-  expect(pinnedError?.message).toMatch(/\(150\.0 vs 60\.9 g per 100 g water\)/);
+  expect(pinnedError?.message).toMatch(/\(150\.0 vs 96\.2 g per 100 g water\)/);
   expect(pinnedError?.message).not.toMatch(/needs at least|smallest bottle/i);
 });
 
@@ -475,4 +476,13 @@ it('the per-gram default is 10 when it fits, otherwise a round amount under the 
   expect(defaultSaltMgPerStockG(7.9)).toBe(7);
   expect(defaultSaltMgPerStockG(0.37)).toBe(0.3);
   expect(defaultSaltMgPerStockG(null)).toBeNull();
+});
+
+it('counts crystal water when a hydrate dissolves (owner\'s pick, sweep 2)', () => {
+  // x·f / (100 + x·(1 − f)) = S / 100: Epsom S 35, MgCl2·6H2O S 54, CaCl2·2H2O S 74.5 (g anhydrous per 100 g water).
+  expect(getMassStockDissolvingLimit('mgso4', 1)?.limitGPer100MlWater).toBeCloseTo(113.2, 1);
+  expect(getMassStockDissolvingLimit('mgcl2', 1)?.limitGPer100MlWater).toBeCloseTo(298.0, 0);
+  expect(getMassStockDissolvingLimit('cacl2', 1)?.limitGPer100MlWater).toBeCloseTo(130.2, 1);
+  expect(getMassStockDissolvingLimit('mgso4', 0)?.limitGPer100MlWater).toBe(35);
+  expect(getMassStockDissolvingLimit('mgso4', 1)?.safetyFactor).toBe(0.85);
 });

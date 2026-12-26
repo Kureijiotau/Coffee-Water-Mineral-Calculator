@@ -7,7 +7,7 @@ The DIY single-salt card has a "Dose by: Drops | Grams" switch. In Grams, the bo
 
 The anhydrous amount is the round one. Hydrated crystals only change what to weigh: 10 mg MgCl₂ per gram in a 100 g bottle is 2.135 g of hexahydrate flakes. The bottle-weight input still sets the batch; the strength per gram stays as chosen.
 
-Presets above 85% of the salt's dissolving limit are disabled and a typed value above it is refused with the limit shown. Gypsum dissolves to only about 1.4 mg per gram, so it defaults to 1 mg per gram. Grams is offered for every single salt, including NaCl and KCl, which still have no per-drop editor.
+Presets above 85% of the salt's dissolving limit are disabled and a typed value above it is refused with the limit shown. For a hydrate the limit counts its crystal water, which joins the bottle's water: grams of hydrate per 100 g of added water = 100·S / (100·f − S·(1 − f)), with S the anhydrous limit and f the anhydrous share of the hydrate's mass (Epsom 113 g, so 96 g with the 85% margin). The 85% margin stays (owner's pick, sweep 2, 2026-12-26: bottles are kept in a cabinet, not a cold fridge). Gypsum dissolves to only about 1.4 mg per gram, so it defaults to 1 mg per gram. Grams is offered for every single salt, including NaCl and KCl, which still have no per-drop editor.
 
 **Why:** The owner asked (2026-12-03) for a bottle where "if I dose 1 g, I'd get something like 10 mg" of the salt, made from easy weights. Asked whether the round number should be the weighing or the dose, the owner chose the dose: dosing repeats every brew, while the bottle is made once.
 

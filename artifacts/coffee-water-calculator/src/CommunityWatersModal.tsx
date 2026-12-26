@@ -5,6 +5,7 @@ import { ION_MAP, type IonId } from '@/waterData';
 import { newLocalWaterId, type LocalWater } from '@/localWaters';
 import { findDuplicateWater } from './waterDuplicates';
 import { ionVisualStyle } from './WatermancerIonProfileCard';
+import { useDialogDismiss } from './useDialogDismiss';
 import { metadataToStrings, communityBrowserNote, COMMUNITY_BROWSER_ION_IDS, communityBrowserIonLabel } from './calculatorScreenShared';
 
 export type CommunityWatersModalProps = {
@@ -25,14 +26,23 @@ export type CommunityWatersModalProps = {
 };
 
 export function CommunityWatersModal({ addMineralWater, communityLoading, communityModalOpen, communitySearch, communitySortDescending, communitySortIon, communityVisibleWaters, communityWaters, localWaters, saveWaters, setCommunityModalOpen, setCommunitySearch, setCommunitySortDescending, setCommunitySortIon }: CommunityWatersModalProps): ReactNode {
+  const dialogRef = useDialogDismiss<HTMLDivElement>(communityModalOpen, () => setCommunityModalOpen(false));
   return (
     <>{communityModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setCommunityModalOpen(false)}>
-          <div className="w-full max-w-6xl max-h-[86vh] bg-slate-800 rounded-2xl border border-slate-700/60 shadow-2xl overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" role="presentation" onClick={() => setCommunityModalOpen(false)}>
+          <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="community-waters-title"
+            tabIndex={-1}
+            className="w-full max-w-6xl max-h-[86vh] bg-slate-800 rounded-2xl border border-slate-700/60 shadow-2xl overflow-hidden flex flex-col outline-none"
+            onClick={e => e.stopPropagation()}
+          >
             {/* Header */}
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700/40 shrink-0">
-              <h2 className="text-sm font-semibold text-slate-200">Community waters</h2>
-              <button onClick={() => setCommunityModalOpen(false)} className="text-slate-500 hover:text-slate-200 transition p-1">
+              <h2 id="community-waters-title" className="text-sm font-semibold text-slate-200">Community waters</h2>
+              <button type="button" aria-label="Close" onClick={() => setCommunityModalOpen(false)} className="text-slate-500 hover:text-slate-200 transition p-1">
                 <X className="w-4 h-4" />
               </button>
             </div>

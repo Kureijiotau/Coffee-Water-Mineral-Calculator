@@ -31,21 +31,23 @@ export type WatermancerRouteCardProps = {
   watermancerMatchingMode: import("./watermancerPlan").WatermancerMatchingMode;
   watermancerPlan: import("./watermancerPlan").WatermancerPlan;
   watermancerTargetSourceLabel: string;
+  /** False until a target is picked: the target column and deviation have nothing to show. */
+  hasTarget?: boolean;
   tasteIons?: Partial<Record<IonId, number>>;
 };
 
-export function WatermancerRouteCard({ activeWatermancerRoute, originalTargetGh, originalTargetKh, originalTargetTds, ratioRouteIsMatched, reviewDeviationCount, reviewFinalGh, reviewFinalKh, reviewFinalTds, reviewSaltGh, reviewSaltKh, reviewSaltTds, reviewTotalDeviation, reviewWaterGh, reviewWaterKh, reviewWaterTds, showWatermancer, watermancerCurrentDeviations, watermancerCurrentRatioEvaluation, watermancerMatchingMode, watermancerPlan, watermancerTargetSourceLabel, tasteIons }: WatermancerRouteCardProps): ReactNode {
+export function WatermancerRouteCard({ activeWatermancerRoute, originalTargetGh, originalTargetKh, originalTargetTds, ratioRouteIsMatched, reviewDeviationCount, reviewFinalGh, reviewFinalKh, reviewFinalTds, reviewSaltGh, reviewSaltKh, reviewSaltTds, reviewTotalDeviation, reviewWaterGh, reviewWaterKh, reviewWaterTds, showWatermancer, watermancerCurrentDeviations, watermancerCurrentRatioEvaluation, watermancerMatchingMode, watermancerPlan, watermancerTargetSourceLabel, tasteIons, hasTarget = true }: WatermancerRouteCardProps): ReactNode {
   return (
     <>{showWatermancer && activeWatermancerRoute && (
              <div className="app-card app-panel-surface order-5 scroll-mt-4 outline-none bg-slate-800/70 backdrop-blur rounded-2xl shadow-xl border border-indigo-400/25 overflow-hidden" data-testid="watermancer-final-mixture" data-jump="Final mixture" data-watermancer-stage="final-mixture" tabIndex={-1}>
               <SharedSectionHeader icon={<Droplet className="w-4 h-4" />} title="4. Review match — Final mixture" />
             <div className="border-b border-slate-700/40 px-4 pt-3 text-xs text-slate-400 sm:px-6">
-               The active route's modeled final mixture at the selected batch volume, including visible dose overrides.
+               Your final water at this batch size.
             </div>
              <div className="app-card-body">
               {tasteIons && <div className="mb-4"><TasteCupPanel ions={tasteIons} /></div>}
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <div className="space-y-3 rounded-xl border border-indigo-400/20 bg-indigo-500/5 p-3 lg:grid lg:grid-rows-[auto_repeat(3,minmax(0,1fr))_auto] lg:gap-3 lg:space-y-0">
+              <div className={`grid grid-cols-1 gap-4 ${hasTarget ? 'lg:grid-cols-2' : ''}`}>
+                {hasTarget && <div className="space-y-3 rounded-xl border border-indigo-400/20 bg-indigo-500/5 p-3 lg:grid lg:grid-rows-[auto_repeat(3,minmax(0,1fr))_auto] lg:gap-3 lg:space-y-0">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-200">
                      {watermancerTargetSourceLabel} ion targets
                   </div>
@@ -65,7 +67,7 @@ export function WatermancerRouteCard({ activeWatermancerRoute, originalTargetGh,
                       <span className="text-lg font-semibold text-slate-500">—</span>
                     )}
                   </div>
-                </div>
+                </div>}
 
                 <div className="space-y-3 rounded-xl border border-cyan-400/20 bg-cyan-500/5 p-3 lg:grid lg:grid-rows-[auto_repeat(3,minmax(0,1fr))_auto] lg:gap-3 lg:space-y-0">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-cyan-200">
@@ -89,7 +91,7 @@ export function WatermancerRouteCard({ activeWatermancerRoute, originalTargetGh,
                   </div>
                 </div>
               </div>
-                  <details className={`group mt-4 overflow-hidden rounded-xl border ${
+                  {hasTarget && <details className={`group mt-4 overflow-hidden rounded-xl border ${
                   watermancerMatchingMode === 'ratios'
                      ? ratioRouteIsMatched
                        ? 'border-emerald-400/20 bg-emerald-500/5'
@@ -105,8 +107,8 @@ export function WatermancerRouteCard({ activeWatermancerRoute, originalTargetGh,
                         </div>
                         <div className="mt-1 text-[10px] text-slate-500">
                           {watermancerMatchingMode === 'ratios'
-                            ? 'Positive target ions are minimum floors; zero-target ions remain ceilings'
-                            : 'Sum of absolute ion gaps after configured tolerances'}
+                            ? 'Targets are floors; zeros are ceilings'
+                            : 'Ion gaps past tolerance, added up'}
                         </div>
                       </div>
                       <div className="flex items-baseline gap-2 text-right">
@@ -117,7 +119,7 @@ export function WatermancerRouteCard({ activeWatermancerRoute, originalTargetGh,
                         }`}>
                           {(watermancerMatchingMode === 'ratios'
                             ? watermancerCurrentRatioEvaluation?.floorDeficitTotal ?? 0
-                            : reviewTotalDeviation).toFixed(2)}
+                            : reviewTotalDeviation).toFixed(1)}
                         </span>
                         <span className="text-xs text-slate-400">ppm</span>
                         <span className="text-[10px] text-slate-500">
@@ -171,25 +173,25 @@ export function WatermancerRouteCard({ activeWatermancerRoute, originalTargetGh,
                             </span>
                             <span className="text-right sm:block">
                               <span className="block text-[9px] text-slate-500 sm:hidden">Target</span>
-                              <span className="font-mono text-[11px] tabular-nums text-slate-300">{target.toFixed(2)} <span className="text-[9px] text-slate-500">ppm</span></span>
+                              <span className="font-mono text-[11px] tabular-nums text-slate-300">{target.toFixed(1)} <span className="text-[9px] text-slate-500">ppm</span></span>
                             </span>
                             <span className="text-right sm:block">
                               <span className="block text-[9px] text-slate-500 sm:hidden">Final</span>
-                              <span className="font-mono text-[11px] tabular-nums text-slate-300">{actual.toFixed(2)} <span className="text-[9px] text-slate-500">ppm</span></span>
+                              <span className="font-mono text-[11px] tabular-nums text-slate-300">{actual.toFixed(1)} <span className="text-[9px] text-slate-500">ppm</span></span>
                             </span>
                             <span className="text-right sm:block">
                               <span className="block text-[9px] text-slate-500 sm:hidden">Difference · {statusLabel}</span>
                               <span className={`font-mono text-[11px] font-semibold tabular-nums ${
                                 isBeyondTolerance ? 'text-amber-300' : 'text-emerald-300'
                               }`}>
-                                {delta >= 0 ? '+' : '−'}{Math.abs(delta).toFixed(2)} <span className="text-[9px] font-normal">ppm</span>
+                                {delta >= 0 ? '+' : '−'}{Math.abs(delta).toFixed(1)} <span className="text-[9px] font-normal">ppm</span>
                               </span>
                             </span>
                           </div>
                         );
                       })}
                     </div>
-                  </details>
+                  </details>}
             </div>
           </div>
         )}</>

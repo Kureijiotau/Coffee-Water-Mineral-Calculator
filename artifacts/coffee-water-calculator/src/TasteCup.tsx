@@ -9,7 +9,7 @@ type Rgb = number[];
 
 const DISCLAIMER = {
   lead: 'A rough guide',
-  detail: 'to how this water may taste, not an exact picture of your final cup.',
+  detail: 'to taste, not your exact cup.',
 };
 const HELP = 'Reads the finished water (salts plus any mineral water) against the Watermancer all-rounder (the Guide’s starting framework blended with Daily driver). '
   + 'The gauge runs from hollow to muddy; gold marks the Guide’s 31–45 mg/L. Chloride with magnesium brings juiciness, calcium sweetness and body, '
@@ -63,7 +63,8 @@ function drawCup(
   /** Spare canvas: the notes are drawn here unblurred, then blurred once as a whole (much lighter than per note). */
   layer: CanvasRenderingContext2D | null = null,
 ) {
-  const R = mini ? W / 2 - 2.5 : Math.min(W * 0.33, H * 0.33);
+  // The small cup is a still copy of the big one, gauge and all, scaled to fit the pinned strip.
+  const R = mini ? W / 2 - 6 : Math.min(W * 0.33, H * 0.33);
   const x0 = W / 2;
   const y0 = mini ? H / 2 : H * 0.52;
   // Sharper the clearer the cup; plain distilled water stays crisp too.
@@ -87,10 +88,13 @@ function drawCup(
   cx.clip();
   cx.fillStyle = css(
     mix(mix(tint([60, 140, 165]), [8, 12, 28], 0.5), [150, 205, 230], clearWater),
-    0.35 + 0.4 * S.fullness - 0.1 * clearWater + (mini ? 0.35 : 0),
+    0.35 + 0.4 * S.fullness - 0.1 * clearWater + (mini ? 0.2 : 0),
   );
   cx.fillRect(x0 - R, y0 - R, 2 * R, 2 * R);
-  const blur = mini ? 0 : R * 0.05 * (1 - focus) + S.mud * 5;
+  // Canvas blur ignores the pixel-ratio scale, so the small cup scales it back up to look the same.
+  const blur = mini
+    ? (R * 0.05 * (1 - focus) + S.mud * 5 * (R / 100)) * cx.getTransform().a
+    : R * 0.05 * (1 - focus) + S.mud * 5;
   const blurLayer = blur > 0.3 ? layer : null;
   if (blurLayer) {
     blurLayer.setTransform(1, 0, 0, 1, 0, 0);
@@ -102,14 +106,14 @@ function drawCup(
   const nx = blurLayer ?? cx;
   let seed = 0;
   NOTES.forEach(note => {
-    const count = Math.round(S[note.key] * (mini ? 4 : 9));
+    const count = Math.round(S[note.key] * (mini ? 6 : 9));
     for (let j = 0; j < count; j++, seed++) {
       const a = RANDOM[seed * 3], b = RANDOM[seed * 3 + 1], c = RANDOM[seed * 3 + 2];
       const radius = R * (0.12 + 0.72 * a) * (1 + 0.05 * Math.sin(time * 0.4 + b * 6.3));
       const angle = b * 6.283 + time * (0.035 + 0.09 * (1 - a));
       const bx = x0 + Math.cos(angle) * radius;
       const by = y0 + Math.sin(angle) * radius;
-      const size = R * (0.16 + 0.14 * c) * (1 - 0.32 * focus) * (1 + 0.12 * S.juiciness) * (mini ? 1.5 : 1);
+      const size = R * (0.16 + 0.14 * c) * (1 - 0.32 * focus) * (1 + 0.12 * S.juiciness) * (mini ? 1.25 : 1);
       const core = 0.8 * S.fullness * (1 - S.mud * 0.3);
       const color = mix(tint(note.rgb), note.rgb, 0.5 * S.juiciness);
       const g = cx.createRadialGradient(bx, by, 0, bx, by, size);
@@ -118,11 +122,11 @@ function drawCup(
       g.addColorStop(1, css(color, 0));
       nx.fillStyle = g;
       nx.fillRect(bx - size, by - size, 2 * size, 2 * size);
-      if (!mini && focus * S.fullness > 0.04) {
+      if (focus * S.fullness > 0.04) {
         nx.beginPath();
         nx.arc(bx, by, size * 0.9, 0, 7);
         nx.strokeStyle = css(mix(color, [255, 255, 255], 0.45), 0.55 * focus * S.fullness);
-        nx.lineWidth = 1.2;
+        nx.lineWidth = mini ? 0.6 : 1.2;
         nx.stroke();
         nx.beginPath();
         nx.arc(bx - size * 0.32, by - size * 0.34, size * 0.13, 0, 7);
@@ -144,31 +148,28 @@ function drawCup(
     cx.fillStyle = css(DRYNESS_RGB, S.dryness * 0.26);
     cx.fillRect(x0 - R, y0 - R, 2 * R, 2 * R);
   }
-  if (!mini) {
-    // Gentle ripples, brighter in clear water.
-    for (let k = 0; k < 3; k++) {
-      const p = (time * 0.04 + k / 3) % 1;
-      circle(p * R);
-      cx.strokeStyle = `rgba(255,255,255,${(1 - p) * (0.14 * (0.3 + S.clarity) + 0.3 * clearWater)})`;
-      cx.lineWidth = 1.5;
-      cx.stroke();
-    }
-    const hl = cx.createRadialGradient(x0 - R * 0.35, y0 - R * 0.4, 0, x0 - R * 0.35, y0 - R * 0.4, R * 0.7);
-    hl.addColorStop(0, `rgba(255,255,255,${0.06 + 0.26 * S.clarity + 0.28 * clearWater})`);
-    hl.addColorStop(1, 'rgba(255,255,255,0)');
-    cx.fillStyle = hl;
-    cx.fillRect(x0 - R, y0 - R, 2 * R, 2 * R);
+  // Gentle ripples, brighter in clear water.
+  for (let k = 0; k < 3; k++) {
+    const p = (time * 0.04 + k / 3) % 1;
+    circle(p * R);
+    cx.strokeStyle = `rgba(255,255,255,${(1 - p) * (0.14 * (0.3 + S.clarity) + 0.3 * clearWater)})`;
+    cx.lineWidth = mini ? 0.7 : 1.5;
+    cx.stroke();
   }
+  const hl = cx.createRadialGradient(x0 - R * 0.35, y0 - R * 0.4, 0, x0 - R * 0.35, y0 - R * 0.4, R * 0.7);
+  hl.addColorStop(0, `rgba(255,255,255,${0.06 + 0.26 * S.clarity + 0.28 * clearWater})`);
+  hl.addColorStop(1, 'rgba(255,255,255,0)');
+  cx.fillStyle = hl;
+  cx.fillRect(x0 - R, y0 - R, 2 * R, 2 * R);
   cx.restore();
 
   circle(R + R * 0.05);
   cx.strokeStyle = 'rgba(241,245,249,.82)';
-  cx.lineWidth = Math.max(2, R * 0.09);
+  cx.lineWidth = mini ? 1.6 : Math.max(2, R * 0.09);
   cx.stroke();
-  if (mini) return;
-  circle(R - 1);
+  circle(R - (mini ? 0.5 : 1));
   cx.strokeStyle = 'rgba(148,163,184,.55)';
-  cx.lineWidth = 1.5;
+  cx.lineWidth = mini ? 0.8 : 1.5;
   cx.stroke();
 
   // Gauge: hollow at the lower left, muddy at the lower right, gold for the Guide's window.
@@ -182,7 +183,7 @@ function drawCup(
     [S.muddyFrom + 30, max, BROWN, 0.9],
     [TASTE_CUP_GUIDE_WINDOW.low, TASTE_CUP_GUIDE_WINDOW.high, [253, 224, 71], 0.95],
   ];
-  cx.lineWidth = 7;
+  cx.lineWidth = mini ? 2.5 : 7;
   cx.lineCap = 'butt';
   zones.forEach(([from, to, color, alpha]) => {
     if (from >= max) return;
@@ -194,8 +195,9 @@ function drawCup(
   const needle = at(S.totalMgL);
   cx.fillStyle = '#f8fafc';
   cx.beginPath();
-  cx.arc(x0 + Math.cos(needle) * GR, y0 + Math.sin(needle) * GR, 6, 0, 7);
+  cx.arc(x0 + Math.cos(needle) * GR, y0 + Math.sin(needle) * GR, mini ? 2 : 6, 0, 7);
   cx.fill();
+  if (mini) return;
   cx.font = '600 11px Outfit, system-ui, sans-serif';
   cx.textAlign = 'right';
   cx.fillStyle = '#cbd5e1';
@@ -207,12 +209,12 @@ function drawCup(
 
 // Calmer and lighter (owner's pick, 2026-12-25): fewer frames, slower drift, one blur pass per frame.
 const FRAME_MS = 1000 / 20;
-const MINI_FRAME_MS = 1000 / 12;
 const DRIFT_SPEED = 0.75;
 
 /**
- * Draws the cup and eases it toward the latest reading. It animates only while on screen, at most 20 frames a
- * second (12 for the small cup), and draws a still picture for people who prefer reduced motion.
+ * Draws the cup and eases it toward the latest reading. The big cup animates only while on screen, at most 20
+ * frames a second, and draws a still picture for people who prefer reduced motion. The small cup is always a still
+ * picture, redrawn at once whenever the water changes (owner's pick, sweep 2, 2026-12-26).
  */
 function useCupCanvas(reading: TasteCupReading, width: number, height: number, mini: boolean) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -224,13 +226,15 @@ function useCupCanvas(reading: TasteCupReading, width: number, height: number, m
     const canvas = canvasRef.current;
     const cx = canvas?.getContext('2d');
     if (!canvas || !cx) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const screenDpr = window.devicePixelRatio || 1;
+    // The small still cup draws at 2-3x so its detail stays sharp; it only paints when the water changes.
+    const dpr = mini ? Math.max(2, Math.min(3, screenDpr)) : Math.min(2, screenDpr);
     canvas.width = width * dpr;
     canvas.height = height * dpr;
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const still = mini || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
     const state: CupState = { ...targetRef.current };
     let time = 0, last = 0, raf = 0, visible = true;
-    const frameMs = mini ? MINI_FRAME_MS : FRAME_MS;
+    const frameMs = FRAME_MS;
     let layer: CanvasRenderingContext2D | null = null;
     if (!mini) {
       const spare = document.createElement('canvas');
@@ -288,7 +292,7 @@ function useCupCanvas(reading: TasteCupReading, width: number, height: number, m
     };
   }, [width, height, mini]);
 
-  // Reduced motion: repaint once whenever the reading changes.
+  // Still cups (the small one, or reduced motion): repaint once whenever the reading changes.
   useEffect(() => { redrawRef.current(); }, [reading]);
   return canvasRef;
 }
@@ -424,10 +428,10 @@ export function TasteCupMini({ ions }: { ions: Ions }) {
 
 function TasteCupMiniBody({ ions }: { ions: Ions }) {
   const reading = useMemo(() => readTasteCup(ions), [ions]);
-  const canvasRef = useCupCanvas(reading, 30, 30, true);
+  const canvasRef = useCupCanvas(reading, 34, 34, true);
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5" data-testid="taste-cup-mini" title={`${DISCLAIMER.lead} ${DISCLAIMER.detail}`}>
-      <canvas ref={canvasRef} style={{ width: 30, height: 30 }} role="img" aria-label={`Taste cup: ${reading.word}`} />
+      <canvas ref={canvasRef} style={{ width: 34, height: 34 }} role="img" aria-label={`Taste cup: ${reading.word}`} />
       {/* The narrowest phones keep just the cup, so the bar's own label still fits. */}
       <span className="text-[11px] font-bold max-[359px]:sr-only" style={{ color: WORD_COLORS[reading.word] }}>{reading.word}</span>
     </span>

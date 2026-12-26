@@ -187,7 +187,7 @@ export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId,
           </div>
              <div className="mineral-recipe-table">
              <div className="mineral-recipe-table__intro flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 text-[11px] leading-relaxed sm:px-6">
-               <span>Enter mineral targets in PPM or milligrams; Direct dose shows the amount to add for the selected final batch volume.</span>
+               <span>Targets in ppm or mg.</span>
                <button
                  type="button"
                  onClick={() => setShowAdvancedHydrationForms(value => !value)}

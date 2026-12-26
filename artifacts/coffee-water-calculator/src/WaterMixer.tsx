@@ -1075,7 +1075,7 @@ export default function WaterMixer({
             </div>
             <h1 className="text-3xl font-black tracking-tight text-slate-50 sm:text-4xl">Mixer</h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400">
-              Pour mineral waters and recipes, add drops from your bottles, and the rest is topped up with 0 TDS water. Each click shows its effect in the readings below.
+              Pour, add drops; 0 TDS water fills the rest.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -1153,7 +1153,7 @@ export default function WaterMixer({
         </div>
       )}
 
-      <Section number={1} title="Finished amount" description="How much water you want in the end." testId="mixer-section-amount">
+      <Section number={1} title="Finished amount" description="Your total water." testId="mixer-section-amount">
         <div className="flex flex-wrap items-center gap-2">
           <StableNumberInput
             value={formatVolumeInUnit(mix.finishedMl, mix.unit)}
@@ -1232,7 +1232,7 @@ export default function WaterMixer({
         />
       </Section>
 
-      <Section number={3} title={SECTION_COPY.recipe.title} description="A recipe you already made, poured from its jug." testId={SECTION_COPY.recipe.testId}>
+      <Section number={3} title={SECTION_COPY.recipe.title} description="Poured from its jug." testId={SECTION_COPY.recipe.testId}>
         {renderRows('recipe')}
         <AddPicker
           kind="recipe"
@@ -1246,13 +1246,13 @@ export default function WaterMixer({
       <Section
         number={4}
         title={SECTION_COPY.bottle.title}
-        description={<>Drops or grams from your concentrate bottles. Tap the unit to switch. Bottle doses count toward the total as 1 g ≈ 1 mL.</>}
+        description={<>Drops or grams · tap the unit to switch · 1 g ≈ 1 mL.</>}
         testId={SECTION_COPY.bottle.testId}
       >
         {renderRows('bottle')}
         {shelf.bottles.length === 0 ? (
           <p className="mt-1 rounded-lg border border-dashed border-slate-700 px-3 py-3 text-xs text-slate-400" data-testid="mixer-shelf-empty">
-            My bottles is empty. Save a bottle with the green “Save to My bottles” button under it in Mix brewing water, in{' '}
+            No bottles yet. Save one in{' '}
             {onOpenConcentrates
               ? <button type="button" onClick={onOpenConcentrates} data-testid="mixer-open-concentrates" className="font-semibold text-cyan-200 underline underline-offset-2 hover:text-cyan-100">Concentrates</button>
               : 'Concentrates'}.
@@ -1295,7 +1295,7 @@ export default function WaterMixer({
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-100">
               <Target className="h-4 w-4 text-amber-200" aria-hidden="true" /> Aim for a recipe <span className="text-xs font-normal text-slate-500">(optional)</span>
             </h2>
-            <p className="mt-0.5 text-xs text-slate-400">The readings show how far each ion is from it. You adjust the amounts yourself.</p>
+            <p className="mt-0.5 text-xs text-slate-400">Readings show the gap.</p>
           </div>
           {mix.target && (
             <button
@@ -1420,6 +1420,7 @@ export default function WaterMixer({
           metricSource={mix.target ? metricSource : 'final-mixture'}
           onMetricSourceChange={setMetricSource}
           targetLabel={mix.target ? mix.target.name : 'No'}
+          hasTarget={Boolean(mix.target)}
           previewRatios={false}
           followEnabled={dockPinned}
           onToggleFollow={() => setDockPinned(pinned => !pinned)}

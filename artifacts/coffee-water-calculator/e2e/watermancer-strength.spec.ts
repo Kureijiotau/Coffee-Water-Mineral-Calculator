@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
 
+// Watermancer now opens with no target; these tests are about targets, so start from the safe profile.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'coffee-water-watermancer-target-source';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, 'safe-profile');
+  });
+});
+
 async function readTargetCeiling(page: import('@playwright/test').Page, ionId: string): Promise<number> {
   const text = await page.getByTestId(`watermancer-ion-ceiling-${ionId}`).innerText();
   const match = text.match(/Ceiling:\s*([\d.]+)\s*ppm/);

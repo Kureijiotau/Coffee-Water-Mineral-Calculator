@@ -11,11 +11,12 @@ export function WatermancerMetricSummary({
   targetMetrics,
   finalMetrics,
   source,
-  preview,
+  preview: previewProp,
   targetLabel,
   onSourceChange,
   compact = false,
   inline = false,
+  hasTarget = true,
 }: {
   targetMetrics: WatermancerMetricValues;
   finalMetrics: WatermancerMetricValues;
@@ -25,8 +26,11 @@ export function WatermancerMetricSummary({
   onSourceChange: (source: WatermancerMetricSource) => void;
   compact?: boolean;
   inline?: boolean;
+  /** No target picked: show the final mixture only, with no Targets switch. */
+  hasTarget?: boolean;
 }) {
-  const activeSource = preview ? 'targets' : source;
+  const preview = previewProp && hasTarget;
+  const activeSource = !hasTarget ? 'final-mixture' : preview ? 'targets' : source;
   const metrics = activeSource === 'final-mixture' ? finalMetrics : targetMetrics;
   const entries = [
     {
@@ -70,7 +74,7 @@ export function WatermancerMetricSummary({
           <span className="text-[10px] font-semibold uppercase tracking-wider text-cyan-100">
             {preview ? `${targetLabel} targets · Preview` : 'Mineral summary'}
           </span>
-          {!preview && (
+          {!preview && hasTarget && (
             <div
               role="group"
               aria-label="Metric source"
@@ -114,7 +118,7 @@ export function WatermancerMetricSummary({
         </span>
       )}
 
-      {inline && !preview && (
+      {inline && !preview && hasTarget && (
         <div
           role="group"
           aria-label="Metric source"
@@ -160,7 +164,7 @@ export function WatermancerMetricSummary({
               className={inline
                 ? 'flex shrink-0 items-center gap-1 rounded-md px-1 text-[10px] tabular-nums'
                 : compact
-                  ? 'flex h-8 shrink-0 items-center gap-1 rounded-md px-1 text-[9px] tabular-nums'
+                  ? 'flex h-8 shrink-0 items-center gap-1 rounded-md px-1 text-[11px] tabular-nums'
                   : 'flex min-w-0 flex-col justify-center rounded-lg border border-slate-700/50 bg-slate-900/60 px-2 py-2'}
             >
               <span className={`font-semibold ${entry.id === 'tds' ? 'text-indigo-200' : 'text-slate-400'}`}>
@@ -170,15 +174,15 @@ export function WatermancerMetricSummary({
                 {value}
               </span>
               {/* The pinned dock drops units on phones so the row fits; the label above keeps them. */}
-              <span className={`text-slate-500 ${inline ? 'text-[9px]' : ''} ${compact ? 'max-sm:hidden' : ''}`}>{entry.unit}</span>
+              <span className={`text-slate-500 ${inline ? 'text-[9px]' : ''} ${compact ? 'text-[10px] max-sm:hidden' : ''}`}>{entry.unit}</span>
             </div>
           );
         })}
       </div>
 
-      {compact && (
+      {compact && hasTarget && (
         preview
-          ? <span className="max-w-24 shrink-0 truncate text-[9px] font-semibold text-indigo-200" title={`${targetLabel} target preview`}>Preview</span>
+          ? <span className="max-w-24 shrink-0 truncate text-[10px] font-semibold text-indigo-200" title={`${targetLabel} target preview`}>Preview</span>
           : (
             <div role="group" aria-label="Metric source" className="flex shrink-0 items-center gap-0.5">
               <button
@@ -186,7 +190,7 @@ export function WatermancerMetricSummary({
                 onClick={() => onSourceChange('targets')}
                 aria-label="Show target metrics"
                 aria-pressed={activeSource === 'targets'}
-                className={`h-7 rounded px-1.5 text-[9px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200 ${
+                className={`h-7 rounded px-1.5 text-[10px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200 ${
                   activeSource === 'targets' ? 'bg-cyan-500/20 text-cyan-100' : 'text-slate-500 hover:bg-cyan-500/10 hover:text-cyan-100'
                 }`}
               >
@@ -197,7 +201,7 @@ export function WatermancerMetricSummary({
                 onClick={() => onSourceChange('final-mixture')}
                 aria-label="Show final mixture metrics"
                 aria-pressed={activeSource === 'final-mixture'}
-                className={`h-7 rounded px-1.5 text-[9px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200 ${
+                className={`h-7 rounded px-1.5 text-[10px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200 ${
                   activeSource === 'final-mixture' ? 'bg-emerald-500/15 text-emerald-100' : 'text-slate-500 hover:bg-emerald-500/10 hover:text-emerald-100'
                 }`}
               >

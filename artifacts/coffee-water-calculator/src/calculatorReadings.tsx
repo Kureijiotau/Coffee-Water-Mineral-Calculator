@@ -173,7 +173,7 @@ export function WaterHardnessRatioFooter({
   const ghKhFirst = swappedRatios['gh-kh'] ? kh : gh;
   const ghKhSecond = swappedRatios['gh-kh'] ? gh : kh;
   const ratio = ghKhSecond > 0 && Number.isFinite(ghKhFirst / ghKhSecond)
-    ? `${(ghKhFirst / ghKhSecond).toFixed(2)} : 1`
+    ? `${(ghKhFirst / ghKhSecond).toFixed(1)} : 1`
     : '—';
   const monovalentTotal = (waterIons.sodium ?? 0) + (waterIons.potassium ?? 0);
   const divalentTotal = (waterIons.magnesium ?? 0) + (waterIons.calcium ?? 0);

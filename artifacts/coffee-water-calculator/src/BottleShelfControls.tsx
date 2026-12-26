@@ -25,7 +25,7 @@ function CalibrationLine({ draft, testId }: { draft: BottleDraft; testId?: strin
       <Droplet className="mr-1 inline h-3 w-3 align-[-2px] text-cyan-200/80" aria-hidden="true" />
       {bottleCalibrationText(draft)}
       {dropIsGuess(draft) && (
-        <span className="block text-amber-200/90">Weigh drops for exact drop doses. Doses in grams don’t depend on the drop.</span>
+        <span className="block text-amber-200/90">Weigh drops, or dose in grams.</span>
       )}
     </span>
   );
@@ -116,7 +116,7 @@ export function SaveBottleButton({ draft, shelf, testId, className = '' }: {
   return (
     <span className={`${frame} border-emerald-300/30 bg-emerald-400/[0.05]`}>
       <span className="flex flex-wrap items-center justify-between gap-2">
-        <span className="min-w-0 text-[11px] text-slate-300">Made this bottle? Save it to dose it in the Mixer.</span>
+        <span className="min-w-0 text-[11px] text-slate-300">Made it? Save it for the Mixer.</span>
         <button
           type="button"
           onClick={save}

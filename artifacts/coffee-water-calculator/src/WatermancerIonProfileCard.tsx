@@ -1,6 +1,6 @@
 // Moved out of App.tsx unchanged; see the commit history there for earlier changes.
 import { getOptionalSaltRecipeGroup } from './optionalSaltRecipes';
-import { type ReactNode, type CSSProperties, useRef, useState, useMemo, useEffect } from 'react';
+import { type ReactNode, type CSSProperties, useRef, useState, useMemo, useEffect, startTransition } from 'react';
 import { type IonId, ION_MAP, type SupplementalIonId, type WaterProfile, type SaltRecipe, IONS, computeKH, computeGH, ACTIVE_ION_IDS, AIKI_DEFAULT_PROFILE, RECIPES, WATERMANCER_SENSORY_PROFILE, SUPPLEMENTAL_ION_MAP } from '@/waterData';
 import { type ProfilePickerSortMode, sortSavedProfileGroups } from './savedProfileSorting';
 import { FlaskConical, ChevronDown, ListChecks, Check, Gauge, Pencil, Save, X, Trash2, Download, Import, RotateCcw, Scale, Sparkles, PinOff, Pin } from 'lucide-react';
@@ -38,7 +38,7 @@ function renderIonTooltipText(text: string): ReactNode {
       : part,
   );
 }
-export type WatermancerTargetSourceId = 'safe-profile' | 'salt-table' | `profile:${string}` | `saved:${string}` | `recipe:${string}` | `external:${string}` | `watering-hole:${string}` | `lotus:${string}` | `reference:${string}`;
+export type WatermancerTargetSourceId = 'none' | 'safe-profile' | 'salt-table' | `profile:${string}` | `saved:${string}` | `recipe:${string}` | `external:${string}` | `watering-hole:${string}` | `lotus:${string}` | `reference:${string}`;
 export type WatermancerComparisonProfile = {
   id: string;
   name: string;
@@ -587,7 +587,9 @@ export function WatermancerIonProfileCard({
 
   const currentDropdownValue = watermancerTargetSource === 'safe-profile'
     ? `profile:${AIKI_DEFAULT_PROFILE.id}`
-    : watermancerTargetSource;
+    : watermancerTargetSource === 'none' ? '' : watermancerTargetSource;
+  // Watermancer opens with no target until one is picked or typed in (owner's pick, 2026-12-26).
+  const hasTarget = watermancerTargetSource !== 'none' || ACTIVE_ION_IDS.some(id => (targetIons[id] ?? 0) > 0);
 
   const selectedTargetSourceUrl = (() => {
     if (currentDropdownValue.startsWith('profile:')) {
@@ -653,7 +655,11 @@ export function WatermancerIonProfileCard({
 
   const handleDropdownChange = (value: string) => {
     cancelEditing();
-    onTargetSourceChange(value as WatermancerTargetSourceId, { restoreRecipe: true });
+    // The picker closes at once; the new target (which redraws most of Watermancer) renders right after, without
+    // holding up the tap (sweep 2, 2026-12-26: picking a recipe took about 0.5 s to respond).
+    startTransition(() => {
+      onTargetSourceChange(value as WatermancerTargetSourceId, { restoreRecipe: true });
+    });
   };
 
   const startEditing = () => {
@@ -1492,10 +1498,10 @@ export function WatermancerIonProfileCard({
                            <div className="grid grid-cols-[minmax(7rem,1fr)_repeat(3,minmax(4.5rem,0.7fr))] items-center gap-2 bg-indigo-500/[0.06] px-3 py-2 text-[15px]">
                              <span className="font-semibold text-indigo-200">GH : KH ratio</span>
                              <span className="text-right tabular-nums text-slate-400">
-                               {comparisonLeftGhKh === null ? '—' : `${comparisonLeftGhKh.toFixed(2)}:1`}
+                               {comparisonLeftGhKh === null ? '—' : `${comparisonLeftGhKh.toFixed(1)}:1`}
                              </span>
                              <span className="text-right tabular-nums text-slate-200">
-                               {comparisonRightGhKh === null ? '—' : `${comparisonRightGhKh.toFixed(2)}:1`}
+                               {comparisonRightGhKh === null ? '—' : `${comparisonRightGhKh.toFixed(1)}:1`}
                              </span>
                              <span className={`text-right font-semibold tabular-nums ${
                                comparisonGhKhDifference === null || Math.abs(comparisonGhKhDifference) <= 0.05
@@ -1506,7 +1512,7 @@ export function WatermancerIonProfileCard({
                              }`}>
                                {comparisonGhKhDifference === null
                                  ? '—'
-                                 : `${comparisonGhKhDifference > 0.05 ? '+' : ''}${comparisonGhKhDifference.toFixed(2)}`}
+                                 : `${comparisonGhKhDifference > 0.05 ? '+' : ''}${comparisonGhKhDifference.toFixed(1)}`}
                              </span>
                            </div>
                            {ACTIVE_ION_IDS.map(id => {
@@ -1561,10 +1567,10 @@ export function WatermancerIonProfileCard({
                            <div className="grid grid-cols-[minmax(7rem,1fr)_repeat(3,minmax(4.5rem,0.7fr))] items-center gap-2 bg-indigo-500/[0.06] px-3 py-2 text-[15px]">
                              <span className="font-semibold text-indigo-200">GH : KH ratio</span>
                              <span className="text-right tabular-nums text-slate-400">
-                               {comparisonLeftGhKh === null ? '—' : `${comparisonLeftGhKh.toFixed(2)}:1`}
+                               {comparisonLeftGhKh === null ? '—' : `${comparisonLeftGhKh.toFixed(1)}:1`}
                              </span>
                              <span className="text-right tabular-nums text-slate-200">
-                               {comparisonRightGhKh === null ? '—' : `${comparisonRightGhKh.toFixed(2)}:1`}
+                               {comparisonRightGhKh === null ? '—' : `${comparisonRightGhKh.toFixed(1)}:1`}
                              </span>
                              <span className={`text-right font-semibold tabular-nums ${
                                comparisonGhKhDifference === null || Math.abs(comparisonGhKhDifference) <= 0.05
@@ -1575,7 +1581,7 @@ export function WatermancerIonProfileCard({
                              }`}>
                                {comparisonGhKhDifference === null
                                  ? '—'
-                                 : `${comparisonGhKhDifference > 0.05 ? '+' : ''}${comparisonGhKhDifference.toFixed(2)}`}
+                                 : `${comparisonGhKhDifference > 0.05 ? '+' : ''}${comparisonGhKhDifference.toFixed(1)}`}
                              </span>
                            </div>
                            {ACTIVE_ION_IDS.map(id => {
@@ -1637,13 +1643,14 @@ export function WatermancerIonProfileCard({
                * watermancerTargetStrengthMultiplier(strengthPercent)
              : (effectiveTargetIons[id] ?? 0);
           const gap = Math.max(target - ppm, 0);
-          const aboveTarget = ppm > target + 0.05;
+          const aboveTarget = hasTarget && ppm > target + 0.05;
+          const noTarget = !hasTarget && !cardEditing;
           const tooltipAbove = idx >= Math.ceil(ACTIVE_ION_IDS.length / 2);
 
           return (
               <div
               key={id}
-                 className={`group/ion relative rounded-xl border px-3 py-2.5 transition sm:px-4 sm:py-3 ${aboveTarget ? 'border-amber-500/40 bg-amber-500/10' : 'border-emerald-500/40 bg-emerald-500/10'} ${cardCanOpenEditor ? 'cursor-pointer hover:border-indigo-300/60 hover:bg-indigo-500/10' : ''}`}
+                 className={`group/ion relative rounded-xl border px-3 py-2.5 transition sm:px-4 sm:py-3 ${noTarget ? 'border-slate-600/50 bg-slate-900/40' : aboveTarget ? 'border-amber-500/40 bg-amber-500/10' : 'border-emerald-500/40 bg-emerald-500/10'} ${cardCanOpenEditor ? 'cursor-pointer hover:border-indigo-300/60 hover:bg-indigo-500/10' : ''}`}
                  style={{ ...ionVisualStyle(id), boxShadow: 'inset 3px 0 0 var(--ion-border)' }}
                 role={cardCanOpenEditor ? 'button' : undefined}
                 tabIndex={cardCanOpenEditor ? 0 : -1}
@@ -1661,7 +1668,7 @@ export function WatermancerIonProfileCard({
                   <div className="text-sm font-semibold leading-tight text-[color:var(--ion-fg)]" title={ion.name}>{ion.name}</div>
                   <div className="mt-0.5 text-[11px] font-medium leading-tight text-[color:var(--ion-fg)]/75">{ion.formula}</div>
                 </div>
-                <span className={`w-2.5 h-2.5 rounded-full ${aboveTarget ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+                <span className={`w-2.5 h-2.5 rounded-full ${noTarget ? 'bg-slate-600' : aboveTarget ? 'bg-amber-400' : 'bg-emerald-400'}`} />
               </div>
                <div className="flex items-baseline gap-2">
                  <span className="text-lg font-bold text-[color:var(--ion-fg)]">{ppm.toFixed(1)}</span>
@@ -1682,6 +1689,8 @@ export function WatermancerIonProfileCard({
                     className="w-full bg-slate-900/60 border border-indigo-500/40 rounded-lg px-2 py-1 text-sm text-indigo-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                   />
                 </div>
+              ) : noTarget ? (
+                <div className="mt-0.5 text-xs text-slate-500" data-testid={`watermancer-ion-ceiling-${id}`}>No target</div>
               ) : (
                 <>
                   <div
@@ -1807,6 +1816,7 @@ function WatermancerIonReadingRow({
   activeProfile,
   matchingMode = 'target-values',
   compact = false,
+  hasTarget = true,
 }: {
   id: IonId;
   actualIons: Partial<Record<IonId, number>>;
@@ -1814,12 +1824,13 @@ function WatermancerIonReadingRow({
   activeProfile: WaterProfile;
   matchingMode?: WatermancerMatchingMode;
   compact?: boolean;
+  hasTarget?: boolean;
 }) {
   const ion = ION_MAP[id];
   const actual = actualIons[id] ?? 0;
   const target = Math.max(targetIons[id] ?? 0, 0);
   const tolerance = 0.05;
-  const overshoot = target > 0
+  const overshoot = !hasTarget ? false : target > 0
     ? actual > target + tolerance
     : actual > tolerance;
   const covered = target > 0 && actual >= target - tolerance;
@@ -1857,7 +1868,9 @@ function WatermancerIonReadingRow({
       : actual > 0
         ? 'text-cyan-300'
         : 'text-slate-500';
-  const status = target <= 0
+  const status = !hasTarget
+    ? `${formatLiveIonPpm(actual)} ppm`
+    : target <= 0
     ? matchingMode === 'ratios'
       ? actual > tolerance ? 'above zero ceiling' : 'zero floor protected'
       : actual > tolerance ? 'above target' : 'no target set'
@@ -1962,6 +1975,7 @@ export function WatermancerIonCoverageBars({
   swappedRatios,
   onSwapRatio,
   onOpenRecipeSteps,
+  hasTarget = true,
 }: {
   actualIons: Partial<Record<IonId, number>>;
   supplementalIons: Partial<Record<SupplementalIonId, number>>;
@@ -1990,6 +2004,8 @@ export function WatermancerIonCoverageBars({
   swappedRatios: Record<RatioSwapKey, boolean>;
   onSwapRatio: (key: RatioSwapKey) => void;
   onOpenRecipeSteps?: () => void;
+  /** False until a target is picked. */
+  hasTarget?: boolean;
 }) {
   const followPositionClass = dockPosition === 'left'
     ? 'fixed inset-x-3 top-3 sm:left-3 sm:right-auto sm:w-[calc(100%-3rem)] sm:max-w-xl sm:translate-x-0'
@@ -2108,6 +2124,7 @@ export function WatermancerIonCoverageBars({
           expanded={compactBreakdownExpanded}
           onToggleExpanded={onToggleCompactBreakdown}
           onOpenRecipeSteps={onOpenRecipeSteps}
+          hasTarget={hasTarget}
         />
       )}
       {(readingsView === 'classic' || compactBreakdownExpanded) && (
@@ -2200,6 +2217,7 @@ export function WatermancerIonCoverageBars({
             targetIons={targetIons}
             activeProfile={activeProfile}
              matchingMode={matchingMode}
+            hasTarget={hasTarget}
           />
         ))}
          <WatermancerBicarbonateEquivalent ions={actualIons} />
@@ -2224,7 +2242,7 @@ export function WatermancerIonCoverageBars({
                     : relationship.status === 'drifting'
                       ? 'text-rose-300 border-rose-300/25 bg-rose-500/10'
                       : 'text-slate-400 border-slate-600/40 bg-slate-800/40';
-                const displayRatio = (value: number | null) => value === null ? '—' : `${value.toFixed(2)}:1`;
+                const displayRatio = (value: number | null) => value === null ? '—' : `${value.toFixed(1)}:1`;
                 return (
                   <div key={relationship.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-700/40 bg-slate-950/20 px-2.5 py-2">
                     <div className="min-w-0">
@@ -2356,6 +2374,7 @@ export function WatermancerIonCoverageBars({
             targetLabel={targetLabel}
             onSourceChange={setMetricSource}
             inline
+            hasTarget={hasTarget}
           />
         )}
       </div>
@@ -2382,6 +2401,7 @@ export function WatermancerIonCoverageBars({
                 targetIons={targetIons}
                 activeProfile={activeProfile}
                  matchingMode={matchingMode}
+                hasTarget={hasTarget}
                 compact
               />
             ))}

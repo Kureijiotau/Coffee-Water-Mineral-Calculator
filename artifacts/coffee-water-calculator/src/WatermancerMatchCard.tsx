@@ -29,9 +29,11 @@ export type WatermancerMatchCardProps = {
   watermancerIonSourcePreferences: Record<import("./waterData").IonId, import("./watermancerPlan").WatermancerIonSourcePreference>;
   watermancerLiveResult: import("./watermancerPlan").WatermancerSolverResult;
   watermancerStatusLabel: "Matched" | "Partial match" | "Ready to match";
+  /** False until a target is picked: there is nothing to match yet. */
+  hasTarget?: boolean;
 };
 
-export function WatermancerMatchCard({ handleDismissWatermancerBestMatch, handleFindBestWatermancerMatch, handleUseWatermancerBestMatch, L, rows, setWatermancerBestMatchMessage, setWatermancerIonSourcePreferences, showWatermancer, watermancerActionRunning, watermancerBestMatchMessage, watermancerBestMatchPreview, watermancerBestMatchRunning, watermancerCurrentStatus, watermancerIonSourcePreferences, watermancerLiveResult, watermancerStatusLabel }: WatermancerMatchCardProps): ReactNode {
+export function WatermancerMatchCard({ handleDismissWatermancerBestMatch, handleFindBestWatermancerMatch, handleUseWatermancerBestMatch, L, rows, setWatermancerBestMatchMessage, setWatermancerIonSourcePreferences, showWatermancer, watermancerActionRunning, watermancerBestMatchMessage, watermancerBestMatchPreview, watermancerBestMatchRunning, watermancerCurrentStatus, watermancerIonSourcePreferences, watermancerLiveResult, watermancerStatusLabel, hasTarget = true }: WatermancerMatchCardProps): ReactNode {
   // Closed by default so it stays out of the way; it opens itself to show a recommended match.
   const [open, setOpen] = useState(false);
   const expanded = open || Boolean(watermancerBestMatchPreview);
@@ -46,13 +48,15 @@ export function WatermancerMatchCard({ handleDismissWatermancerBestMatch, handle
                 after={(
                   <>
                     <span data-testid="watermancer-auto-match-status" className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${
-                       watermancerCurrentStatus === 'matched'
+                       !hasTarget
+                        ? 'border-slate-500/30 bg-slate-500/10 text-slate-400'
+                        : watermancerCurrentStatus === 'matched'
                         ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
                          : watermancerCurrentStatus === 'partial'
                           ? 'border-amber-400/30 bg-amber-500/10 text-amber-300'
                           : 'border-rose-400/30 bg-rose-500/10 text-rose-300'
                     }`}>
-                       {watermancerStatusLabel}
+                       {hasTarget ? watermancerStatusLabel : 'No target'}
                     </span>
                     <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </>
@@ -66,10 +70,10 @@ export function WatermancerMatchCard({ handleDismissWatermancerBestMatch, handle
                    <button
                      type="button"
                       onClick={handleFindBestWatermancerMatch}
-                      disabled={watermancerActionRunning}
+                      disabled={watermancerActionRunning || !hasTarget}
                       aria-busy={watermancerBestMatchRunning}
-                      className="watermancer-best-match-button group relative isolate flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl border px-4 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-wait disabled:opacity-70"
-                      title="Search your selected waters and salts for the best safe match."
+                      className={`watermancer-best-match-button group relative isolate flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl border px-4 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-70 ${hasTarget ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0'}`}
+                      title={hasTarget ? 'Search your selected waters and salts for the best safe match.' : 'Pick a target first.'}
                    >
                       <img
                         src={pepeImage}
@@ -86,7 +90,7 @@ export function WatermancerMatchCard({ handleDismissWatermancerBestMatch, handle
                         <span aria-hidden="true" className="text-base leading-none">👉</span>
                       )}
                      <span aria-live="polite">
-                        {watermancerBestMatchRunning ? 'Searching all match settings…' : 'Find the best match'}
+                        {watermancerBestMatchRunning ? 'Searching all match settings…' : hasTarget ? 'Find the best match' : 'Pick a target first'}
                      </span>
                     </button>
                    </div>
@@ -185,7 +189,7 @@ export function WatermancerMatchCard({ handleDismissWatermancerBestMatch, handle
                       <div className="rounded-lg border border-violet-300/15 bg-slate-950/20 px-3 py-2">
                         <div className="text-[10px] uppercase tracking-wider text-violet-200/60">Final deviation</div>
                         <div className="mt-1 text-sm font-semibold tabular-nums">
-                          {watermancerBestMatchPreview.totalDeviation.toFixed(2)} ppm
+                          {watermancerBestMatchPreview.totalDeviation.toFixed(1)} ppm
                         </div>
                       </div>
                     </div>

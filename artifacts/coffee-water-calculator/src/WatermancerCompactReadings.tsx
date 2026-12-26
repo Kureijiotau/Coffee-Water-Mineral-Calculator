@@ -47,6 +47,7 @@ export function WatermancerCompactReadings({
   onToggleExpanded,
   onOpenRecipeSteps,
   tourTargetId,
+  hasTarget = true,
 }: {
   actualIons: Partial<Record<IonId, number>>;
   targetIons: Partial<Record<IonId, number>>;
@@ -73,6 +74,8 @@ export function WatermancerCompactReadings({
   onOpenRecipeSteps?: () => void;
   /** Lets a guided tour spotlight the readings. */
   tourTargetId?: string;
+  /** No target picked: plain readings, with no target numbers, fill bars or over-target colour. */
+  hasTarget?: boolean;
 }) {
   const [changedIonIds, setChangedIonIds] = useState<IonId[]>([]);
   const [changedRatioIds, setChangedRatioIds] = useState<RatioSummary['id'][]>([]);
@@ -120,11 +123,18 @@ export function WatermancerCompactReadings({
     const dock = dockRef.current;
     if (!followEnabled || !dock) return;
     const root = document.documentElement;
+    let lastCovered = -1;
     const reserveDockSpace = () => {
-      const covered = Math.max(0, window.innerHeight - dock.getBoundingClientRect().top);
-      root.style.scrollPaddingBottom = `${Math.ceil(covered) + 12}px`;
-      // Floating buttons (Recipe steps) sit just above the dock, however many rows it wraps to.
-      root.style.setProperty('--compact-dock-space', `${Math.ceil(covered)}px`);
+      const covered = Math.ceil(Math.max(0, window.innerHeight - dock.getBoundingClientRect().top));
+      if (covered === lastCovered) return;
+      lastCovered = covered;
+      root.style.scrollPaddingBottom = `${covered + 12}px`;
+      // Floating buttons (Recipe steps) sit just above the dock, however many rows it wraps to. The value goes on
+      // those buttons only: a custom property on the page root restyles every element (about 0.14 s at 4x CPU
+      // slowdown each time the dock changes height, such as when a recipe is picked).
+      document.querySelectorAll<HTMLElement>('[data-follows-dock]').forEach(element => {
+        element.style.setProperty('--compact-dock-space', `${covered}px`);
+      });
     };
     reserveDockSpace();
     const observer = new ResizeObserver(reserveDockSpace);
@@ -134,12 +144,14 @@ export function WatermancerCompactReadings({
       observer.disconnect();
       window.removeEventListener('resize', reserveDockSpace);
       root.style.removeProperty('scroll-padding-bottom');
-      root.style.removeProperty('--compact-dock-space');
+      document.querySelectorAll<HTMLElement>('[data-follows-dock]').forEach(element => {
+        element.style.removeProperty('--compact-dock-space');
+      });
     };
   }, [followEnabled]);
 
   const updateSummary = changedIonIds.length > 0
-    ? `Updated ${changedIonIds.map(id => `${ION_MAP[id].formula} ${formatPpm(actualIons[id] ?? 0)}/${formatPpm(targetIons[id] ?? 0)}`).join(' · ')}`
+    ? `Updated ${changedIonIds.map(id => `${ION_MAP[id].formula} ${formatPpm(actualIons[id] ?? 0)}${hasTarget ? `/${formatPpm(targetIons[id] ?? 0)}` : ''}`).join(' · ')}`
     : changedRatioIds.length > 0 ? 'Ratios updated' : 'Live';
 
   return (
@@ -167,7 +179,7 @@ export function WatermancerCompactReadings({
           >
             {updateSummary}
           </span>
-          <span className="hidden truncate text-[9px] text-slate-500 lg:inline">Final mix · mg/L · {targetLabel} targets</span>
+          <span className="hidden truncate text-[9px] text-slate-500 lg:inline">Final mix · mg/L{hasTarget ? ` · ${targetLabel} targets` : ''}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1 max-sm:[&>button]:min-h-10 max-sm:[&>button]:min-w-10">
           {followEnabled && onOpenRecipeSteps && (
@@ -229,13 +241,14 @@ export function WatermancerCompactReadings({
             targetLabel={targetLabel}
             onSourceChange={onMetricSourceChange}
             compact
+            hasTarget={hasTarget}
           />
           <div data-testid="watermancer-ion-chips" className="flex min-w-0 flex-wrap items-center gap-1">
           {visibleIonIds.map(id => {
             const ion = ION_MAP[id];
             const actual = Math.max(actualIons[id] ?? 0, 0);
-            const target = Math.max(targetIons[id] ?? 0, 0);
-            const overshoot = target > 0 ? actual > target + 0.05 : actual > 0.05;
+            const target = hasTarget ? Math.max(targetIons[id] ?? 0, 0) : 0;
+            const overshoot = hasTarget && (target > 0 ? actual > target + 0.05 : actual > 0.05);
             const changed = changedIonIds.includes(id);
             const coverage = ionTargetCoverage(actual, target);
             return (
@@ -243,22 +256,24 @@ export function WatermancerCompactReadings({
                 key={id}
                 data-watermancer-ion={id}
                 role="group"
-                aria-label={`${changed ? 'Updated. ' : ''}${ion.name}: ${formatPpm(actual)} milligrams per liter, target ${formatPpm(target)} milligrams per liter${overshoot ? ', above target' : ''}`}
-                title={target > 0 ? `${ion.name}: ${Math.round(actual / target * 100)}% of target` : ion.name}
+                aria-label={`${changed ? 'Updated. ' : ''}${ion.name}: ${formatPpm(actual)} milligrams per liter${hasTarget ? `, target ${formatPpm(target)} milligrams per liter` : ''}${overshoot ? ', above target' : ''}`}
+                title={hasTarget && target > 0 ? `${ion.name}: ${Math.round(actual / target * 100)}% of target` : ion.name}
                 className={`relative flex h-8 shrink-0 items-center gap-1 overflow-hidden rounded-md border px-1.5 pb-0.5 text-[10px] tabular-nums transition-colors duration-300 ${changed ? 'border-cyan-300/40 bg-cyan-500/20' : 'border-slate-700/50 bg-slate-950/40 hover:bg-slate-800/80'}`}
               >
                 <span className="font-semibold" style={{ color: ion.color.foreground }}>{ion.formula}</span>
                 <span className={`font-semibold ${overshoot ? 'text-rose-300' : 'text-slate-100'}`}>{formatPpm(actual)}</span>
                 {/* On phones and short screens the bar stands in for the target number. */}
-                <span className="dock-ion-target text-slate-500">/{formatPpm(target)}</span>
+                {hasTarget && <span className="dock-ion-target text-slate-500">/{formatPpm(target)}</span>}
                 {/* Fill bar: how much of this ion's target the mix covers so far; rose once it goes over. */}
-                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-slate-700/50">
-                  <span
-                    data-watermancer-ion-fill={id}
-                    className="block h-full transition-[width] duration-500 ease-out"
-                    style={{ width: `${coverage}%`, background: overshoot ? '#fb7185' : ion.color.foreground }}
-                  />
-                </span>
+                {hasTarget && (
+                  <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-slate-700/50">
+                    <span
+                      data-watermancer-ion-fill={id}
+                      className="block h-full transition-[width] duration-500 ease-out"
+                      style={{ width: `${coverage}%`, background: overshoot ? '#fb7185' : ion.color.foreground }}
+                    />
+                  </span>
+                )}
               </div>
             );
           })}
@@ -276,7 +291,7 @@ export function WatermancerCompactReadings({
           </div>
           <div id="watermancer-dock-ratios" className={`dock-ratios ${phoneRatiosOpen ? '' : 'dock-ratios--folded'} min-w-0 flex-wrap items-center gap-1`}>
           <span className="shrink-0 px-1 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
-            {previewRatios ? 'Preview' : 'Ratios'}
+            {previewRatios && hasTarget ? 'Preview' : 'Ratios'}
           </span>
           {ratios.map(ratio => (
             <button

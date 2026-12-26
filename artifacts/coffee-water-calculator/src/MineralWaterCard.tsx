@@ -223,7 +223,7 @@ export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMi
                   <span className="text-slate-600 group-open:rotate-90 transition-transform ml-auto">▶</span>
                 </summary>
                 {localWaters.length === 0 ? (
-                  <div className="mt-2 text-xs text-slate-500 italic">No saved waters yet. Browse the water database or add your own.</div>
+                  <div className="mt-2 text-xs text-slate-500 italic">No saved waters yet.</div>
                 ) : (
                   <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {localWaters.map(w => (
@@ -293,7 +293,7 @@ export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMi
             {mineralWaters.length === 0 && (
               <p className="text-xs text-slate-500 italic flex items-center gap-1.5">
                 <Info className="w-3.5 h-3.5" />
-                No mineral waters added yet. Pick a saved one, browse the water database, or add manually.
+                No waters added yet.
               </p>
             )}
 

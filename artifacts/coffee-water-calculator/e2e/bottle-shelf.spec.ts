@@ -67,5 +67,5 @@ test('a bottle on the usual drop says so and points to grams', async ({ page }) 
   await openSingleSalt(page, 'mgso4');
   const calibration = bottleRow(page).getByTestId(/^save-bottle-.+-calibration$/);
   await expect(calibration).toContainText('tip · usual drop size, not weighed');
-  await expect(calibration).toContainText('Doses in grams don’t depend on the drop.');
+  await expect(calibration).toContainText('Weigh drops, or dose in grams.');
 });

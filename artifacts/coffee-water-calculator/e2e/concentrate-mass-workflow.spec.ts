@@ -504,7 +504,7 @@ test('shows the real water-based dissolving ratio and never offers a bigger bott
   await page.getByLabel('DIY mg of salt per drop').fill('15');
 
   const status = page.getByTestId('mass-stock-dissolving-status');
-  await expect(status).toContainText('150.00 / 60.92 g per 100 g water');
+  await expect(status).toContainText('150.00 / 96.19 g per 100 g water');
   await expect(status).toContainText('Exceeds 85% dissolving limit');
   await expect(page.getByTestId('mass-min-bottle-notice')).toHaveCount(0);
   await expect(page.getByTestId('diy-single-use-safe-cap')).toBeVisible();

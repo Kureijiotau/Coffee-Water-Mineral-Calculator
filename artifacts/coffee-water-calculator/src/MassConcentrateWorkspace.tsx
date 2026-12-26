@@ -631,7 +631,7 @@ export function MassConcentrateWorkspace(props: Props) {
       title={!isRecipe && toolMode === 'lotus' ? 'Lotus drops' : 'DIY'}
       subtitle={!isRecipe && toolMode === 'lotus'
         ? 'Prepare fixed-strength dropper stocks.'
-        : 'Make a concentrate from a saved recipe or one salt.'}
+        : 'From a recipe or one salt.'}
       actions={<>
         {renderDropperChip()}
         {isRecipe && <button className={buttonClass} onClick={props.onClearRecipeHandoff}>Clear recipe</button>}

@@ -3,6 +3,7 @@ import { type WaterPlan, parseWaterPlanFile, serializeWaterPlanFile, isAutoSaved
 import { useState, useRef } from 'react';
 import { Save, X, Check, RotateCcw, Download, Trash2, Upload } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { useDialogDismiss } from './useDialogDismiss';
 
 export function WaterPlanManager({
   plans,
@@ -27,6 +28,7 @@ export function WaterPlanManager({
   onDelete: (id: string) => void;
   onImport: (plan: WaterPlan) => void;
 }) {
+  const dialogRef = useDialogDismiss<HTMLElement>(open, onClose);
   const [name, setName] = useState('');
   const [restoreId, setRestoreId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -88,7 +90,9 @@ export function WaterPlanManager({
           onClick={onClose}
         >
           <section
-            className="my-2 flex max-h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-cyan-300/25 bg-slate-900 shadow-2xl shadow-slate-950/70 sm:my-0 sm:max-h-[calc(100dvh-3rem)]"
+            ref={dialogRef}
+            tabIndex={-1}
+            className="my-2 flex max-h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-cyan-300/25 bg-slate-900 shadow-2xl shadow-slate-950/70 outline-none sm:my-0 sm:max-h-[calc(100dvh-3rem)]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="water-plans-title"

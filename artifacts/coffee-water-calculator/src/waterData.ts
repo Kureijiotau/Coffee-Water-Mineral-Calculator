@@ -878,13 +878,26 @@ const SALT_SOLUBILITY_G_PER_100ML: Partial<Record<string, number>> = {
   nacl:   36,
 };
 
+/**
+ * Grams of the chosen form that dissolve in 100 g of added water, from the anhydrous limit S (g per 100 g water).
+ * A hydrate brings its own crystal water, which joins the solvent: x·f / (100 + x·(1 − f)) = S / 100, where f is
+ * the anhydrous share of the hydrate's mass, so x = 100·S / (100·f − S·(1 − f)) (owner's pick, sweep 2, 2026-12-26).
+ * When the crystal water alone could dissolve the salt (denominator ≤ 0), there is no practical limit.
+ */
+export function hydrateDissolvingLimitPer100GWater(anhydrousLimit: number, anhydrousMass: number, formMolarMass: number): number {
+  const f = anhydrousMass / formMolarMass;
+  if (!(f > 0) || f >= 1) return anhydrousLimit;
+  const denominator = 100 * f - anhydrousLimit * (1 - f);
+  return denominator > 0 ? (100 * anhydrousLimit) / denominator : Number.POSITIVE_INFINITY;
+}
+
 export function getSaltSolubilityLimitGPer100Ml(saltId: string, formIdx = 0): number | null {
   const salt = SALTS.find(item => item.id === saltId);
   const anhydrousLimit = SALT_SOLUBILITY_G_PER_100ML[saltId];
   if (!salt || anhydrousLimit == null) return null;
   const form = salt.hydrationForms[formIdx] ?? salt.hydrationForms[salt.defaultFormIdx ?? 0];
   return form
-    ? anhydrousLimit * form.molarMass / salt.anhydrousMass
+    ? hydrateDissolvingLimitPer100GWater(anhydrousLimit, salt.anhydrousMass, form.molarMass)
     : anhydrousLimit;
 }
 
@@ -903,7 +916,7 @@ export function getMassStockDissolvingLimit(saltId: string, formIdx = 0): {
   if (reliableLimit != null) {
     const form = salt.hydrationForms[formIdx] ?? salt.hydrationForms[salt.defaultFormIdx ?? 0];
     return {
-      limitGPer100MlWater: form ? reliableLimit * form.molarMass / salt.anhydrousMass : reliableLimit,
+      limitGPer100MlWater: form ? hydrateDissolvingLimitPer100GWater(reliableLimit, salt.anhydrousMass, form.molarMass) : reliableLimit,
       safetyFactor: 0.85,
       reliable: true,
     };

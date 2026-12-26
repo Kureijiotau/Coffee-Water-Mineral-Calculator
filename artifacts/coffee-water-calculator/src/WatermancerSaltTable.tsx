@@ -403,7 +403,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                   )}
                   </div>
                    <p className="border-t border-slate-700/50 px-3 py-2 text-[10px] leading-relaxed text-slate-500">
-                    The calculator uses its suggested dose until you edit it. After that, your Dose value is held fixed while Watermancer adjusts the other selected salts around it.
+                    Edited doses stay put; the others adjust.
                  </p>
                 </div>
                  <div className="flex items-center justify-start">

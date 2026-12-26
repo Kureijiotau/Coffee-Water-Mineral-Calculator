@@ -268,6 +268,7 @@ import { BatchVolumeCard } from './BatchVolumeCard';
 import { MineralRecipeCard } from './MineralRecipeCard';
 import { SIGNATURE_RECIPES, findSignatureRecipe, type SignatureRecipe } from './signatureRecipes';
 import { WatermancerTargetSection } from './WatermancerTargetSection';
+import { useDialogDismiss } from './useDialogDismiss';
 import { type WaterComparisonSource } from './waterComparisonSource';
 import type { SaltTableEntry } from './waterComparisonSource';
 export { computeRecipeConcentrateDropEquivalents, type RecipeConcentrateDropEquivalents, type RecipeConcentrateSaltDropContribution, computeRecipeConcentrateStrengthForPhysicalSaltPpm, computeDiyConcentrateStrengthForCaCo3PpmPerDrop } from './recipeConcentrateMath';
@@ -498,7 +499,8 @@ function loadWatermancerTargetSource(): WatermancerTargetSourceId {
   try {
     const stored = localStorage.getItem(WATERMANCER_TARGET_SOURCE_STORAGE_KEY);
     if (
-      stored === 'safe-profile'
+      stored === 'none'
+      || stored === 'safe-profile'
       || stored === 'salt-table'
       || stored?.startsWith('profile:')
       || stored?.startsWith('saved:')
@@ -513,7 +515,8 @@ function loadWatermancerTargetSource(): WatermancerTargetSourceId {
   } catch {
     // Use the default source when localStorage is unavailable.
   }
-  return 'safe-profile';
+  // Watermancer opens with no target until one is picked (owner's pick, 2026-12-26).
+  return 'none';
 }
 
 export function normalizeWatermancerTargetSourceForSavedItems(
@@ -1923,7 +1926,7 @@ function App() {
       watermancerTargetSource.startsWith('saved:')
       && !wmProfiles.some(profile => profile.id === watermancerTargetSource.slice('saved:'.length))
     ) {
-      setWatermancerTargetSource('safe-profile');
+      setWatermancerTargetSource('none');
     }
   }, [savedRecipes, watermancerTargetSource, wmProfiles]);
 
@@ -2056,7 +2059,7 @@ function App() {
     if (!wmProfiles.some(profile => profile.id === id)) return;
     setWmProfiles(prev => prev.filter(profile => profile.id !== id));
     if (watermancerTargetSource === `saved:${id}`) {
-      setWatermancerTargetSource('safe-profile');
+      setWatermancerTargetSource('none');
       setWatermancerTargetOverride(null);
     }
   };
@@ -2291,6 +2294,7 @@ function App() {
   );
   const watermancerIonTargets = useMemo<Partial<Record<IonId, number>>>(() => {
     if (watermancerTargetOverride) return watermancerTargetOverride;
+    if (watermancerTargetSource === 'none') return {};
     if (watermancerTargetSource === 'salt-table') return saltOnlyIons;
     if (watermancerTargetSource.startsWith('profile:')) {
       const pId = watermancerTargetSource.slice('profile:'.length);
@@ -2335,6 +2339,8 @@ function App() {
     () => scaleWatermancerTargets(watermancerIonTargets, watermancerStrengthPercent),
     [watermancerIonTargets, watermancerStrengthPercent],
   );
+  const watermancerHasTarget = watermancerTargetSource !== 'none'
+    || ACTIVE_ION_IDS.some(id => (watermancerIonTargets[id] ?? 0) > 0);
   const hasSelectedWatermancerProfile = watermancerTargetSource === 'safe-profile'
     || watermancerTargetSource.startsWith('profile:')
     || watermancerTargetSource.startsWith('saved:')
@@ -3490,6 +3496,8 @@ function App() {
   // ── Reset state ────────────────────────────────────
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showWatermancerResetConfirm, setShowWatermancerResetConfirm] = useState(false);
+  const resetDialogRef = useDialogDismiss<HTMLDivElement>(showResetConfirm, () => setShowResetConfirm(false));
+  const watermancerResetDialogRef = useDialogDismiss<HTMLDivElement>(showWatermancerResetConfirm, () => setShowWatermancerResetConfirm(false));
   const handleReset = () => {
     watermancerActionGenerationRef.current += 1;
     watermancerActionBusyRef.current = false;
@@ -3549,7 +3557,7 @@ function App() {
     setExternalRecipeId('custom');
     setMagnesiumPreference('original');
      setWatermancerTargetOverride(null);
-     setWatermancerTargetSource('safe-profile');
+     setWatermancerTargetSource('none');
     setWatermancerStrengthPercent(DEFAULT_WATERMANCER_STRENGTH_PERCENT);
     setWatermancerUsedSaltIds([]);
     setAutoCraftPreset('closest-match');
@@ -3724,6 +3732,7 @@ function App() {
   const autoFillUsesRecipeTargets = showAlchemist && hasSaltRecipeTargets;
   const watermancerTargetSourceLabel = useMemo(() => {
     if (watermancerImportedRecipeName) return watermancerImportedRecipeName;
+    if (watermancerTargetSource === 'none') return 'No target';
     if (watermancerTargetSource === 'safe-profile') return `${AIKI_DEFAULT_PROFILE.name} safe profile`;
     if (watermancerTargetSource === 'salt-table') return 'Current salt table';
     if (watermancerTargetSource.startsWith('profile:')) {
@@ -4053,7 +4062,7 @@ function App() {
       setExternalRecipeId('custom');
     }
     if (watermancerTargetSource === `recipe:${recipe.id}`) {
-      setWatermancerTargetSource('safe-profile');
+      setWatermancerTargetSource('none');
     }
   };
 
@@ -5539,11 +5548,11 @@ function App() {
                 </div>
                 <div className="mt-0.5 hidden text-xs text-slate-500 lg:block">
                   {showBrewer
-                    ? <>Use salts to build a balanced recipe, with GH and KH contributors clearly separated.</>
+                    ? <>Build a recipe from salts.</>
                     : showAlchemist
                     ? <>Use <strong className="font-semibold text-white">mineral salts</strong> to craft your recipe. Pick, save, share, or import recipes. Make all in one, separate GH KH or separate salt concentrates.</>
                     : showWatermancer
-                      ? 'A source-water and ion-balance workspace for refining the final mixture.'
+                      ? 'Match a target with waters and salts.'
                       : 'Choose how much detail to show for your water recipe.'}
                 </div>
                 {currentCalculatorTourMode && (
@@ -5636,6 +5645,7 @@ function App() {
           {showWatermancer && activeWatermancerRoute && (
              <div className="order-5 scroll-mt-4 outline-none" data-jump="Ion coverage" data-watermancer-stage="closest-match" tabIndex={-1}>
              <WatermancerIonCoverageBars
+                hasTarget={watermancerHasTarget}
                 actualIons={watermancerCurrentFinalIons}
                 supplementalIons={watermancerSupplementalIonTotals}
                 silicaTargetEnabled={watermancerSilicaTargetEnabled}
@@ -5669,19 +5679,20 @@ function App() {
 
          {/* The review card sits at the bottom: draw it once it scrolls near, so Watermancer opens quickly. */}
          <DeferUntilNear enabled={showWatermancer && Boolean(activeWatermancerRoute)} className="order-5" placeholderHeight={1100}>
-         <WatermancerRouteCard activeWatermancerRoute={activeWatermancerRoute} originalTargetGh={originalTargetGh} originalTargetKh={originalTargetKh} originalTargetTds={originalTargetTds} ratioRouteIsMatched={ratioRouteIsMatched} reviewDeviationCount={reviewDeviationCount} reviewFinalGh={reviewFinalGh} reviewFinalKh={reviewFinalKh} reviewFinalTds={reviewFinalTds} reviewSaltGh={reviewSaltGh} reviewSaltKh={reviewSaltKh} reviewSaltTds={reviewSaltTds} reviewTotalDeviation={reviewTotalDeviation} reviewWaterGh={reviewWaterGh} reviewWaterKh={reviewWaterKh} reviewWaterTds={reviewWaterTds} showWatermancer={showWatermancer} watermancerCurrentDeviations={watermancerCurrentDeviations} watermancerCurrentRatioEvaluation={watermancerCurrentRatioEvaluation} watermancerMatchingMode={watermancerMatchingMode} watermancerPlan={watermancerPlan} watermancerTargetSourceLabel={watermancerTargetSourceLabel} tasteIons={watermancerCurrentFinalIons} />
+         <WatermancerRouteCard activeWatermancerRoute={activeWatermancerRoute} originalTargetGh={originalTargetGh} originalTargetKh={originalTargetKh} originalTargetTds={originalTargetTds} ratioRouteIsMatched={ratioRouteIsMatched} reviewDeviationCount={reviewDeviationCount} reviewFinalGh={reviewFinalGh} reviewFinalKh={reviewFinalKh} reviewFinalTds={reviewFinalTds} reviewSaltGh={reviewSaltGh} reviewSaltKh={reviewSaltKh} reviewSaltTds={reviewSaltTds} reviewTotalDeviation={reviewTotalDeviation} reviewWaterGh={reviewWaterGh} reviewWaterKh={reviewWaterKh} reviewWaterTds={reviewWaterTds} showWatermancer={showWatermancer} watermancerCurrentDeviations={watermancerCurrentDeviations} watermancerCurrentRatioEvaluation={watermancerCurrentRatioEvaluation} watermancerMatchingMode={watermancerMatchingMode} watermancerPlan={watermancerPlan} watermancerTargetSourceLabel={watermancerTargetSourceLabel} tasteIons={watermancerCurrentFinalIons} hasTarget={watermancerHasTarget} />
          </DeferUntilNear>
 
         {/* Mineral Water Addition */}
         <WatermancerSaltTable activeWatermancerSaltTargets={activeWatermancerSaltTargets} adjustWatermancerDose={adjustWatermancerDose} batchMl={batchMl} changeWatermancerSilicaDrops={changeWatermancerSilicaDrops} enterWatermancerManualMode={enterWatermancerManualMode} handleWatermancerSilicaTargetToggle={handleWatermancerSilicaTargetToggle} L={L} resetWatermancerSaltTable={resetWatermancerSaltTable} rows={rows} setRows={setRows} setShowWatermancerMemeSalts={setShowWatermancerMemeSalts} setWatermancerDoseInputDrafts={setWatermancerDoseInputDrafts} setWatermancerDoseOverridesMg={setWatermancerDoseOverridesMg} setWatermancerMemeSaltFlashNonce={setWatermancerMemeSaltFlashNonce} setWatermancerUsedSaltIds={setWatermancerUsedSaltIds} showWatermancer={showWatermancer} showWatermancerMemeSalts={showWatermancerMemeSalts} spotlightWatermancerIons={spotlightWatermancerIons} watermancerDoseInputDrafts={watermancerDoseInputDrafts} watermancerDoseInputRefs={watermancerDoseInputRefs} watermancerDoseOverridesMg={watermancerDoseOverridesMg} watermancerLockedDoseSaltIds={watermancerLockedDoseSaltIds} toggleWatermancerDoseLock={toggleWatermancerDoseLock} watermancerMemeSaltFlashNonce={watermancerMemeSaltFlashNonce} watermancerSaltRows={watermancerSaltRows} watermancerSilicaConcentrationPpm={watermancerSilicaConcentrationPpm} watermancerSilicaDrops={watermancerSilicaDrops} watermancerSilicaTargetEnabled={watermancerSilicaTargetEnabled} watermancerUsedSaltIds={watermancerUsedSaltIds} />
 
-         <WatermancerMatchCard handleDismissWatermancerBestMatch={handleDismissWatermancerBestMatch} handleFindBestWatermancerMatch={handleFindBestWatermancerMatch} handleUseWatermancerBestMatch={handleUseWatermancerBestMatch} L={L} rows={rows} setWatermancerBestMatchMessage={setWatermancerBestMatchMessage} setWatermancerIonSourcePreferences={setWatermancerIonSourcePreferences} showWatermancer={showWatermancer} watermancerActionRunning={watermancerActionRunning} watermancerBestMatchMessage={watermancerBestMatchMessage} watermancerBestMatchPreview={watermancerBestMatchPreview} watermancerBestMatchRunning={watermancerBestMatchRunning} watermancerCurrentStatus={watermancerCurrentStatus} watermancerIonSourcePreferences={watermancerIonSourcePreferences} watermancerLiveResult={watermancerLiveResult} watermancerStatusLabel={watermancerStatusLabel} />
+         <WatermancerMatchCard handleDismissWatermancerBestMatch={handleDismissWatermancerBestMatch} handleFindBestWatermancerMatch={handleFindBestWatermancerMatch} handleUseWatermancerBestMatch={handleUseWatermancerBestMatch} L={L} rows={rows} setWatermancerBestMatchMessage={setWatermancerBestMatchMessage} setWatermancerIonSourcePreferences={setWatermancerIonSourcePreferences} showWatermancer={showWatermancer} watermancerActionRunning={watermancerActionRunning} watermancerBestMatchMessage={watermancerBestMatchMessage} watermancerBestMatchPreview={watermancerBestMatchPreview} watermancerBestMatchRunning={watermancerBestMatchRunning} watermancerCurrentStatus={watermancerCurrentStatus} watermancerIonSourcePreferences={watermancerIonSourcePreferences} watermancerLiveResult={watermancerLiveResult} watermancerStatusLabel={watermancerStatusLabel} hasTarget={watermancerHasTarget} />
        </div>
        {(showRecipeMode || showWatermancer) && (
         <button
           type="button"
            data-testid={showBrewer ? 'brewer-recipe-steps' : showAlchemist ? 'alchemist-recipe-steps' : showWatermancer ? 'watermancer-recipe-steps' : undefined}
           onClick={openRecipeSteps}
+          data-follows-dock=""
           className={`fixed right-4 z-40 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold shadow-2xl backdrop-blur transition hover:-translate-y-0.5 active:translate-y-0 ${
             watermancerDockHoldsRecipeSteps ? 'max-sm:hidden' : ''
           } ${
@@ -5731,20 +5742,34 @@ function App() {
       {recipeImportLayer}
       {/* Reset confirmation */}
       {showResetConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
-          <div className="bg-slate-800 border border-slate-600/60 rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4">
-            <h3 className="text-base font-semibold text-slate-100">Reset everything?</h3>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
+          onClick={() => setShowResetConfirm(false)}
+          role="presentation"
+        >
+          <div
+            ref={resetDialogRef}
+            tabIndex={-1}
+            className="bg-slate-800 border border-slate-600/60 rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 outline-none"
+            onClick={event => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="brewer-reset-title"
+          >
+            <h3 id="brewer-reset-title" className="text-base font-semibold text-slate-100">Reset everything?</h3>
             <p className="text-sm text-slate-400">
               This will clear all salt targets, mineral water values, and volume back to defaults. This cannot be undone.
             </p>
             <div className="flex items-center justify-end gap-3">
               <button
+                type="button"
                 onClick={() => setShowResetConfirm(false)}
                 className="text-sm text-slate-400 hover:text-slate-200 bg-slate-700/40 hover:bg-slate-700/60 rounded-lg px-4 py-2 transition"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleReset}
                 className="text-sm font-medium text-white bg-rose-600 hover:bg-rose-500 rounded-lg px-4 py-2 transition"
               >
@@ -5761,7 +5786,9 @@ function App() {
           role="presentation"
         >
           <div
-            className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-600/60 bg-slate-800 p-6 shadow-2xl"
+            ref={watermancerResetDialogRef}
+            tabIndex={-1}
+            className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-600/60 bg-slate-800 p-6 shadow-2xl outline-none"
             onClick={event => event.stopPropagation()}
             role="dialog"
             aria-modal="true"

@@ -1,5 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+// Watermancer now opens with no target; these tests are about targets, so start from the safe profile.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'coffee-water-watermancer-target-source';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, 'safe-profile');
+  });
+});
+
 const COMPACT_FOLLOW_KEY = 'coffee-water-watermancer-compact-follow';
 
 async function openWatermancer(page: Page) {

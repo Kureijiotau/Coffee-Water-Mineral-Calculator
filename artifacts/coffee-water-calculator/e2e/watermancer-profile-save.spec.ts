@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// Watermancer now opens with no target; these tests are about targets, so start from the safe profile.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'coffee-water-watermancer-target-source';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, 'safe-profile');
+  });
+});
+
 const SAVED_PROFILE_SORT_KEY = 'coffee-water-profile-picker-sort-mode';
 const SAVED_PROFILES_KEY = 'cwm.watermancerProfiles';
 const SAVED_RECIPES_KEY = 'cwc-saved-recipes';
