@@ -30,7 +30,9 @@ test('requests standalone workspace modules only when selected', async ({ page }
 
   await page.getByRole('tab', { name: 'Calculator', exact: true }).click();
   await page.getByRole('button', { name: 'Watermancer', exact: true }).click();
-  await expect.poll(() => requestedModules.has('LabelScanner')).toBe(true);
+  await expect(page.getByRole('region', { name: 'Current ion readings' })).toBeVisible();
+  // Label scanning is hidden until it works on the live site, so its chunk never loads.
+  expect(requestedModules.has('LabelScanner')).toBe(false);
 
   // The Ion Ratios entry point is currently feature-gated off. Its lazy chunk
   // must still stay out of the initial load.

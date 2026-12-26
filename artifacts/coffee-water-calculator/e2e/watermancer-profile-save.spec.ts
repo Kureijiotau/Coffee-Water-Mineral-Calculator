@@ -560,5 +560,8 @@ test('a profile saved from a mix brings its waters and salts back when picked', 
   await expect(batch).toHaveValue('1');
   await expect(dose('Magnesium Sulfate')).toHaveValue('45');
   await expect(dose('Sodium Bicarbonate')).toHaveValue('18');
+  // Unused salts fold away; opening the fold shows them switched off.
+  await expect(dose('Calcium Chloride')).toHaveCount(0);
+  await page.getByTestId('watermancer-salts-fold-toggle').click();
   await expect(dose('Calcium Chloride')).toBeDisabled();
 });

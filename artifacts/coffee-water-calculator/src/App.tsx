@@ -255,11 +255,13 @@ import { WaterPlanManager } from './WaterPlanManager';
 import { HardnessBalanceScale, numericIons, } from './calculatorReadings';
 import { WatermancerMark, AlchemistMark } from './appMarks';
 import { metadataToNumbers, metadataToStrings, COMPARISON_ION_IDS, API_BASE, type CommunityWater, } from './calculatorScreenShared';
+import { isCommunityWatersCacheStale, readCommunityWatersCache, writeCommunityWatersCache } from './communityWatersCache';
 export { computeRecipeStockSaltMassMg } from './calculatorScreenShared';
 import { computeRecipeStockSaltMassMg } from './calculatorScreenShared';
 import { CommunityWatersModal } from './CommunityWatersModal';
 import { WatermancerMatchCard } from './WatermancerMatchCard';
 import { WatermancerSaltTable } from './WatermancerSaltTable';
+import { DeferUntilNear } from './DeferUntilNear';
 import { WatermancerRouteCard } from './WatermancerRouteCard';
 import { MineralWaterCard } from './MineralWaterCard';
 import { BatchVolumeCard } from './BatchVolumeCard';
@@ -1332,39 +1334,58 @@ function App() {
 
   // ── Community waters browser (on-demand from API) ──
   const [communityModalOpen, setCommunityModalOpen] = useState(false);
-  const [communityWaters, setCommunityWaters] = useState<CommunityWater[]>([]);
+  // The last catalog is kept on the device, so the browser opens at once and refreshes behind it.
+  const [initialCommunityCache] = useState(() => readCommunityWatersCache());
+  const [communityWaters, setCommunityWaters] = useState<CommunityWater[]>(() => initialCommunityCache?.waters ?? []);
+  const communityWatersRef = useRef(communityWaters);
   const [communityLoading, setCommunityLoading] = useState(false);
   const [communityLoadError, setCommunityLoadError] = useState<string | null>(null);
-  const [communityWatersLoaded, setCommunityWatersLoaded] = useState(false);
+  const [communityWatersLoaded, setCommunityWatersLoaded] = useState(() => Boolean(initialCommunityCache));
   const communityWatersRequestRef = useRef<Promise<CommunityWater[]> | null>(null);
-  const [communityShareStatus, setCommunityShareStatus] = useState<Record<string, 'sharing' | 'shared' | 'error'>>({});
+  const communityForegroundRef = useRef(false);
+  const [communityShareStatus, setCommunityShareStatus] = useState<Record<string, 'sharing' | 'shared' | 'error' | 'duplicate'>>({});
   const [communitySearch, setCommunitySearch] = useState('');
   const [communitySortIon, setCommunitySortIon] = useState<IonId | 'name'>('magnesium');
   const [communitySortDescending, setCommunitySortDescending] = useState(true);
   const [waterComparisonOpen, setWaterComparisonOpen] = useState(false);
   const [alchemistMineralWaterOpen, setAlchemistMineralWaterOpen] = useState(false);
   const [selectedWaterComparisonKey, setSelectedWaterComparisonKey] = useState('');
-  const loadCommunityWaters = useCallback((): Promise<CommunityWater[]> => {
-    if (communityWatersRequestRef.current) return communityWatersRequestRef.current;
+  const loadCommunityWaters = useCallback((options?: { background?: boolean; fresh?: boolean }): Promise<CommunityWater[]> => {
+    const background = options?.background === true;
+    // Only show "Loading…" when there is nothing saved to show meanwhile.
+    const showLoading = !background && communityWatersRef.current.length === 0;
+    if (!background) communityForegroundRef.current = true;
+    if (communityWatersRequestRef.current && !options?.fresh) {
+      if (showLoading) setCommunityLoading(true);
+      return communityWatersRequestRef.current;
+    }
     const request = (async () => {
-      setCommunityLoading(true);
+      if (showLoading) setCommunityLoading(true);
       try {
         if (!navigator.onLine) throw new Error('Offline');
-        const resp = await fetch(`${API_BASE}/api/waters`);
+        // A fresh load (right after sharing) skips the CDN's one-minute copy so the new water shows.
+        const resp = await fetch(`${API_BASE}/api/waters${options?.fresh ? `?fresh=${Date.now()}` : ''}`);
         if (!resp.ok) throw new Error(`Water catalog request failed (${resp.status})`);
         const data = await resp.json();
         const waters = Array.isArray(data.waters) ? data.waters as CommunityWater[] : [];
+        communityWatersRef.current = waters;
         setCommunityWaters(waters);
+        writeCommunityWatersCache(waters);
         setCommunityLoadError(null);
+        setCommunityWatersLoaded(true);
         return waters;
       } catch {
-        setCommunityLoadError(navigator.onLine
-          ? 'The community water catalog is unavailable right now.'
-          : 'Connect to the internet to browse community waters.');
+        if (communityWatersRef.current.length > 0) return communityWatersRef.current;
+        if (communityForegroundRef.current) {
+          setCommunityLoadError(navigator.onLine
+            ? 'The community water catalog is unavailable right now.'
+            : 'Connect to the internet to browse community waters.');
+          setCommunityWatersLoaded(true);
+        }
         return [];
       }
       finally {
-        setCommunityWatersLoaded(true);
+        communityForegroundRef.current = false;
         setCommunityLoading(false);
       }
     })();
@@ -1382,6 +1403,15 @@ function App() {
   useEffect(() => {
     if (communityModalOpen) void loadCommunityWaters();
   }, [communityModalOpen, loadCommunityWaters]);
+  // Fetch the catalog quietly a few seconds after start when the saved copy is missing or old,
+  // so the first open is instant too.
+  useEffect(() => {
+    if (!isCommunityWatersCacheStale(initialCommunityCache)) return;
+    const timer = window.setTimeout(() => {
+      if (navigator.onLine) void loadCommunityWaters({ background: true });
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [initialCommunityCache, loadCommunityWaters]);
   const communityVisibleWaters = useMemo(() => {
     const query = communitySearch.trim().toLowerCase();
     return communityWaters
@@ -5601,7 +5631,7 @@ function App() {
         {showRecipeMode && <TasteCupPanel ions={recipeModeTasteIons} className="order-4" />}
 
         {/* Mineral Water Base */}
-          <MineralWaterCard addMineralWater={addMineralWater} importWaterFile={importWaterFile} alchemistMineralWaterOpen={alchemistMineralWaterOpen} batchMl={batchMl} closestWaterMatch={closestWaterMatch} communityLoading={communityLoading} communityShareStatus={communityShareStatus} communityWatersLoaded={communityWatersLoaded} editingSavedWaterIds={editingSavedWaterIds} handleScannedMineralWater={handleScannedMineralWater} hasMineralWater={hasMineralWater} loadCommunityWaters={loadCommunityWaters} localWaters={localWaters} mineralWaters={mineralWaters} openCommunityModal={openCommunityModal} removeMineralWater={removeMineralWater} saveWaters={saveWaters} selectedWaterComparisonSource={selectedWaterComparisonSource} setAlchemistMineralWaterOpen={setAlchemistMineralWaterOpen} setCommunityShareStatus={setCommunityShareStatus} setEditingSavedWaterIds={setEditingSavedWaterIds} setSelectedWaterComparisonKey={setSelectedWaterComparisonKey} setWaterComparisonOpen={setWaterComparisonOpen} showAlchemist={showAlchemist} showWatermancer={showWatermancer} swapWatermancerRatio={swapWatermancerRatio} updateMineralWater={updateMineralWater} waterComparisonOpen={waterComparisonOpen} waterComparisonSources={waterComparisonSources} watermancerRatioSwaps={watermancerRatioSwaps} />
+          <MineralWaterCard addMineralWater={addMineralWater} importWaterFile={importWaterFile} alchemistMineralWaterOpen={alchemistMineralWaterOpen} batchMl={batchMl} closestWaterMatch={closestWaterMatch} communityLoading={communityLoading} communityWaterCount={communityWaters.filter(water => water.shared === 'yes').length} communityShareStatus={communityShareStatus} communityWatersLoaded={communityWatersLoaded} editingSavedWaterIds={editingSavedWaterIds} handleScannedMineralWater={handleScannedMineralWater} hasMineralWater={hasMineralWater} loadCommunityWaters={loadCommunityWaters} localWaters={localWaters} mineralWaters={mineralWaters} openCommunityModal={openCommunityModal} removeMineralWater={removeMineralWater} saveWaters={saveWaters} selectedWaterComparisonSource={selectedWaterComparisonSource} setAlchemistMineralWaterOpen={setAlchemistMineralWaterOpen} setCommunityShareStatus={setCommunityShareStatus} setEditingSavedWaterIds={setEditingSavedWaterIds} setSelectedWaterComparisonKey={setSelectedWaterComparisonKey} setWaterComparisonOpen={setWaterComparisonOpen} showAlchemist={showAlchemist} showWatermancer={showWatermancer} swapWatermancerRatio={swapWatermancerRatio} updateMineralWater={updateMineralWater} waterComparisonOpen={waterComparisonOpen} waterComparisonSources={waterComparisonSources} watermancerRatioSwaps={watermancerRatioSwaps} />
 
           {showWatermancer && activeWatermancerRoute && (
              <div className="order-5 scroll-mt-4 outline-none" data-jump="Ion coverage" data-watermancer-stage="closest-match" tabIndex={-1}>
@@ -5637,12 +5667,15 @@ function App() {
           </div>
         )}
 
+         {/* The review card sits at the bottom: draw it once it scrolls near, so Watermancer opens quickly. */}
+         <DeferUntilNear enabled={showWatermancer && Boolean(activeWatermancerRoute)} className="order-5" placeholderHeight={1100}>
          <WatermancerRouteCard activeWatermancerRoute={activeWatermancerRoute} originalTargetGh={originalTargetGh} originalTargetKh={originalTargetKh} originalTargetTds={originalTargetTds} ratioRouteIsMatched={ratioRouteIsMatched} reviewDeviationCount={reviewDeviationCount} reviewFinalGh={reviewFinalGh} reviewFinalKh={reviewFinalKh} reviewFinalTds={reviewFinalTds} reviewSaltGh={reviewSaltGh} reviewSaltKh={reviewSaltKh} reviewSaltTds={reviewSaltTds} reviewTotalDeviation={reviewTotalDeviation} reviewWaterGh={reviewWaterGh} reviewWaterKh={reviewWaterKh} reviewWaterTds={reviewWaterTds} showWatermancer={showWatermancer} watermancerCurrentDeviations={watermancerCurrentDeviations} watermancerCurrentRatioEvaluation={watermancerCurrentRatioEvaluation} watermancerMatchingMode={watermancerMatchingMode} watermancerPlan={watermancerPlan} watermancerTargetSourceLabel={watermancerTargetSourceLabel} tasteIons={watermancerCurrentFinalIons} />
+         </DeferUntilNear>
 
         {/* Mineral Water Addition */}
         <WatermancerSaltTable activeWatermancerSaltTargets={activeWatermancerSaltTargets} adjustWatermancerDose={adjustWatermancerDose} batchMl={batchMl} changeWatermancerSilicaDrops={changeWatermancerSilicaDrops} enterWatermancerManualMode={enterWatermancerManualMode} handleWatermancerSilicaTargetToggle={handleWatermancerSilicaTargetToggle} L={L} resetWatermancerSaltTable={resetWatermancerSaltTable} rows={rows} setRows={setRows} setShowWatermancerMemeSalts={setShowWatermancerMemeSalts} setWatermancerDoseInputDrafts={setWatermancerDoseInputDrafts} setWatermancerDoseOverridesMg={setWatermancerDoseOverridesMg} setWatermancerMemeSaltFlashNonce={setWatermancerMemeSaltFlashNonce} setWatermancerUsedSaltIds={setWatermancerUsedSaltIds} showWatermancer={showWatermancer} showWatermancerMemeSalts={showWatermancerMemeSalts} spotlightWatermancerIons={spotlightWatermancerIons} watermancerDoseInputDrafts={watermancerDoseInputDrafts} watermancerDoseInputRefs={watermancerDoseInputRefs} watermancerDoseOverridesMg={watermancerDoseOverridesMg} watermancerLockedDoseSaltIds={watermancerLockedDoseSaltIds} toggleWatermancerDoseLock={toggleWatermancerDoseLock} watermancerMemeSaltFlashNonce={watermancerMemeSaltFlashNonce} watermancerSaltRows={watermancerSaltRows} watermancerSilicaConcentrationPpm={watermancerSilicaConcentrationPpm} watermancerSilicaDrops={watermancerSilicaDrops} watermancerSilicaTargetEnabled={watermancerSilicaTargetEnabled} watermancerUsedSaltIds={watermancerUsedSaltIds} />
 
-         <WatermancerMatchCard activeWatermancerSaltTargets={activeWatermancerSaltTargets} additionWaters={additionWaters} handleDismissWatermancerBestMatch={handleDismissWatermancerBestMatch} handleFindBestWatermancerMatch={handleFindBestWatermancerMatch} handleUseWatermancerBestMatch={handleUseWatermancerBestMatch} L={L} mineralWaters={mineralWaters} rows={rows} setWatermancerBestMatchMessage={setWatermancerBestMatchMessage} setWatermancerIonSourcePreferences={setWatermancerIonSourcePreferences} showWatermancer={showWatermancer} watermancerActionRunning={watermancerActionRunning} watermancerBestMatchMessage={watermancerBestMatchMessage} watermancerBestMatchPreview={watermancerBestMatchPreview} watermancerBestMatchRunning={watermancerBestMatchRunning} watermancerCurrentStatus={watermancerCurrentStatus} watermancerIonSourcePreferences={watermancerIonSourcePreferences} watermancerLiveResult={watermancerLiveResult} watermancerStatusLabel={watermancerStatusLabel} />
+         <WatermancerMatchCard handleDismissWatermancerBestMatch={handleDismissWatermancerBestMatch} handleFindBestWatermancerMatch={handleFindBestWatermancerMatch} handleUseWatermancerBestMatch={handleUseWatermancerBestMatch} L={L} rows={rows} setWatermancerBestMatchMessage={setWatermancerBestMatchMessage} setWatermancerIonSourcePreferences={setWatermancerIonSourcePreferences} showWatermancer={showWatermancer} watermancerActionRunning={watermancerActionRunning} watermancerBestMatchMessage={watermancerBestMatchMessage} watermancerBestMatchPreview={watermancerBestMatchPreview} watermancerBestMatchRunning={watermancerBestMatchRunning} watermancerCurrentStatus={watermancerCurrentStatus} watermancerIonSourcePreferences={watermancerIonSourcePreferences} watermancerLiveResult={watermancerLiveResult} watermancerStatusLabel={watermancerStatusLabel} />
        </div>
        {(showRecipeMode || showWatermancer) && (
         <button
@@ -5655,7 +5688,7 @@ function App() {
             showWatermancer && watermancerFollowEnabled && watermancerResultDock === 'center'
               ? 'bottom-[calc(42vh_+_2rem)] sm:bottom-[calc(min(56vh,34rem)_+_2rem)] min-[1400px]:bottom-32'
               : showWatermancer
-                ? 'bottom-32'
+                ? 'bottom-[calc(var(--compact-dock-space,7rem)_+_0.75rem)]'
                 : 'bottom-4'
           } ${
              showRecipeMode && hasSaltRecipeTargets && !recipeStepsPromptDismissed

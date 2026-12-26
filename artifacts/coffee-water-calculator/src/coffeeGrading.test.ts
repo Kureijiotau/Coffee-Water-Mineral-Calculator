@@ -14,6 +14,7 @@ import {
   replaceCoffeeGradeCollection,
   retireWaterTastings,
   saveCoffeeGradeCollection,
+  scoreBand,
   sortCoffeeGradesByName,
   sortCoffeeGradesNewestFirst,
   sortCoffeeWaterOptionsByName,
@@ -92,6 +93,20 @@ describe('CVA score', () => {
 
   it('takes 4 off a defective cup', () => {
     expect(cvaScore(createStartingScores(), 'phenolic')).toBe(75);
+  });
+});
+
+describe('score band', () => {
+  it('calls 87–88 solid specialty and flags 90 and up as rare', () => {
+    const allSevens = Object.fromEntries(CVA_SECTIONS.map(({ id }) => [id, 7])) as CvaScores;
+    expect(cvaScore(allSevens)).toBe(89.5);
+    expect(scoreBand(87.5)).toEqual({ label: 'Solid specialty', rare: false });
+    expect(scoreBand(89.5).rare).toBe(false);
+    const oneEight = { ...allSevens, flavor: 8 };
+    expect(cvaScore(oneEight)).toBe(90.25);
+    expect(scoreBand(cvaScore(oneEight))).toEqual({ label: 'Outstanding · rare', rare: true });
+    expect(scoreBand(79).label).toBe('Below specialty');
+    expect(scoreBand(82).label).toBe('Specialty');
   });
 });
 

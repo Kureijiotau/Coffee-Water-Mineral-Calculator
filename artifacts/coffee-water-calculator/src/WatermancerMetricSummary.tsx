@@ -62,7 +62,7 @@ export function WatermancerMetricSummary({
       className={inline
         ? 'flex w-full min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-cyan-400/15 pt-2 text-xs font-semibold tabular-nums'
         : compact
-          ? 'flex h-8 shrink-0 items-center gap-1.5 border-r border-cyan-300/20 pr-2'
+          ? 'flex min-h-8 min-w-0 flex-wrap items-center gap-1.5 border-r border-cyan-300/20 pr-2'
           : 'space-y-2 rounded-xl border border-cyan-300/15 bg-slate-950/25 p-3'}
     >
       {!compact && !inline && (
@@ -169,7 +169,8 @@ export function WatermancerMetricSummary({
               <span className={`font-semibold tabular-nums ${compact || inline ? 'text-slate-100' : 'mt-0.5 text-sm text-slate-100'}`}>
                 {value}
               </span>
-              <span className={`text-slate-500 ${inline ? 'text-[9px]' : ''}`}>{entry.unit}</span>
+              {/* The pinned dock drops units on phones so the row fits; the label above keeps them. */}
+              <span className={`text-slate-500 ${inline ? 'text-[9px]' : ''} ${compact ? 'max-sm:hidden' : ''}`}>{entry.unit}</span>
             </div>
           );
         })}

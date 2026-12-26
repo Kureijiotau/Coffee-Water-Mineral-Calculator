@@ -144,7 +144,7 @@ const WATERMANCER_STEPS: GuidedTourStep[] = [
   {
     targetTestId: 'watermancer-auto-match',
     title: 'Run Precision Auto-match',
-    description: 'Use Find the best match to apply the best available salt and water plan for your selected targets.',
+    description: 'Tap it open, then use Find the best match to apply the best available salt and water plan for your selected targets.',
     illustrationKey: 'auto-match',
   },
   {

@@ -148,7 +148,7 @@ describe('Watermancer Guide step layout', () => {
       'all eight ion targets',
       'Add a new water source',
       'My waters',
-      'Browse waters',
+      'Browse water database',
       'Community waters',
       'Search by water or country',
       'Add to my waters',

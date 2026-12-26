@@ -25,43 +25,44 @@ export type CvaSectionId = typeof CVA_SECTIONS[number]['id'];
 export type CvaScores = Record<CvaSectionId, number>;
 
 /**
- * A short, everyday example for each score from 1 to 9, shown beside the quality word
- * ("Mouthfeel · Extremely high · plush, like syrup") so a number is easier to place.
- * They describe a typical cup at that level, not the only way to get there.
+ * A short example for each score from 1 to 9, shown beside the level word
+ * ("Mouthfeel 9 · Outstanding · plush, like syrup") so a number is easier to place.
+ * They describe how good the part is, never which flavor it has: a chocolatey cup can
+ * earn a 9 and a floral one a 5.
  */
 const CVA_EXAMPLES: Record<CvaSectionId, readonly string[]> = {
   fragrance: [
-    'like burnt rubber',
+    'foul, like burnt rubber',
     'stale, like cardboard',
     'faint and dull',
     'plain, a bit flat',
-    'like everyday coffee',
-    'toasty, like nuts',
-    'like cocoa and caramel',
-    'sweet, like ripe fruit',
-    'like a bunch of flowers',
+    'clean, ordinary coffee',
+    'pleasant and clear',
+    'rich and inviting',
+    'vivid, with many layers',
+    'stunning, fills the room',
   ],
   aroma: [
     'acrid, like ash',
     'stale, like paper',
     'faint and muddy',
     'plain, a bit dull',
-    'like everyday coffee',
-    'like toast and nuts',
-    'like brown sugar',
-    'like fresh berries',
-    'like jasmine and fruit',
+    'clean, ordinary coffee',
+    'pleasant and clear',
+    'rich, makes you lean in',
+    'vivid, with many layers',
+    'stunning, unforgettable',
   ],
   flavor: [
     'harsh, like ash',
     'bitter and burnt',
     'muddy and hollow',
     'plain and thin',
-    'like everyday coffee',
-    'nutty, like cocoa',
-    'like milk chocolate',
-    'juicy, like berries',
-    'like ripe peach and honey',
+    'clean, ordinary coffee',
+    'tasty, a clear note or two',
+    'rich, clear and balanced',
+    'vivid, complex, in tune',
+    'stunning, one of a kind',
   ],
   aftertaste: [
     'harsh and ashy',
@@ -70,20 +71,20 @@ const CVA_EXAMPLES: Record<CvaSectionId, readonly string[]> = {
     'gone in a moment',
     'short and clean',
     'pleasant, lingers a bit',
-    'sweet, like cocoa',
     'long and sweet',
-    'lingers like honey',
+    'long, sweet, evolving',
+    'lingers for minutes',
   ],
   acidity: [
     'harsh, like vinegar',
     'sour, like unripe fruit',
     'sharp and biting',
     'flat or a little sour',
-    'mild',
-    'soft, like red apple',
-    'bright, like orange',
-    'lively, like berries',
-    'juicy, like ripe citrus',
+    'mild, unremarkable',
+    'soft and pleasant',
+    'bright and clean',
+    'sparkling and balanced',
+    'vivid and juicy, flawless',
   ],
   sweetness: [
     'none, harsh',
@@ -113,16 +114,50 @@ const CVA_EXAMPLES: Record<CvaSectionId, readonly string[]> = {
     'like instant coffee',
     'like supermarket coffee',
     'a decent everyday cup',
-    'like a good café',
+    'a good café cup',
     'one to buy again',
-    'a standout cup',
-    'one to remember',
+    'a standout cup, rare',
+    'one of the best you’ve had',
   ],
 };
 
 /** The everyday example for a section's score, such as "plush, like syrup" for Mouthfeel 9. */
 export function cvaExample(id: CvaSectionId, score: number): string {
   return CVA_EXAMPLES[id][Math.min(9, Math.max(1, Math.round(score))) - 1];
+}
+
+/**
+ * Plain words for 1 to 9, shown instead of the form's quality words: most good
+ * specialty coffee sits around 6, and 8 or 9 should be rare.
+ */
+export const CVA_LEVEL_WORDS = [
+  'Awful',
+  'Poor',
+  'Below average',
+  'A bit below average',
+  'Average',
+  'Good',
+  'Very good',
+  'Excellent',
+  'Outstanding',
+] as const;
+
+/**
+ * Where a final score lands, shown beside the score ring. A typical good specialty
+ * coffee lands around 87–88; 90 and up is rare, and the band says so.
+ */
+export function scoreBand(score: number): { label: string; rare: boolean } {
+  if (score >= 90) return { label: 'Outstanding · rare', rare: true };
+  if (score >= 85) return { label: 'Solid specialty', rare: false };
+  if (score >= 80) return { label: 'Specialty', rare: false };
+  return { label: 'Below specialty', rare: false };
+}
+
+/** A nudge shown at 8 and 9, so standout scores stay for standout cups. */
+export function cvaLevelNote(score: number): string | undefined {
+  if (score >= 9) return 'Rare: one of the best cups you’ve had';
+  if (score >= 8) return 'Rare: save for standout cups';
+  return undefined;
 }
 
 /** The form's "impression of quality" words for 1 to 9. */
@@ -923,13 +958,32 @@ export function flavorTagDescendantIds(tag: CvaFlavorTag): string[] {
 
 /** The most specific picks, in tree order: a picked note stands in for its word and family. */
 export function tastingNotes(flavorTags: readonly string[]): string[] {
+  return tastingNoteTags(flavorTags).map(tag => tag.label);
+}
+
+/** The most specific picks, each with the family it belongs to (for its color). */
+export function tastingNoteTags(flavorTags: readonly string[]): { id: string; label: string; family: string }[] {
   const picked = new Set(flavorTags);
-  const notesIn = (tags: readonly CvaFlavorTag[]): string[] => tags.flatMap(tag => {
-    const deeper = notesIn(tag.children ?? []);
+  const notesIn = (tags: readonly CvaFlavorTag[], family?: string): { id: string; label: string; family: string }[] => tags.flatMap(tag => {
+    const root = family ?? tag.id;
+    const deeper = notesIn(tag.children ?? [], root);
     if (deeper.length) return deeper;
-    return picked.has(tag.id) ? [tag.label] : [];
+    return picked.has(tag.id) ? [{ id: tag.id, label: tag.label, family: root }] : [];
   });
   return notesIn(CVA_FLAVOR_TAGS);
+}
+
+const FLAVOR_FAMILY_BY_ID = new Map<string, string>();
+(function mapFamilies(tags: readonly CvaFlavorTag[], family?: string) {
+  for (const tag of tags) {
+    FLAVOR_FAMILY_BY_ID.set(tag.id, family ?? tag.id);
+    mapFamilies(tag.children ?? [], family ?? tag.id);
+  }
+})(CVA_FLAVOR_TAGS);
+
+/** The top-level family a flavor tag sits under (a family is its own). */
+export function flavorFamilyOf(tagId: string): string | undefined {
+  return FLAVOR_FAMILY_BY_ID.get(tagId);
 }
 
 export const BREW_METHODS = ['Pour-over', 'Espresso', 'AeroPress', 'Immersion', 'Cupping'] as const;

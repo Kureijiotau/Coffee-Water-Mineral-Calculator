@@ -1,4 +1,5 @@
 import { ION_MAP } from './waterData';
+import { formatLiveIonPpm } from './compactDockReadings';
 
 type IonRelationshipDisplayProps = {
   view: 'combined' | 'pairwise';
@@ -20,10 +21,7 @@ function formatPercent(numerator: number, denominator: number): string {
   return `${((numerator / denominator) * 100).toFixed(1)}%`;
 }
 
-function formatPpm(value: number): string {
-  if (!Number.isFinite(value)) return '0';
-  return value.toFixed(4).replace(/\.?0+$/, '');
-}
+const formatPpm = formatLiveIonPpm;
 
 export function WatermancerIonRelationshipDisplay({
   view,

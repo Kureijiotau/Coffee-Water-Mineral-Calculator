@@ -63,8 +63,9 @@ test('renders a grouped salt-only Brewer workspace at desktop and mobile widths'
   await expect(page.getByText('Salt Recipe Summary (as CaCO₃)')).toBeVisible();
   const magnesiumTargetInput = page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm' });
   const magnesiumDoseInput = page.getByRole('textbox', { name: 'Magnesium Sulfate direct dose in milligrams' });
-  await expect(magnesiumTargetInput).toHaveAttribute('placeholder', '0.0000');
-  await expect(magnesiumDoseInput).toHaveAttribute('placeholder', '0.00');
+  // Empty boxes show a plain 0, not 0.0000.
+  await expect(magnesiumTargetInput).toHaveAttribute('placeholder', '0');
+  await expect(magnesiumDoseInput).toHaveAttribute('placeholder', '0');
   await expect(magnesiumTargetInput.locator('..').getByText('ppm', { exact: true })).toBeVisible();
   await expect(magnesiumDoseInput.locator('..').getByText('mg', { exact: true })).toBeVisible();
   await magnesiumTargetInput.fill('1');

@@ -8,6 +8,7 @@ import type { WatermancerMetricValues } from './watermancerMetricValues';
 import type { CustomIonRatioPair, CustomIonRatioSide } from './watermancerCustomIonRatio';
 import { WatermancerBicarbonateEquivalent } from './WatermancerBicarbonateEquivalent';
 import { TasteCupMini } from './TasteCup';
+import { formatLiveIonPpm as formatPpm } from './compactDockReadings';
 
 type RatioSummary = {
   id: 'gh-kh' | 'mg-ca' | 'cl-so4';
@@ -16,9 +17,10 @@ type RatioSummary = {
   detail?: string;
 };
 
-function formatPpm(value: number): string {
-  if (!Number.isFinite(value)) return '0';
-  return value.toFixed(4).replace(/\.?0+$/, '');
+/** How much of an ion's target the mix covers, 0–100; an ion with no target is full once present. */
+export function ionTargetCoverage(actual: number, target: number): number {
+  if (target > 0) return Math.min(Math.max(actual / target, 0), 1) * 100;
+  return actual > 0.05 ? 100 : 0;
 }
 
 export function WatermancerCompactReadings({
@@ -74,9 +76,10 @@ export function WatermancerCompactReadings({
 }) {
   const [changedIonIds, setChangedIonIds] = useState<IonId[]>([]);
   const [changedRatioIds, setChangedRatioIds] = useState<RatioSummary['id'][]>([]);
+  // Phones and short screens keep the wrapped dock short: ratios fold behind a chip until tapped.
+  const [phoneRatiosOpen, setPhoneRatiosOpen] = useState(false);
   const previousReadingsRef = useRef({ actualIons, targetIons, ratios });
   const changeTimerRef = useRef<number | null>(null);
-  const railRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLElement | null>(null);
   const visibleIonIds = ACTIVE_ION_IDS.filter(id => (
     id !== 'citrates' || (actualIons[id] ?? 0) > 0 || (targetIons[id] ?? 0) > 0
@@ -106,20 +109,6 @@ export function WatermancerCompactReadings({
     }, 1800);
   }, [actualIons, targetIons, ratios]);
 
-  useEffect(() => {
-    const firstChangedIon = changedIonIds[0];
-    const rail = railRef.current;
-    const item = firstChangedIon
-      ? rail?.querySelector<HTMLElement>(`[data-watermancer-ion="${firstChangedIon}"]`)
-      : null;
-    if (!rail || !item) return;
-    const itemLeft = item.offsetLeft - rail.offsetLeft;
-    rail.scrollTo({
-      left: Math.max(0, itemLeft - (rail.clientWidth - item.clientWidth) / 2),
-      behavior: 'smooth',
-    });
-  }, [changedIonIds]);
-
   useEffect(() => () => {
     if (changeTimerRef.current !== null) window.clearTimeout(changeTimerRef.current);
   }, []);
@@ -134,6 +123,8 @@ export function WatermancerCompactReadings({
     const reserveDockSpace = () => {
       const covered = Math.max(0, window.innerHeight - dock.getBoundingClientRect().top);
       root.style.scrollPaddingBottom = `${Math.ceil(covered) + 12}px`;
+      // Floating buttons (Recipe steps) sit just above the dock, however many rows it wraps to.
+      root.style.setProperty('--compact-dock-space', `${Math.ceil(covered)}px`);
     };
     reserveDockSpace();
     const observer = new ResizeObserver(reserveDockSpace);
@@ -143,6 +134,7 @@ export function WatermancerCompactReadings({
       observer.disconnect();
       window.removeEventListener('resize', reserveDockSpace);
       root.style.removeProperty('scroll-padding-bottom');
+      root.style.removeProperty('--compact-dock-space');
     };
   }, [followEnabled]);
 
@@ -224,11 +216,11 @@ export function WatermancerCompactReadings({
       </div>
 
       <div
-        ref={railRef}
-        className="overflow-x-auto border-t border-cyan-300/10 px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="border-t border-cyan-300/10 px-2 py-1.5"
         aria-label={previewRatios ? 'Live ions and ratio preview based on selected targets' : 'Live ions and current mixture ratios'}
       >
-        <div className="flex w-max min-w-full items-center gap-1.5">
+        {/* Chips wrap onto more rows instead of scrolling sideways, so nothing is cut off. */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <WatermancerMetricSummary
             targetMetrics={targetMetrics}
             finalMetrics={finalMetrics}
@@ -238,27 +230,51 @@ export function WatermancerCompactReadings({
             onSourceChange={onMetricSourceChange}
             compact
           />
+          <div data-testid="watermancer-ion-chips" className="flex min-w-0 flex-wrap items-center gap-1">
           {visibleIonIds.map(id => {
             const ion = ION_MAP[id];
             const actual = Math.max(actualIons[id] ?? 0, 0);
             const target = Math.max(targetIons[id] ?? 0, 0);
             const overshoot = target > 0 ? actual > target + 0.05 : actual > 0.05;
             const changed = changedIonIds.includes(id);
+            const coverage = ionTargetCoverage(actual, target);
             return (
               <div
                 key={id}
                 data-watermancer-ion={id}
                 role="group"
                 aria-label={`${changed ? 'Updated. ' : ''}${ion.name}: ${formatPpm(actual)} milligrams per liter, target ${formatPpm(target)} milligrams per liter${overshoot ? ', above target' : ''}`}
-                className={`flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-[10px] tabular-nums transition-colors duration-300 ${changed ? 'bg-cyan-500/20 ring-1 ring-cyan-300/30' : 'hover:bg-slate-800/80'}`}
+                title={target > 0 ? `${ion.name}: ${Math.round(actual / target * 100)}% of target` : ion.name}
+                className={`relative flex h-8 shrink-0 items-center gap-1 overflow-hidden rounded-md border px-1.5 pb-0.5 text-[10px] tabular-nums transition-colors duration-300 ${changed ? 'border-cyan-300/40 bg-cyan-500/20' : 'border-slate-700/50 bg-slate-950/40 hover:bg-slate-800/80'}`}
               >
                 <span className="font-semibold" style={{ color: ion.color.foreground }}>{ion.formula}</span>
                 <span className={`font-semibold ${overshoot ? 'text-rose-300' : 'text-slate-100'}`}>{formatPpm(actual)}</span>
-                <span className="text-slate-500">/{formatPpm(target)}</span>
+                {/* On phones and short screens the bar stands in for the target number. */}
+                <span className="dock-ion-target text-slate-500">/{formatPpm(target)}</span>
+                {/* Fill bar: how much of this ion's target the mix covers so far; rose once it goes over. */}
+                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-slate-700/50">
+                  <span
+                    data-watermancer-ion-fill={id}
+                    className="block h-full transition-[width] duration-500 ease-out"
+                    style={{ width: `${coverage}%`, background: overshoot ? '#fb7185' : ion.color.foreground }}
+                  />
+                </span>
               </div>
             );
           })}
-          <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-cyan-300/20" />
+          <button
+            type="button"
+            onClick={() => setPhoneRatiosOpen(open => !open)}
+            aria-expanded={phoneRatiosOpen}
+            aria-controls="watermancer-dock-ratios"
+            data-testid="watermancer-dock-ratios-toggle"
+            className="dock-ratios-toggle h-8 shrink-0 items-center gap-0.5 rounded-md border border-slate-700/50 px-1.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400 transition hover:text-cyan-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200"
+          >
+            Ratios
+            <ChevronDown className={`h-3 w-3 transition-transform ${phoneRatiosOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+          </div>
+          <div id="watermancer-dock-ratios" className={`dock-ratios ${phoneRatiosOpen ? '' : 'dock-ratios--folded'} min-w-0 flex-wrap items-center gap-1`}>
           <span className="shrink-0 px-1 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
             {previewRatios ? 'Preview' : 'Ratios'}
           </span>
@@ -288,6 +304,7 @@ export function WatermancerCompactReadings({
             ionValues={customIonRatioValues}
             onCycleSide={onCycleCustomIonRatioSide}
           />
+          </div>
         </div>
       </div>
       {!previewRatios && (

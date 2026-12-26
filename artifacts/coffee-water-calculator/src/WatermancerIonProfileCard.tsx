@@ -15,14 +15,13 @@ import { type LotusRecipe } from './lotusRecipes';
 import { EMPIRICAL_WATERS } from './empiricalWaters';
 import { unscaleWatermancerTargets, watermancerTargetStrengthMultiplier } from './watermancerTargetScaling';
 import { ROBERT_ASAMI_WEEK1_RECIPE_PICKER_GROUP } from './week1GuideRecipes';
-import WatermancerIonCrafting from './WatermancerIonCrafting';
 import { StableNumberInput } from './components/StableNumberInput';
 import { type WatermancerMatchingMode } from './watermancerPlan';
 import { type WatermancerMetricValues, hasModeledWatermancerIons } from './watermancerMetricValues';
 import { type WatermancerRatioEvaluation } from './watermancerRatios';
 import { completeIonTotals } from './watermancerSolver';
 import { type WatermancerMetricSource, WatermancerMetricSummary } from './WatermancerMetricSummary';
-import { compactDockRatioReadings, useCustomIonRatioPair } from './compactDockReadings';
+import { compactDockRatioReadings, formatLiveIonPpm as formatSharedLiveIonPpm, useCustomIonRatioPair } from './compactDockReadings';
 import { WatermancerCompactReadings } from './WatermancerCompactReadings';
 import { WatermancerBicarbonateEquivalent } from './WatermancerBicarbonateEquivalent';
 import { WatermancerIonRelationshipDisplay } from './WatermancerIonRelationshipDisplay';
@@ -65,8 +64,7 @@ export function ionVisualStyle(id: IonId): IonVisualStyle {
 }
 
 function formatLiveIonPpm(value: number): string {
-  if (!Number.isFinite(value)) return '0';
-  return value.toFixed(4).replace(/\.?0+$/, '');
+  return formatSharedLiveIonPpm(value);
 }
 
 type RecipePickerOption = {
@@ -897,14 +895,6 @@ export function WatermancerIonProfileCard({
     ) as IonicTargetValues);
   };
 
-  const applyCraftedTargets = (targets: IonicTargetValues) => {
-    const nextDraft = Object.fromEntries(
-      ACTIVE_ION_IDS.map(id => [id, String(targets[id] ?? 0)]),
-    ) as Partial<Record<IonId, string>>;
-    setDraftTargets(nextDraft);
-    onTargetOverrideChange(targets);
-  };
-
   const isEditingAny = editing || editingIonId !== null;
   const nameForm = zeroProfileNamePromptOpen
     ? 'zero'
@@ -1433,12 +1423,6 @@ export function WatermancerIonProfileCard({
             Compare profiles
             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${compareProfilesOpen ? 'rotate-180' : ''}`} />
           </button>
-          <WatermancerIonCrafting
-            targets={isEditingAny ? draftAsTargets() : targetIons}
-            isEditing={isEditingAny}
-            onBeginEditing={startEditing}
-            onApplyTargets={applyCraftedTargets}
-          />
            {SHOW_WATERMANCER_RATIO_CONTROLS && (
              <button
                type="button"

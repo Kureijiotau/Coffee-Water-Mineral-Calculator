@@ -1,10 +1,10 @@
 import watermancerHeaderImage from '@assets/watermancer-header-256.webp';
-import { LOWEST_SCORE, scoreColor, sectionColor } from './coffeeGradeColors';
+import { LOWEST_SCORE, defectTone, flavorFamilyTone, scoreColor, sectionColor, type ChipTone } from './coffeeGradeColors';
 import {
   CVA_DEFECTS,
   CVA_SECTIONS,
   cvaScore,
-  tastingNotes,
+  tastingNoteTags,
   type CoffeeGrade,
   type CvaSectionId,
 } from './coffeeGrading';
@@ -310,15 +310,21 @@ function pillWidth(ctx: Ctx, text: string): number {
   return ctx.measureText(text).width + 26;
 }
 
-function drawPill(ctx: Ctx, text: string, x: number, y: number, tone: 'cyan' | 'rose') {
+const CYAN_PILL: ChipTone = {
+  text: '#cffafe', border: 'rgba(103, 232, 249, 0.7)', fill: 'rgba(103, 232, 249, 0.15)', glow: 'transparent',
+  selectedText: '#cffafe', selectedBorder: 'rgba(103, 232, 249, 0.7)', selectedFill: 'rgba(103, 232, 249, 0.15)',
+};
+
+/** Drawn in a flavor family's or defect's colors, as picked on the tab. */
+function drawPill(ctx: Ctx, text: string, x: number, y: number, tone: ChipTone = CYAN_PILL) {
   const width = pillWidth(ctx, text);
   roundedRect(ctx, x, y, width, 26, 13);
-  ctx.fillStyle = tone === 'cyan' ? 'rgba(103, 232, 249, 0.15)' : 'rgba(251, 113, 133, 0.12)';
+  ctx.fillStyle = tone.selectedFill;
   ctx.fill();
-  ctx.strokeStyle = tone === 'cyan' ? 'rgba(103, 232, 249, 0.7)' : 'rgba(253, 164, 175, 0.55)';
+  ctx.strokeStyle = tone.selectedBorder;
   ctx.lineWidth = 1;
   ctx.stroke();
-  ctx.fillStyle = tone === 'cyan' ? '#cffafe' : '#fecdd3';
+  ctx.fillStyle = tone.selectedText;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x + width / 2, y + 13.5);
@@ -399,7 +405,7 @@ function drawCoffeeGradeLabel(ctx: Ctx, record: CoffeeGrade, height: number, log
   const ringY = y + 16 + ringRadius;
   drawScoreRing(ctx, WIDTH / 2, ringY, ringRadius, score);
   const defect = CVA_DEFECTS.find(item => item.id === record.defect);
-  if (defect) drawPill(ctx, `${defect.label} −4`, WIDTH / 2 + ringRadius + 22, ringY - 13, 'rose');
+  if (defect) drawPill(ctx, `${defect.label} −4`, WIDTH / 2 + ringRadius + 22, ringY - 13, defectTone(defect.id));
   ctx.fillStyle = SLATE_400;
   ctx.textBaseline = 'middle';
   setFont(ctx, 700, 8, SANS);
@@ -421,14 +427,14 @@ function drawCoffeeGradeLabel(ctx: Ctx, record: CoffeeGrade, height: number, log
   y += boxHeight * 2 + boxGap + 28;
 
   // Tasting notes as chips, like the picked flavors on the tab.
-  const notes = tastingNotes(record.flavorTags);
+  const notes = tastingNoteTags(record.flavorTags);
   if (notes.length) {
     drawHeading(ctx, 'TASTING NOTES', y);
     y += 16;
-    const rows: string[][] = [];
+    const rows: (typeof notes)[] = [];
     let rowWidth = 0;
     for (const note of notes) {
-      const width = pillWidth(ctx, note);
+      const width = pillWidth(ctx, note.label);
       if (rows.length && rowWidth + 8 + width <= CONTENT) {
         rows[rows.length - 1].push(note);
         rowWidth += 8 + width;
@@ -438,10 +444,10 @@ function drawCoffeeGradeLabel(ctx: Ctx, record: CoffeeGrade, height: number, log
       }
     }
     for (const row of rows) {
-      const widths = row.map(note => pillWidth(ctx, note));
+      const widths = row.map(note => pillWidth(ctx, note.label));
       let x = WIDTH / 2 - (widths.reduce((sum, width) => sum + width, 0) + 8 * (row.length - 1)) / 2;
       row.forEach((note, index) => {
-        drawPill(ctx, note, x, y, 'cyan');
+        drawPill(ctx, note.label, x, y, flavorFamilyTone(note.family));
         x += widths[index] + 8;
       });
       y += 34;

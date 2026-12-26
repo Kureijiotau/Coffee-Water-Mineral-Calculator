@@ -8,9 +8,17 @@
     <meta name="theme-color" content="#0f172a" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Coffee Water Lab · Watermancer</title>
+    <!-- A light splash shows at once on slow connections; React replaces it when the app starts. -->
+    <style>
+      html, body { margin: 0; background: #020617; }
+      .boot-splash { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font: 600 15px/1.2 system-ui, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #a5f3fc; }
+      .boot-splash svg { width: 44px; height: 44px; animation: boot-splash-breathe 1.6s ease-in-out infinite; }
+      @keyframes boot-splash-breathe { 50% { opacity: .45; transform: translateY(2px); } }
+      @media (prefers-reduced-motion: reduce) { .boot-splash svg { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot-splash" role="status" aria-label="Loading Watermancer"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5c3.6 4.6 6.5 8.3 6.5 11.6a6.5 6.5 0 0 1-13 0C5.5 10.8 8.4 7.1 12 2.5Z" fill="rgba(103,232,249,.16)" stroke="#67e8f9" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 14.5a3 3 0 0 0 3 3" stroke="#e0f2fe" stroke-width="1.4" stroke-linecap="round"/></svg>Watermancer</div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

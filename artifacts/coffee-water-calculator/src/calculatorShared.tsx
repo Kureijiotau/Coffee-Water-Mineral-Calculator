@@ -146,7 +146,8 @@ export function MineralAnalysisLabel({
     ['GH', gh, 'ppm'],
     ['KH', kh, 'ppm'],
   ] as const;
-  const ghKhRatio = kh > 0 ? `${(gh / kh).toFixed(2)}:1` : '—';
+  // One decimal everywhere, matching the review card and the readings strip.
+  const ghKhRatio = kh > 0 ? `${(gh / kh).toFixed(1)}:1` : '—';
 
   return (
     <aside
@@ -237,7 +238,7 @@ export function MineralAnalysisLabel({
               <div className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#47737a]">
                 {label === 'TDS' ? (isTargetPreview ? 'Target TDS' : 'Approx. TDS') : label}
               </div>
-              <div className="mt-0.5 font-mono text-base font-bold tabular-nums text-[#0d6170]">{value.toFixed(0)}</div>
+              <div className="mt-0.5 font-mono text-base font-bold tabular-nums text-[#0d6170]">{value.toFixed(1)}</div>
               <div className="text-[8px] uppercase tracking-wider text-[#47737a]">{unit}</div>
             </div>
           ))}
@@ -246,7 +247,7 @@ export function MineralAnalysisLabel({
         <div className="flex items-center justify-between gap-3 pt-3 text-[9px] text-[#47737a]">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-semibold uppercase tracking-[0.12em]">
-              Estimated {isTargetPreview ? 'target' : 'final'} TDS: <span className="font-mono text-sm tabular-nums text-[#0d6170]">{tds.toFixed(0)}</span> ppm
+              Estimated {isTargetPreview ? 'target' : 'final'} TDS: <span className="font-mono text-sm tabular-nums text-[#0d6170]">{tds.toFixed(1)}</span> ppm
             </span>
             <span className="font-semibold uppercase tracking-[0.12em]">
               GH:KH ratio: <span className="font-mono text-sm tabular-nums text-[#0d6170]">{ghKhRatio}</span>

@@ -40,12 +40,9 @@ test("extracts escaped class names without reading attribute values", () => {
   ]);
 });
 
-test("excludes archived Brewer and Workframe sources", () => {
+test("excludes archived Brewer sources", () => {
   assert.equal(isArchivedSource("src/BrewerPrepMethodSelector.tsx"), true);
   assert.equal(isArchivedSource("src/brewerSaltGroups.ts"), true);
-  assert.equal(isArchivedSource("src/TasteProfileCard.tsx"), true);
-  assert.equal(isArchivedSource("src/TastePreferenceModal.tsx"), true);
-  assert.equal(isArchivedSource("src/WorkframeProfileBuilder.tsx"), true);
   assert.equal(isArchivedSource("src/App.tsx"), false);
 });
 
@@ -55,7 +52,7 @@ test("ignores archive-only selectors and reports classes absent from all source"
     [
       { path: "src/App.tsx", text: 'const className = "present";' },
       {
-        path: "src/WorkframeProfileBuilder.tsx",
+        path: "src/BrewerPrepMethodSelector.tsx",
         text: 'const className = "archived-only";',
       },
     ],

@@ -24,7 +24,6 @@ export const COMMERCIAL_WATERS: SharedWater[] = [
   { id: 53, name: "Mountain Valley Spring Water", ions: { calcium: 67, magnesium: 7.1, sodium: 3.2, potassium: 1.2, bicarbonate: 220, chloride: 2.2, sulfate: 6.7 }, shared: "yes", createdAt: "2026-08-25T00:00:00.000Z" },
   { id: 54, name: "Hildon", ions: { calcium: 97, magnesium: 1.7, sodium: 7.7, potassium: 1.4, bicarbonate: 330, chloride: 16, sulfate: 4 }, shared: "yes", createdAt: "2026-08-25T00:00:00.000Z" },
   { id: 55, name: "Vittel", ions: { calcium: 240, magnesium: 42, sodium: 5.2, potassium: 2, bicarbonate: 384, chloride: 11, sulfate: 400 }, shared: "yes", createdAt: "2026-08-25T00:00:00.000Z" },
-  { id: 56, name: "San Pellegrino", ions: { calcium: 164, magnesium: 49.5, sodium: 31, potassium: 2.2, bicarbonate: 243, chloride: 49, sulfate: 402 }, shared: "yes", createdAt: "2026-08-25T00:00:00.000Z" },
   { id: 57, name: "Zaros", ions: { calcium: 45, magnesium: 16, sodium: 2, potassium: 1, bicarbonate: 160, chloride: 4, sulfate: 10 }, shared: "yes", createdAt: "2026-08-25T00:00:00.000Z" },
   { id: 58, name: "Wattwiller", ions: { calcium: 35, magnesium: 11, sodium: 0, potassium: 0.5, bicarbonate: 135, chloride: 4, sulfate: 24 }, shared: "yes", createdAt: "2026-08-25T00:00:00.000Z" },
   { id: 59, name: "Orezza", ions: { calcium: 185, magnesium: 16.5, sodium: 6.9, potassium: 1.5, bicarbonate: 710, chloride: 10, sulfate: 14 }, shared: "yes", createdAt: "2026-08-25T00:00:00.000Z" },

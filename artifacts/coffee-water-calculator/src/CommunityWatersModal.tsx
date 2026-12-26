@@ -3,6 +3,7 @@ import type { ReactNode, Dispatch, SetStateAction } from 'react';
 import { X } from 'lucide-react';
 import { ION_MAP, type IonId } from '@/waterData';
 import { newLocalWaterId, type LocalWater } from '@/localWaters';
+import { findDuplicateWater } from './waterDuplicates';
 import { ionVisualStyle } from './WatermancerIonProfileCard';
 import { metadataToStrings, communityBrowserNote, COMMUNITY_BROWSER_ION_IDS, communityBrowserIonLabel } from './calculatorScreenShared';
 
@@ -102,7 +103,9 @@ export function CommunityWatersModal({ addMineralWater, communityLoading, commun
                         <span>Action</span>
                       </div>
                       {communityVisibleWaters.map(w => {
-                    const alreadyAdded = localWaters.some(l => l.sourceId === w.id);
+                    // Already added from here, or the same water saved under any name.
+                    const sameInMyWaters = localWaters.some(l => l.sourceId === w.id) ? null : findDuplicateWater(w, localWaters);
+                    const alreadyAdded = localWaters.some(l => l.sourceId === w.id) || sameInMyWaters !== null;
                     const note = communityBrowserNote(w);
                     const strongestNoteIon = note.ionIds.reduce((strongest, id) =>
                       Number(w.ions[id] ?? 0) > Number(w.ions[strongest] ?? 0) ? id : strongest,
@@ -161,13 +164,14 @@ export function CommunityWatersModal({ addMineralWater, communityLoading, commun
                            });
                           }}
                           disabled={alreadyAdded}
+                          title={sameInMyWaters ? `Already in My waters as "${sameInMyWaters.water.name}"` : undefined}
                           className={`col-span-2 text-xs font-medium rounded-lg px-3 py-1.5 transition sm:col-span-1 ${
                             alreadyAdded
                               ? 'text-slate-500 bg-slate-700/30 cursor-default'
                               : 'text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30'
                           }`}
                         >
-                          {alreadyAdded ? 'Added' : 'Add to my waters'}
+                          {sameInMyWaters ? 'In My waters' : alreadyAdded ? 'Added' : 'Add to my waters'}
                         </button>
                       </div>
                     );

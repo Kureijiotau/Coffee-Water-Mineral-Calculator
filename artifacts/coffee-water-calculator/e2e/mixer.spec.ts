@@ -72,8 +72,8 @@ test('pours waters by amount and tops the rest up with 0 TDS water', async ({ pa
 
   const breakdown = await showBreakdown(page);
   // Half Spring water, half 0 TDS water.
-  await expect(breakdown.getByTestId('mixer-breakdown-calcium')).toContainText('8.75');
-  await expect(breakdown.getByTestId('mixer-breakdown-sulfate')).toContainText('10.36');
+  await expect(breakdown.getByTestId('mixer-breakdown-calcium')).toContainText('8.8');
+  await expect(breakdown.getByTestId('mixer-breakdown-sulfate')).toContainText('10.4');
 });
 
 test('points to the existing row when the same water is picked again', async ({ page }) => {

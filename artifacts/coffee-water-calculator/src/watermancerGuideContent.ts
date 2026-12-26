@@ -100,7 +100,7 @@ export const WATERMANCER_GUIDE_STEPS: readonly WatermancerGuideEntry[] = [
     summary: 'With your finished stocks verified, use their measured mg per drop to prepare the Watermancer recipe.',
     details: [
       'Choose or create the desired final-ion profile and set the final batch volume to 1 L.',
-      'Select the actual mineral-water source and amount for the recipe. Use Craft ions when adjusting a pair so the complete target set stays charge balanced.',
+      'Select the actual mineral-water source and amount for the recipe.',
     ],
   },
   {
@@ -152,7 +152,7 @@ export const WATERMANCER_GUIDE_REFERENCES: readonly WatermancerGuideEntry[] = [
     title: 'Target ions and charge balance',
     summary: 'Charge balance depends on molar amounts and ionic charge, not equal ppm values.',
     details: [
-      'Watermancer targets describe final-water ion concentrations. Craft ions adjusts a target pair in the context of the other active targets.',
+      'Watermancer targets describe final-water ion concentrations.',
       'Do not infer that two ions balance just because their displayed ppm numbers match.',
     ],
   },

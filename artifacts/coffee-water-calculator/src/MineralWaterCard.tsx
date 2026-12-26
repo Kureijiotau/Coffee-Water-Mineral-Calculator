@@ -1,7 +1,7 @@
 // Part of the calculator screen, moved out of App.tsx unchanged.
 import type { ReactNode, Dispatch, SetStateAction } from 'react';
-import { Suspense } from 'react';
-import { Droplet, Gauge, Info, Check, Share2, Trash2, X, RotateCcw, Plus, Pencil, ScanLine, Import } from 'lucide-react';
+import { Suspense, useState } from 'react';
+import { Database, Droplet, Gauge, Info, Check, Share2, Trash2, X, RotateCcw, Pencil, ScanLine, Import } from 'lucide-react';
 import { RECIPE_IMPORT_ACCEPT } from './recipeImport';
 import { ACTIVE_ION_IDS, ION_MAP, type IonId } from '@/waterData';
 import { newLocalWaterId } from '@/localWaters';
@@ -14,6 +14,15 @@ import { WaterVolumeStepper, fmt } from './calculatorControls';
 import { WaterMetadataFields, MineralWaterContributionSummary, WaterHardnessRatioFooter } from './calculatorReadings';
 import { metadataToNumbers, formatIonDeviation, MineralWaterBeaker, LabelScanner, COMPARISON_ION_LABELS, COMPARISON_ION_IDS, API_BASE, metadataToStrings } from './calculatorScreenShared';
 import type { WaterComparisonSource } from './waterComparisonSource';
+import { findDuplicateWater, type WaterDuplicate } from './waterDuplicates';
+
+// Label scanning is hidden until it works on the live site (it calls Gemini and the server has no key).
+// Owner’s pick, 2026-12-25. Set to true to bring it back.
+const LABEL_SCAN_ENABLED = false;
+
+function duplicateNote(duplicate: WaterDuplicate<{ name: string }>, where: string): string {
+  return `This looks like "${duplicate.water.name}", already in ${where} (${duplicate.reason === 'name' ? 'same name' : 'same minerals'}).`;
+}
 
 export type MineralWaterCardProps = {
   /** Fills in one water from any recipe card, picture or text. */
@@ -23,12 +32,14 @@ export type MineralWaterCardProps = {
   batchMl: number;
   closestWaterMatch: { water: import("./calculatorScreenShared").CommunityWater; ions: Record<string, number>; distance: number; } | undefined;
   communityLoading: boolean;
-  communityShareStatus: Record<string, "sharing" | "shared" | "error">;
+  /** How many waters the database holds, once known; shown on the browse button. */
+  communityWaterCount: number;
+  communityShareStatus: Record<string, "sharing" | "shared" | "error" | "duplicate">;
   communityWatersLoaded: boolean;
   editingSavedWaterIds: Set<string>;
   handleScannedMineralWater: (ions: Partial<Record<import("./waterData").IonId, string>>) => void;
   hasMineralWater: boolean;
-  loadCommunityWaters: () => Promise<import("./calculatorScreenShared").CommunityWater[]>;
+  loadCommunityWaters: (options?: { background?: boolean; fresh?: boolean }) => Promise<import("./calculatorScreenShared").CommunityWater[]>;
   localWaters: import("./localWaters").LocalWater[];
   mineralWaters: import("./watermancerSolver").MineralWaterEntry[];
   openCommunityModal: () => void;
@@ -36,7 +47,7 @@ export type MineralWaterCardProps = {
   saveWaters: (waters: import("./localWaters").LocalWater[]) => void;
   selectedWaterComparisonSource: WaterComparisonSource;
   setAlchemistMineralWaterOpen: Dispatch<SetStateAction<boolean>>;
-  setCommunityShareStatus: Dispatch<SetStateAction<Record<string, "sharing" | "shared" | "error">>>;
+  setCommunityShareStatus: Dispatch<SetStateAction<Record<string, "sharing" | "shared" | "error" | "duplicate">>>;
   setEditingSavedWaterIds: Dispatch<SetStateAction<Set<string>>>;
   setSelectedWaterComparisonKey: Dispatch<SetStateAction<string>>;
   setWaterComparisonOpen: Dispatch<SetStateAction<boolean>>;
@@ -49,7 +60,9 @@ export type MineralWaterCardProps = {
   watermancerRatioSwaps: Record<import("./WatermancerIonProfileCard").RatioSwapKey, boolean>;
 };
 
-export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMineralWaterOpen, batchMl, closestWaterMatch, communityLoading, communityShareStatus, communityWatersLoaded, editingSavedWaterIds, handleScannedMineralWater, hasMineralWater, loadCommunityWaters, localWaters, mineralWaters, openCommunityModal, removeMineralWater, saveWaters, selectedWaterComparisonSource, setAlchemistMineralWaterOpen, setCommunityShareStatus, setEditingSavedWaterIds, setSelectedWaterComparisonKey, setWaterComparisonOpen, showAlchemist, showWatermancer, swapWatermancerRatio, updateMineralWater, waterComparisonOpen, waterComparisonSources, watermancerRatioSwaps }: MineralWaterCardProps): ReactNode {
+export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMineralWaterOpen, batchMl, closestWaterMatch, communityLoading, communityWaterCount, communityShareStatus, communityWatersLoaded, editingSavedWaterIds, handleScannedMineralWater, hasMineralWater, loadCommunityWaters, localWaters, mineralWaters, openCommunityModal, removeMineralWater, saveWaters, selectedWaterComparisonSource, setAlchemistMineralWaterOpen, setCommunityShareStatus, setEditingSavedWaterIds, setSelectedWaterComparisonKey, setWaterComparisonOpen, showAlchemist, showWatermancer, swapWatermancerRatio, updateMineralWater, waterComparisonOpen, waterComparisonSources, watermancerRatioSwaps }: MineralWaterCardProps): ReactNode {
+  // Which community water a share turned out to duplicate, by entry, for the button's tooltip.
+  const [shareDuplicateOf, setShareDuplicateOf] = useState<Record<string, string>>({});
   return (
     <>{(showAlchemist || showWatermancer) && <div
             data-jump="Mineral water" data-testid={showAlchemist ? 'alchemist-mineral-water-base' : showWatermancer ? 'watermancer-water-sources' : undefined}
@@ -180,7 +193,7 @@ export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMi
                </div>
              )}
 
-             {showWatermancer && (
+             {showWatermancer && LABEL_SCAN_ENABLED && (
                <div className="rounded-xl border border-indigo-400/25 bg-indigo-950/20 p-3 sm:p-4">
                  <div className="flex flex-wrap items-start justify-between gap-3">
                    <div>
@@ -207,18 +220,10 @@ export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMi
                 <summary className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 cursor-pointer hover:text-slate-200 transition select-none">
                   <Droplet className="w-3.5 h-3.5" />
                   My waters ({localWaters.length})
-                  <button
-                    onClick={e => { e.preventDefault(); e.stopPropagation(); openCommunityModal(); }}
-                    className="ml-1 flex min-h-8 items-center gap-0.5 text-[11px] text-sky-400 hover:text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 rounded-lg px-2 py-0.5 transition shrink-0 sm:min-h-0"
-                    title="Browse community waters"
-                  >
-                    <Plus className="w-3 h-3" />
-                  Browse waters
-                  </button>
                   <span className="text-slate-600 group-open:rotate-90 transition-transform ml-auto">▶</span>
                 </summary>
                 {localWaters.length === 0 ? (
-                  <div className="mt-2 text-xs text-slate-500 italic">No saved waters yet. Scan a label or browse the community.</div>
+                  <div className="mt-2 text-xs text-slate-500 italic">No saved waters yet. Browse the water database or add your own.</div>
                 ) : (
                   <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {localWaters.map(w => (
@@ -260,8 +265,21 @@ export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMi
                 </details>
               </div>
 
-             {/* Add button */}
-             <div className={`grid gap-2 ${showWatermancer ? 'sm:grid-cols-2' : ''}`}>
+             {/* Add buttons: pick a known water from the database, or enter one by hand */}
+             <div className="grid gap-2 sm:grid-cols-2">
+               <button
+                 type="button"
+                 onClick={openCommunityModal}
+                 data-testid="button-browse-water-database"
+                 title="Pick a bottled water whose minerals are already known"
+                 className="flex items-center justify-center gap-2 text-sm font-semibold text-emerald-200 hover:text-emerald-50 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/45 hover:border-emerald-300/70 rounded-xl px-4 py-3 shadow-[0_0_18px_rgb(52_211_153/0.12)] transition w-full"
+               >
+                 <Database className="w-4 h-4" aria-hidden="true" />
+                 Browse water database
+                 {communityWaterCount > 0 && (
+                   <span className="rounded-full bg-emerald-300/15 px-2 py-0.5 text-[11px] font-medium tabular-nums text-emerald-100/90">{communityWaterCount}</span>
+                 )}
+               </button>
                <button
                  type="button"
                  onClick={() => addMineralWater()}
@@ -275,7 +293,7 @@ export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMi
             {mineralWaters.length === 0 && (
               <p className="text-xs text-slate-500 italic flex items-center gap-1.5">
                 <Info className="w-3.5 h-3.5" />
-                No mineral waters added yet. Scan a label, pick a saved one, or add manually.
+                No mineral waters added yet. Pick a saved one, browse the water database, or add manually.
               </p>
             )}
 
@@ -401,6 +419,8 @@ export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMi
                          return;
                        }
                        if (alreadySaved) return;
+                       const duplicate = findDuplicateWater({ name: entry.name.trim(), ions: entry.ions }, localWaters);
+                       if (duplicate && !window.confirm(`${duplicateNote(duplicate, 'My waters')} Save it anyway?`)) return;
                        const savedId = newLocalWaterId();
                        saveWaters([...localWaters, {
                          id: savedId,
@@ -440,6 +460,17 @@ export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMi
                       const hasIons = Object.values(entry.ions).some(v => parseFloat(v || '0') > 0);
                       if (!hasName || !hasIons) return;
                       if (communityShareStatus[entry.id] === 'sharing') return;
+                      const markDuplicate = (name: string) => {
+                        setShareDuplicateOf(current => ({ ...current, [entry.id]: name }));
+                        setCommunityShareStatus(current => ({ ...current, [entry.id]: 'duplicate' }));
+                      };
+                      const catalog = (await loadCommunityWaters()).filter(water => water.shared === 'yes');
+                      const inCommunity = findDuplicateWater({ name: entry.name.trim(), ions: entry.ions }, catalog);
+                      if (inCommunity) {
+                        markDuplicate(inCommunity.water.name);
+                        window.alert(`${duplicateNote(inCommunity, 'the community')} No need to share it again.`);
+                        return;
+                      }
                       if (!window.confirm(`Share "${entry.name.trim()}" with the community? Other users will be able to find and use this water profile.`)) return;
 
                       const vals: Record<string, number> = Object.fromEntries(
@@ -459,21 +490,27 @@ export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMi
                             shared: 'yes',
                           }),
                         });
+                        if (response.status === 409) {
+                          const body = await response.json().catch(() => ({})) as { existing?: unknown };
+                          markDuplicate(typeof body.existing === 'string' ? body.existing : 'another water');
+                          return;
+                        }
                         if (!response.ok) {
                           throw new Error(`Share request failed with status ${response.status}`);
                         }
                         setCommunityShareStatus(current => ({ ...current, [entry.id]: 'shared' }));
-                        void loadCommunityWaters();
+                        void loadCommunityWaters({ fresh: true });
                       } catch (error) {
                         console.error('Error sharing water with the community:', error);
                         setCommunityShareStatus(current => ({ ...current, [entry.id]: 'error' }));
                       }
                     }}
                     disabled={communityShareStatus[entry.id] === 'sharing'}
+                    title={communityShareStatus[entry.id] === 'duplicate' ? `Already in the community as "${shareDuplicateOf[entry.id] ?? 'another water'}"` : undefined}
                     className={`text-xs font-medium rounded-lg px-3 py-1.5 transition shrink-0 ${
                       communityShareStatus[entry.id] === 'sharing'
                         ? 'cursor-wait text-violet-200/60 bg-violet-500/10 border border-violet-500/20'
-                        : communityShareStatus[entry.id] === 'shared'
+                        : communityShareStatus[entry.id] === 'shared' || communityShareStatus[entry.id] === 'duplicate'
                           ? 'cursor-default text-emerald-400 bg-emerald-500/10 border border-emerald-500/30'
                           : communityShareStatus[entry.id] === 'error'
                             ? 'text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30'
@@ -487,6 +524,8 @@ export function MineralWaterCard({ addMineralWater, importWaterFile, alchemistMi
                       ? 'Sharing…'
                       : communityShareStatus[entry.id] === 'shared'
                         ? <><Check className="w-3 h-3 inline mr-1" />Shared</>
+                        : communityShareStatus[entry.id] === 'duplicate'
+                          ? <><Check className="w-3 h-3 inline mr-1" />In community</>
                         : communityShareStatus[entry.id] === 'error'
                           ? 'Retry share'
                           : <><Share2 className="w-3 h-3 inline mr-1" />Share</>}

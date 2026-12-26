@@ -1,10 +1,8 @@
 import { ION_MAP, type IonId } from './waterData';
 import { computeHco3EquivalentPpm } from './watermancerMetricValues';
+import { formatLiveIonPpm } from './compactDockReadings';
 
-function formatPpm(value: number): string {
-  if (!Number.isFinite(value)) return '0';
-  return value.toFixed(3).replace(/\.?0+$/, '');
-}
+const formatPpm = formatLiveIonPpm;
 
 export function WatermancerBicarbonateEquivalent({
   ions,

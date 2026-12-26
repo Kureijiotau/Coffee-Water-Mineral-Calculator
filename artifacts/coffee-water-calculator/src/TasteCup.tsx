@@ -53,7 +53,16 @@ const EASED_KEYS = [
   'totalMgL', 'balance', 'fullness', 'mud', 'clarity', 'sweetness', 'juiciness', 'acidity', 'body', 'dryness', 'muddyFrom',
 ] as const satisfies readonly (keyof CupState)[];
 
-function drawCup(cx: CanvasRenderingContext2D, W: number, H: number, S: CupState, time: number, mini: boolean) {
+function drawCup(
+  cx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  S: CupState,
+  time: number,
+  mini: boolean,
+  /** Spare canvas: the notes are drawn here unblurred, then blurred once as a whole (much lighter than per note). */
+  layer: CanvasRenderingContext2D | null = null,
+) {
   const R = mini ? W / 2 - 2.5 : Math.min(W * 0.33, H * 0.33);
   const x0 = W / 2;
   const y0 = mini ? H / 2 : H * 0.52;
@@ -82,7 +91,15 @@ function drawCup(cx: CanvasRenderingContext2D, W: number, H: number, S: CupState
   );
   cx.fillRect(x0 - R, y0 - R, 2 * R, 2 * R);
   const blur = mini ? 0 : R * 0.05 * (1 - focus) + S.mud * 5;
-  cx.filter = blur > 0.3 ? `blur(${blur}px)` : 'none';
+  const blurLayer = blur > 0.3 ? layer : null;
+  if (blurLayer) {
+    blurLayer.setTransform(1, 0, 0, 1, 0, 0);
+    blurLayer.clearRect(0, 0, blurLayer.canvas.width, blurLayer.canvas.height);
+    blurLayer.setTransform(cx.getTransform());
+  } else {
+    cx.filter = blur > 0.3 ? `blur(${blur}px)` : 'none';
+  }
+  const nx = blurLayer ?? cx;
   let seed = 0;
   NOTES.forEach(note => {
     const count = Math.round(S[note.key] * (mini ? 4 : 9));
@@ -99,21 +116,25 @@ function drawCup(cx: CanvasRenderingContext2D, W: number, H: number, S: CupState
       g.addColorStop(0, css(color, core));
       g.addColorStop(0.55 + 0.37 * focus, css(color, 0.38 * S.fullness * (1 - S.mud * 0.3) * (1 - focus) + core * 0.9 * focus));
       g.addColorStop(1, css(color, 0));
-      cx.fillStyle = g;
-      cx.fillRect(bx - size, by - size, 2 * size, 2 * size);
+      nx.fillStyle = g;
+      nx.fillRect(bx - size, by - size, 2 * size, 2 * size);
       if (!mini && focus * S.fullness > 0.04) {
-        cx.beginPath();
-        cx.arc(bx, by, size * 0.9, 0, 7);
-        cx.strokeStyle = css(mix(color, [255, 255, 255], 0.45), 0.55 * focus * S.fullness);
-        cx.lineWidth = 1.2;
-        cx.stroke();
-        cx.beginPath();
-        cx.arc(bx - size * 0.32, by - size * 0.34, size * 0.13, 0, 7);
-        cx.fillStyle = `rgba(255,255,255,${0.38 * focus * S.fullness * (0.6 + 0.4 * S.juiciness)})`;
-        cx.fill();
+        nx.beginPath();
+        nx.arc(bx, by, size * 0.9, 0, 7);
+        nx.strokeStyle = css(mix(color, [255, 255, 255], 0.45), 0.55 * focus * S.fullness);
+        nx.lineWidth = 1.2;
+        nx.stroke();
+        nx.beginPath();
+        nx.arc(bx - size * 0.32, by - size * 0.34, size * 0.13, 0, 7);
+        nx.fillStyle = `rgba(255,255,255,${0.38 * focus * S.fullness * (0.6 + 0.4 * S.juiciness)})`;
+        nx.fill();
       }
     }
   });
+  if (blurLayer) {
+    cx.filter = `blur(${blur}px)`;
+    cx.drawImage(blurLayer.canvas, 0, 0, W, H);
+  }
   cx.filter = 'none';
   if (S.mud > 0.01) {
     cx.fillStyle = css(BROWN, S.mud * 0.28);
@@ -184,11 +205,14 @@ function drawCup(cx: CanvasRenderingContext2D, W: number, H: number, S: CupState
   cx.fillText('Muddy', x0 + Math.cos(start + span) * GR + 4, y0 + Math.sin(start + span) * GR + 18);
 }
 
-const FRAME_MS = 1000 / 30;
+// Calmer and lighter (owner's pick, 2026-12-25): fewer frames, slower drift, one blur pass per frame.
+const FRAME_MS = 1000 / 20;
+const MINI_FRAME_MS = 1000 / 12;
+const DRIFT_SPEED = 0.75;
 
 /**
- * Draws the cup and eases it toward the latest reading. It animates only while on screen, at most 30 frames a
- * second, and draws a still picture for people who prefer reduced motion.
+ * Draws the cup and eases it toward the latest reading. It animates only while on screen, at most 20 frames a
+ * second (12 for the small cup), and draws a still picture for people who prefer reduced motion.
  */
 function useCupCanvas(reading: TasteCupReading, width: number, height: number, mini: boolean) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -206,20 +230,28 @@ function useCupCanvas(reading: TasteCupReading, width: number, height: number, m
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const state: CupState = { ...targetRef.current };
     let time = 0, last = 0, raf = 0, visible = true;
+    const frameMs = mini ? MINI_FRAME_MS : FRAME_MS;
+    let layer: CanvasRenderingContext2D | null = null;
+    if (!mini) {
+      const spare = document.createElement('canvas');
+      spare.width = canvas.width;
+      spare.height = canvas.height;
+      layer = spare.getContext('2d');
+    }
 
     const paint = () => {
       cx.setTransform(dpr, 0, 0, dpr, 0, 0);
       cx.clearRect(0, 0, width, height);
-      drawCup(cx, width, height, state, time, mini);
+      drawCup(cx, width, height, state, time, mini, layer);
     };
     const frame = (now: number) => {
       raf = 0;
       if (!visible) return;
       raf = requestAnimationFrame(frame);
-      if (last && now - last < FRAME_MS) return;
-      const dt = last ? Math.min(0.1, Math.max(0, (now - last) / 1000)) : 0;
+      if (last && now - last < frameMs) return;
+      const dt = last ? Math.min(0.15, Math.max(0, (now - last) / 1000)) : 0;
       last = now;
-      time += dt;
+      time += dt * DRIFT_SPEED;
       const ease = 1 - Math.exp(-dt * 0.9);
       const target = targetRef.current;
       for (const key of EASED_KEYS) state[key] += (target[key] - state[key]) * ease;

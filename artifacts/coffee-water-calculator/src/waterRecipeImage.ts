@@ -857,7 +857,7 @@ function renderAnalysisSection(model: RecipeShareCardModel, x: number, y: number
       letterSpacing: 1.2,
       anchor: 'middle',
     });
-    svg += svgText(metricX, metricTop + 56, value.toFixed(0), {
+    svg += svgText(metricX, metricTop + 56, value.toFixed(1), {
       fill: model.colorIonReferences && label === 'GH'
         ? recipeIonColor('magnesium')
         : model.colorIonReferences && label === 'KH'
@@ -878,12 +878,12 @@ function renderAnalysisSection(model: RecipeShareCardModel, x: number, y: number
   });
   cursor = metricTop + 96;
   const ratio = model.analysis.kh > 0
-    ? `${(model.analysis.gh / model.analysis.kh).toFixed(2)}:1`
+    ? `${(model.analysis.gh / model.analysis.kh).toFixed(1)}:1`
     : model.analysis.gh > 0 ? '∞:1' : '—';
   svg += svgText(
     innerX,
     cursor + 4,
-    `Estimated ${isTargetPreview ? 'target' : 'final'} TDS: ${model.analysis.tds.toFixed(0)} ppm`,
+    `Estimated ${isTargetPreview ? 'target' : 'final'} TDS: ${model.analysis.tds.toFixed(1)} ppm`,
     {
       fill: '#47737a',
       size: 11,
@@ -1085,7 +1085,7 @@ export function buildRecipeShareCardSvg(input: RecipeShareCardInput): { svg: str
     weight: 700,
     letterSpacing: 1.5,
   });
-  body += svgText(RECIPE_SHARE_CARD_WIDTH - RECIPE_SHARE_CARD_PADDING - 240, 99, `${model.analysis.tds.toFixed(0)} ppm`, {
+  body += svgText(RECIPE_SHARE_CARD_WIDTH - RECIPE_SHARE_CARD_PADDING - 240, 99, `${model.analysis.tds.toFixed(1)} ppm`, {
     fill: '#f6ffff',
     size: 26,
     weight: 700,
@@ -1101,7 +1101,7 @@ export function buildRecipeShareCardSvg(input: RecipeShareCardInput): { svg: str
     { fill: '#dcf8e8', size: 14, weight: 600 },
   )).join('');
   if (model.tdsTarget > 0) {
-    body += svgText(RECIPE_SHARE_CARD_PADDING + leftWidth - 26, finalTop + 31, `${model.tdsTarget.toFixed(0)} ppm target`, {
+    body += svgText(RECIPE_SHARE_CARD_PADDING + leftWidth - 26, finalTop + 31, `${model.tdsTarget.toFixed(1)} ppm target`, {
       fill: '#baf5d0',
       size: 13,
       weight: 700,

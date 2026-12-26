@@ -10,9 +10,6 @@ const sourceRoot = path.join(packageRoot, "src");
 const archivedSourceNames = new Set([
   "BrewerPrepMethodSelector.tsx",
   "brewerSaltGroups.ts",
-  "TastePreferenceModal.tsx",
-  "TasteProfileCard.tsx",
-  "WorkframeProfileBuilder.tsx",
 ]);
 
 export function isArchivedSource(filePath) {

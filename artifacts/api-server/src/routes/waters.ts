@@ -2,9 +2,14 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { db, watersTable } from "@workspace/db";
 import { desc, eq } from "drizzle-orm";
 import { SHARED_WATERS } from "../data/sharedWaters";
+import { findDuplicateWater } from "../lib/waterDuplicates";
 
 const router: IRouter = Router();
 const PUBLIC_WATER_ION_LIMIT = 100_000;
+// Let the CDN keep the public catalog for a minute and serve the last copy while it
+// refreshes, so the community browser answers from the edge instead of the database.
+const CATALOG_CACHE = "public, max-age=0, s-maxage=60, stale-while-revalidate=86400";
+const FALLBACK_CACHE = "public, max-age=0, s-maxage=15";
 
 function catalogName(name: string): string {
   return name
@@ -85,6 +90,24 @@ function deduplicatePublicWaters<T extends { name: string; ions: unknown }>(wate
   });
 }
 
+/**
+ * Shows one entry per water: when two entries are duplicates (same name, or the same
+ * minerals under another name), the first stays unless the later one is more complete.
+ */
+function collapseDuplicateWaters<T extends { name: string; ions: unknown; metadata?: unknown }>(waters: T[]): T[] {
+  const kept: Array<T & { ions: Record<string, number> }> = [];
+  for (const water of waters) {
+    const candidate = { ...water, ions: normalizeWaterIons(water.ions) };
+    const duplicate = findDuplicateWater(candidate, kept);
+    if (!duplicate) {
+      kept.push(candidate);
+    } else if (candidate.metadata && !duplicate.water.metadata) {
+      kept[kept.indexOf(duplicate.water)] = candidate;
+    }
+  }
+  return kept;
+}
+
 function parseWaterIons(value: unknown): Record<string, number> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const entries = Object.entries(value);
@@ -112,8 +135,9 @@ function hasAdminDeleteAccess(req: Request): boolean {
  */
 router.get("/waters", async (_req: Request, res: Response) => {
   if (!db) {
+    res.set("Cache-Control", CATALOG_CACHE);
     res.status(200).json({
-      waters: deduplicatePublicWaters(SHARED_WATERS.filter(water => water.shared === "yes")),
+      waters: collapseDuplicateWaters(deduplicatePublicWaters(SHARED_WATERS.filter(water => water.shared === "yes"))),
     });
     return;
   }
@@ -135,18 +159,20 @@ router.get("/waters", async (_req: Request, res: Response) => {
       return metadata ? { ...row, ions, metadata } : { ...row, ions };
     });
     const bundledWaters = SHARED_WATERS.filter(water => water.shared === "yes");
+    res.set("Cache-Control", CATALOG_CACHE);
     // Keep curated public waters available in production even when its
     // database is newly provisioned and has not been seeded from development.
     // Database rows come first so the live catalog remains authoritative for
     // user-submitted entries; identical bundled rows are removed below.
     res.status(200).json({
-      waters: deduplicatePublicWaters([...enrichedRows, ...bundledWaters]),
+      waters: collapseDuplicateWaters(deduplicatePublicWaters([...enrichedRows, ...bundledWaters])),
     });
   } catch (err: any) {
     console.error("Error fetching waters:", err);
     console.error("Water database failure:", classifyDatabaseError(err), getSafeDatabaseError(err));
     // The public catalog is bundled with the API so a missing Vercel
     // production schema cannot break the calculator's water selector.
+    res.set("Cache-Control", FALLBACK_CACHE);
     res.status(200).json({
       waters: deduplicatePublicWaters(SHARED_WATERS.filter(water => water.shared === "yes")),
       source: "bundled-fallback",
@@ -179,6 +205,26 @@ router.post("/waters", async (req: Request, res: Response) => {
       return;
     }
     const waterName = typeof name === "string" ? name.trim().slice(0, 160) : "";
+
+    // Turn away a water the catalog already has: the same name, or the same minerals
+    // under another name (within a few ppm on hard waters).
+    const existing = await db
+      .select({ name: watersTable.name, ions: watersTable.ions })
+      .from(watersTable)
+      .where(eq(watersTable.shared, "yes"));
+    const catalog = [
+      ...existing.map(row => ({ name: row.name, ions: normalizeWaterIons(row.ions) })),
+      ...SHARED_WATERS.filter(water => water.shared === "yes"),
+    ];
+    const duplicate = findDuplicateWater({ name: waterName, ions: parsedIons }, catalog);
+    if (duplicate) {
+      res.status(409).json({
+        error: "This water is already in the community catalog.",
+        existing: duplicate.water.name,
+        reason: duplicate.reason,
+      });
+      return;
+    }
 
     const [saved] = await db
       .insert(watersTable)

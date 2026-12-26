@@ -27,6 +27,8 @@ test('Find the best match replaces adjusted doses but keeps the ones locked in',
   const adjustedBefore = await page.locator('[data-testid^="watermancer-dose-lock-"]').count();
   expect(adjustedBefore).toBeGreaterThan(1);
 
+  // Precision Auto-match starts closed; open it to reach the search.
+  await page.locator('[aria-controls="watermancer-auto-match-body"]').click();
   const findBest = page.getByRole('button', { name: /Find the best match/ });
   await findBest.click();
   await expect(page.getByText(/match found and applied automatically/)).toBeVisible({ timeout: 60_000 });

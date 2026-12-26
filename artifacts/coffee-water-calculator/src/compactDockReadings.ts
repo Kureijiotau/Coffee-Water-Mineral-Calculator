@@ -26,9 +26,10 @@ export type CompactDockMonovalentRatio = {
   severity: 'normal' | 'warning' | 'high';
 };
 
+/** Live readings: one decimal, two under 1 ppm, and a plain 0 when empty (owner's pick, 2026-12-25). */
 export function formatLiveIonPpm(value: number): string {
-  if (!Number.isFinite(value)) return '0';
-  return value.toFixed(4).replace(/\.?0+$/, '');
+  if (!Number.isFinite(value) || Math.abs(value) < 0.005) return '0';
+  return value.toFixed(Math.abs(value) < 1 ? 2 : 1).replace(/\.?0+$/, '');
 }
 
 /** GH:KH, Mg:Ca, Cl:SO₄ and the monovalent share, as the compact dock shows them. */

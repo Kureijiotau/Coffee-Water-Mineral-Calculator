@@ -60,10 +60,10 @@ async function expectReadings(page: Page, readings: Record<string, string>): Pro
 
 const legacyReadings = {
   calcium: '0.43',
-  magnesium: '5.92',
-  sodium: '5.18',
+  magnesium: '5.9',
+  sodium: '5.2',
   bicarbonate: '11.4',
-  sulfate: '4.02',
+  sulfate: '4',
 };
 
 test('imports legacy recipe readings and keeps the recovered recipe after reload', async ({ page }) => {

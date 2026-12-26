@@ -74,7 +74,7 @@ describe('computeWatermancerMetricValues', () => {
 
     expect(markup).toContain('HCO₃⁻ Equiv');
     expect(markup).toContain('Citrates');
-    expect(markup).toContain('244.067 ppm');
+    expect(markup).toContain('244.1 ppm');
     expect(markup).toContain('depends on pH and speciation');
     expect(renderToStaticMarkup(createElement(
       WatermancerBicarbonateEquivalent,

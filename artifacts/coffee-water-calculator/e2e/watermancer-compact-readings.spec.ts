@@ -62,7 +62,8 @@ async function expectPinnedAndCompact(page: Page, readings: Locator) {
   await expect.poll(() => readPosition(readings)).toBe('fixed');
   const box = await readings.boundingBox();
   expect(box).not.toBeNull();
-  expect(box!.height).toBeLessThan(110);
+  // The chips wrap instead of scrolling sideways: up to three short rows on phones.
+  expect(box!.height).toBeLessThan(180);
 
   const topBeforeScroll = await readTop(readings);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -75,6 +76,9 @@ async function createLiveSaltReadings(page: Page) {
 
   const magnesiumReading = page.locator('[data-watermancer-ion="magnesium"]');
   const magnesiumCalciumRatio = page.locator('[data-watermancer-ratio="mg-ca"]');
+  // Phones and short screens fold the ratios behind a chip.
+  const ratiosToggle = page.getByTestId('watermancer-dock-ratios-toggle');
+  if (await ratiosToggle.isVisible()) await ratiosToggle.click();
   await expect(magnesiumReading).toContainText(/\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?/);
   await expect(magnesiumReading).toHaveAttribute('aria-label', /Magnesium: .* target .* milligrams per liter/);
   await expect(magnesiumCalciumRatio).toBeVisible();
@@ -135,7 +139,7 @@ test('keeps compact readings pinned and preserves separate Classic Follow behavi
   await expect.poll(() => readPosition(page.getByRole('region', { name: 'Current ion readings' }))).toBe('fixed');
 });
 
-test('shows mobile live changes and scrolls changed ions into the visible rail', async ({ page }) => {
+test('shows mobile live changes in wrapped chips with fill bars', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const readings = await openWatermancer(page);
 
@@ -145,17 +149,13 @@ test('shows mobile live changes and scrolls changed ions into the visible rail',
   const ratioBefore = await magnesiumCalciumRatio.innerText();
   const magnesiumBefore = await magnesiumReading.innerText();
 
-  const initialRailMetrics = await rail.evaluate(element => ({
-    clientWidth: element.clientWidth,
-    scrollWidth: element.scrollWidth,
-  }));
-  expect(initialRailMetrics.scrollWidth).toBeGreaterThan(initialRailMetrics.clientWidth);
-  await rail.evaluate(element => {
-    element.scrollLeft = element.scrollWidth;
-  });
-  await expect.poll(() => rail.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  // Chips wrap onto more rows instead of scrolling sideways, so nothing hides past the edge.
+  expect(await rail.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  const magnesiumFill = page.locator('[data-watermancer-ion-fill="magnesium"]');
+  const fillBefore = await magnesiumFill.evaluate(element => parseFloat((element as HTMLElement).style.width));
 
   await magnesiumDose.fill('200');
+  await expect.poll(() => magnesiumFill.evaluate(element => parseFloat((element as HTMLElement).style.width))).toBeGreaterThan(fillBefore);
   await expect.poll(() => magnesiumReading.innerText()).not.toBe(magnesiumBefore);
   await expect.poll(() => magnesiumCalciumRatio.innerText()).not.toBe(ratioBefore);
   await expect(magnesiumReading).toHaveAttribute('aria-label', /Updated\. Magnesium:/);
@@ -196,14 +196,7 @@ test('keeps pinned readings and Watermancer controls usable on short landscape s
   await expect(calciumTargetInput).toHaveValue(String(calciumTargetBefore + 1));
 
   const sulfateRatio = readings.locator('[data-watermancer-ratio="cl-so4"]');
-  const railExtent = await rail.evaluate(element => ({
-    clientWidth: element.clientWidth,
-    scrollWidth: element.scrollWidth,
-  }));
-  expect(railExtent.scrollWidth).toBeGreaterThan(railExtent.clientWidth);
-  await rail.evaluate(element => {
-    element.scrollLeft = element.scrollWidth;
-  });
+  expect(await rail.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   await expect.poll(() => isFullyVisibleWithinRail(sulfateRatio, rail)).toBe(true);
   await sulfateRatio.click();
   await expect(sulfateRatio).toHaveAttribute('aria-label', /SO₄²⁻:Cl⁻ ratio/);
@@ -235,6 +228,9 @@ test('Watermancer target, salt, and matching controls stay clear of the pinned d
 
   const matchingStage = page.locator('[data-watermancer-stage="match"]');
   await expect(matchingStage).toBeVisible();
+  const matchToggle = matchingStage.locator('[aria-controls="watermancer-auto-match-body"]');
+  await scrollStageControlIntoView(matchingStage, matchToggle);
+  await matchToggle.click();
   const guideMatch = matchingStage.locator('details').filter({ hasText: 'Guide the match' });
   const guideMatchSummary = guideMatch.locator('summary');
   await scrollStageControlIntoView(matchingStage, guideMatchSummary);

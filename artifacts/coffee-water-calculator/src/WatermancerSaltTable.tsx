@@ -1,7 +1,7 @@
 // Part of the calculator screen, moved out of App.tsx unchanged.
-import type { ReactNode, Dispatch, SetStateAction, RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Dispatch, type SetStateAction, type RefObject } from 'react';
 import { Plus, Minus, Lock, LockOpen } from 'lucide-react';
-import { GiSaltShaker } from 'react-icons/gi';
+import { SaltShakerIcon } from './SaltShakerIcon';
 import { SALTS, MEME_SALT_IDS, computeSaltMg } from '@/waterData';
 import { SectionHeader as SharedSectionHeader } from './components/SectionHeader';
 import { StableNumberInput } from './components/StableNumberInput';
@@ -45,11 +45,29 @@ export type WatermancerSaltTableProps = {
 };
 
 export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWatermancerDose, batchMl, changeWatermancerSilicaDrops, enterWatermancerManualMode, handleWatermancerSilicaTargetToggle, L, resetWatermancerSaltTable, rows, setRows, setShowWatermancerMemeSalts, setWatermancerDoseInputDrafts, setWatermancerDoseOverridesMg, setWatermancerMemeSaltFlashNonce, setWatermancerUsedSaltIds, showWatermancer, showWatermancerMemeSalts, spotlightWatermancerIons, watermancerDoseInputDrafts, watermancerDoseInputRefs, watermancerDoseOverridesMg, watermancerLockedDoseSaltIds, toggleWatermancerDoseLock, watermancerMemeSaltFlashNonce, watermancerSaltRows, watermancerSilicaConcentrationPpm, watermancerSilicaDrops, watermancerSilicaTargetEnabled, watermancerUsedSaltIds }: WatermancerSaltTableProps): ReactNode {
+  // Unused salts fold under “+ N more” so the list stays short (owner’s pick, 2026-12-25).
+  // Picking a recipe, a match or a reset folds them again; toggling a salt here leaves the list as it is.
+  const [foldUnused, setFoldUnused] = useState(() => watermancerUsedSaltIds.length > 0);
+  const localUseToggleRef = useRef(false);
+  const usedSaltKey = watermancerUsedSaltIds.join('|');
+  useEffect(() => {
+    if (localUseToggleRef.current) {
+      localUseToggleRef.current = false;
+      return;
+    }
+    setFoldUnused(usedSaltKey.length > 0);
+  }, [usedSaltKey]);
+  const listedSaltRows = watermancerSaltRows.filter(({ salt }) => showWatermancerMemeSalts || !MEME_SALT_IDS.has(salt.id));
+  const usedSaltCount = listedSaltRows.filter(({ salt }) => watermancerUsedSaltIds.includes(salt.id)).length;
+  const silicaInUse = watermancerSilicaTargetEnabled || watermancerSilicaDrops > 0;
+  const unusedCount = listedSaltRows.length - usedSaltCount + (silicaInUse ? 0 : 1);
+  const canFold = usedSaltCount > 0 && unusedCount > 0;
+  const folding = foldUnused && canFold;
   return (
     <>{showWatermancer && batchMl > 0 && (
            <div className="app-card app-panel-surface order-3 scroll-mt-4 outline-none bg-slate-800/70 backdrop-blur rounded-2xl shadow-xl border border-indigo-400/25 overflow-hidden" data-testid="watermancer-salts" data-jump="Choose salts" data-watermancer-stage="salts" tabIndex={-1}>
             <SharedSectionHeader
-              icon={<GiSaltShaker className="w-4 h-4" />}
+              icon={<SaltShakerIcon className="h-5 w-5" />}
              title="3. Choose salts"
             />
              <div className="app-card-body space-y-4">
@@ -75,6 +93,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                       <button
                         type="button"
                          onClick={() => {
+                          localUseToggleRef.current = true;
                           enterWatermancerManualMode();
                             const enabledSalts = SALTS.filter(
                               salt => showWatermancerMemeSalts || !MEME_SALT_IDS.has(salt.id),
@@ -93,6 +112,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                      {watermancerSaltRows.map(({ salt, index, option }) => {
                        if (MEME_SALT_IDS.has(salt.id) && !showWatermancerMemeSalts) return null;
                       const used = watermancerUsedSaltIds.includes(salt.id);
+                      if (folding && !used) return null;
                        const doseIsAdjusted = Object.prototype.hasOwnProperty.call(watermancerDoseOverridesMg, salt.id);
                        const doseIsLocked = doseIsAdjusted && watermancerLockedDoseSaltIds.includes(salt.id);
                         const activePpm = used ? Math.max(0, Number(activeWatermancerSaltTargets[salt.id] ?? 0)) : 0;
@@ -262,6 +282,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                            <button
                             type="button"
                             onClick={() => {
+                              localUseToggleRef.current = true;
                               enterWatermancerManualMode();
                               setWatermancerUsedSaltIds(current => used
                                 ? current.filter(id => id !== salt.id)
@@ -280,6 +301,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                         </div>
                       );
                     })}
+                  {(!folding || silicaInUse) && (
                   <div
                     className={`watermancer-salt-table__row watermancer-salt-table__row--silica bg-slate-900/25 ${
                       watermancerSilicaDrops > 0 ? 'watermancer-salt-table__row--silica-active' : ''
@@ -366,6 +388,19 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                       </button>
                     </div>
                   </div>
+                  )}
+                  {canFold && (
+                    <button
+                      type="button"
+                      onClick={() => setFoldUnused(current => !current)}
+                      aria-expanded={!folding}
+                      data-testid="watermancer-salts-fold-toggle"
+                      className="flex w-full items-center justify-center gap-1.5 bg-slate-950/30 px-3 py-2.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-200"
+                    >
+                      {folding ? <Plus className="h-3.5 w-3.5" aria-hidden="true" /> : <Minus className="h-3.5 w-3.5" aria-hidden="true" />}
+                      {folding ? `${unusedCount} more` : 'Hide unused'}
+                    </button>
+                  )}
                   </div>
                    <p className="border-t border-slate-700/50 px-3 py-2 text-[10px] leading-relaxed text-slate-500">
                     The calculator uses its suggested dose until you edit it. After that, your Dose value is held fixed while Watermancer adjusts the other selected salts around it.

@@ -32,6 +32,9 @@ test('Daily driver fills in Evian and its salts, and opens its master concentrat
   await expect(dose('Magnesium Chloride')).toHaveValue('24');
   await expect(dose('Sodium Chloride')).toHaveValue('5');
   await expect(dose('Potassium Chloride')).toHaveValue('2');
+  // Unused salts fold away; opening the fold shows them switched off.
+  await expect(dose('Calcium Chloride')).toHaveCount(0);
+  await page.getByTestId('watermancer-salts-fold-toggle').click();
   await expect(dose('Calcium Chloride')).toBeDisabled();
 
   const about = page.getByTestId('signature-recipe-about');

@@ -156,7 +156,7 @@ describe('Watermancer Guide copy', () => {
     expect(stepText).toMatch(/supplies/i);
     expect(stepText).toMatch(/count a known number of water drops.*weigh the water/i);
     expect(stepText).toMatch(/approximately 1 mg of physical salt per drop/i);
-    expect(stepText).toMatch(/complete target set stays charge balanced/i);
+    expect(stepText).not.toMatch(/Craft ions/i);
     expect(stepText).toMatch(/mineral.water/i);
     expect(referenceText).toMatch(/calibration/i);
     expect(referenceText).toMatch(/hydration form/i);

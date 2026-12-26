@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
-import { Check, ChevronDown, ImageDown, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { BeanOff, Check, ChevronDown, ImageDown, Pencil, Plus, Trash2, X } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -8,7 +8,8 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { HelpTip } from './HelpTip';
 import { ACCOUNT_SYNC_REMOTE_CHANGE_EVENT } from './accountSyncStorage';
-import { LOWEST_SCORE, scoreColor, sectionColor } from './coffeeGradeColors';
+import { BrewMethodIcon, FlavorWheelIcon } from './GradingIcons';
+import { LOWEST_SCORE, brewMethodTone, defectTone, descriptorColor, flavorFamilyTone, levelColor, scoreColor, sectionColor, type ChipTone } from './coffeeGradeColors';
 import { useUpdateState } from './updateSession';
 import { saveCoffeeGradeLabel } from './coffeeGradeLabel';
 import {
@@ -16,7 +17,9 @@ import {
   COFFEE_TEXT_LIMIT,
   CVA_DEFECTS,
   CVA_FLAVOR_TAGS,
-  CVA_QUALITY_WORDS,
+  CVA_LEVEL_WORDS,
+  cvaLevelNote,
+  scoreBand,
   CVA_SECTIONS,
   NOTES_LIMIT,
   createCoffeeGrade,
@@ -32,7 +35,8 @@ import {
   sortCoffeeGradesByName,
   sortCoffeeGradesNewestFirst,
   sortCoffeeWaterOptionsByName,
-  tastingNotes,
+  tastingNoteTags,
+  flavorFamilyOf,
   updateCoffeeGrade,
   type CoffeeGrade,
   type CoffeeGradeCollection,
@@ -213,6 +217,14 @@ const chipOn = 'border-cyan-300/70 bg-cyan-300/15 text-cyan-100';
 /** Families have a solid edge, their words a dashed one, and the notes under a word a dotted one. */
 const FLAVOR_CHIP_BORDER = ['', 'border-dashed', 'border-dotted'];
 const noteChipOff = 'border-slate-600/60 bg-slate-900/30 text-slate-300 hover:border-cyan-300/45';
+
+/** A flavor or defect chip in its own color: tinted when off, lit up when picked. */
+function toneStyle(tone: ChipTone | undefined, selected: boolean, depth = 0): CSSProperties | undefined {
+  if (!tone) return undefined;
+  return selected
+    ? { color: tone.selectedText, borderColor: tone.selectedBorder, backgroundColor: tone.selectedFill, boxShadow: `0 0 12px ${tone.glow}` }
+    : { color: tone.text, borderColor: tone.border, backgroundColor: depth >= 2 ? 'transparent' : tone.fill };
+}
 const fieldLabel = 'text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400';
 const iconButton = 'inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-600/60 bg-slate-800/40 text-slate-300 transition-colors hover:border-cyan-300/40 hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300';
 
@@ -305,6 +317,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
   function flavorChips(tags: readonly CvaFlavorTag[], depth: number): ReactElement[] {
     return tags.flatMap(tag => {
       const selected = card.flavorTags.includes(tag.id);
+      const tone = flavorFamilyTone(flavorFamilyOf(tag.id));
       const button = (
         <button
           key={tag.id}
@@ -314,11 +327,13 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
           onClick={() => toggleTag(tag)}
           data-testid={`button-flavor-${tag.id}`}
           data-flavor-depth={depth}
-          className={`${chipBase} ${FLAVOR_CHIP_BORDER[depth] ?? FLAVOR_CHIP_BORDER[2]} ${selected ? chipOn : depth >= 2 ? noteChipOff : chipOff}`}
+          data-flavor-family={flavorFamilyOf(tag.id)}
+          className={`${chipBase} ${FLAVOR_CHIP_BORDER[depth] ?? FLAVOR_CHIP_BORDER[2]} ${tone ? 'hover:brightness-125' : selected ? chipOn : depth >= 2 ? noteChipOff : chipOff}`}
+          style={toneStyle(tone, selected, depth)}
         >
           {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
           {tag.label}
-          {tag.children && !selected && <ChevronDown className="h-3 w-3 text-slate-500" aria-hidden="true" />}
+          {tag.children && !selected && <ChevronDown className="h-3 w-3 opacity-60" aria-hidden="true" />}
         </button>
       );
       const chip = tag.hint
@@ -334,6 +349,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
           aria-label={`${tag.label} notes`}
           data-testid={`flavor-notes-${tag.id}`}
           className="ml-2 flex basis-full flex-wrap gap-1.5 border-l-2 border-cyan-300/25 pl-2.5"
+          style={tone ? { borderLeftColor: tone.border } : undefined}
         >
           {flavorChips(tag.children, depth + 1)}
         </div>,
@@ -449,9 +465,11 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
   const touchedCaption = lastTouched
     ? (
       <>
-        {SECTION_LABELS.get(lastTouched)} · {CVA_QUALITY_WORDS[card.scores[lastTouched] - 1]}
+        <span key={`${lastTouched}-${card.scores[lastTouched]}`} className="cva-readout-pop inline-block font-semibold" style={{ color: sectionColor(lastTouched, 9) }}>{SECTION_LABELS.get(lastTouched)} {card.scores[lastTouched]}</span>
         {' · '}
-        <span data-testid="coffee-grade-example" className="text-slate-200">{cvaExample(lastTouched, card.scores[lastTouched])}</span>
+        <span data-testid="coffee-grade-quality" className="font-semibold" style={{ color: levelColor(card.scores[lastTouched]) }}>{CVA_LEVEL_WORDS[card.scores[lastTouched] - 1]}</span>
+        {' · '}
+        <span data-testid="coffee-grade-example" style={{ color: descriptorColor(lastTouched, card.scores[lastTouched]) }}>{cvaExample(lastTouched, card.scores[lastTouched])}</span>
       </>
     )
     : null;
@@ -473,15 +491,23 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
           <div className="sticky top-[var(--app-bar-height,0px)] z-20 flex items-center gap-3 rounded-t-2xl border-b border-cyan-300/15 bg-slate-900/95 px-3 py-2.5 backdrop-blur sm:px-5">
             <ScoreRing score={score} />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <h2 className="truncate text-base font-semibold text-slate-50">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                <h2 className="shrink-0 text-base font-semibold text-slate-50">
                   {editingId ? 'Editing grade' : 'Coffee grading'}
                 </h2>
+                <span
+                  key={scoreBand(score).label}
+                  data-testid="coffee-grade-band"
+                  className={`cva-readout-pop order-last shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${scoreBand(score).rare ? 'shadow-[0_0_12px_rgb(167_139_250/0.45)]' : ''}`}
+                  style={{ color: scoreColor(score), borderColor: `color-mix(in srgb, ${scoreColor(score)} 50%, transparent)`, backgroundColor: `color-mix(in srgb, ${scoreColor(score)} 12%, transparent)` }}
+                >
+                  {scoreBand(score).label}
+                </span>
                 <HelpTip
                   testId="help-coffee-grading"
                   label="About coffee grading"
                   align="left"
-                  text="The SCA Coffee Value Assessment (CVA) cupping form. Rate your impression of each part's quality from 1 to 9: 1 extremely low, 5 neither high nor low, 9 extremely high. Score = 0.65625 × total + 52.75, rounded to 0.25: all 5s give 79, all 9s give 100. A defect takes off 4."
+                  text="The SCA Coffee Value Assessment (CVA) cupping form. Rate how good each part is, from 1 to 9: 5 average, 6 good, 7 very good. A typical good specialty coffee is mostly 6s and 7s and lands around 87–88. All 7s give 89.5, and a single 8 on top tips it past 90, so save 8s and 9s for standout cups. Score = 0.65625 × total + 52.75, rounded to 0.25: all 5s give 79, all 9s give 100. A defect takes off 4."
                 />
               </div>
               <p
@@ -535,6 +561,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
               <div role="group" aria-label="Brew method" className="flex flex-wrap gap-1.5">
                 {BREW_METHODS.map(method => {
                   const selected = card.brewMethod === method;
+                  const tone = brewMethodTone(method);
                   return (
                     <button
                       key={method}
@@ -542,8 +569,10 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
                       aria-pressed={selected}
                       onClick={() => update({ brewMethod: selected ? '' : method })}
                       data-testid={`button-brew-${method.toLowerCase()}`}
-                      className={`${chipBase} ${selected ? chipOn : chipOff}`}
+                      className={`${chipBase} ${tone ? 'hover:brightness-125' : selected ? chipOn : chipOff}`}
+                      style={toneStyle(tone, selected)}
                     >
+                      <BrewMethodIcon method={method} className="h-4 w-4 shrink-0" />
                       {method}
                     </button>
                   );
@@ -575,7 +604,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
                             step={1}
                             value={value}
                             onChange={event => setSectionScore(id, Number(event.currentTarget.value))}
-                            aria-valuetext={`${value}, ${CVA_QUALITY_WORDS[value - 1]}, ${cvaExample(id, value)}`}
+                            aria-valuetext={`${value}, ${CVA_LEVEL_WORDS[value - 1]}, ${cvaExample(id, value)}`}
                             data-testid={`input-cva-${id}`}
                             className="cva-range h-10 w-full cursor-pointer"
                             style={style}
@@ -588,6 +617,20 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
                           >
                             {value}
                           </output>
+                          {lastTouched === id && (
+                            <p
+                              key={`${id}-${value}`}
+                              data-testid={`readout-cva-${id}`}
+                              aria-hidden="true"
+                              className="cva-readout-pop col-span-3 -mt-1 mb-1.5 rounded-md border px-2 py-1 text-xs leading-snug"
+                              style={{ color: levelColor(value), borderColor: `color-mix(in srgb, ${levelColor(value)} 45%, transparent)`, backgroundColor: `color-mix(in srgb, ${levelColor(value)} 12%, transparent)` }}
+                            >
+                              <span className="font-semibold">{CVA_LEVEL_WORDS[value - 1]}</span>
+                              <span className="text-slate-400"> · </span>
+                              <span style={{ color: descriptorColor(id, value) }}>{cvaExample(id, value)}</span>
+                              {cvaLevelNote(value) && <span className="font-semibold text-amber-100"> · {cvaLevelNote(value)}</span>}
+                            </p>
+                          )}
                         </div>
                       </HoverTip>
                     );
@@ -597,10 +640,14 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <div className={fieldLabel} id="coffee-defect-label">Defect</div>
+              <div className={`${fieldLabel} flex items-center gap-1.5`} id="coffee-defect-label">
+                <BeanOff className="h-4 w-4 text-rose-300" aria-hidden="true" />
+                Defect
+              </div>
               <div role="group" aria-labelledby="coffee-defect-label" className="flex flex-wrap gap-1.5">
                 {[{ id: undefined, label: 'None', hint: 'No defect in the cup.' }, ...CVA_DEFECTS].map(defect => {
                   const selected = card.defect === defect.id;
+                  const tone = defectTone(defect.id);
                   return (
                     <HoverTip key={defect.label} text={defect.hint} delay={CHIP_TIP_DELAY_MS} testId={`tip-defect-${defect.id ?? 'none'}`}>
                       <button
@@ -608,9 +655,8 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
                         aria-pressed={selected}
                         onClick={() => update({ defect: defect.id })}
                         data-testid={`button-defect-${defect.id ?? 'none'}`}
-                        className={`${chipBase} ${selected
-                          ? defect.id ? 'border-rose-300/70 bg-rose-400/15 text-rose-100' : chipOn
-                          : chipOff}`}
+                        className={`${chipBase} ${tone ? 'hover:brightness-125' : selected ? chipOn : chipOff}`}
+                        style={toneStyle(tone, selected)}
                       >
                         {defect.label}
                       </button>
@@ -621,7 +667,10 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <div className={fieldLabel} id="coffee-flavor-label">Flavors</div>
+              <div className={`${fieldLabel} flex items-center gap-1.5`} id="coffee-flavor-label">
+                <FlavorWheelIcon className="h-4 w-4" />
+                Flavors
+              </div>
               <div role="group" aria-labelledby="coffee-flavor-label" className="flex flex-wrap gap-1.5">
                 {flavorChips(CVA_FLAVOR_TAGS, 0)}
               </div>
@@ -705,7 +754,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
               const color = scoreColor(recordScore);
               const name = record.coffee.name ?? 'Unnamed coffee';
               const details = [formatDate(record.createdAt), record.coffee.brewMethod, record.water?.name].filter(Boolean).join(' · ');
-              const notes = tastingNotes(record.flavorTags);
+              const notes = tastingNoteTags(record.flavorTags);
               return (
                 <li
                   key={record.id}
@@ -730,13 +779,13 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
                     {(record.defect || notes.length > 0) && (
                       <div data-testid={`tags-coffee-grade-${record.id}`} className="flex flex-wrap gap-1">
                         {record.defect && (
-                          <span className="rounded-full border border-rose-300/50 bg-rose-400/10 px-2 py-0.5 text-[11px] text-rose-200">
+                          <span className="rounded-full border px-2 py-0.5 text-[11px]" style={toneStyle(defectTone(record.defect), true)}>
                             {CVA_DEFECTS.find(defect => defect.id === record.defect)?.label} −4
                           </span>
                         )}
                         {notes.map(note => (
-                          <span key={note} className="rounded-full border border-slate-600/60 bg-slate-800/65 px-2 py-0.5 text-[11px] text-slate-300">
-                            {note}
+                          <span key={note.id} data-flavor-family={note.family} className="rounded-full border px-2 py-0.5 text-[11px]" style={toneStyle(flavorFamilyTone(note.family), true)}>
+                            {note.label}
                           </span>
                         ))}
                       </div>

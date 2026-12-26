@@ -49,12 +49,13 @@ test('grades a coffee on the CVA card, then edits and deletes it', async ({ page
   }
   // 0.65625 × 57 + 52.75 = 90.156, rounded to the nearest quarter.
   await expect(score).toHaveText('90.25');
-  await expect(caption).toHaveText('Overall · Very high · a standout cup');
+  await expect(caption).toHaveText('Overall 8 · Excellent · a standout cup, rare');
   await page.getByTestId('input-cva-mouthfeel').fill('9');
-  await expect(caption).toHaveText('Mouthfeel · Extremely high · plush, like syrup');
-  await expect(page.getByTestId('input-cva-mouthfeel')).toHaveAttribute('aria-valuetext', '9, Extremely high, plush, like syrup');
+  await expect(caption).toHaveText('Mouthfeel 9 · Outstanding · plush, like syrup');
+  await expect(page.getByTestId('readout-cva-mouthfeel')).toContainText('Rare: one of the best cups');
+  await expect(page.getByTestId('input-cva-mouthfeel')).toHaveAttribute('aria-valuetext', '9, Outstanding, plush, like syrup');
   await page.getByTestId('input-cva-mouthfeel').fill('6');
-  await expect(caption).toHaveText('Mouthfeel · Slightly high · smooth and round');
+  await expect(caption).toHaveText('Mouthfeel 6 · Good · smooth and round');
   await expect(score).toHaveText('90.25');
 
   await page.getByTestId('button-defect-potato').click();

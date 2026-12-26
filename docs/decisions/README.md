@@ -22,6 +22,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Coffee grading](coffee-grading.md) — The Coffee grading tab uses the SCA CVA affective cupping form; water tastings were deleted for good.
 - [Coffee-water amounts and balance](coffee-water-amounts-boundary.md) — Quantitative research boundary for ion unpleasantness thresholds, ratios, and total mineral balance
 - [Commercial water research boundary](commercial-water-research.md) — Commercial mineral-water research is stored as structured candidates and only independently verified entries are promoted to the live catalog.
+- [Community waters load fast](community-waters-fast-load.md) — The public water catalog is cached at the CDN edge and on the device, so the community browser opens at once.
 - [Community water share feedback](community-water-share-feedback.md) — Community-water sharing must surface request state and refresh the catalog after success.
 - [Concentrate mass workflow](concentrate-mass-workflow.md) — Owner-required mass basis and preparation sequence for all concentrate tools and explanations.
 - [Concentrate preparation precision](concentrate-preparation-precision.md) — Combined DIY bottle dosing and the owner's 0.1 g scale policy.
@@ -29,10 +30,11 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [DIY single salt dosed by weight](diy-salt-per-gram.md) — Single-salt bottles at a round mg of anhydrous salt per gram, dosed in grams
 - [DIY spreadsheet concentrate basis](diy-spreadsheet-concentrate.md) — The top-level DIY concentrate follows the workbook's CaCO3-equivalent ppm-per-drop model.
 - [Editable drop contribution](editable-drop-contribution.md) — The all-in-one concentrate can pin physical salt ppm per drop and solve stock strength around that target.
+- [Duplicate waters](duplicate-waters.md) — Saving, adding or sharing a water checks for the same name or near-identical minerals, in My waters and in the community catalog.
 - [Empirical reference waters](empirical-reference-waters.md) — Modeling published Empirical Water mineral profiles
 - [Finished-water export readings](finished-water-export-readings.md) — Why recipe exports need final ion readings instead of only salt targets
 - [Gemini recipe image reading](gemini-recipe-image-reading.md) — Superseded by on-device reading; background on the old Gemini route
-- [Gemini water assistant constraints](gemini-water-assistant-constraints.md) — Durable billing, latency, and model-selection constraints for the natural-language water planner
+- [Gemini water assistant constraints](gemini-water-assistant-constraints.md) — Superseded: the planner screen was deleted as never-shipped code.
 - [Guided tours show new steps once](guided-tour-updates.md) — Steps added to a calculator tour carry addedInUpdate; returning visitors see only those steps once.
 - [Installable web app](installable-web-app.md) — Direct website installation, offline tools and user-approved updates
 - [Ion deviation reporting](ion-deviation-reporting.md) — Show final mixed-water under- and over-target ions using the currently selected Watermancer salt doses.
@@ -73,6 +75,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Sodium NaCl correction](sodium-nacl-correction.md) — Optional sodium-gap correction adds NaCl and reports its coupled chloride effect.
 - [Stale linked worktree metadata](stale-linked-worktree-metadata.md) — Safe cleanup when a linked worktree path loses its .git pointer.
 - [Standalone concentrate workspace](standalone-concentrate-workspace.md) — Concentrate creation is an independent one-stock-at-a-time app workspace.
+- [Sweep picks, December 2026](sweep-picks-2026-12.md) — Calmer motion, one-decimal readings, a hidden label scan, folded salts, faster opening and deleted dead code.
 - [Taste cup](taste-cup.md) — An animated cup shows how the finished water may taste, from the owner's own taste model centred on their all-rounder and tuned to their grades; it can be hidden everywhere.
 - [Taste profile mini triangle](taste-profile-mini-triangle.md) — Brewer-only interaction behavior for the Taste Profile card
 - [Taste starting recipe boundary](taste-starting-recipe-boundary.md) — The coffee-preference questionnaire's intended scope and promise
@@ -91,6 +94,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Watermancer best-match dimensions](watermancer-best-match-dimensions.md) — Best-match search varies strategy, salt objective, built-in priority preset, and tolerance while preserving added-water volumes.
 - [Watermancer best-match sweep](watermancer-best-match-sweep.md) — Watermancer can explicitly benchmark all strategy and tolerance combinations before applying the lowest-deviation winner.
 - [SodaStream bicarbonate salt model](watermancer-carbonated-salt-model.md) — The Watermancer magnesium hydroxide and calcium carbonate entries represent the fully carbonated bicarbonate products in final water.
+- [Watermancer Craft ions removed](watermancer-craft-ions-removed.md) — The Craft ions pair-balancing dialog was removed from the Watermancer tab; don't bring it back unasked.
 - [Watermancer coverage disclosure](watermancer-coverage-disclosure.md) — Mineral-water coverage details are hidden behind a visible disclosure arrow
 - [Watermancer direct downloads](watermancer-direct-downloads.md) — Interaction rule for exporting Watermancer profiles on desktop and mobile
 - [Watermancer dose overrides](watermancer-dose-overrides.md) — How the unified salt Dose control interacts with automatic matching

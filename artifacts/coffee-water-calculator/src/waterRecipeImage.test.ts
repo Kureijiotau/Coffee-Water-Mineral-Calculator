@@ -390,7 +390,7 @@ describe('Watermancer recipe share card', () => {
     expect(targetPreview).toContain('TARGET PREVIEW');
     expect(targetPreview).toContain('40.0');
     expect(targetPreview).toContain('TARGET TDS');
-    expect(targetPreview).toContain('Estimated target TDS: 52 ppm');
+    expect(targetPreview).toContain('Estimated target TDS: 52.0 ppm');
     expect(targetPreview).not.toContain('FINAL MIX');
     expect(targetPreview).not.toContain('Estimated final TDS');
   });

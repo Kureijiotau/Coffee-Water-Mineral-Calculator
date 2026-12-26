@@ -14,3 +14,5 @@ The global water assistant is currently disabled in the product UI behind a reve
 **Why:** Provider latency and availability were too inconsistent for the assistant to be a dependable part of the calculator experience.
 
 **How to apply:** Treat the disabled state as the product default unless the assistant is deliberately revisited with a more reliable model or asynchronous workflow.
+
+**Superseded 2026-12-25:** the water-planner screen (`WaterIntentAssistant.tsx`) was never shipped and has been deleted with the other dead code; see [Sweep picks, December 2026](sweep-picks-2026-12.md).

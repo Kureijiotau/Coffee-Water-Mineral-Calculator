@@ -18,7 +18,7 @@ export function WatermancerGuideWorkflowWaterScene(): ReactElement {
       />
       <WatermancerGuideScreenshotFrame
         title="Find and use a Community water"
-        description="Browse waters opens the Community waters catalog. Search by water or country, sort by ion, then choose Add to my waters. Already-added profiles show Added."
+        description="Browse water database opens the Community waters catalog. Search by water or country, sort by ion, then choose Add to my waters. Already-added profiles show Added."
         testId="watermancer-guide-screen-community-water"
         screenshotFileName="community-waters.jpg"
         imageAlt="Community waters catalog in Watermancer with search, ion sorting, mineral readings, and Add to my waters buttons."
