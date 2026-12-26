@@ -4,7 +4,7 @@ test('tap a zero intensity, reach the last slider and preview the tasting on a p
   await page.goto('/');
   await page.getByTestId('mode-brewer').click();
   await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm' }).fill('10');
-  await page.getByRole('button', { name: 'How did it taste?' }).tap();
+  await page.getByRole('button', { name: 'Submit your recipe' }).tap();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Recipe name').fill('Phone brew');
   await dialog.getByText('Espresso', { exact: true }).tap();

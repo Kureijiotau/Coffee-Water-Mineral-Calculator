@@ -1,6 +1,7 @@
 // Part of the calculator screen, moved out of App.tsx unchanged.
 import type { ReactNode, Dispatch, SetStateAction, RefObject } from 'react';
 import { FlaskConical, Download, Save, Import, Trash2, RotateCcw, ChevronDown } from 'lucide-react';
+import { SubmitRecipeButton } from './SubmitRecipeButton';
 import { SaltShakerIcon } from './SaltShakerIcon';
 import { MEME_SALT_IDS, ION_MAP, computeSaltMg, computeSaltTargetPpm } from '@/waterData';
 import { StableNumberInput } from './components/StableNumberInput';
@@ -14,6 +15,8 @@ import type { SaltTableEntry } from './waterComparisonSource';
 import { saltColor } from './ChemColor';
 import { RECIPE_IMPORT_ACCEPT } from './recipeImport';
 export type MineralRecipeCardProps = {
+  /** Opens the tasting form; the gold button sits right after Reset (owner, 2026-12-26). */
+  onTasteFeedback?: () => void;
   activeProfile: import("./waterData").WaterProfile;
   activeRecipe: import("./waterData").SaltRecipe | undefined;
   activeRecipeId: string;
@@ -65,7 +68,7 @@ export type MineralRecipeCardProps = {
   updateRow: (i: number, patch: Partial<import("./calculatorShared").SaltRow>) => void;
 };
 
-export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId, concentrateOn, concentrateStrength, concFeasibility, directDoseInputDrafts, directDoseInputRefs, displayedRecipeName, dosingSaltTargets, handleDeleteRecipe, handleExportRecipe, handleImportFile, handleMineralRecipeChange, handleProfileSortModeChange, handleSaveRecipe, handleSendRecipeToConcentrate, hasMineralWater, hasSaltRecipeTargets, importInputRef, isSavedRecipeActive, L, memeSaltFlashNonce, mineralRecipePickerGroups, mineralRecipeSelectorValue, profileSortMode, publishedTargetLabel, publishedTargetRecipe, safeRows, saltOnlyIons, saltTableEntries, saltTargets, savedProfileValues, selectedSourceRecipe, setDirectDoseInputDrafts, setMemeSaltFlashNonce, setShowAdvancedHydrationForms, setShowMemeSalts, setShowResetConfirm, setTargetInputDrafts, showAdvancedHydrationForms, showAlchemist, showBrewer, showMemeSalts, showRecipeMode, splitFeasibility, splitMode, targetInputDrafts, updateRow }: MineralRecipeCardProps): ReactNode {
+export function MineralRecipeCard({ onTasteFeedback, activeProfile, activeRecipe, activeRecipeId, concentrateOn, concentrateStrength, concFeasibility, directDoseInputDrafts, directDoseInputRefs, displayedRecipeName, dosingSaltTargets, handleDeleteRecipe, handleExportRecipe, handleImportFile, handleMineralRecipeChange, handleProfileSortModeChange, handleSaveRecipe, handleSendRecipeToConcentrate, hasMineralWater, hasSaltRecipeTargets, importInputRef, isSavedRecipeActive, L, memeSaltFlashNonce, mineralRecipePickerGroups, mineralRecipeSelectorValue, profileSortMode, publishedTargetLabel, publishedTargetRecipe, safeRows, saltOnlyIons, saltTableEntries, saltTargets, savedProfileValues, selectedSourceRecipe, setDirectDoseInputDrafts, setMemeSaltFlashNonce, setShowAdvancedHydrationForms, setShowMemeSalts, setShowResetConfirm, setTargetInputDrafts, showAdvancedHydrationForms, showAlchemist, showBrewer, showMemeSalts, showRecipeMode, splitFeasibility, splitMode, targetInputDrafts, updateRow }: MineralRecipeCardProps): ReactNode {
   return (
     <>{showRecipeMode && <div
               data-jump="Mineral recipe" data-testid={showBrewer ? 'brewer-mineral-recipe' : 'alchemist-mineral-recipe'}
@@ -172,6 +175,7 @@ export function MineralRecipeCard({ activeProfile, activeRecipe, activeRecipeId,
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Reset</span>
               </button>
+              {showRecipeMode && onTasteFeedback && <SubmitRecipeButton onClick={onTasteFeedback} />}
               <input
                 ref={importInputRef}
                 type="file"

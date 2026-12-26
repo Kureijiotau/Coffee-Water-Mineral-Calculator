@@ -3,6 +3,7 @@ import { getOptionalSaltRecipeGroup } from './optionalSaltRecipes';
 import { type ReactNode, type CSSProperties, useRef, useState, useMemo, useEffect, startTransition } from 'react';
 import { type IonId, ION_MAP, type SupplementalIonId, type WaterProfile, type SaltRecipe, IONS, computeKH, computeGH, ACTIVE_ION_IDS, AIKI_DEFAULT_PROFILE, RECIPES, WATERMANCER_SENSORY_PROFILE, SUPPLEMENTAL_ION_MAP } from '@/waterData';
 import { type ProfilePickerSortMode, sortSavedProfileGroups } from './savedProfileSorting';
+import { SubmitRecipeButton } from './SubmitRecipeButton';
 import { FlaskConical, ChevronDown, ListChecks, Check, Gauge, Pencil, Save, X, Trash2, Download, Import, RotateCcw, Scale, Sparkles, PinOff, Pin } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { SIGNATURE_RECIPE_PICKER_GROUP, findSignatureRecipe, type SignatureRecipe } from './signatureRecipes';
@@ -414,6 +415,7 @@ export function WatermancerIonProfileCard({
   effectiveTargetIons,
   strengthPercent,
   onStrengthPercentChange,
+  onTasteFeedback,
   profiles,
   activeProfileId,
   wmProfiles,
@@ -455,6 +457,8 @@ export function WatermancerIonProfileCard({
   effectiveTargetIons: Partial<Record<IonId, number>>;
   strengthPercent: number;
   onStrengthPercentChange: (value: number) => void;
+  /** Opens the tasting form; the gold button sits right after Strength (owner, 2026-12-26). */
+  onTasteFeedback?: () => void;
   profiles: WaterProfile[];
   activeProfileId: string;
   wmProfiles: WatermancerProfile[];
@@ -1338,6 +1342,7 @@ export function WatermancerIonProfileCard({
                 </div>
               )}
             </div>
+            {onTasteFeedback && <SubmitRecipeButton onClick={onTasteFeedback} />}
            <input
              ref={importRecipeInputRef}
              type="file"

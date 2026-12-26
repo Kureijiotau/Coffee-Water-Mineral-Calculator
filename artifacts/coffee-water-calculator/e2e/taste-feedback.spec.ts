@@ -10,7 +10,7 @@ test('Daily driver includes weighed doses and all six intensity choices without 
   await page.getByTestId('mode-watermancer').click();
   await page.getByRole('button', { name: 'Select mineral recipe' }).click();
   await page.getByRole('option', { name: 'Daily driver', exact: true }).click();
-  const open = page.getByRole('button', { name: 'How did it taste?' });
+  const open = page.getByRole('button', { name: 'Submit your recipe' });
   await open.click();
 
   const form = page.getByRole('dialog', { name: 'How did it taste?' });
@@ -61,7 +61,7 @@ test('Daily driver includes weighed doses and all six intensity choices without 
 test('a recipe needs ingredients, and Brewer excludes the Alchemist water source', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('mode-alchemist').click();
-  const open = page.getByRole('button', { name: 'How did it taste?' });
+  const open = page.getByRole('button', { name: 'Submit your recipe' });
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'How did it taste?' });
   await expect(dialog).toContainText('Add salts or mineral water');

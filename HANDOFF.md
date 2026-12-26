@@ -18,7 +18,7 @@ Read this before starting; update it before stopping or switching between Claude
     - Esc closes every dialog.
   - See `docs/decisions/sweep-picks-2026-12.md` (both sweeps) and the notes it links.
   - Taste feedback and startup animation (built in Codex, committed by Claude Code on 2026-12-26):
-    - A gold "How did it taste?" button in the Calculator mode card sends a private tasting report: the verified recipe, six intensities and the taste cup's prediction. See `docs/decisions/taste-feedback.md`.
+    - A gold "Submit your recipe" button (after Strength in Watermancer, after Reset in Brewer and Alchemist) sends a private tasting report: the verified recipe, six intensities and the taste cup's prediction. See `docs/decisions/taste-feedback.md`.
     - **Pending:** `lib/db/migrations/0003_taste_feedback.sql` is not applied yet. Until it is applied on the Neon dev branch, hosted submissions fail. It goes on production separately at release.
     - The painted hand with floating ions opens the app and settles into the header logo. See `docs/decisions/startup-animation.md`.
 - Checks on the latest dev commit, run locally: 866 unit tests, check:unused-live, root typecheck and the full Playwright suite all pass.

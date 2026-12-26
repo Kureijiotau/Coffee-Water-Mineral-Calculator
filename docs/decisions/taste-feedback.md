@@ -5,7 +5,7 @@ description: Collect the intensity of a brewed cup alongside a verified recipe a
 
 ## What the taster shares
 
-“How did it taste?” is an opt-in gold button in the Calculator mode card at the top of Watermancer, Brewer and Alchemist, beside the tour, where people see it first (owner, 2026-12-26; it first sat under the taste cup). It takes the finished batch at the time the person opens the form. The Mixer can blend finished waters without the underlying salt doses, so it has no prompt.
+A gold “Submit your recipe” button opens the opt-in “How did it taste?” form. It sits in the recipe toolbar: right after Strength in Watermancer, and right after Reset in Brewer and Alchemist (owner, 2026-12-26; it first sat under the taste cup, then briefly in the Calculator mode card). It takes the finished batch at the time the person opens the form. The Mixer can blend finished waters without the underlying salt doses, so it has no prompt.
 
 Require a recipe name, brew method, grinder, roast level and explicit choices for sweetness, juiciness, acidity, body, dryness and aroma. Only the notes are optional. Reuse the Coffee grading methods, icons and slider styling. Leave the quality scores, defects and flavor tags in Coffee grading.
 
