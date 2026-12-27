@@ -4,6 +4,7 @@ import accountSyncRouter from "./account-sync";
 import scanLabelRouter from "./scan-label";
 import watersRouter from "./waters";
 import tasteFeedbackRouter from "./taste-feedback";
+import watersAdminRouter from "./waters-admin";
 
 const router: IRouter = Router();
 
@@ -12,5 +13,6 @@ router.use(accountSyncRouter);
 router.use(scanLabelRouter);
 router.use(watersRouter);
 router.use(tasteFeedbackRouter);
+router.use(watersAdminRouter);
 
 export default router;

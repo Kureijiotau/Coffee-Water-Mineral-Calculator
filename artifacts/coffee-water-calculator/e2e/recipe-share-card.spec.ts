@@ -56,6 +56,7 @@ async function openRecipeSteps(page: Page): Promise<void> {
 }
 
 async function configureLongMineralRecipe(page: Page): Promise<void> {
+  await page.getByTestId('show-all-salts').click();
   for (const [index, name] of targetInputs.entries()) {
     await page.getByRole('textbox', { name }).fill(String(index + 4));
   }

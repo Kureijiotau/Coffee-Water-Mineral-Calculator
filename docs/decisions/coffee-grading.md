@@ -51,3 +51,5 @@ All earlier water tastings, in both older formats, were deleted for good. The ow
 - Deletion markers are dated just after the tasting's last edit and never before 2026-12-04, so every device makes the same marker.
 - Only saved grades sync; an unsaved card stays on screen only. Records merge by ID with the newest change winning, and a deletion beats an older copy.
 - An account nobody opens after the change still holds its old tastings in the database until that person next opens the app. Removing those needs a one-off database cleanup.
+
+**Flavor and defect icons (owner, 2026-12-27):** each flavor family and each word under it carries a small line drawing in the chip's own color (a flower for Floral, cherries for Fruity, a raspberry for Berry, a flame for Burnt, and so on); the defects get one too (spores for Moldy, a plaster for Phenolic, a potato for Potato). The third-level notes stay text-only with the tick when picked. The drawings live in `src/FlavorIcons.tsx`, and a unit test checks every family, word and defect has one.

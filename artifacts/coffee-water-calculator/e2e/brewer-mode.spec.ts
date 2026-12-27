@@ -105,7 +105,7 @@ test('shares recipe edits while keeping Alchemist waters out of Brewer results a
   await page.keyboard.press('Escape');
 
   const downloadPromise = page.waitForEvent('download');
-  await page.locator('button[title="Download the current profile"]').click();
+  await page.getByRole('button', { name: 'Download', exact: true }).click();
   const download = await downloadPromise;
   const path = await download.path();
   expect(path).not.toBeNull();

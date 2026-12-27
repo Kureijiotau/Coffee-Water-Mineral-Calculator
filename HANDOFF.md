@@ -22,6 +22,7 @@ Read this before starting; update it before stopping or switching between Claude
     - `lib/db/migrations/0003_taste_feedback.sql` was applied by the owner on 2026-12-27 to the production Neon project ("coffee water production", branch primary). No separate Neon dev branch was found, so previews may not have the table.
     - The owner reads submissions at the hidden `/inbox` page with the key in the API project's `TASTE_FEEDBACK_ADMIN_KEY` (set by the owner in Vercel, Production). See `docs/decisions/taste-feedback.md`.
     - Sliders: sweetness, juiciness, acidity, body, dryness, bitterness, clarity (aroma dropped 2026-12-27).
+    - Local, not yet shipped (2026-12-27): picking a recipe with only ion targets runs Find the best match by itself (salts, plus waters already added). See `docs/decisions/watermancer-best-match-sweep.md`. Brewer and Alchemist recipe buttons reworked the same way as Watermancer's (inline Save form, Update for an edited saved recipe, no pop-ups); see `docs/decisions/recipe-card-buttons.md`. Coffee grading flavor and defect chips have icons (`src/FlavorIcons.tsx`). The automatic match on pick now always chooses from the salts on show and survives quick switches. Salt tables on every tab show the eight everyday salts with Show all salts at the bottom (the meme toggle is gone); in Watermancer, + on an unused salt turns it on and stepping or typing down to 0 turns it off. New hidden `/waters` page (inbox key) edits the mineral water catalog: see `docs/decisions/water-editor.md`.
     - Profile toolbar sweep 2026-12-27: Save offers Update for a selected saved profile, no pop-ups, Delete and Reset at the end; Submit shows in a "Brewed it?" strip for saved profiles and recipes only. See `docs/decisions/watermancer-profile-seeding.md`.
     - The painted hand with floating ions opens the app and settles into the header logo. See `docs/decisions/startup-animation.md`.
 - Checks on the latest dev commit, run locally: 866 unit tests, check:unused-live, root typecheck and the full Playwright suite all pass.
@@ -36,7 +37,6 @@ Read this before starting; update it before stopping or switching between Claude
 
 - Taste cup bars as draggable sliders that re-dose the chosen salts, built on the tuned model.
 - An app-wide default base water with some minerals instead of zero.
-- Owner idea (2026-12-27): picking a recipe that has only ion targets (no saved waters or salts) should pick the salts by itself. It should use the waters already added to fill gaps, and salts only when no water is added. Close to Precision Auto-match's "Find the best match", but automatic on pick.
 
 ## Known issues
 

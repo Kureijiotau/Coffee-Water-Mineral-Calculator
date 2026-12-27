@@ -1,9 +1,6 @@
 // Moved out of App.tsx unchanged; see the commit history there for earlier changes.
 import { type TrafficLevel, type IonId, computeGH, computeKH, ION_MAP, ACTIVE_ION_IDS, type WaterProfile, classifyIon, AIKI_DEFAULT_PROFILE, type StockGroup, type ConcentrateWarning, SALTS, computeSaltMg } from '@/waterData';
 import { type WaterMetadata } from '@/localWaters';
-import { useState, useRef, useCallback, useEffect } from 'react';
-import kappMemeGif from '@assets/Kapp_1787058386404.gif';
-import kappMemeLastFrame from '@assets/Kapp_1787058386404_last.png';
 import { StableNumberInput } from './components/StableNumberInput';
 import { type RatioSwapKey, ionVisualStyle } from './WatermancerIonProfileCard';
 import { completeIonTotals } from './watermancerSolver';
@@ -32,48 +29,6 @@ export function numericIons(ions: Record<string, number | string | undefined>): 
       const parsed = typeof value === 'number' ? value : Number(value);
       return Number.isFinite(parsed) && parsed >= 0 ? [[id, parsed]] : [];
     }),
-  );
-}
-
-export function MemeSaltToggle({ showMemeSalts, onToggle }: { showMemeSalts: boolean; onToggle: () => void }) {
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [previewRun, setPreviewRun] = useState(0);
-  const timerRef = useRef<number | null>(null);
-
-  const playPreview = useCallback(() => {
-    if (timerRef.current) window.clearTimeout(timerRef.current);
-    setIsPlaying(true);
-    setPreviewRun(run => run + 1);
-    timerRef.current = window.setTimeout(() => {
-      setIsPlaying(false);
-      timerRef.current = null;
-    }, 3200);
-  }, []);
-
-  useEffect(() => () => {
-    if (timerRef.current) window.clearTimeout(timerRef.current);
-  }, []);
-
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      onPointerEnter={event => {
-        if (event.pointerType === 'mouse') playPreview();
-      }}
-      title="Display meme salts"
-      aria-label="Display meme salts"
-      aria-pressed={showMemeSalts}
-      className="group relative inline-flex h-5 w-5 items-center justify-center overflow-hidden text-slate-500 transition hover:text-fuchsia-200 focus:outline-none focus:ring-2 focus:ring-fuchsia-300/70 focus:ring-offset-1 focus:ring-offset-slate-900"
-    >
-      <img
-        key={isPlaying ? `meme-${previewRun}` : 'meme-last-frame'}
-        src={isPlaying ? kappMemeGif : kappMemeLastFrame}
-        alt=""
-        aria-hidden="true"
-        className="h-5 w-auto max-w-full object-contain"
-      />
-    </button>
   );
 }
 

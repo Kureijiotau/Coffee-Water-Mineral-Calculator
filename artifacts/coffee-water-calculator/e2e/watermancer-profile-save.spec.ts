@@ -390,6 +390,11 @@ test('Save offers Update for a saved profile only when the final readings differ
   await picker.getByRole('group', { name: 'My saved profiles' })
     .getByRole('option', { name: 'Profile · Beta water' }).click();
   await expect(targetPicker).toContainText('Profile · Beta water');
+  // A profile with only ion targets gets matched salts on pick; clear them so this test is about Update alone.
+  const doses = page.getByRole('textbox', { name: /dose in milligrams/ });
+  await expect.poll(async () => (await doses.evaluateAll(inputs => inputs.filter(input => Number((input as HTMLInputElement).value) > 0).length)), { timeout: 60_000 })
+    .toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Reset salt doses' }).click();
 
   const finalOverwrite = page.getByTestId('watermancer-profile-overwrite-final');
   const save = page.getByTestId('watermancer-profile-save');
@@ -578,5 +583,7 @@ test('a profile saved from a mix brings its waters and salts back when picked', 
   // Unused salts fold away; opening the fold shows them switched off.
   await expect(dose('Calcium Chloride')).toHaveCount(0);
   await page.getByTestId('watermancer-salts-fold-toggle').click();
-  await expect(dose('Calcium Chloride')).toBeDisabled();
+  await expect(dose('Calcium Chloride')).toHaveValue('0');
+  await expect(page.getByTestId('watermancer-salts').locator('.watermancer-salt-table__row', { hasText: 'Calcium Chloride' })
+    .getByRole('button', { name: 'Not used', exact: true })).toBeVisible();
 });

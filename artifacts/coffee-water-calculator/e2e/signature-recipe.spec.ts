@@ -35,7 +35,9 @@ test('Daily driver fills in Evian and its salts, and opens its master concentrat
   // Unused salts fold away; opening the fold shows them switched off.
   await expect(dose('Calcium Chloride')).toHaveCount(0);
   await page.getByTestId('watermancer-salts-fold-toggle').click();
-  await expect(dose('Calcium Chloride')).toBeDisabled();
+  await expect(dose('Calcium Chloride')).toHaveValue('0');
+  await expect(page.getByTestId('watermancer-salts').locator('.watermancer-salt-table__row', { hasText: 'Calcium Chloride' })
+    .getByRole('button', { name: 'Not used', exact: true })).toBeVisible();
 
   const about = page.getByTestId('signature-recipe-about');
   await expect(about).toBeVisible();

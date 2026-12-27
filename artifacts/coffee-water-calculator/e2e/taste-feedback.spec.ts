@@ -65,7 +65,6 @@ test('Daily driver includes weighed doses and all seven intensity choices withou
 });
 
 test('a saved Alchemist recipe keeps its water source, and Brewer leaves it out', async ({ page }) => {
-  page.on('dialog', dialog => void dialog.accept('Tasting recipe'));
   await page.goto('/');
   await page.getByTestId('mode-alchemist').click();
   const open = page.getByRole('button', { name: 'Submit your recipe' });
@@ -79,7 +78,9 @@ test('a saved Alchemist recipe keeps its water source, and Brewer leaves it out'
   await source.getByTestId('mineral-water-volume').fill('500');
   await source.getByTestId('mineral-water-ion-sodium').fill('8');
   await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm' }).fill('10');
-  await page.getByTitle('Save the current salts as a named recipe on this device').click();
+  await page.getByTestId('recipe-save-button').click();
+  await page.getByTestId('recipe-save-name').fill('Tasting recipe');
+  await page.getByTestId('recipe-save-confirm').click();
   await open.click();
   await dialog.locator('summary').click();
   await expect(dialog.locator('details')).toContainText('Tasting spring');

@@ -623,6 +623,8 @@ export const WATERMANCER_SALT_ORDER = [
 
 /** Opt-in salts kept behind the meme-salts reveal control. */
 export const MEME_SALT_IDS = new Set(['calact', 'mggly', 'mgmalate', 'mgoh2', 'caco3']);
+/** The eight everyday salts every salt table shows; the rest sit behind "Show all salts" (owner, 2026-12-27). */
+export const CORE_SALT_IDS: ReadonlySet<string> = new Set(['mgcl2', 'cacl2', 'nacl', 'kcl', 'mgso4', 'caso4', 'nahco3', 'khco3']);
 /** Salts kept behind WaterMixer's separate specialty-salts reveal control. */
 export const MIXER_MEME_SALT_IDS = new Set(['calact', 'mggly', 'mgoh2', 'caco3']);
 

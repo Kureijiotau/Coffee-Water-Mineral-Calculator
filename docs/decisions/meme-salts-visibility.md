@@ -1,10 +1,12 @@
 ---
-name: Meme salts visibility
-description: Calcium Lactate and Magnesium Glycinate are intentionally hidden from the default salt table and revealed through the meme control.
+name: Salt list visibility
+description: Every salt table shows the eight everyday salts; the rest sit behind a "Show all salts" button at the bottom.
 ---
 
-Keep Calcium Lactate and Magnesium Glycinate in the shared chemistry catalog, but do not show their rows in the default salts table. The small meme control is the deliberate reveal path.
+Every salt list (Alchemist, Brewer, Watermancer and the Concentrates salt picker) shows the eight everyday salts: magnesium chloride, calcium chloride, sodium chloride, potassium chloride, magnesium sulfate, calcium sulfate, sodium bicarbonate and potassium bicarbonate (`CORE_SALT_IDS` in `src/waterData.ts`). A "Show all salts" button at the bottom of each table reveals the rest; in the Concentrates picker it is the last option. A salt outside the eight still shows when it is in use (dosed in the recipe, or ticked in Watermancer), so a loaded recipe never hides a dose. Group headings in Brewer show only while one of their salts does. This replaced the old meme-gif toggle (owner, 2026-12-27).
 
-**Why:** These salts remain valid for saved recipes and chemistry calculations, while the main table should stay focused on the standard salt set.
+Automatic matching on recipe pick and the "Use all salts" button choose from the salts on show: the eight, or every salt once Show all salts is on.
 
-**How to apply:** Preserve their catalog IDs and calculation behavior. Change visibility through the salts-card reveal control rather than removing the salts from the underlying model.
+**Why:** The main tables should stay focused on the salts people actually buy; the others stay valid for saved and imported recipes.
+
+**How to apply:** Keep every salt in the catalog and calculations. Change what shows through `CORE_SALT_IDS` and the Show all salts control, not by removing salts. The recipe-import editor's "+ Add a salt" list still offers every salt, since an imported recipe can name any of them.

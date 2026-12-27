@@ -10,6 +10,7 @@ import { HelpTip } from './HelpTip';
 import { ACCOUNT_SYNC_REMOTE_CHANGE_EVENT } from './accountSyncStorage';
 import { BrewMethodIcon, FlavorWheelIcon } from './GradingIcons';
 import { LOWEST_SCORE, brewMethodTone, defectTone, descriptorColor, flavorFamilyTone, levelColor, scoreColor, sectionColor, type ChipTone } from './coffeeGradeColors';
+import { DefectIcon, FlavorIcon, FLAVOR_ICON_IDS } from './FlavorIcons';
 import { useUpdateState } from './updateSession';
 import { saveCoffeeGradeLabel } from './coffeeGradeLabel';
 import {
@@ -331,7 +332,10 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
           className={`${chipBase} ${FLAVOR_CHIP_BORDER[depth] ?? FLAVOR_CHIP_BORDER[2]} ${tone ? 'hover:brightness-125' : selected ? chipOn : depth >= 2 ? noteChipOff : chipOff}`}
           style={toneStyle(tone, selected, depth)}
         >
-          {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+          {/* Families and their words carry a drawing; a picked chip lights up. Notes keep the tick. */}
+          {FLAVOR_ICON_IDS.has(tag.id)
+            ? <FlavorIcon id={tag.id} className="h-4 w-4 shrink-0" />
+            : selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
           {tag.label}
           {tag.children && !selected && <ChevronDown className="h-3 w-3 opacity-60" aria-hidden="true" />}
         </button>
@@ -658,6 +662,7 @@ export function CoffeeGradingTab({ waterOptions }: CoffeeGradingTabProps) {
                         className={`${chipBase} ${tone ? 'hover:brightness-125' : selected ? chipOn : chipOff}`}
                         style={toneStyle(tone, selected)}
                       >
+                        <DefectIcon id={defect.id} className="h-4 w-4 shrink-0" />
                         {defect.label}
                       </button>
                     </HoverTip>

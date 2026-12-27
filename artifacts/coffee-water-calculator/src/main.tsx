@@ -12,6 +12,8 @@ const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const queryClient = new QueryClient();
 // The owner's private tasting inbox; nothing links to it.
 const TasteInbox = lazy(() => import("./TasteInbox"));
+// The owner's mineral water editor; nothing links to it either.
+const WaterEditor = lazy(() => import("./WaterEditor"));
 setAccountSyncScope(null);
 
 function RootApp() {
@@ -26,6 +28,9 @@ function RootApp() {
           <Route path="/" component={App} />
           <Route path="/inbox">
             <Suspense fallback={null}><TasteInbox /></Suspense>
+          </Route>
+          <Route path="/waters">
+            <Suspense fallback={null}><WaterEditor /></Suspense>
           </Route>
           <Route component={() => <Redirect to="/" />} />
         </Switch>

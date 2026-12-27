@@ -1,8 +1,9 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, watersTable } from "@workspace/db";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { SHARED_WATERS } from "../data/sharedWaters";
 import { findDuplicateWater } from "../lib/waterDuplicates";
+import { HIDDEN_MARKER, catalogName, hiddenBuiltInNames } from "../lib/waterCatalogAdmin";
 
 const router: IRouter = Router();
 const PUBLIC_WATER_ION_LIMIT = 100_000;
@@ -10,13 +11,6 @@ const PUBLIC_WATER_ION_LIMIT = 100_000;
 // refreshes, so the community browser answers from the edge instead of the database.
 const CATALOG_CACHE = "public, max-age=0, s-maxage=60, stale-while-revalidate=86400";
 const FALLBACK_CACHE = "public, max-age=0, s-maxage=15";
-
-function catalogName(name: string): string {
-  return name
-    .replace(/\s+—\s+madensulari\.com\s*$/i, "")
-    .trim()
-    .toLocaleLowerCase("tr-TR");
-}
 
 function classifyDatabaseError(err: unknown): string {
   const code = typeof err === "object" && err !== null && "code" in err
@@ -143,11 +137,14 @@ router.get("/waters", async (_req: Request, res: Response) => {
   }
 
   try {
-    const rows = await db
+    const allRows = await db
       .select()
       .from(watersTable)
-      .where(eq(watersTable.shared, "yes"))
+      .where(inArray(watersTable.shared, ["yes", HIDDEN_MARKER]))
       .orderBy(desc(watersTable.createdAt));
+    // Built-in waters the owner hid or replaced in the /waters editor stay out of the catalog.
+    const hiddenNames = hiddenBuiltInNames(allRows);
+    const rows = allRows.filter(row => row.shared === "yes");
     const metadataByName = new Map(
       SHARED_WATERS
         .filter(water => water.metadata)
@@ -158,7 +155,7 @@ router.get("/waters", async (_req: Request, res: Response) => {
       const ions = normalizeWaterIons(row.ions);
       return metadata ? { ...row, ions, metadata } : { ...row, ions };
     });
-    const bundledWaters = SHARED_WATERS.filter(water => water.shared === "yes");
+    const bundledWaters = SHARED_WATERS.filter(water => water.shared === "yes" && !hiddenNames.has(catalogName(water.name)));
     res.set("Cache-Control", CATALOG_CACHE);
     // Keep curated public waters available in production even when its
     // database is newly provisioned and has not been seeded from development.

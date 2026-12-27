@@ -2,14 +2,14 @@
 import { useEffect, useRef, useState, type ReactNode, type Dispatch, type SetStateAction, type RefObject } from 'react';
 import { Plus, Minus, Lock, LockOpen } from 'lucide-react';
 import { SaltShakerIcon } from './SaltShakerIcon';
-import { SALTS, MEME_SALT_IDS, computeSaltMg } from '@/waterData';
+import { SALTS, CORE_SALT_IDS, computeSaltMg } from '@/waterData';
 import { SectionHeader as SharedSectionHeader } from './components/SectionHeader';
 import { StableNumberInput } from './components/StableNumberInput';
 import MilligramTooltip, { MilligramTooltipText, formatMilligramsAsGrams } from './MilligramTooltip';
 import { watermancerSilicaDoseMg } from './watermancerSilica';
 import { formatBatchAmount, SaltIonBadges } from './calculatorShared';
 import { HoldStepperButton } from './calculatorControls';
-import { MemeSaltToggle } from './calculatorReadings';
+import { ShowAllSaltsButton } from './ShowAllSaltsButton';
 
 import { saltColor } from './ChemColor';
 export type WatermancerSaltTableProps = {
@@ -23,20 +23,18 @@ export type WatermancerSaltTableProps = {
   resetWatermancerSaltTable: () => void;
   rows: import("./calculatorShared").SaltRow[];
   setRows: Dispatch<SetStateAction<import("./calculatorShared").SaltRow[]>>;
-  setShowWatermancerMemeSalts: Dispatch<SetStateAction<boolean>>;
+  setShowWatermancerAllSalts: Dispatch<SetStateAction<boolean>>;
   setWatermancerDoseInputDrafts: Dispatch<SetStateAction<Record<string, string>>>;
   setWatermancerDoseOverridesMg: Dispatch<SetStateAction<Record<string, number>>>;
-  setWatermancerMemeSaltFlashNonce: Dispatch<SetStateAction<number>>;
   setWatermancerUsedSaltIds: Dispatch<SetStateAction<string[]>>;
   showWatermancer: boolean;
-  showWatermancerMemeSalts: boolean;
+  showWatermancerAllSalts: boolean;
   spotlightWatermancerIons: (ionIds: import("./waterData").IonId[]) => void;
   watermancerDoseInputDrafts: Record<string, string>;
   watermancerDoseInputRefs: RefObject<Record<string, HTMLInputElement | null>>;
   watermancerDoseOverridesMg: Record<string, number>;
   watermancerLockedDoseSaltIds: string[];
   toggleWatermancerDoseLock: (saltId: string) => void;
-  watermancerMemeSaltFlashNonce: number;
   watermancerSaltRows: { salt: import("./waterData").SaltInfo; index: number; option: { salt: import("./waterData").SaltInfo; form: import("./waterData").HydrationForm; targetPpm: number; mg: number; }; }[];
   watermancerSilicaConcentrationPpm: number;
   watermancerSilicaDrops: number;
@@ -44,11 +42,17 @@ export type WatermancerSaltTableProps = {
   watermancerUsedSaltIds: string[];
 };
 
-export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWatermancerDose, batchMl, changeWatermancerSilicaDrops, enterWatermancerManualMode, handleWatermancerSilicaTargetToggle, L, resetWatermancerSaltTable, rows, setRows, setShowWatermancerMemeSalts, setWatermancerDoseInputDrafts, setWatermancerDoseOverridesMg, setWatermancerMemeSaltFlashNonce, setWatermancerUsedSaltIds, showWatermancer, showWatermancerMemeSalts, spotlightWatermancerIons, watermancerDoseInputDrafts, watermancerDoseInputRefs, watermancerDoseOverridesMg, watermancerLockedDoseSaltIds, toggleWatermancerDoseLock, watermancerMemeSaltFlashNonce, watermancerSaltRows, watermancerSilicaConcentrationPpm, watermancerSilicaDrops, watermancerSilicaTargetEnabled, watermancerUsedSaltIds }: WatermancerSaltTableProps): ReactNode {
+export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWatermancerDose, batchMl, changeWatermancerSilicaDrops, enterWatermancerManualMode, handleWatermancerSilicaTargetToggle, L, resetWatermancerSaltTable, rows, setRows, setShowWatermancerAllSalts, setWatermancerDoseInputDrafts, setWatermancerDoseOverridesMg, setWatermancerUsedSaltIds, showWatermancer, showWatermancerAllSalts, spotlightWatermancerIons, watermancerDoseInputDrafts, watermancerDoseInputRefs, watermancerDoseOverridesMg, watermancerLockedDoseSaltIds, toggleWatermancerDoseLock, watermancerSaltRows, watermancerSilicaConcentrationPpm, watermancerSilicaDrops, watermancerSilicaTargetEnabled, watermancerUsedSaltIds }: WatermancerSaltTableProps): ReactNode {
   // Unused salts fold under “+ N more” so the list stays short (owner’s pick, 2026-12-25).
   // Picking a recipe, a match or a reset folds them again; toggling a salt here leaves the list as it is.
   const [foldUnused, setFoldUnused] = useState(() => watermancerUsedSaltIds.length > 0);
   const localUseToggleRef = useRef(false);
+  // Salts turned off here stay in view until the list folds again, so nothing jumps under the pointer.
+  const [stayOpenSaltIds, setStayOpenSaltIds] = useState<string[]>([]);
+  const turnOffHere = (saltId: string) => {
+    localUseToggleRef.current = true;
+    setStayOpenSaltIds(current => (current.includes(saltId) ? current : [...current, saltId]));
+  };
   const usedSaltKey = watermancerUsedSaltIds.join('|');
   useEffect(() => {
     if (localUseToggleRef.current) {
@@ -56,12 +60,18 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
       return;
     }
     setFoldUnused(usedSaltKey.length > 0);
+    setStayOpenSaltIds([]);
   }, [usedSaltKey]);
-  const listedSaltRows = watermancerSaltRows.filter(({ salt }) => showWatermancerMemeSalts || !MEME_SALT_IDS.has(salt.id));
+  // The eight core salts always show; others show once in use or with Show all salts on (owner, 2026-12-27).
+  const saltShown = (saltId: string) => showWatermancerAllSalts || CORE_SALT_IDS.has(saltId) || watermancerUsedSaltIds.includes(saltId);
+  const listedSaltRows = watermancerSaltRows.filter(({ salt }) => saltShown(salt.id));
+  const hiddenSaltCount = watermancerSaltRows.length - listedSaltRows.length;
   const usedSaltCount = listedSaltRows.filter(({ salt }) => watermancerUsedSaltIds.includes(salt.id)).length;
   const silicaInUse = watermancerSilicaTargetEnabled || watermancerSilicaDrops > 0;
   const unusedCount = listedSaltRows.length - usedSaltCount + (silicaInUse ? 0 : 1);
   const canFold = usedSaltCount > 0 && unusedCount > 0;
+  const foldedAwayCount = unusedCount - listedSaltRows
+    .filter(({ salt }) => !watermancerUsedSaltIds.includes(salt.id) && stayOpenSaltIds.includes(salt.id)).length;
   const folding = foldUnused && canFold;
   return (
     <>{showWatermancer && batchMl > 0 && (
@@ -96,7 +106,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                           localUseToggleRef.current = true;
                           enterWatermancerManualMode();
                             const enabledSalts = SALTS.filter(
-                              salt => showWatermancerMemeSalts || !MEME_SALT_IDS.has(salt.id),
+                              salt => showWatermancerAllSalts || CORE_SALT_IDS.has(salt.id),
                             );
                             setWatermancerUsedSaltIds(enabledSalts.map(salt => salt.id));
                         }}
@@ -110,9 +120,9 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                   </div>
                   <div className="divide-y divide-slate-700/50">
                      {watermancerSaltRows.map(({ salt, index, option }) => {
-                       if (MEME_SALT_IDS.has(salt.id) && !showWatermancerMemeSalts) return null;
+                      if (!saltShown(salt.id)) return null;
                       const used = watermancerUsedSaltIds.includes(salt.id);
-                      if (folding && !used) return null;
+                      if (folding && !used && !stayOpenSaltIds.includes(salt.id)) return null;
                        const doseIsAdjusted = Object.prototype.hasOwnProperty.call(watermancerDoseOverridesMg, salt.id);
                        const doseIsLocked = doseIsAdjusted && watermancerLockedDoseSaltIds.includes(salt.id);
                         const activePpm = used ? Math.max(0, Number(activeWatermancerSaltTargets[salt.id] ?? 0)) : 0;
@@ -140,6 +150,11 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                            ...current,
                            [salt.id]: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
                          }));
+                         // Typing a dose into an unused salt turns it on, like +.
+                         if (!used && Number.isFinite(parsed) && parsed > 0) {
+                           localUseToggleRef.current = true;
+                           setWatermancerUsedSaltIds(current => (current.includes(salt.id) ? current : [...current, salt.id]));
+                         }
                          if (selectionStart !== null && selectionEnd !== null) {
                            window.requestAnimationFrame(() => {
                              const input = watermancerDoseInputRefs.current[salt.id];
@@ -150,11 +165,11 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                        };
                       return (
                              <div
-                               key={`${salt.id}-${MEME_SALT_IDS.has(salt.id) ? watermancerMemeSaltFlashNonce : 0}`}
+                               key={salt.id}
                                 className={`watermancer-salt-table__row bg-slate-900/25 ${
                                   used ? 'watermancer-salt-table__row--used' : ''
                                 } ${
-                                 MEME_SALT_IDS.has(salt.id) && watermancerMemeSaltFlashNonce > 0 ? 'meme-salt-row-flash' : ''
+                                 showWatermancerAllSalts && !CORE_SALT_IDS.has(salt.id) ? 'salt-row-reveal' : ''
                                }`}
                              >
                             <div className="watermancer-salt-table__salt flex items-center gap-2 text-left sm:justify-start">
@@ -198,7 +213,11 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                              <span className="watermancer-salt-table__dose-label text-[10px] font-semibold uppercase tracking-wider text-slate-500 min-[896px]:hidden">Dose</span>
                              <div className="watermancer-salt-table__dose-controls">
                             <HoldStepperButton
-                              onStep={() => adjustWatermancerDose(salt.id, activeMg, -1)}
+                              onStep={() => {
+                                // Stepping down to 0 turns the salt off; keep the list as it is.
+                                if (used && activeMg - 1 <= 0) turnOffHere(salt.id);
+                                adjustWatermancerDose(salt.id, activeMg, -1);
+                              }}
                               disabled={!used || activeMg <= 0}
                               label={`Decrease ${salt.name} dose by 1 mg`}
                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/60 text-slate-300 transition hover:border-cyan-300/50 hover:bg-cyan-500/10 active:scale-90 disabled:cursor-not-allowed disabled:opacity-30"
@@ -216,11 +235,19 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                                   ...current,
                                   [salt.id]: doseInputValue,
                                 }))}
-                                onBlur={() => setWatermancerDoseInputDrafts(current => {
-                                  const next = { ...current };
-                                  delete next[salt.id];
-                                  return next;
-                                })}
+                                onBlur={() => {
+                                  setWatermancerDoseInputDrafts(current => {
+                                    const next = { ...current };
+                                    delete next[salt.id];
+                                    return next;
+                                  });
+                                  // Leaving a typed dose at 0 turns the salt back to Not used.
+                                  const typedMg = Number(doseInputValue);
+                                  if (used && doseIsAdjusted && !(Number.isFinite(typedMg) && typedMg > 0)) {
+                                    turnOffHere(salt.id);
+                                    adjustWatermancerDose(salt.id, 0, 0);
+                                  }
+                                }}
                                 onChange={event => updateDoseInput(
                                   event.target.value,
                                   event.target.selectionStart,
@@ -231,7 +258,6 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                                     event.preventDefault();
                                   }
                                 }}
-                                disabled={!used}
                                 placeholder="0"
                                 title={doseInputValue.trim() ? formatMilligramsAsGrams(Number(doseInputValue)) : undefined}
                                 className="min-w-0 w-16 rounded-lg border border-cyan-400/30 bg-slate-950/70 px-1.5 py-1.5 text-center text-xs font-semibold tabular-nums text-cyan-100 outline-none transition focus:border-cyan-300/80 focus:ring-2 focus:ring-cyan-400/20 disabled:cursor-not-allowed disabled:opacity-40"
@@ -269,8 +295,12 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                                 mg
                               </span>
                             <HoldStepperButton
-                              onStep={() => adjustWatermancerDose(salt.id, activeMg, 1)}
-                              disabled={!used}
+                              onStep={() => {
+                                // + on an unused salt turns it on (owner, 2026-12-27); keep the list as it is.
+                                if (!used) localUseToggleRef.current = true;
+                                adjustWatermancerDose(salt.id, activeMg, 1);
+                              }}
+                              disabled={false}
                               label={`Increase ${salt.name} dose by 1 mg`}
                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cyan-400/35 bg-cyan-500/10 text-cyan-200 transition hover:border-cyan-200/60 hover:bg-cyan-500/20 active:scale-90"
                             >
@@ -282,7 +312,7 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                            <button
                             type="button"
                             onClick={() => {
-                              localUseToggleRef.current = true;
+                              if (used) turnOffHere(salt.id); else localUseToggleRef.current = true;
                               enterWatermancerManualMode();
                               setWatermancerUsedSaltIds(current => used
                                 ? current.filter(id => id !== salt.id)
@@ -389,32 +419,36 @@ export function WatermancerSaltTable({ activeWatermancerSaltTargets, adjustWater
                     </div>
                   </div>
                   )}
+                  {(canFold || hiddenSaltCount > 0 || showWatermancerAllSalts) && (
+                  <div className="flex divide-x divide-slate-700/50 border-t border-slate-700/50 bg-slate-950/30">
                   {canFold && (
                     <button
                       type="button"
                       onClick={() => setFoldUnused(current => !current)}
                       aria-expanded={!folding}
                       data-testid="watermancer-salts-fold-toggle"
-                      className="flex w-full items-center justify-center gap-1.5 bg-slate-950/30 px-3 py-2.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-200"
+                      className="flex w-full items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-200"
                     >
                       {folding ? <Plus className="h-3.5 w-3.5" aria-hidden="true" /> : <Minus className="h-3.5 w-3.5" aria-hidden="true" />}
-                      {folding ? `${unusedCount} more` : 'Hide unused'}
+                      {folding && foldedAwayCount > 0 ? `${foldedAwayCount} more` : 'Hide unused'}
                     </button>
+                  )}
+                  <ShowAllSaltsButton
+                    showAll={showWatermancerAllSalts}
+                    hiddenCount={hiddenSaltCount}
+                    onToggle={() => {
+                      // Showing every salt also unfolds the unused ones, so the new rows are in view.
+                      if (!showWatermancerAllSalts) setFoldUnused(false);
+                      setShowWatermancerAllSalts(value => !value);
+                    }}
+                  />
+                  </div>
                   )}
                   </div>
                    <p className="border-t border-slate-700/50 px-3 py-2 text-[10px] leading-relaxed text-slate-500">
                     Edited doses stay put; the others adjust.
                  </p>
                 </div>
-                 <div className="flex items-center justify-start">
-                   <MemeSaltToggle
-                     showMemeSalts={showWatermancerMemeSalts}
-                     onToggle={() => {
-                       if (!showWatermancerMemeSalts) setWatermancerMemeSaltFlashNonce(value => value + 1);
-                       setShowWatermancerMemeSalts(value => !value);
-                     }}
-                   />
-                 </div>
             </div>
           </div>
         )}</>

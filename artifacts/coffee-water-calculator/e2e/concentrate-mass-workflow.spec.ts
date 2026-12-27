@@ -514,6 +514,7 @@ test('labels an unsupported dissolving estimate without showing a pass or safe-c
   await page.goto('/');
   await page.getByTestId('tab-concentrates').click();
   await page.getByTestId('concentrate-diy-mode-stock-builder').click();
+  await page.getByLabel('DIY concentrate salt').selectOption('__show-all-salts__');
   await page.getByLabel('DIY concentrate salt').selectOption('mggly');
 
   const status = page.getByTestId('mass-stock-dissolving-status');

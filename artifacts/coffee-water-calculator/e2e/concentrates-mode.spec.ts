@@ -419,6 +419,7 @@ test('shows the full each-drop box for every salt and form', async ({ page }) =>
   const formPicker = page.getByRole('combobox', { name: 'DIY concentrate hydration form' });
   const doseEditor = page.getByTestId('mass-stock-dose');
   await expect(doseEditor).toBeVisible();
+  await saltPicker.selectOption('__show-all-salts__');
   const saltIds = await saltPicker.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value));
   expect(saltIds.length).toBeGreaterThan(10);
   for (const saltId of saltIds) {
@@ -608,8 +609,8 @@ test('Conflate handoff replaces the previous recipe bottles', async ({ page }) =
   await page.getByRole('textbox', { name: 'Potassium Bicarbonate target ppm', exact: true }).fill('10');
   await page.getByRole('textbox', { name: 'Sodium Bicarbonate target ppm', exact: true }).fill('8');
   await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('');
-  page.once('dialog', dialog => { void dialog.accept('Conflate'); });
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByTestId('recipe-save-button').click();
+  await page.getByTestId('recipe-save-update').click();
   await expect(recipePicker).toContainText('Conflate');
   await page.getByRole('button', { name: 'Make Concentrate' }).click();
 

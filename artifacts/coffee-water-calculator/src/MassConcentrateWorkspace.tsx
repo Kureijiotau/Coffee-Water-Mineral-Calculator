@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, BookOpen, Check, CircleHelp, Droplet, FlaskConical, ListChecks, Pipette } from 'lucide-react';
-import { ION_MAP, SALTS, computeGH, computeIonTotals, computeKH, getMassStockDissolvingLimit, getSaltColorTokens, splitIntoStockGroups, type SaltRecipe, type SaltRecipeEntry } from './waterData';
+import { CORE_SALT_IDS, ION_MAP, SALTS, computeGH, computeIonTotals, computeKH, getMassStockDissolvingLimit, getSaltColorTokens, splitIntoStockGroups, type SaltRecipe, type SaltRecipeEntry } from './waterData';
 import { buildMassStockPlan, computeRecipeMassDropEquivalents, recipeStockSaltMasses, stockCompositionKey,
   waterLitersToEquivalentMassKg,
   resolveStockDropCalibration, computeRecipeMassStrengthForDose, computeRecipeMassStrengthForPhysicalSaltPpm, scaleMassStockForSaltEdit, singleSaltPpmPerDropFactor, type StockDropCalibration } from './concentrateMass';
@@ -62,6 +62,7 @@ import {
   updateVolumeInputValue,
   volumeInputToLiters,
 } from './volumeUnits';
+const SHOW_ALL_SALTS_OPTION = '__show-all-salts__';
 
 type Props = {
   workspaceMode: 'recipe' | 'diy';
@@ -311,6 +312,8 @@ export function MassConcentrateWorkspace(props: Props) {
     return { [id]: { ...emptyGroup(id), saltIds: [selectedDropper.saltId] } };
   });
   const [saltId, setSaltId] = useState(initialPlan?.selectedSaltId ?? 'mgso4');
+  // The salt picker lists the eight core salts; "Show all salts…" at the bottom opens the rest (owner, 2026-12-27).
+  const [showAllDiySalts, setShowAllDiySalts] = useState(false);
   const [forms, setForms] = useState<Record<string, number>>(() => ({
     ...props.diySaltForms, ...Object.fromEntries(Object.entries(initialPlan?.recipe ?? {}).map(([id, row]) => [id, row.formIdx])),
   }));
@@ -465,8 +468,14 @@ export function MassConcentrateWorkspace(props: Props) {
     <label className="rounded-xl border border-slate-700/60 bg-slate-950/30 px-3 py-2.5 text-xs" data-testid="mass-stock-composition" style={{ color: getSaltColorTokens(salt).primary }}>
       <span className="block text-[10px] font-semibold uppercase tracking-wider">Salt</span>
       <select aria-label="DIY concentrate salt" className="mt-1 min-h-8 w-full bg-transparent text-sm font-semibold outline-none" value={salt.id}
-        onChange={event => { setSaltId(event.target.value); setTargetInput(String(props.diySaltTargets[event.target.value] || 30)); }}>
-        {SALTS.filter(item => !['mgoh2', 'caco3'].includes(item.id)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        onChange={event => {
+          if (event.target.value === SHOW_ALL_SALTS_OPTION) { setShowAllDiySalts(true); return; }
+          setSaltId(event.target.value); setTargetInput(String(props.diySaltTargets[event.target.value] || 30));
+        }}>
+        {SALTS.filter(item => !['mgoh2', 'caco3'].includes(item.id))
+          .filter(item => showAllDiySalts || CORE_SALT_IDS.has(item.id) || item.id === salt.id)
+          .map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        {!showAllDiySalts && <option value={SHOW_ALL_SALTS_OPTION}>Show all salts…</option>}
       </select>
     </label>
     <label className="rounded-xl border border-slate-700/60 bg-slate-950/30 px-3 py-2.5 text-xs">

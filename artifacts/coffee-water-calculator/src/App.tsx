@@ -9,7 +9,7 @@ import { Gauge, RotateCcw, ListChecks, Coffee, ChevronLeft, CircleHelp } from 'l
 import { PwaControls } from './PwaControls';
 import { resume, saveForUpdate } from './updateSession';
 import {
-  SALTS, IONS, ACTIVE_ION_IDS, ION_MAP, AIKI_DEFAULT_PROFILE, WATERMANCER_SENSORY_PROFILE, RECIPES, WATERMANCER_SALT_ORDER, classifyIon, computeSaltMg,
+  SALTS, CORE_SALT_IDS, IONS, ACTIVE_ION_IDS, ION_MAP, AIKI_DEFAULT_PROFILE, WATERMANCER_SENSORY_PROFILE, RECIPES, WATERMANCER_SALT_ORDER, classifyIon, computeSaltMg,
   computeIonTotals, computeSupplementalIonTotals, computeNaClTargetForSodiumGap, computeGH, computeKH, checkConcentrate, splitIntoStockGroups, type IonId, type WaterProfile, type RangeSet,
   type SaltRecipe, type SaltRecipeEntry, type RecipeWaterSource, type ConcentrateWarning,
 } from '@/waterData';
@@ -1012,8 +1012,8 @@ function App() {
   const [directDoseInputDrafts, setDirectDoseInputDrafts] = useState<Record<string, string>>({});
   const directDoseInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const [showAdvancedHydrationForms, setShowAdvancedHydrationForms] = useState(false);
-  const [showMemeSalts, setShowMemeSalts] = useState(false);
-  const [memeSaltFlashNonce, setMemeSaltFlashNonce] = useState(0);
+  // Salt tables show the eight core salts until Show all salts is on (owner, 2026-12-27).
+  const [showAllSalts, setShowAllSalts] = useState(false);
   // Keep calculations/rendering safe across hot reloads and older in-memory
   // state when a new salt is added to the shared catalog.
   const safeRows = useMemo(
@@ -1577,8 +1577,7 @@ function App() {
   );
   const [watermancerImportedRecipeName, setWatermancerImportedRecipeName] = useState<string | null>(null);
   const [watermancerUsedSaltIds, setWatermancerUsedSaltIds] = useState<string[]>([]);
-  const [showWatermancerMemeSalts, setShowWatermancerMemeSalts] = useState(false);
-  const [watermancerMemeSaltFlashNonce, setWatermancerMemeSaltFlashNonce] = useState(0);
+  const [showWatermancerAllSalts, setShowWatermancerAllSalts] = useState(false);
   const [autoCraftPreset, setAutoCraftPreset] = useState<AutoCraftPreset>('closest-match');
   const [watermancerSaltObjective, setWatermancerSaltObjective] = useState<AutoCraftObjective>('balanced');
   const [watermancerMatchingMode, setWatermancerMatchingMode] = useState<WatermancerMatchingMode>('target-values');
@@ -1605,6 +1604,11 @@ function App() {
   const [watermancerAppliedBestMatchRoute, setWatermancerAppliedBestMatchRoute] = useState<WatermancerRouteCandidate | null>(null);
   const [watermancerBestMatchMessage, setWatermancerBestMatchMessage] = useState<string | null>(null);
   const [watermancerBestMatchRunning, setWatermancerBestMatchRunning] = useState(false);
+  // Picking a recipe with only ion targets runs Find the best match by itself (owner, 2026-12-27).
+  const watermancerAutoMatchSourceRef = useRef<WatermancerTargetSourceId | null>(null);
+  const [watermancerAutoMatchRequest, setWatermancerAutoMatchRequest] = useState(0);
+  // Set for one automatic match, which starts from every salt: keep only the salts it doses.
+  const watermancerTrimNextMatchRef = useRef(false);
   const [watermancerActionRunning, setWatermancerActionRunning] = useState(false);
   const [watermancerActionMessage, setWatermancerActionMessage] = useState<string | null>(null);
   const watermancerActionBusyRef = useRef(false);
@@ -1705,6 +1709,8 @@ function App() {
   };
   }, []);
   const [activeRecipeId, setActiveRecipeId] = useState<string>('custom');
+  // The saved recipe the current salts were edited from, so Save can offer to update it (owner, 2026-12-27).
+  const [recipeEditedFromId, setRecipeEditedFromId] = useState<string | null>(null);
   const [savedRecipes, setSavedRecipes] = useState<SaltRecipe[]>(() => loadSavedRecipes());
   const concentrateRecipePickerOptions = useMemo(
     () => [...savedRecipes, ...OPTIONAL_SALT_RECIPES],
@@ -1994,6 +2000,13 @@ function App() {
     options?: { restoreRecipe?: boolean },
   ) => {
     enterWatermancerManualMode();
+    if (watermancerActionBusyRef.current) {
+      // A new pick drops a search still running for the last one, quietly.
+      watermancerActionGenerationRef.current += 1;
+      watermancerActionBusyRef.current = false;
+      setWatermancerBestMatchRunning(false);
+      setWatermancerActionRunning(false);
+    }
     setWatermancerTargetOverride(null);
     setWatermancerImportedRecipeName(null);
     setWatermancerTargetSource(source);
@@ -2007,6 +2020,18 @@ function App() {
           )
           : undefined;
     if (recipe) restoreWatermancerProfileRecipe(recipe);
+    // No saved waters or salts to bring back: let the match pick salts and use the waters already added.
+    const autoMatch = Boolean(options?.restoreRecipe) && !recipe && source !== 'none' && source !== 'salt-table';
+    watermancerAutoMatchSourceRef.current = autoMatch ? source : null;
+    if (autoMatch) {
+      // The match chooses from the salts on show (the eight core salts, or all with Show all salts on) and keeps
+      // only the ones it doses. Salts left ticked by the last recipe don't limit it (owner, 2026-12-27).
+      watermancerTrimNextMatchRef.current = true;
+      setWatermancerUsedSaltIds(
+        SALTS.filter(salt => showWatermancerAllSalts || CORE_SALT_IDS.has(salt.id)).map(salt => salt.id),
+      );
+      setWatermancerAutoMatchRequest(current => current + 1);
+    }
     if (source.startsWith('recipe:')) {
       const silicaTargetPpm = getOptionalSaltSilicaTargetPpm(source.slice('recipe:'.length));
       if (silicaTargetPpm !== undefined) {
@@ -2797,6 +2822,8 @@ function App() {
     finishWatermancerActionAfterPaint();
   };
   const handleFindBestWatermancerMatch = () => {
+    const trimUnusedSalts = watermancerTrimNextMatchRef.current;
+    watermancerTrimNextMatchRef.current = false;
     if (!beginWatermancerAction()) return;
     watermancerMatchModeRef.current = 'automatic';
     setWatermancerMatchMode('automatic');
@@ -2872,18 +2899,21 @@ function App() {
           explanation: winner.result.explanation,
           inputSignature: snapshot.inputSignature,
         };
-        handleUseWatermancerBestMatch(bestMatchPreview);
+        handleUseWatermancerBestMatch(bestMatchPreview, trimUnusedSalts);
       }).catch(error => {
         if (error instanceof Error && error.message === 'Watermancer solve superseded.') return;
         setWatermancerBestMatchPreview(null);
         setWatermancerBestMatchMessage('The best-match search could not finish. Please try again.');
       }).finally(() => {
+        // A newer search took over (a quick second pick, a mode change or Reset): leave its state alone.
+        if (actionGeneration !== watermancerActionGenerationRef.current) return;
         setWatermancerBestMatchRunning(false);
         finishWatermancerActionAfterPaint();
       });
   };
   const handleUseWatermancerBestMatch = (
     previewOverride?: WatermancerBestMatchPreview,
+    trimUnusedSalts = false,
   ) => {
     const preview = previewOverride ?? watermancerBestMatchPreview;
     if (!watermancerBestMatchPreviewIsCurrent(preview, watermancerInputSignature)) {
@@ -2926,6 +2956,12 @@ function App() {
         }),
       ),
     };
+    if (trimUnusedSalts) {
+      const dosedSaltIds = route.plan.selectedSalts.filter(saltId => (
+        (route.saltTargets[saltId] ?? 0) > 0.000001 || (route.plan.fixedSaltDoses[saltId] ?? 0) > 0
+      ));
+      if (dosedSaltIds.length > 0) route.plan = { ...route.plan, selectedSalts: dosedSaltIds };
+    }
     setAutoCraftPreset(preview.strategy);
     setWatermancerSaltObjective(preview.saltObjective);
     setAutoFillPriorityPreset(preview.priorityPreset);
@@ -2973,6 +3009,19 @@ function App() {
     setWatermancerBestMatchPreview(null);
     setWatermancerBestMatchMessage(null);
   };
+  useEffect(() => {
+    const source = watermancerAutoMatchSourceRef.current;
+    watermancerAutoMatchSourceRef.current = null;
+    if (!source || source !== watermancerTargetSource || !showWatermancer || !watermancerHasTarget) return;
+    if (watermancerActionBusyRef.current) {
+      // A quick second pick: drop the search still running for the last recipe and start this one.
+      watermancerActionGenerationRef.current += 1;
+      watermancerActionBusyRef.current = false;
+    }
+    handleFindBestWatermancerMatch();
+    // Runs once per pick, after the new targets have rendered.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watermancerAutoMatchRequest]);
   useEffect(() => {
     if (
       !watermancerBestMatchPreviewIsCurrent(watermancerBestMatchPreview, watermancerInputSignature)
@@ -3145,10 +3194,20 @@ function App() {
         SALTS.find(salt => salt.id === saltId)?.ions.map(contribution => contribution.ionId) ?? [],
       );
     }
-    setWatermancerDoseOverridesMg(current => ({
-      ...current,
-      [saltId]: Math.max(0, currentMg + deltaMg),
-    }));
+    const nextMg = Math.max(0, currentMg + deltaMg);
+    // + turns an unused salt on; stepping down to 0 turns it back to Not used (owner, 2026-12-27).
+    if (nextMg > 0) {
+      setWatermancerUsedSaltIds(current => (current.includes(saltId) ? current : [...current, saltId]));
+      setWatermancerDoseOverridesMg(current => ({ ...current, [saltId]: nextMg }));
+      return;
+    }
+    setWatermancerUsedSaltIds(current => current.filter(id => id !== saltId));
+    setWatermancerDoseOverridesMg(current => {
+      const next = { ...current };
+      delete next[saltId];
+      return next;
+    });
+    setWatermancerLockedDoseSaltIds(current => current.filter(id => id !== saltId));
   };
   const resetWatermancerSaltTable = () => {
     // Invalidate any deferred matcher callback so it cannot repopulate the
@@ -3515,6 +3574,7 @@ function App() {
     setAdditionWaters([]);
     setLiters('1');
     setActiveRecipeId('custom');
+    setRecipeEditedFromId(null);
     setExternalRecipeId('custom');
     setConcentrateOn(false);
     setConcentrateStrength(100);
@@ -3556,6 +3616,7 @@ function App() {
     setAdditionWaters([]);
     setLiters('1');
     setActiveRecipeId('custom');
+    setRecipeEditedFromId(null);
     setExternalRecipeId('custom');
     setMagnesiumPreference('original');
      setWatermancerTargetOverride(null);
@@ -3951,6 +4012,7 @@ function App() {
   };
 
   const handleMineralRecipeChange = (value: string) => {
+    setRecipeEditedFromId(null);
     if (value.startsWith('external:')) {
       applyExternalRecipe(value.slice('external:'.length));
       return;
@@ -4048,17 +4110,13 @@ function App() {
 
   const handleOpenConcentrates = () => handleOpenConcentrateFromCurrentRecipe();
 
-  const handleSaveRecipe = () => {
+  // Save opens a name form in the recipe card; there are no pop-ups (owner, 2026-12-27).
+  const handleSaveRecipe = (name: string) => {
     const salts = buildCurrentSalts();
-    if (Object.keys(salts).length === 0) {
-      window.alert('Enter at least one salt target before saving a recipe.');
-      return;
-    }
-    const name = window.prompt('Name this recipe:')?.trim();
-    if (!name) return;
+    if (Object.keys(salts).length === 0 || !name.trim()) return;
     const recipe: SaltRecipe = {
       id: newRecipeId(),
-      name,
+      name: name.trim(),
       salts,
       ...(splitMode && {
         splitMode: true,
@@ -4068,13 +4126,43 @@ function App() {
     };
     setSavedRecipes(prev => [...prev, recipe]);
     setActiveRecipeId(recipe.id);
+    setRecipeEditedFromId(null);
   };
+  const handleUpdateRecipe = (recipeId: string) => {
+    const salts = buildCurrentSalts();
+    if (Object.keys(salts).length === 0) return;
+    setSavedRecipes(prev => prev.map(recipe => {
+      if (recipe.id !== recipeId) return recipe;
+      const { splitMode: _splitMode, splitStrengths: _splitStrengths, splitMls: _splitMls, ...rest } = recipe;
+      return {
+        ...rest,
+        salts,
+        ...(splitMode && {
+          splitMode: true,
+          splitStrengths: { ...splitStrengths },
+          splitMls: { ...splitMls },
+        }),
+      };
+    }));
+    setActiveRecipeId(recipeId);
+    setRecipeEditedFromId(null);
+  };
+  const recipeEditedFrom = activeRecipeId === 'custom' && recipeEditedFromId
+    ? savedRecipes.find(recipe => recipe.id === recipeEditedFromId) ?? null
+    : null;
+  const suggestedRecipeName = (() => {
+    const names = new Set(savedRecipes.map(recipe => recipe.name.trim().toLowerCase()));
+    let n = savedRecipes.length + 1;
+    while (names.has(`saved recipe ${n}`)) n += 1;
+    return `Saved recipe ${n}`;
+  })();
 
   const handleDeleteRecipe = (recipeId = activeRecipeId) => {
     const recipe = savedRecipes.find(r => r.id === recipeId);
     if (!recipe) return;
     if (!window.confirm(`Delete saved recipe "${recipe.name}"? This cannot be undone.`)) return;
     setSavedRecipes(prev => prev.filter(r => r.id !== recipe.id));
+    if (recipeEditedFromId === recipe.id) setRecipeEditedFromId(null);
     if (activeRecipeId === recipe.id) {
       setActiveRecipeId('custom');
       setExternalRecipeId('custom');
@@ -4303,6 +4391,7 @@ function App() {
   const updateRow = (i: number, patch: Partial<SaltRow>) => {
     enterWatermancerManualMode();
     setBrewerRecipeOverride(null);
+    if (savedRecipes.some(recipe => recipe.id === activeRecipeId)) setRecipeEditedFromId(activeRecipeId);
     setActiveRecipeId('custom');
     setExternalRecipeId('custom');
     const safePatch = patch.target === undefined
@@ -5601,7 +5690,7 @@ function App() {
 
           <WatermancerTargetSection onTasteFeedback={openTasteFeedback} activeProfileId={activeProfileId} openSignatureConcentrate={openSignatureConcentrate} captureWatermancerRecipe={captureWatermancerRecipe} allRecipes={allRecipes} handleDeleteRecipe={handleDeleteRecipe} handleDeleteWmProfile={handleDeleteWmProfile} handleImportFile={handleImportFile} handleOpenIonRatios={handleOpenIonRatios} handleProfileSortModeChange={handleProfileSortModeChange} handleRenameSavedRecipe={handleRenameSavedRecipe} handleSaveWmProfile={handleSaveWmProfile} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} handleShareWatermancerPlan={handleShareWatermancerPlan} handleWatermancerMatchingModeChange={handleWatermancerMatchingModeChange} handleWatermancerSilicaTargetChange={handleWatermancerSilicaTargetChange} handleWatermancerTargetOverrideChange={handleWatermancerTargetOverrideChange} handleWatermancerTargetSourceChange={handleWatermancerTargetSourceChange} hasSaltRecipeTargets={hasSaltRecipeTargets} ionProfileIons={ionProfileIons} profiles={profiles} profileSortMode={profileSortMode} savedProfileValues={savedProfileValues} savedRecipes={savedRecipes} setShowResetConfirm={setShowResetConfirm} setWatermancerStrengthPercent={setWatermancerStrengthPercent} showWatermancer={showWatermancer} watermancerComparisonProfiles={watermancerComparisonProfiles} watermancerCurrentFinalIons={watermancerCurrentFinalIons} watermancerCurrentStatus={watermancerCurrentStatus} watermancerEffectiveIonTargets={watermancerEffectiveIonTargets} watermancerIonTargets={watermancerIonTargets} watermancerMatchingMode={watermancerMatchingMode} watermancerRatioModeAvailable={watermancerRatioModeAvailable} watermancerShareStatus={watermancerShareStatus} watermancerSilicaTargetEnabled={watermancerSilicaTargetEnabled} watermancerSilicaTargetPpmInput={watermancerSilicaTargetPpmInput} watermancerStrengthPercent={watermancerStrengthPercent} watermancerSupplementalIonTotals={watermancerSupplementalIonTotals} watermancerTargetSource={watermancerTargetSource} wmProfiles={wmProfiles} />
          {/* Mineral Table */}
-            <MineralRecipeCard onTasteFeedback={openTasteFeedback} activeProfile={activeProfile} activeRecipe={activeRecipe} activeRecipeId={activeRecipeId} concentrateOn={concentrateOn} concentrateStrength={concentrateStrength} concFeasibility={concFeasibility} directDoseInputDrafts={directDoseInputDrafts} directDoseInputRefs={directDoseInputRefs} displayedRecipeName={displayedRecipeName} dosingSaltTargets={dosingSaltTargets} handleDeleteRecipe={handleDeleteRecipe} handleExportRecipe={handleExportRecipe} handleImportFile={handleImportFile} handleMineralRecipeChange={handleMineralRecipeChange} handleProfileSortModeChange={handleProfileSortModeChange} handleSaveRecipe={handleSaveRecipe} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} hasMineralWater={hasMineralWater} hasSaltRecipeTargets={hasSaltRecipeTargets} importInputRef={importInputRef} isSavedRecipeActive={isSavedRecipeActive} L={L} memeSaltFlashNonce={memeSaltFlashNonce} mineralRecipePickerGroups={mineralRecipePickerGroups} mineralRecipeSelectorValue={mineralRecipeSelectorValue} profileSortMode={profileSortMode} publishedTargetLabel={publishedTargetLabel} publishedTargetRecipe={publishedTargetRecipe} safeRows={safeRows} saltOnlyIons={saltOnlyIons} saltTableEntries={saltTableEntries} saltTargets={saltTargets} savedProfileValues={savedProfileValues} selectedSourceRecipe={selectedSourceRecipe} setDirectDoseInputDrafts={setDirectDoseInputDrafts} setMemeSaltFlashNonce={setMemeSaltFlashNonce} setShowAdvancedHydrationForms={setShowAdvancedHydrationForms} setShowMemeSalts={setShowMemeSalts} setShowResetConfirm={setShowResetConfirm} setTargetInputDrafts={setTargetInputDrafts} showAdvancedHydrationForms={showAdvancedHydrationForms} showAlchemist={showAlchemist} showBrewer={showBrewer} showMemeSalts={showMemeSalts} showRecipeMode={showRecipeMode} splitFeasibility={splitFeasibility} splitMode={splitMode} targetInputDrafts={targetInputDrafts} updateRow={updateRow} />
+            <MineralRecipeCard onTasteFeedback={openTasteFeedback} activeProfile={activeProfile} activeRecipe={activeRecipe} activeRecipeId={activeRecipeId} concentrateOn={concentrateOn} concentrateStrength={concentrateStrength} concFeasibility={concFeasibility} directDoseInputDrafts={directDoseInputDrafts} directDoseInputRefs={directDoseInputRefs} displayedRecipeName={displayedRecipeName} dosingSaltTargets={dosingSaltTargets} handleDeleteRecipe={handleDeleteRecipe} handleExportRecipe={handleExportRecipe} handleImportFile={handleImportFile} handleMineralRecipeChange={handleMineralRecipeChange} handleProfileSortModeChange={handleProfileSortModeChange} handleSaveRecipe={handleSaveRecipe} handleUpdateRecipe={handleUpdateRecipe} recipeEditedFrom={recipeEditedFrom} suggestedRecipeName={suggestedRecipeName} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} hasMineralWater={hasMineralWater} hasSaltRecipeTargets={hasSaltRecipeTargets} importInputRef={importInputRef} isSavedRecipeActive={isSavedRecipeActive} L={L} mineralRecipePickerGroups={mineralRecipePickerGroups} mineralRecipeSelectorValue={mineralRecipeSelectorValue} profileSortMode={profileSortMode} publishedTargetLabel={publishedTargetLabel} publishedTargetRecipe={publishedTargetRecipe} safeRows={safeRows} saltOnlyIons={saltOnlyIons} saltTableEntries={saltTableEntries} saltTargets={saltTargets} savedProfileValues={savedProfileValues} selectedSourceRecipe={selectedSourceRecipe} setDirectDoseInputDrafts={setDirectDoseInputDrafts} setShowAdvancedHydrationForms={setShowAdvancedHydrationForms} setShowAllSalts={setShowAllSalts} setShowResetConfirm={setShowResetConfirm} setTargetInputDrafts={setTargetInputDrafts} showAdvancedHydrationForms={showAdvancedHydrationForms} showAlchemist={showAlchemist} showBrewer={showBrewer} showAllSalts={showAllSalts} showRecipeMode={showRecipeMode} splitFeasibility={splitFeasibility} splitMode={splitMode} targetInputDrafts={targetInputDrafts} updateRow={updateRow} />
          {/* Water amount + Concentrate */}
               <BatchVolumeCard activeWatermancerSaltTargets={activeWatermancerSaltTargets} concDoseMlPerBatch={concDoseMlPerBatch} concDoseMlPerLiter={concDoseMlPerLiter} concentrateMl={concentrateMl} concentrateOn={concentrateOn} concentrateStrength={concentrateStrength} concFeasibility={concFeasibility} concL={concL} concSaltTargets={concSaltTargets} concWarnings={concWarnings} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} L={L} rows={rows} setConcentrateMl={setConcentrateMl} setConcentrateStrength={setConcentrateStrength} onChangeLiters={changeBatchVolume} setSplitMls={setSplitMls} setSplitMode={setSplitMode} setSplitStrengths={setSplitStrengths} setVolumeUnit={setVolumeUnit} showAlchemist={showAlchemist} showBrewer={showBrewer} showRecipeMode={showRecipeMode} showWatermancer={showWatermancer} splitGroupWarnings={splitGroupWarnings} splitMls={splitMls} splitMode={splitMode} splitStrengths={splitStrengths} stockGroups={stockGroups} volumeUnit={volumeUnit} />
 
@@ -5701,7 +5790,7 @@ function App() {
          </DeferUntilNear>
 
         {/* Mineral Water Addition */}
-        <WatermancerSaltTable activeWatermancerSaltTargets={activeWatermancerSaltTargets} adjustWatermancerDose={adjustWatermancerDose} batchMl={batchMl} changeWatermancerSilicaDrops={changeWatermancerSilicaDrops} enterWatermancerManualMode={enterWatermancerManualMode} handleWatermancerSilicaTargetToggle={handleWatermancerSilicaTargetToggle} L={L} resetWatermancerSaltTable={resetWatermancerSaltTable} rows={rows} setRows={setRows} setShowWatermancerMemeSalts={setShowWatermancerMemeSalts} setWatermancerDoseInputDrafts={setWatermancerDoseInputDrafts} setWatermancerDoseOverridesMg={setWatermancerDoseOverridesMg} setWatermancerMemeSaltFlashNonce={setWatermancerMemeSaltFlashNonce} setWatermancerUsedSaltIds={setWatermancerUsedSaltIds} showWatermancer={showWatermancer} showWatermancerMemeSalts={showWatermancerMemeSalts} spotlightWatermancerIons={spotlightWatermancerIons} watermancerDoseInputDrafts={watermancerDoseInputDrafts} watermancerDoseInputRefs={watermancerDoseInputRefs} watermancerDoseOverridesMg={watermancerDoseOverridesMg} watermancerLockedDoseSaltIds={watermancerLockedDoseSaltIds} toggleWatermancerDoseLock={toggleWatermancerDoseLock} watermancerMemeSaltFlashNonce={watermancerMemeSaltFlashNonce} watermancerSaltRows={watermancerSaltRows} watermancerSilicaConcentrationPpm={watermancerSilicaConcentrationPpm} watermancerSilicaDrops={watermancerSilicaDrops} watermancerSilicaTargetEnabled={watermancerSilicaTargetEnabled} watermancerUsedSaltIds={watermancerUsedSaltIds} />
+        <WatermancerSaltTable activeWatermancerSaltTargets={activeWatermancerSaltTargets} adjustWatermancerDose={adjustWatermancerDose} batchMl={batchMl} changeWatermancerSilicaDrops={changeWatermancerSilicaDrops} enterWatermancerManualMode={enterWatermancerManualMode} handleWatermancerSilicaTargetToggle={handleWatermancerSilicaTargetToggle} L={L} resetWatermancerSaltTable={resetWatermancerSaltTable} rows={rows} setRows={setRows} setShowWatermancerAllSalts={setShowWatermancerAllSalts} setWatermancerDoseInputDrafts={setWatermancerDoseInputDrafts} setWatermancerDoseOverridesMg={setWatermancerDoseOverridesMg} setWatermancerUsedSaltIds={setWatermancerUsedSaltIds} showWatermancer={showWatermancer} showWatermancerAllSalts={showWatermancerAllSalts} spotlightWatermancerIons={spotlightWatermancerIons} watermancerDoseInputDrafts={watermancerDoseInputDrafts} watermancerDoseInputRefs={watermancerDoseInputRefs} watermancerDoseOverridesMg={watermancerDoseOverridesMg} watermancerLockedDoseSaltIds={watermancerLockedDoseSaltIds} toggleWatermancerDoseLock={toggleWatermancerDoseLock} watermancerSaltRows={watermancerSaltRows} watermancerSilicaConcentrationPpm={watermancerSilicaConcentrationPpm} watermancerSilicaDrops={watermancerSilicaDrops} watermancerSilicaTargetEnabled={watermancerSilicaTargetEnabled} watermancerUsedSaltIds={watermancerUsedSaltIds} />
 
          <WatermancerMatchCard handleDismissWatermancerBestMatch={handleDismissWatermancerBestMatch} handleFindBestWatermancerMatch={handleFindBestWatermancerMatch} handleUseWatermancerBestMatch={handleUseWatermancerBestMatch} L={L} rows={rows} setWatermancerBestMatchMessage={setWatermancerBestMatchMessage} setWatermancerIonSourcePreferences={setWatermancerIonSourcePreferences} showWatermancer={showWatermancer} watermancerActionRunning={watermancerActionRunning} watermancerBestMatchMessage={watermancerBestMatchMessage} watermancerBestMatchPreview={watermancerBestMatchPreview} watermancerBestMatchRunning={watermancerBestMatchRunning} watermancerCurrentStatus={watermancerCurrentStatus} watermancerIonSourcePreferences={watermancerIonSourcePreferences} watermancerLiveResult={watermancerLiveResult} watermancerStatusLabel={watermancerStatusLabel} hasTarget={watermancerHasTarget} />
        </div>
