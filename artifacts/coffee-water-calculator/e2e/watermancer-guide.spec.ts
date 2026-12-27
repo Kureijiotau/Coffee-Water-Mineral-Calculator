@@ -182,6 +182,11 @@ test('shows salt-first mass preparation steps in Watermancer Guide Step 4', asyn
 });
 
 test('opens the existing tools without changing the selected Watermancer target', async ({ page }) => {
+  // Edit needs a target (owner, 2026-12-27), and the app starts with none.
+  await page.addInitScript(() => {
+    const key = 'coffee-water-watermancer-target-source';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, 'safe-profile');
+  });
   await page.goto('/');
   await page.getByTestId('mode-watermancer').click();
 
