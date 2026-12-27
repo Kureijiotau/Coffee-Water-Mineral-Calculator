@@ -3,7 +3,7 @@ import { getOptionalSaltRecipeGroup } from './optionalSaltRecipes';
 import { type ReactNode, type CSSProperties, useRef, useState, useMemo, useEffect, startTransition } from 'react';
 import { type IonId, ION_MAP, type SupplementalIonId, type WaterProfile, type SaltRecipe, IONS, computeKH, computeGH, ACTIVE_ION_IDS, AIKI_DEFAULT_PROFILE, RECIPES, WATERMANCER_SENSORY_PROFILE, SUPPLEMENTAL_ION_MAP } from '@/waterData';
 import { type ProfilePickerSortMode, sortSavedProfileGroups } from './savedProfileSorting';
-import { SubmitRecipeButton } from './SubmitRecipeButton';
+import { SubmitRecipeStrip } from './SubmitRecipeButton';
 import { FlaskConical, ChevronDown, ListChecks, Check, Gauge, Pencil, Save, X, Trash2, Download, Import, RotateCcw, Scale, Sparkles, PinOff, Pin } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { SIGNATURE_RECIPE_PICKER_GROUP, findSignatureRecipe, type SignatureRecipe } from './signatureRecipes';
@@ -457,7 +457,7 @@ export function WatermancerIonProfileCard({
   effectiveTargetIons: Partial<Record<IonId, number>>;
   strengthPercent: number;
   onStrengthPercentChange: (value: number) => void;
-  /** Opens the tasting form; the gold button sits right after Strength (owner, 2026-12-26). */
+  /** Opens the tasting form, offered once a saved profile or recipe is chosen (owner, 2026-12-27). */
   onTasteFeedback?: () => void;
   profiles: WaterProfile[];
   activeProfileId: string;
@@ -505,6 +505,8 @@ export function WatermancerIonProfileCard({
     ions: IonicTargetValues;
     fromMix: boolean;
     recipe?: WatermancerProfileRecipe;
+    /** A profile that already has these values: noted in the form instead of a pop-up (owner, 2026-12-27). */
+    sameAs?: string;
   } | null>(null);
   const zeroProfileSaveInFlightRef = useRef(false);
   const importRecipeInputRef = useRef<HTMLInputElement>(null);
@@ -752,12 +754,12 @@ export function WatermancerIonProfileCard({
       [{ name: selectedTargetSourceName, targets: targetIons }, ...comparisonProfiles],
       ions,
     );
-    if (same && !window.confirm(`“${same.name}” already has these ion values. Save anyway?`)) return;
     setNewName(nextSavedProfileName(wmProfiles));
     setSavingIons({
       ions,
       fromMix: finalReadingsAvailable,
       recipe: finalReadingsAvailable ? captureRecipe?.() : undefined,
+      sameAs: same?.name,
     });
   };
 
@@ -857,24 +859,13 @@ export function WatermancerIonProfileCard({
     setRecipeRenameMessage('Recipe renamed.');
   };
 
+  // Save → "Update" on a selected saved profile: the button is the confirmation (owner, 2026-12-27).
   const handleOverwriteWithFinalReadings = () => {
     if (
       !selectedSavedProfile
       || !finalReadingsAvailable
       || !hasWatermancerFinalReadingDrift(selectedSavedProfile, currentFinalIons)
     ) return;
-
-    const hasUnsavedProfileChanges = editing
-      || editingIonId !== null
-      || namingMode === 'new'
-      || zeroProfileNamePromptOpen;
-    const unsavedWarning = hasUnsavedProfileChanges
-      ? '\n\nThis will discard any unsaved profile edits or naming prompt.'
-      : '';
-    if (!window.confirm(
-      `Replace the saved targets and finished readings for “${selectedSavedProfile.name}” with the current final ion readings?${unsavedWarning}`,
-    )) return;
-
     onSaveWmProfile(
       overwriteWatermancerProfileWithFinalReadings(selectedSavedProfile, currentFinalIons, captureRecipe?.()),
     );
@@ -1142,10 +1133,11 @@ export function WatermancerIonProfileCard({
                   <button
                     type="button"
                     onClick={startEditing}
+                    disabled={!hasTarget}
                     data-testid="watermancer-profile-edit"
                     aria-label="Edit Watermancer targets"
-                    className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-600/70 bg-slate-800/55 px-2 py-1.5 text-xs text-slate-200 transition hover:border-indigo-300/40 hover:bg-indigo-500/10 hover:text-indigo-100"
-                    title="Edit the current Watermancer targets"
+                    className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-600/70 bg-slate-800/55 px-2 py-1.5 text-xs text-slate-200 transition hover:border-indigo-300/40 hover:bg-indigo-500/10 hover:text-indigo-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    title={hasTarget ? 'Edit the current Watermancer targets' : 'Pick a target first'}
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Edit</span>
@@ -1161,7 +1153,7 @@ export function WatermancerIonProfileCard({
                    className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-600 px-2 py-1.5 text-[11px] text-white transition hover:bg-emerald-500"
                >
                   <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Save as new</span>
+                  <span>Save as new</span>
                </button>
                  {canOverwrite && (
                    <button
@@ -1174,7 +1166,7 @@ export function WatermancerIonProfileCard({
                       className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-indigo-400/40 bg-indigo-500/15 px-2 py-1.5 text-[11px] text-indigo-100 transition hover:border-indigo-300/60 hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-40"
                    >
                       <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                     <span className="hidden sm:inline">Overwrite selected</span>
+                     <span>Update</span>
                    </button>
                  )}
                  <button
@@ -1184,94 +1176,13 @@ export function WatermancerIonProfileCard({
                      className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-600/60 bg-slate-700/50 px-2 py-1.5 text-[11px] text-slate-300 transition hover:bg-slate-700/80 hover:text-white"
                  >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
-                   <span className="hidden sm:inline">Cancel</span>
+                   <span>Cancel</span>
                  </button>
                </>
               ) : null}
-              {!zeroProfileNamePromptOpen && !savingIons && (selectedSavedProfile || selectedSavedRecipe) && (
-                <button
-                  type="button"
-                  onClick={selectedSavedProfile ? handleDeleteSelectedProfile : handleDeleteSelectedRecipe}
-                   className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-rose-400/25 bg-transparent px-2 py-1.5 text-xs text-rose-200 transition hover:border-rose-300/50 hover:bg-rose-500/10 hover:text-rose-100"
-                  aria-label={`Delete ${selectedSavedProfile ? 'saved profile' : 'saved recipe'} ${selectedSavedProfile?.name ?? selectedSavedRecipe?.name ?? ''}`}
-                  title={selectedSavedProfile ? 'Delete this saved profile' : 'Delete this saved recipe'}
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Delete</span>
-                </button>
-              )}
-              {finalReadingsDifferFromSelectedProfile && (
-                <button
-                  type="button"
-                  onClick={handleOverwriteWithFinalReadings}
-                  data-testid="watermancer-profile-overwrite-final"
-                  aria-label={`Overwrite ${selectedSavedProfile?.name ?? 'selected Watermancer profile'} with final readings`}
-                  title="Replace this profile’s saved targets and finished readings with the current final ion readings"
-                  className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-cyan-300/35 bg-cyan-500/10 px-2 py-1.5 text-[11px] font-semibold text-cyan-100 transition hover:border-cyan-200/60 hover:bg-cyan-500/20"
-                >
-                  <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Overwrite final</span>
-                </button>
-              )}
            </div>
             <span className="mx-1 hidden h-6 w-px bg-slate-700 sm:block" aria-hidden="true" />
               <div className="flex flex-wrap items-center gap-1 md:flex-nowrap">
-           <button
-             type="button"
-             onClick={onShareRecipe}
-               className={`flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap text-xs rounded-lg px-2 py-1.5 transition ${
-               shareStatus === 'error'
-                 ? 'text-rose-200 bg-rose-500/10 border border-rose-400/40 hover:border-rose-300/60 hover:bg-rose-500/20'
-                 : shareStatus !== 'idle'
-                   ? 'text-emerald-200 bg-emerald-500/10 border border-emerald-400/40'
-                    : 'text-slate-300 hover:text-white bg-slate-800/55 hover:bg-slate-700/70 border border-slate-600/70 hover:border-slate-500'
-             }`}
-              aria-label={shareStatus === 'downloaded' ? 'Profile downloaded' : shareStatus === 'error' ? 'Profile download failed' : 'Download current profile'}
-             aria-live="polite"
-             title="Download the current profile"
-           >
-             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-             <span className="hidden sm:inline">
-               {shareStatus === 'downloaded'
-                 ? 'Profile downloaded'
-                 : shareStatus === 'error'
-                   ? 'Download failed'
-                    : 'Download'}
-             </span>
-           </button>
-           {hasSaltRecipeTargets && (
-             <button
-               type="button"
-               onClick={onSendRecipeToConcentrate}
-                  className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-600/70 bg-slate-800/55 px-2 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 hover:bg-slate-700/70 hover:text-white"
-                aria-label="Use current profile in Concentrate"
-               title="Open this recipe in the Concentrate workspace"
-             >
-               <FlaskConical className="h-3.5 w-3.5" />
-               <span className="hidden sm:inline">Use in Concentrate</span>
-             </button>
-           )}
-           <button
-             type="button"
-             onClick={() => importRecipeInputRef.current?.click()}
-             data-testid="watermancer-import-recipe"
-                className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-600/70 bg-slate-800/55 px-2 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 hover:bg-slate-700/70 hover:text-white"
-              aria-label="Import water profile"
-             title="Import any recipe: card, photo, screenshot or text"
-           >
-             <Import className="h-3.5 w-3.5" aria-hidden="true" />
-             <span className="hidden sm:inline">Import</span>
-           </button>
-           <button
-             type="button"
-             onClick={onReset}
-                className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-600/70 bg-slate-800/55 px-2 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 hover:bg-slate-700/70 hover:text-white"
-              aria-label="Reset Watermancer inputs"
-             title="Reset all inputs to defaults"
-           >
-             <RotateCcw className="h-3.5 w-3.5" />
-             <span className="hidden sm:inline">Reset</span>
-           </button>
             <div className="relative z-40" ref={strengthPopoverRef}>
               <button
                 type="button"
@@ -1292,7 +1203,7 @@ export function WatermancerIonProfileCard({
                   id="watermancer-strength-panel"
                   role="dialog"
                   aria-label="Target strength"
-                  className="absolute right-0 top-full mt-2 w-[min(18rem,calc(100vw-2rem))] rounded-xl border border-cyan-300/25 bg-slate-900 p-3 shadow-2xl shadow-black/40"
+                  className="absolute left-0 top-full mt-2 w-[min(18rem,calc(100vw-2rem))] rounded-xl border border-cyan-300/25 bg-slate-900 p-3 shadow-2xl shadow-black/40"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -1342,7 +1253,52 @@ export function WatermancerIonProfileCard({
                 </div>
               )}
             </div>
-            {onTasteFeedback && <SubmitRecipeButton onClick={onTasteFeedback} />}
+           <button
+             type="button"
+             onClick={() => importRecipeInputRef.current?.click()}
+             data-testid="watermancer-import-recipe"
+                className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-600/70 bg-slate-800/55 px-2 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 hover:bg-slate-700/70 hover:text-white"
+              aria-label="Import water profile"
+             title="Import any recipe: card, photo, screenshot or text"
+           >
+             <Import className="h-3.5 w-3.5" aria-hidden="true" />
+             <span className="hidden sm:inline">Import</span>
+           </button>
+           <button
+             type="button"
+             onClick={onShareRecipe}
+               className={`flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap text-xs rounded-lg px-2 py-1.5 transition ${
+               shareStatus === 'error'
+                 ? 'text-rose-200 bg-rose-500/10 border border-rose-400/40 hover:border-rose-300/60 hover:bg-rose-500/20'
+                 : shareStatus !== 'idle'
+                   ? 'text-emerald-200 bg-emerald-500/10 border border-emerald-400/40'
+                    : 'text-slate-300 hover:text-white bg-slate-800/55 hover:bg-slate-700/70 border border-slate-600/70 hover:border-slate-500'
+             }`}
+              aria-label={shareStatus === 'downloaded' ? 'Profile downloaded' : shareStatus === 'error' ? 'Profile download failed' : 'Download current profile'}
+             aria-live="polite"
+             title="Download the current profile"
+           >
+             <Download className="h-3.5 w-3.5" aria-hidden="true" />
+             <span className="hidden sm:inline">
+               {shareStatus === 'downloaded'
+                 ? 'Profile downloaded'
+                 : shareStatus === 'error'
+                   ? 'Download failed'
+                    : 'Download'}
+             </span>
+           </button>
+           {hasSaltRecipeTargets && (
+             <button
+               type="button"
+               onClick={onSendRecipeToConcentrate}
+                  className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-600/70 bg-slate-800/55 px-2 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 hover:bg-slate-700/70 hover:text-white"
+                aria-label="Use current profile in Concentrate"
+               title="Open this recipe in the Concentrate workspace"
+             >
+               <FlaskConical className="h-3.5 w-3.5" />
+               <span className="hidden sm:inline">Use in Concentrate</span>
+             </button>
+           )}
            <input
              ref={importRecipeInputRef}
              type="file"
@@ -1355,7 +1311,35 @@ export function WatermancerIonProfileCard({
              }}
            />
             </div>
+            {/* Delete and Reset sit apart, at the end (owner, 2026-12-27). */}
+            <div className="flex flex-wrap items-center gap-1 md:ml-auto md:flex-nowrap">
+              {!zeroProfileNamePromptOpen && !savingIons && (selectedSavedProfile || selectedSavedRecipe) && (
+                <button
+                  type="button"
+                  onClick={selectedSavedProfile ? handleDeleteSelectedProfile : handleDeleteSelectedRecipe}
+                   className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-rose-400/25 bg-transparent px-2 py-1.5 text-xs text-rose-200 transition hover:border-rose-300/50 hover:bg-rose-500/10 hover:text-rose-100"
+                  aria-label={`Delete ${selectedSavedProfile ? 'saved profile' : 'saved recipe'} ${selectedSavedProfile?.name ?? selectedSavedRecipe?.name ?? ''}`}
+                  title={selectedSavedProfile ? 'Delete this saved profile' : 'Delete this saved recipe'}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Delete</span>
+                </button>
+              )}
+           <button
+             type="button"
+             onClick={onReset}
+                className="flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-600/70 bg-slate-800/55 px-2 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 hover:bg-slate-700/70 hover:text-white"
+              aria-label="Reset Watermancer inputs"
+             title="Reset all inputs to defaults"
+           >
+             <RotateCcw className="h-3.5 w-3.5" />
+             <span className="hidden sm:inline">Reset</span>
+           </button>
+            </div>
           </div>
+          {onTasteFeedback && !nameForm && !isEditingAny && (selectedSavedProfile || selectedSavedRecipe) && (
+            <SubmitRecipeStrip onClick={onTasteFeedback} />
+          )}
           {nameForm && (
             <form
               data-testid={{ zero: 'watermancer-new-profile-form', current: 'watermancer-save-current-form', draft: 'watermancer-save-as-new-form' }[nameForm]}
@@ -1383,6 +1367,7 @@ export function WatermancerIonProfileCard({
                   placeholder={zeroProfileNamePromptOpen ? 'Name your zero-target profile' : 'Name your profile'}
                   autoFocus
                   onFocus={nameForm === 'current' ? event => event.currentTarget.select() : undefined}
+                  aria-describedby={nameForm === 'current' && savingIons?.sameAs ? 'watermancer-save-same-note' : undefined}
                   className="w-full rounded-lg border border-slate-600/60 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 transition focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                   onKeyDown={event => {
                     if (event.key === 'Escape') {
@@ -1392,8 +1377,24 @@ export function WatermancerIonProfileCard({
                     }
                   }}
                 />
+                {nameForm === 'current' && savingIons?.sameAs && (
+                  <p id="watermancer-save-same-note" className="mt-1 text-xs text-amber-200">Same ions as “{savingIons.sameAs}”.</p>
+                )}
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {nameForm === 'current' && selectedSavedProfile && finalReadingsDifferFromSelectedProfile && (
+                  <button
+                    type="button"
+                    onClick={handleOverwriteWithFinalReadings}
+                    data-testid="watermancer-profile-overwrite-final"
+                    aria-label={`Update ${selectedSavedProfile.name} with the final readings`}
+                    title="Replace this profile’s saved targets and finished readings with the current final ion readings"
+                    className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-cyan-300/40 bg-cyan-500/15 px-3 py-2 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-500/25"
+                  >
+                    <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                    Update “{selectedSavedProfile.name}”
+                  </button>
+                )}
                 <button
                   type="submit"
                   data-testid={{ zero: 'watermancer-new-profile-create', current: 'watermancer-save-current-confirm', draft: 'watermancer-profile-save-as-new-confirm' }[nameForm]}
@@ -1402,7 +1403,7 @@ export function WatermancerIonProfileCard({
                   className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  {{ zero: 'Create profile', current: 'Save', draft: 'Save as new' }[nameForm]}
+                  {{ zero: 'Create profile', current: selectedSavedProfile && finalReadingsDifferFromSelectedProfile ? 'Save as new' : 'Save', draft: 'Save as new' }[nameForm]}
                 </button>
                 <button
                   type="button"

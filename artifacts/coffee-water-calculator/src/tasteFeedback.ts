@@ -7,7 +7,8 @@ import {
 } from './waterData';
 
 export const ROAST_LEVELS = ['Very light', 'Light', 'Medium-light', 'Medium', 'Medium-dark', 'Dark', 'Very dark'] as const;
-export const SENSES = ['sweetness', 'juiciness', 'acidity', 'body', 'dryness', 'aroma'] as const;
+// No aroma: it comes from the coffee, not the water. Bitterness and clarity added (owner, 2026-12-27).
+export const SENSES = ['sweetness', 'juiciness', 'acidity', 'body', 'dryness', 'bitterness', 'clarity'] as const;
 export type Sense = typeof SENSES[number];
 export const INTENSITIES = ['Not perceptible', 'Faint', 'Light', 'Moderate', 'Pronounced', 'Strong', 'Very strong'] as const;
 

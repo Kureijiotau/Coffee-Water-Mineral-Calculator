@@ -1,7 +1,7 @@
 // Part of the calculator screen, moved out of App.tsx unchanged.
 import type { ReactNode, Dispatch, SetStateAction, RefObject } from 'react';
 import { FlaskConical, Download, Save, Import, Trash2, RotateCcw, ChevronDown } from 'lucide-react';
-import { SubmitRecipeButton } from './SubmitRecipeButton';
+import { SubmitRecipeStrip } from './SubmitRecipeButton';
 import { SaltShakerIcon } from './SaltShakerIcon';
 import { MEME_SALT_IDS, ION_MAP, computeSaltMg, computeSaltTargetPpm } from '@/waterData';
 import { StableNumberInput } from './components/StableNumberInput';
@@ -15,7 +15,7 @@ import type { SaltTableEntry } from './waterComparisonSource';
 import { saltColor } from './ChemColor';
 import { RECIPE_IMPORT_ACCEPT } from './recipeImport';
 export type MineralRecipeCardProps = {
-  /** Opens the tasting form; the gold button sits right after Reset (owner, 2026-12-26). */
+  /** Opens the tasting form, offered once a saved recipe is chosen (owner, 2026-12-27). */
   onTasteFeedback?: () => void;
   activeProfile: import("./waterData").WaterProfile;
   activeRecipe: import("./waterData").SaltRecipe | undefined;
@@ -175,7 +175,6 @@ export function MineralRecipeCard({ onTasteFeedback, activeProfile, activeRecipe
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Reset</span>
               </button>
-              {showRecipeMode && onTasteFeedback && <SubmitRecipeButton onClick={onTasteFeedback} />}
               <input
                 ref={importInputRef}
                 type="file"
@@ -189,6 +188,9 @@ export function MineralRecipeCard({ onTasteFeedback, activeProfile, activeRecipe
               />
             </div>
           </div>
+          {showRecipeMode && onTasteFeedback && isSavedRecipeActive && (
+            <div className="px-4 pb-3 sm:px-6"><SubmitRecipeStrip onClick={onTasteFeedback} /></div>
+          )}
              <div className="mineral-recipe-table">
              <div className="mineral-recipe-table__intro flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 text-[11px] leading-relaxed sm:px-6">
                <span>Targets in ppm or mg.</span>

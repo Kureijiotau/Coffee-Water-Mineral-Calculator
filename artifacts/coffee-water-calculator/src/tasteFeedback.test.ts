@@ -24,7 +24,7 @@ const recipe = captureTasteRecipe(inputs);
 const submission: TasteSubmission = {
   id: 'b45416fb-d88d-49d7-8611-dc75bab6b036',
   name: 'Test batch', recipe, method: 'Pour-over', grinder: 'Hand mill', roast: 'Light',
-  intensities: { sweetness: 0, juiciness: 1, acidity: 2, body: 3, dryness: 4, aroma: 6 },
+  intensities: { sweetness: 0, juiciness: 1, acidity: 2, body: 3, dryness: 4, bitterness: 5, clarity: 6 },
 };
 
 describe('tasting feedback', () => {

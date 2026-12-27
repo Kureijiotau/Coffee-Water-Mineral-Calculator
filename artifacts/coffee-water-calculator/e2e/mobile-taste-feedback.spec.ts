@@ -3,7 +3,10 @@ import { expect, test } from '@playwright/test';
 test('tap a zero intensity, reach the last slider and preview the tasting on a phone', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('mode-brewer').click();
+  page.on('dialog', dialog => void dialog.accept('Phone brew'));
   await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm' }).fill('10');
+  // Offered once the recipe is saved.
+  await page.getByTitle('Save the current salts as a named recipe on this device').tap();
   await page.getByRole('button', { name: 'Submit your recipe' }).tap();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Recipe name').fill('Phone brew');
@@ -13,7 +16,7 @@ test('tap a zero intensity, reach the last slider and preview the tasting on a p
   const sliders = dialog.getByRole('slider');
   await sliders.first().tap({ position: { x: 10, y: 20 } });
   await expect(sliders.first()).toHaveAttribute('aria-valuetext', 'Not perceptible');
-  for (let i = 1; i < 6; i++) await sliders.nth(i).tap();
+  for (let i = 1; i < 7; i++) await sliders.nth(i).tap();
   await expect(sliders.last()).toHaveAttribute('aria-valuetext', 'Moderate');
   await dialog.getByLabel(/Notes/).fill('Cooling down');
   await expect(dialog.evaluate(node => node.scrollWidth <= node.clientWidth)).resolves.toBe(true);

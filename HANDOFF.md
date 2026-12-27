@@ -19,7 +19,10 @@ Read this before starting; update it before stopping or switching between Claude
   - See `docs/decisions/sweep-picks-2026-12.md` (both sweeps) and the notes it links.
   - Taste feedback and startup animation (built in Codex, committed by Claude Code on 2026-12-26):
     - A gold "Submit your recipe" button (after Strength in Watermancer, after Reset in Brewer and Alchemist) sends a private tasting report: the verified recipe, six intensities and the taste cup's prediction. See `docs/decisions/taste-feedback.md`.
-    - **Pending:** `lib/db/migrations/0003_taste_feedback.sql` is not applied yet. Until it is applied on the Neon dev branch, hosted submissions fail. It goes on production separately at release.
+    - `lib/db/migrations/0003_taste_feedback.sql` was applied by the owner on 2026-12-27 to the production Neon project ("coffee water production", branch primary). No separate Neon dev branch was found, so previews may not have the table.
+    - The owner reads submissions at the hidden `/inbox` page with the key in the API project's `TASTE_FEEDBACK_ADMIN_KEY` (set by the owner in Vercel, Production). See `docs/decisions/taste-feedback.md`.
+    - Sliders: sweetness, juiciness, acidity, body, dryness, bitterness, clarity (aroma dropped 2026-12-27).
+    - Profile toolbar sweep 2026-12-27: Save offers Update for a selected saved profile, no pop-ups, Delete and Reset at the end; Submit shows in a "Brewed it?" strip for saved profiles and recipes only. See `docs/decisions/watermancer-profile-seeding.md`.
     - The painted hand with floating ions opens the app and settles into the header logo. See `docs/decisions/startup-animation.md`.
 - Checks on the latest dev commit, run locally: 866 unit tests, check:unused-live, root typecheck and the full Playwright suite all pass.
 - Main and www.watermancer.quest are at the post-brew recipe steps release (shipped 2026-12-24).
@@ -33,6 +36,7 @@ Read this before starting; update it before stopping or switching between Claude
 
 - Taste cup bars as draggable sliders that re-dose the chosen salts, built on the tuned model.
 - An app-wide default base water with some minerals instead of zero.
+- Owner idea (2026-12-27): picking a recipe that has only ion targets (no saved waters or salts) should pick the salts by itself. It should use the waters already added to fill gaps, and salts only when no water is added. Close to Precision Auto-match's "Find the best match", but automatic on pick.
 
 ## Known issues
 

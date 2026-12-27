@@ -55,6 +55,10 @@
   box-shadow: 0 0 0 3px rgb(15 23 42 / 0.9);
 }
 
+/* An unanswered intensity shows no knob, so it can't pass for "Not perceptible" at the left end. */
+.cva-range[data-unset]::-webkit-slider-thumb { opacity: 0; }
+.cva-range[data-unset]::-moz-range-thumb { opacity: 0; }
+
 /* No box around the slider; the keyboard focus ring hugs the track instead,
    and a tap on a phone leaves no glow behind. */
 .app-shell input.cva-range,

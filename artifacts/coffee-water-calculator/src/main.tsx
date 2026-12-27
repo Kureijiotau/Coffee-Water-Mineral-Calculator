@@ -1,4 +1,4 @@
-import { StrictMode, useEffect } from "react";
+import { StrictMode, Suspense, lazy, useEffect } from "react";
 import { dockBootSplash } from "./bootSplash";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -10,6 +10,8 @@ import "./index.css";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const queryClient = new QueryClient();
+// The owner's private tasting inbox; nothing links to it.
+const TasteInbox = lazy(() => import("./TasteInbox"));
 setAccountSyncScope(null);
 
 function RootApp() {
@@ -22,6 +24,9 @@ function RootApp() {
       <QueryClientProvider client={queryClient}>
         <Switch>
           <Route path="/" component={App} />
+          <Route path="/inbox">
+            <Suspense fallback={null}><TasteInbox /></Suspense>
+          </Route>
           <Route component={() => <Redirect to="/" />} />
         </Switch>
       </QueryClientProvider>

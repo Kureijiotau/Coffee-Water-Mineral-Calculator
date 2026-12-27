@@ -379,7 +379,7 @@ test('rejects a blank rename and cancels both profile edit drafts', async ({ pag
   )).toBe(savedProfilesBefore);
 });
 
-test('overwrites a saved profile with final readings only when they differ and keeps the toolbar on one row', async ({ page }) => {
+test('Save offers Update for a saved profile only when the final readings differ, and the toolbar stays on one row', async ({ page }) => {
   await page.setViewportSize({ width: 1009, height: 900 });
   await seedSavedItems(page);
   await page.goto('/');
@@ -392,11 +392,17 @@ test('overwrites a saved profile with final readings only when they differ and k
   await expect(targetPicker).toContainText('Profile · Beta water');
 
   const finalOverwrite = page.getByTestId('watermancer-profile-overwrite-final');
+  const save = page.getByTestId('watermancer-profile-save');
+  await save.click();
+  await expect(page.getByTestId('watermancer-save-current-form')).toBeVisible();
   await expect(finalOverwrite).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel saving' }).click();
 
-  // A 1 L batch with an empty water source is a valid zero-ion final mixture.
+  // Half a litre of a 30 mg/L sodium water in a 1 L batch: a final mix that differs from the saved targets.
   await page.getByRole('button', { name: 'Add water source' }).click();
-  await expect(finalOverwrite).toBeVisible();
+  const water = page.getByTestId('mineral-water-entry').first();
+  await water.getByTestId('mineral-water-volume').fill('500');
+  await water.getByTestId('mineral-water-ion-sodium').fill('30');
 
   const toolbar = page.getByTestId('watermancer-profile-toolbar');
   const toolbarButtons = toolbar.locator('button:visible');
@@ -412,18 +418,17 @@ test('overwrites a saved profile with final readings only when they differ and k
   ));
   expect(Math.max(...buttonTops) - Math.min(...buttonTops)).toBeLessThanOrEqual(1);
 
-  let confirmationMessage = '';
-  page.once('dialog', async dialog => {
-    confirmationMessage = dialog.message();
-    await dialog.dismiss();
-  });
+  // Update sits in the Save form; the button itself is the confirmation, with no pop-up.
+  const popups: string[] = [];
+  page.on('dialog', dialog => { popups.push(dialog.message()); void dialog.dismiss(); });
+  await save.click();
+  await expect(finalOverwrite).toHaveText('Update “Beta water”');
+  await expect(page.getByTestId('watermancer-save-current-confirm')).toHaveText('Save as new');
   await finalOverwrite.click();
-  expect(confirmationMessage).toContain('Beta water');
-  await expect(finalOverwrite).toBeVisible();
-
-  page.once('dialog', dialog => dialog.accept());
-  await finalOverwrite.click();
+  await expect(page.getByTestId('watermancer-save-current-form')).toHaveCount(0);
+  await save.click();
   await expect(finalOverwrite).toHaveCount(0);
+  expect(popups).toEqual([]);
   await expect.poll(async () => page.evaluate(profilesKey => {
     const profiles = JSON.parse(localStorage.getItem(profilesKey) ?? '[]') as Array<{
       id: string;
@@ -433,8 +438,8 @@ test('overwrites a saved profile with final readings only when they differ and k
     return profiles.find(profile => profile.id === 'watermancer-1000000000000-beta') ?? null;
   }, SAVED_PROFILES_KEY)).toMatchObject({
     id: 'watermancer-1000000000000-beta',
-    targets: { calcium: 0, magnesium: 0, sodium: 0, bicarbonate: 0, chloride: 0, sulfate: 0 },
-    finishedIons: { calcium: 0, magnesium: 0, sodium: 0, bicarbonate: 0, chloride: 0, sulfate: 0 },
+    targets: { calcium: 0, magnesium: 0, sodium: 15, bicarbonate: 0, chloride: 0, sulfate: 0 },
+    finishedIons: { calcium: 0, magnesium: 0, sodium: 15, bicarbonate: 0, chloride: 0, sulfate: 0 },
   });
 });
 
@@ -475,7 +480,7 @@ test('keeps the selected Watermancer target when sync replaces its duplicate ID'
   dialog = await pickerDialog();
   await expect(dialog.getByRole('option', { name: 'Profile · Saved target' })).toHaveAttribute('aria-selected', 'true');
 });
-test('saves the water as it is now, and asks before saving the same values twice', async ({ page }) => {
+test('saves the water as it is now, and notes when the same values are already saved', async ({ page }) => {
   const asked: string[] = [];
   let answer = true;
   page.on('dialog', dialog => {
@@ -490,9 +495,10 @@ test('saves the water as it is now, and asks before saving the same values twice
     JSON.parse(localStorage.getItem(key) ?? '[]') as Array<{ name: string; targets: Record<string, number>; finishedIons?: unknown }>
   ), SAVED_PROFILES_KEY);
 
-  // With nothing mixed yet, Save keeps the targets in use, which are already a profile.
+  // With nothing mixed yet, Save keeps the targets in use, which are already a profile: noted in the form, no pop-up.
+  const sameNote = page.locator('#watermancer-save-same-note');
   await save.click();
-  expect(asked).toEqual(["“Aiki's (Light Roast Pourover)” already has these ion values. Save anyway?"]);
+  await expect(sameNote).toHaveText("Same ions as “Aiki's (Light Roast Pourover)”.");
   const name = page.getByTestId('watermancer-save-current-name');
   await expect(name).toHaveValue('Saved profile 1');
   await name.press('Enter');
@@ -500,7 +506,8 @@ test('saves the water as it is now, and asks before saving the same values twice
 
   answer = false;
   await save.click();
-  expect(asked[1]).toBe('“Saved profile 1” already has these ion values. Save anyway?');
+  await expect(sameNote).toHaveText('Same ions as “Saved profile 1”.');
+  await page.getByRole('button', { name: 'Cancel saving' }).click();
   await expect(page.getByTestId('watermancer-save-current-form')).toHaveCount(0);
   // The app writes saved profiles to storage just after the screen updates, so wait for it.
   await expect.poll(async () => (await savedProfiles()).map(profile => profile.name)).toEqual(['Saved profile 1']);
@@ -516,7 +523,7 @@ test('saves the water as it is now, and asks before saving the same values twice
   await name.fill('Spring mix');
   await page.getByTestId('watermancer-save-current-confirm').click();
   await expect(targetPicker).toContainText('Profile · Spring mix');
-  expect(asked).toHaveLength(2);
+  expect(asked).toEqual([]);
   await expect.poll(async () => (await savedProfiles()).find(profile => profile.name === 'Spring mix')?.targets)
     .toMatchObject({ sodium: 15, calcium: 0, magnesium: 0 });
   const spring = (await savedProfiles()).find(profile => profile.name === 'Spring mix');

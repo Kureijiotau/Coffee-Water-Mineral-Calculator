@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('Daily driver includes weighed doses and all six intensity choices without sending the local preview', async ({ page }) => {
+test('Daily driver includes weighed doses and all seven intensity choices without sending the local preview', async ({ page }) => {
   const posts: string[] = [];
   await page.route('**/api/taste-feedback', route => {
     posts.push(route.request().method());
@@ -11,6 +11,11 @@ test('Daily driver includes weighed doses and all six intensity choices without 
   await page.getByRole('button', { name: 'Select mineral recipe' }).click();
   await page.getByRole('option', { name: 'Daily driver', exact: true }).click();
   const open = page.getByRole('button', { name: 'Submit your recipe' });
+  // Offered once the profile is one of your own saved ones.
+  await expect(open).toHaveCount(0);
+  await page.getByTestId('watermancer-profile-save').click();
+  await page.getByTestId('watermancer-save-current-name').fill('Daily driver');
+  await page.getByTestId('watermancer-save-current-confirm').click();
   await open.click();
 
   const form = page.getByRole('dialog', { name: 'How did it taste?' });
@@ -27,21 +32,22 @@ test('Daily driver includes weighed doses and all six intensity choices without 
   await expect(ingredients).toContainText('Final ions');
   await form.locator('summary').click();
 
-  await expect(form.getByRole('slider')).toHaveCount(6);
+  await expect(form.getByRole('slider')).toHaveCount(7);
   await expect(form.getByRole('slider', { name: 'Fragrance' })).toHaveCount(0);
-  await expect(form).toContainText('0 of 6 set');
+  await expect(form.getByRole('slider', { name: 'Aroma' })).toHaveCount(0);
+  await expect(form).toContainText('0 of 7 set');
   await expect(form).not.toContainText(/score|defect|flavor tags/i);
   await form.getByText('Pour-over', { exact: true }).click();
   await form.getByLabel('Roast level').selectOption('Light');
   await form.getByLabel('Grinder').fill('C40');
-  for (const sense of ['Sweetness', 'Juiciness', 'Acidity', 'Body', 'Dryness']) {
+  for (const sense of ['Sweetness', 'Juiciness', 'Acidity', 'Body', 'Dryness', 'Bitterness']) {
     await form.getByRole('slider', { name: sense }).press('Home');
   }
   await expect(button).toBeDisabled();
   await expect(form.getByRole('slider', { name: 'Sweetness' })).toHaveAttribute('aria-valuetext', 'Not perceptible');
-  const aroma = form.getByRole('slider', { name: 'Aroma' });
-  await aroma.click();
-  await expect(aroma).toHaveAttribute('aria-valuetext', 'Moderate');
+  const clarity = form.getByRole('slider', { name: 'Clarity' });
+  await clarity.click();
+  await expect(clarity).toHaveAttribute('aria-valuetext', 'Moderate');
   await expect(button).toBeEnabled();
   await name.fill('  ');
   await expect(button).toBeDisabled();
@@ -51,22 +57,20 @@ test('Daily driver includes weighed doses and all six intensity choices without 
   await expect(preview).toContainText('Morning cup');
   await expect(preview).toContainText('Nothing was sent or saved.');
   await preview.getByRole('button', { name: 'Edit' }).click();
-  await expect(form).toContainText('6 of 6 set');
+  await expect(form).toContainText('7 of 7 set');
   await page.keyboard.press('Escape');
   await expect(form).toHaveCount(0);
   await expect(open).toBeFocused();
   expect(posts).toEqual([]);
 });
 
-test('a recipe needs ingredients, and Brewer excludes the Alchemist water source', async ({ page }) => {
+test('a saved Alchemist recipe keeps its water source, and Brewer leaves it out', async ({ page }) => {
+  page.on('dialog', dialog => void dialog.accept('Tasting recipe'));
   await page.goto('/');
   await page.getByTestId('mode-alchemist').click();
   const open = page.getByRole('button', { name: 'Submit your recipe' });
-  await open.click();
   const dialog = page.getByRole('dialog', { name: 'How did it taste?' });
-  await expect(dialog).toContainText('Add salts or mineral water');
-  await expect(dialog.getByRole('slider')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Back to calculator' }).click();
+  await expect(open).toHaveCount(0);
 
   await page.getByText('Craft with mineral water as a base.', { exact: true }).click();
   await page.getByRole('button', { name: 'Add water source' }).click();
@@ -74,6 +78,8 @@ test('a recipe needs ingredients, and Brewer excludes the Alchemist water source
   await source.getByTestId('mineral-water-name').fill('Tasting spring');
   await source.getByTestId('mineral-water-volume').fill('500');
   await source.getByTestId('mineral-water-ion-sodium').fill('8');
+  await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm' }).fill('10');
+  await page.getByTitle('Save the current salts as a named recipe on this device').click();
   await open.click();
   await dialog.locator('summary').click();
   await expect(dialog.locator('details')).toContainText('Tasting spring');
@@ -81,7 +87,6 @@ test('a recipe needs ingredients, and Brewer excludes the Alchemist water source
   await page.keyboard.press('Escape');
 
   await page.getByTestId('mode-brewer').click();
-  await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm' }).fill('10');
   await open.click();
   await dialog.locator('summary').click();
   await expect(dialog.locator('details')).not.toContainText('Tasting spring');

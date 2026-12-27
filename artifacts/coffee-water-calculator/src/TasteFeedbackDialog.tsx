@@ -20,13 +20,16 @@ const label = 'block text-[13px] font-semibold text-slate-300';
 const primary = 'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 text-sm font-bold text-slate-950 transition-colors hover:bg-cyan-200 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400';
 const colors: Record<Sense, string> = {
   sweetness: '#fb82b6', juiciness: '#ff966e', acidity: '#f9d253', body: '#73b5ff',
-  dryness: '#e2d6be', aroma: '#ef95f5',
+  dryness: '#e2d6be', bitterness: '#d4a373', clarity: '#a5f3fc',
 };
-const title = (sense: Sense) => sense[0].toUpperCase() + sense.slice(1);
+// The inbox also shows senses the form has dropped (aroma), so these take any name.
+export const senseTitle = (sense: string) => sense[0].toUpperCase() + sense.slice(1);
+const title = senseTitle;
+export const senseColor = (sense: string) => colors[sense as Sense] ?? '#cbd5e1';
 const amount = (value: number) => value > 0 && value < 0.001 ? '<0.001' : Number(value.toFixed(3)).toString();
 const volume = (ml: number) => ml >= 1000 ? amount(ml / 1000) + ' L' : amount(ml) + ' mL';
 
-function RecipeDetails({ recipe }: { recipe: TasteRecipe }) {
+export function RecipeDetails({ recipe }: { recipe: TasteRecipe }) {
   const { batchMl, pureWaterMl, waters, salts, finalIons, silicaDrops } = recipe;
   return (
     <details className="group mt-2 rounded-xl border border-cyan-300/15 bg-cyan-400/[0.045] text-xs text-slate-300">
@@ -68,7 +71,7 @@ function RecipeDetails({ recipe }: { recipe: TasteRecipe }) {
 function IntensitySlider({ sense, value, choose }: { sense: Sense; value?: number; choose: (value: number) => void }) {
   const color = colors[sense];
   const last = INTENSITIES.length - 1;
-  const text = value === undefined ? 'Unset' : INTENSITIES[value];
+  const text = value === undefined ? 'Not set' : INTENSITIES[value];
   return (
     <div className="md:mb-3 md:last:mb-0">
       <span className="flex items-center justify-between gap-2 text-[13px] font-semibold">
@@ -77,7 +80,7 @@ function IntensitySlider({ sense, value, choose }: { sense: Sense; value?: numbe
       </span>
       <input
         type="range" min={0} max={last} step={1} value={value ?? 0}
-        aria-label={title(sense)} aria-valuetext={text}
+        aria-label={title(sense)} aria-valuetext={text} data-unset={value === undefined ? '' : undefined}
         className="cva-range block h-10 w-full cursor-pointer rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"
         style={{
           '--cva-muted': color + '55',
@@ -267,7 +270,7 @@ export default function TasteFeedbackDialog({ input, onClose }: Props) {
                     <div className="flex items-center gap-2">
                       <h3 className="text-sm font-semibold">Intensity</h3>
                       <HelpTip label="About intensity" testId="taste-intensity-help" align="right"
-                        text="Choose how much you perceived, from not perceptible to very strong. Body is the weight in your mouth. Aroma is the smell of the brewed coffee." />
+                        text="Choose how much you perceived, from not perceptible to very strong. Body is the weight in your mouth. Clarity is how clean and distinct the flavors are." />
                       <span className="ml-auto text-xs tabular-nums text-slate-400" aria-live="polite">{answered} of {SENSES.length} set</span>
                     </div>
                     <div className="mb-3 mt-1 flex justify-between text-[11px] text-slate-400">
