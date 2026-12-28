@@ -1,15 +1,11 @@
 // Moved out of App.tsx unchanged; see the commit history there for earlier changes.
-import { type TrafficLevel, type IonId, computeGH, computeKH, ION_MAP, ACTIVE_ION_IDS, type WaterProfile, classifyIon, AIKI_DEFAULT_PROFILE, type StockGroup, type ConcentrateWarning, SALTS, computeSaltMg } from '@/waterData';
+import { type TrafficLevel, type IonId, computeGH, computeKH, ION_MAP, ACTIVE_ION_IDS, type WaterProfile, classifyIon, AIKI_DEFAULT_PROFILE } from '@/waterData';
 import { type WaterMetadata } from '@/localWaters';
 import { StableNumberInput } from './components/StableNumberInput';
 import { type RatioSwapKey, ionVisualStyle } from './WatermancerIonProfileCard';
 import { completeIonTotals } from './watermancerSolver';
 import { fmt } from './calculatorControls';
-import { type SaltRow, num } from './calculatorShared';
-import { Layers, AlertTriangle } from 'lucide-react';
-import { MilligramTooltipText } from './MilligramTooltip';
 
-import { SaltName } from './ChemColor';
 const TRAFFIC_STYLES: Record<TrafficLevel, { dot: string; text: string; border: string; bg: string; label: string }> = {
   green:  { dot: 'bg-emerald-400', text: 'text-emerald-300', border: 'border-emerald-500/40', bg: 'bg-emerald-500/10', label: 'In range' },
   yellow: { dot: 'bg-amber-400',   text: 'text-amber-300',   border: 'border-amber-500/40',   bg: 'bg-amber-500/10',   label: 'Elevated' },
@@ -366,137 +362,5 @@ export function IonWatchDisclosure({
         )}
     </div>
     </details>
-  );
-}
-
-export const STRENGTH_OPTIONS = [10, 25, 50, 100, 150, 200, 500];
-
-const STOCK_COLOR_CLASSES = {
-  sky:    { border: 'border-sky-500/30',    bg: 'bg-sky-500/5',    heading: 'text-sky-300',    doseBg: 'bg-sky-500/10 border-sky-500/20',    doseText: 'text-sky-200' },
-  violet: { border: 'border-violet-500/30', bg: 'bg-violet-500/5', heading: 'text-violet-300', doseBg: 'bg-violet-500/10 border-violet-500/20', doseText: 'text-violet-200' },
-  amber:  { border: 'border-amber-500/30',  bg: 'bg-amber-500/5',  heading: 'text-amber-300',  doseBg: 'bg-amber-500/10 border-amber-500/20',  doseText: 'text-amber-200' },
-};
-
-export function SplitStockCard({
-  group, saltTargets, rows, strength, volumeMl, batchL, warnings,
-  onStrengthChange, onVolumeChange,
-}: {
-  group: StockGroup;
-  saltTargets: Record<string, number>;
-  rows: SaltRow[];
-  strength: number;
-  volumeMl: string;
-  batchL: number;
-  warnings: ConcentrateWarning[];
-  onStrengthChange: (v: number) => void;
-  onVolumeChange: (v: string) => void;
-}) {
-  const cls = STOCK_COLOR_CLASSES[group.color];
-  const stockL = num(volumeMl) / 1000;
-  const dosePerLiter = strength > 0 ? num(volumeMl) / strength : 0;
-  const dosePerBatch = dosePerLiter * batchL;
-
-  return (
-    <div className={`rounded-xl border ${cls.border} ${cls.bg} px-4 py-3 space-y-3`}>
-      {/* Header */}
-      <div className="flex items-center gap-2">
-        <Layers className={`w-3.5 h-3.5 ${cls.heading}`} />
-        <span className={`text-xs font-semibold uppercase tracking-wider ${cls.heading}`}>{group.name}</span>
-      </div>
-
-      {/* Controls */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <div className="flex items-center gap-2">
-          <label className="text-xs text-slate-300">Strength:</label>
-          <select
-            value={STRENGTH_OPTIONS.includes(strength) ? String(strength) : 'custom'}
-            onChange={e => {
-              onStrengthChange(e.target.value === 'custom' ? 0 : Number(e.target.value));
-            }}
-            className="bg-slate-900/60 border border-slate-600/60 rounded-lg px-2.5 py-1.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/60 focus:border-sky-400 transition"
-          >
-            {STRENGTH_OPTIONS.map(v => <option key={v} value={v}>×{v}</option>)}
-            <option value="custom">Custom</option>
-          </select>
-          {!STRENGTH_OPTIONS.includes(strength) && (
-            <StableNumberInput
-              inputMode="numeric"
-              min={2}
-              value={strength || ''}
-              onChange={e => onStrengthChange(Number(e.target.value) || 0)}
-              placeholder="×"
-              aria-label={`${group.name} custom stock strength multiplier`}
-              className="w-20 bg-slate-900/60 border border-slate-600/60 rounded-lg px-2.5 py-1.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/60 focus:border-sky-400 transition"
-            />
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <label className="text-xs text-slate-300">Volume:</label>
-          <StableNumberInput
-            inputMode="decimal"
-            value={volumeMl}
-            onChange={e => onVolumeChange(e.target.value)}
-            placeholder="500"
-            className="w-24 bg-slate-900/60 border border-slate-600/60 rounded-lg px-2.5 py-1.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/60 focus:border-sky-400 transition"
-          />
-          <span className="text-xs text-slate-400">mL</span>
-        </div>
-      </div>
-
-      {/* Dosing info */}
-      {strength > 0 && stockL > 0 && (
-        <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-xs ${cls.doseText} ${cls.doseBg} rounded-lg px-3 py-2 border`}>
-          <span>Add <strong>{dosePerLiter.toFixed(1)} mL</strong> per liter of brew water</span>
-          {batchL > 0 && <span>· <strong>{dosePerBatch.toFixed(1)} mL</strong> per batch</span>}
-        </div>
-      )}
-
-      {/* Salt masses */}
-      <div className="space-y-1">
-        {group.saltIds.map(saltId => {
-          const salt = SALTS.find(s => s.id === saltId)!;
-          const saltIdx = SALTS.indexOf(salt);
-           const row = rows[saltIdx] ?? {
-             target: '',
-             formIdx: salt.defaultFormIdx ?? 0,
-           };
-          const form = salt.hydrationForms[row.formIdx];
-          const target = saltTargets[saltId] ?? 0;
-          const mg = strength > 0 && stockL > 0 && target > 0
-            ? computeSaltMg(target, stockL, form.molarMass, salt.anhydrousMass) * strength
-            : 0;
-          const massLabel = mg >= 1000 ? `${(mg / 1000).toFixed(3)} g` : `${mg.toFixed(2)} mg`;
-          const formLabel = salt.hydrationForms.length > 1 ? ` (${form.label})` : '';
-          return (
-            <div key={saltId} className="flex items-baseline justify-between gap-2">
-              <span className="text-xs text-slate-300"><SaltName saltId={salt.id} className="font-semibold" />{formLabel}</span>
-              <span className="text-xs font-mono text-emerald-300 shrink-0">
-                <MilligramTooltipText text={mg > 0 ? massLabel : '—'} />
-              </span>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Warnings for this group */}
-      {warnings.filter(w => w.severity !== 'info').length > 0 && (
-        <div className="space-y-1.5">
-          {warnings.filter(w => w.severity !== 'info').map((w, wi) => (
-            <div
-              key={wi}
-              className={`flex items-start gap-2 text-xs rounded-lg px-3 py-2 ${
-                w.severity === 'error'
-                  ? 'text-rose-200 bg-rose-500/10 border border-rose-500/25'
-                  : 'text-amber-200 bg-amber-500/10 border border-amber-500/25'
-              }`}
-            >
-              <AlertTriangle className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${w.severity === 'error' ? 'text-rose-400' : 'text-amber-400'}`} />
-              <span><MilligramTooltipText text={w.message} /></span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      </div>
   );
 }

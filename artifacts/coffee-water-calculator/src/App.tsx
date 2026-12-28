@@ -10,8 +10,8 @@ import { PwaControls } from './PwaControls';
 import { resume, saveForUpdate } from './updateSession';
 import {
   SALTS, CORE_SALT_IDS, IONS, ACTIVE_ION_IDS, ION_MAP, AIKI_DEFAULT_PROFILE, WATERMANCER_SENSORY_PROFILE, RECIPES, WATERMANCER_SALT_ORDER, classifyIon, computeSaltMg,
-  computeIonTotals, computeSupplementalIonTotals, computeNaClTargetForSodiumGap, computeGH, computeKH, checkConcentrate, splitIntoStockGroups, type IonId, type WaterProfile, type RangeSet,
-  type SaltRecipe, type SaltRecipeEntry, type RecipeWaterSource, type ConcentrateWarning,
+  computeIonTotals, computeSupplementalIonTotals, computeNaClTargetForSodiumGap, computeGH, computeKH, type IonId, type WaterProfile, type RangeSet,
+  type SaltRecipe, type SaltRecipeEntry, type RecipeWaterSource,
 } from '@/waterData';
 import {
   loadSavedRecipes, saveSavedRecipes, serializeRecipeFile, parseRecipeFile, newRecipeId,
@@ -163,10 +163,6 @@ import {
   cloneWatermancerRouteCandidate,
   translateSaltTargetsToIonTargets,
   computeSaltGapOptionPpm,
-  buildWatermancerPrecisionRecommendation,
-  computeConcentrateStockSaltMassMg,
-  computeConcentrateSaltMgPerDrop,
-  computeConcentrateDropsForSaltMass,
   roundWatermancerSaltTargetToWholeMg,
   autoCraftSaltTargets,
   watermancerRouteMatchesCurrentInputs,
@@ -198,10 +194,6 @@ export {
   cloneWatermancerRouteCandidate,
   translateSaltTargetsToIonTargets,
   computeSaltGapOptionPpm,
-  buildWatermancerPrecisionRecommendation,
-  computeConcentrateStockSaltMassMg,
-  computeConcentrateSaltMgPerDrop,
-  computeConcentrateDropsForSaltMass,
   roundWatermancerSaltTargetToWholeMg,
   autoCraftSaltTargets,
   watermancerRouteMatchesCurrentInputs,
@@ -258,8 +250,6 @@ import { HardnessBalanceScale, numericIons, } from './calculatorReadings';
 import { WatermancerMark, AlchemistMark } from './appMarks';
 import { metadataToNumbers, metadataToStrings, COMPARISON_ION_IDS, API_BASE, type CommunityWater, } from './calculatorScreenShared';
 import { isCommunityWatersCacheStale, readCommunityWatersCache, writeCommunityWatersCache } from './communityWatersCache';
-export { computeRecipeStockSaltMassMg } from './calculatorScreenShared';
-import { computeRecipeStockSaltMassMg } from './calculatorScreenShared';
 import { CommunityWatersModal } from './CommunityWatersModal';
 import { WatermancerMatchCard } from './WatermancerMatchCard';
 import { WatermancerSaltTable } from './WatermancerSaltTable';
@@ -273,7 +263,6 @@ import { WatermancerTargetSection } from './WatermancerTargetSection';
 import { useDialogDismiss } from './useDialogDismiss';
 import { type WaterComparisonSource } from './waterComparisonSource';
 import type { SaltTableEntry } from './waterComparisonSource';
-export { computeRecipeConcentrateDropEquivalents, type RecipeConcentrateDropEquivalents, type RecipeConcentrateSaltDropContribution, computeRecipeConcentrateStrengthForPhysicalSaltPpm, computeDiyConcentrateStrengthForCaCo3PpmPerDrop } from './recipeConcentrateMath';
 
 const Week1Guide = lazy(() => import('./Week1Guide'));
 const OPTIONAL_SALT_RECIPES = getOptionalSaltRecipes();
@@ -416,18 +405,6 @@ export function buildSaltRecipeEntries(
     };
   });
   return entries;
-}
-
-export function computeDiyDropsPerMlFromCalibration(
-  measuredDrops: number,
-  measuredWeightG: number,
-): number {
-  return Number.isFinite(measuredDrops)
-    && measuredDrops > 0
-    && Number.isFinite(measuredWeightG)
-    && measuredWeightG > 0
-    ? measuredDrops / measuredWeightG
-    : 0;
 }
 
 export function selectRecipePreparationTargets(
@@ -1871,12 +1848,6 @@ function App() {
       setWatermancerMatchMode('automatic');
       setWatermancerManualRoute(null);
       setWatermancerAppliedBestMatchRoute(null);
-    }
-    if (nerdLevel === 'alchemist' && level !== 'alchemist') {
-      // Concentrate controls belong to the Alchemist recipe lab. Do not let
-      // their hidden state change Watermancer or Brewer salt amounts/labels.
-      setConcentrateOn(false);
-      setSplitMode(false);
     }
     setNerdLevel(level);
   };
@@ -3544,48 +3515,6 @@ function App() {
       hasMineralWater ? dil : 1,
     );
   }, [hasMineralWater, effectiveSuggestedSaltTargets, combinedBottledIons, dil]);
-  // ── Concentrate state ──────────────────────────────
-  const [concentrateOn, setConcentrateOn] = useState(false);
-  const [concentrateStrength, setConcentrateStrength] = useState(100);
-  const [concentrateMl, setConcentrateMl] = useState('500');
-
-  // ── Split stocks state ──────────────────────────────
-  const [splitMode, setSplitMode] = useState(false);
-  const [splitStrengths, setSplitStrengths] = useState<Record<string, number>>({
-    hardness: 100, alkalinity: 100, citrate: 50,
-  });
-  const [splitMls, setSplitMls] = useState<Record<string, string>>({
-    hardness: '500', alkalinity: '500', citrate: '500',
-  });
-
-  const concL = num(concentrateMl) / 1000;
-  const concSaltTargets = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const salt of SALTS) {
-      m[salt.id] = dosingSaltTargets[salt.id] ?? 0;
-    }
-    return m;
-  }, [dosingSaltTargets]);
-  const concFormIdxBySaltId = useMemo(
-    () => Object.fromEntries(SALTS.map((salt, index) => [salt.id, safeRows[index]?.formIdx ?? salt.defaultFormIdx ?? 0])),
-    [safeRows],
-  );
-
-  const concWarnings: ConcentrateWarning[] = useMemo(
-    () => concentrateOn
-      ? checkConcentrate(concentrateStrength, concSaltTargets, concFormIdxBySaltId, num(concentrateMl))
-      : [],
-    [concentrateOn, concentrateStrength, concSaltTargets, concFormIdxBySaltId, concentrateMl],
-  );
-
-  const concFeasibility: { level: 'green' | 'amber' | 'red'; label: string } = useMemo(() => {
-    const hasError = concWarnings.some(w => w.severity === 'error');
-    const hasWarning = concWarnings.some(w => w.severity === 'warning');
-    if (hasError) return { level: 'red', label: 'Split required' };
-    if (hasWarning) return { level: 'amber', label: 'Split recommended' };
-    return { level: 'green', label: 'Single stock OK' };
-  }, [concWarnings]);
-
   // ── Reset state ────────────────────────────────────
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showWatermancerResetConfirm, setShowWatermancerResetConfirm] = useState(false);
@@ -3608,12 +3537,6 @@ function App() {
     setActiveRecipeId('custom');
     setRecipeEditedFromId(null);
     setExternalRecipeId('custom');
-    setConcentrateOn(false);
-    setConcentrateStrength(100);
-    setConcentrateMl('500');
-    setSplitMode(false);
-    setSplitStrengths({ hardness: 100, alkalinity: 100, citrate: 50 });
-    setSplitMls({ hardness: '500', alkalinity: '500', citrate: '500' });
     setMagnesiumPreference('original');
     setWatermancerStrengthPercent(DEFAULT_WATERMANCER_STRENGTH_PERCENT);
     setWatermancerUsedSaltIds([]);
@@ -3675,47 +3598,6 @@ function App() {
     setSelectedWaterComparisonKey('');
     setShowWatermancerResetConfirm(false);
   };
-
-  // ── Split stocks derived state ──────────────────────
-  const stockGroups = useMemo(
-    () => (splitMode && concentrateOn) ? splitIntoStockGroups(concSaltTargets) : [],
-    [splitMode, concentrateOn, concSaltTargets],
-  );
-
-  const splitGroupWarnings = useMemo(() => {
-    const result: Record<string, ConcentrateWarning[]> = {};
-    for (const group of stockGroups) {
-      const groupTargets: Record<string, number> = {};
-      for (const saltId of group.saltIds) groupTargets[saltId] = concSaltTargets[saltId] ?? 0;
-      const groupForms: Record<string, number> = {};
-      for (const saltId of group.saltIds) {
-        const saltIndex = SALTS.findIndex(salt => salt.id === saltId);
-        groupForms[saltId] = saltIndex >= 0
-          ? safeRows[saltIndex]?.formIdx ?? SALTS[saltIndex].defaultFormIdx ?? 0
-          : 0;
-      }
-      result[group.id] = checkConcentrate(
-        splitStrengths[group.id] ?? 100,
-        groupTargets,
-        groupForms,
-        num(splitMls[group.id] ?? '500'),
-      );
-    }
-    return result;
-  }, [stockGroups, splitStrengths, splitMls, concSaltTargets, safeRows]);
-
-  const splitFeasibility: { level: 'green' | 'amber' | 'red'; label: string } = useMemo(() => {
-    if (!splitMode || stockGroups.length === 0) return { level: 'green', label: 'Split OK' };
-    const all = Object.values(splitGroupWarnings).flat();
-    if (all.some(w => w.severity === 'error'))   return { level: 'red',   label: 'Still issues' };
-    if (all.some(w => w.severity === 'warning')) return { level: 'amber', label: 'Check stocks' };
-    return { level: 'green', label: 'Split OK' };
-  }, [splitMode, stockGroups, splitGroupWarnings]);
-
-  const concDoseMlPerLiter = concentrateOn && concentrateStrength > 0
-    ? concL * 1000 / concentrateStrength
-    : 0;
-  const concDoseMlPerBatch = concDoseMlPerLiter * L;
 
   const allRecipes = [...BUILT_IN_SALT_RECIPES, ...savedRecipes];
   const activeRecipe = allRecipes.find(r => r.id === activeRecipeId);
@@ -3960,10 +3842,6 @@ function App() {
     if (options.syncWatermancerSaltInventory) {
       setWatermancerUsedSaltIds(positiveSaltIdsFromRows(restoredRows));
     }
-    // Restore split stocks state — missing fields default to off/100/'500'
-    setSplitMode(recipe.splitMode ?? false);
-    if (recipe.splitStrengths) setSplitStrengths(prev => ({ ...prev, ...recipe.splitStrengths }));
-    if (recipe.splitMls) setSplitMls(prev => ({ ...prev, ...recipe.splitMls }));
     if (recipe.sourceWaters) {
       setLiters(recipe.sourceWaters.liters);
       setVolumeUnit(recipe.sourceWaters.volumeUnit);
@@ -4171,11 +4049,6 @@ function App() {
       id: newRecipeId(),
       name: name.trim(),
       salts,
-      ...(splitMode && {
-        splitMode: true,
-        splitStrengths: { ...splitStrengths },
-        splitMls: { ...splitMls },
-      }),
     };
     setSavedRecipes(prev => [...prev, recipe]);
     setActiveRecipeId(recipe.id);
@@ -4186,16 +4059,7 @@ function App() {
     if (Object.keys(salts).length === 0) return;
     setSavedRecipes(prev => prev.map(recipe => {
       if (recipe.id !== recipeId) return recipe;
-      const { splitMode: _splitMode, splitStrengths: _splitStrengths, splitMls: _splitMls, ...rest } = recipe;
-      return {
-        ...rest,
-        salts,
-        ...(splitMode && {
-          splitMode: true,
-          splitStrengths: { ...splitStrengths },
-          splitMls: { ...splitMls },
-        }),
-      };
+      return { ...recipe, salts };
     }));
     setActiveRecipeId(recipeId);
     setRecipeEditedFromId(null);
@@ -4261,11 +4125,6 @@ function App() {
             metadata: { ...water.metadata },
           })),
         },
-      }),
-      ...(splitMode && {
-        splitMode: true,
-        splitStrengths: { ...splitStrengths },
-        splitMls: { ...splitMls },
       }),
     });
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'recipe';
@@ -4467,13 +4326,6 @@ function App() {
     line('');
     line(`Profile : ${activeProfile.name}`);
     line(`Volume  : ${formatVolumeValue(L, volumeUnit)} ${volumeUnitShortLabel(volumeUnit)}`);
-    if (concentrateOn) {
-      if (splitMode && stockGroups.length > 0) {
-        line('Mode    : Split stock concentrate');
-      } else {
-        line(`Mode    : Single stock concentrate  (×${concentrateStrength}  ${concentrateMl} mL stock)`);
-      }
-    }
     line('');
 
     divider();
@@ -4494,88 +4346,6 @@ function App() {
       line('  (no salts entered)');
     } else {
       saltLines.forEach(l => line(l!));
-    }
-
-    // ── Concentrate instructions ──────────────────────────────────────
-    if (concentrateOn && !splitMode) {
-      // Single stock
-      const stockL = num(concentrateMl) / 1000;
-      const dosePerLiter = concentrateStrength > 0 ? num(concentrateMl) / concentrateStrength : 0;
-      const dosePerBatch = dosePerLiter * L;
-      line('');
-      divider();
-      line('SINGLE STOCK CONCENTRATE');
-      divider();
-      line(`  Strength : ×${concentrateStrength}`);
-      line(`  Volume   : ${concentrateMl} mL`);
-      line('');
-      line('  Weigh into stock:');
-      const concSaltLines = SALTS.map((salt, i) => {
-        const row = safeRows[i];
-        const form = salt.hydrationForms[row.formIdx];
-        const target = dosingSaltTargets[salt.id] ?? 0;
-        if (target === 0) return null;
-         const mg = concentrateStrength > 0
-           ? computeRecipeStockSaltMassMg(target, concentrateStrength, form.molarMass, salt.anhydrousMass)
-          : 0;
-        const massLabel = mg >= 1000 ? `${(mg / 1000).toFixed(3)} g ` : `${mg.toFixed(2)} mg`;
-        const saltLabel = `${salt.name}${salt.hydrationForms.length > 1 ? ` (${form.label})` : ''}`;
-        return `    ${saltLabel.padEnd(30)} ${massLabel.padStart(10)}`;
-      }).filter(Boolean);
-      if (concSaltLines.length === 0) {
-        line('    (no salts entered)');
-      } else {
-        concSaltLines.forEach(l => line(l!));
-      }
-      if (concentrateStrength > 0 && stockL > 0) {
-        line('');
-        line('  Dosing:');
-        line(`    ${dosePerLiter.toFixed(1)} mL of stock per liter of brew water`);
-        if (L > 0) line(`    ${dosePerBatch.toFixed(1)} mL per batch  (${formatVolumeValue(L, volumeUnit)} ${volumeUnitShortLabel(volumeUnit)})`);
-      }
-      } else if (concentrateOn && splitMode) {
-      // Split stocks — one section per group
-        const exportStockGroups = splitIntoStockGroups(dosingSaltTargets);
-      line('');
-      divider();
-      line('SPLIT STOCKS');
-      divider();
-        for (const group of exportStockGroups) {
-        const strength = splitStrengths[group.id] ?? 100;
-        const volumeMl = splitMls[group.id] ?? '500';
-        const stockL = num(volumeMl) / 1000;
-        const dosePerLiter = strength > 0 ? num(volumeMl) / strength : 0;
-        const dosePerBatch = dosePerLiter * L;
-        line('');
-        line(`  ── ${group.name} ${'─'.repeat(Math.max(0, 38 - group.name.length))}`);
-        line(`  Strength : ×${strength}  |  Volume: ${volumeMl} mL`);
-        line('');
-        line('  Weigh into stock:');
-        for (const saltId of group.saltIds) {
-          const salt = SALTS.find(s => s.id === saltId);
-          if (!salt) continue;
-          const saltIdx = SALTS.indexOf(salt);
-          const row = rows[saltIdx] ?? {
-            target: '',
-            formIdx: salt.defaultFormIdx ?? 0,
-          };
-          const form = salt.hydrationForms[row.formIdx];
-           const target = dosingSaltTargets[saltId] ?? 0;
-          if (target === 0) continue;
-          const mg = strength > 0 && stockL > 0
-            ? computeSaltMg(target, stockL, form.molarMass, salt.anhydrousMass) * strength
-            : 0;
-          const massLabel = mg >= 1000 ? `${(mg / 1000).toFixed(3)} g ` : `${mg.toFixed(2)} mg`;
-          const saltLabel = `${salt.name}${salt.hydrationForms.length > 1 ? ` (${form.label})` : ''}`;
-          line(`    ${saltLabel.padEnd(30)} ${massLabel.padStart(10)}`);
-        }
-        if (strength > 0 && stockL > 0) {
-          line('');
-          line('  Dosing:');
-          line(`    ${dosePerLiter.toFixed(1)} mL of stock per liter of brew water`);
-          if (L > 0) line(`    ${dosePerBatch.toFixed(1)} mL per batch  (${formatVolumeValue(L, volumeUnit)} ${volumeUnitShortLabel(volumeUnit)})`);
-        }
-      }
     }
 
     line('');
@@ -5637,10 +5407,6 @@ function App() {
                   }))}
                   liters={cardLiters}
                   volumeUnit="liters"
-                  concentrateOn={false}
-                  allInOneConcentrate={false}
-                  concentrateLiters={0}
-                  concentrateStrength={0}
                   baseWaters={[]}
                   additionWaters={[]}
                   baseWaterScale={1}
@@ -5743,9 +5509,9 @@ function App() {
 
           <WatermancerTargetSection onTasteFeedback={openTasteFeedback} activeProfileId={activeProfileId} openSignatureConcentrate={openSignatureConcentrate} captureWatermancerRecipe={captureWatermancerRecipe} allRecipes={allRecipes} handleDeleteRecipe={handleDeleteRecipe} handleDeleteWmProfile={handleDeleteWmProfile} handleImportFile={handleImportFile} handleOpenIonRatios={handleOpenIonRatios} handleProfileSortModeChange={handleProfileSortModeChange} handleRenameSavedRecipe={handleRenameSavedRecipe} handleSaveWmProfile={handleSaveWmProfile} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} handleShareWatermancerPlan={handleShareWatermancerPlan} handleWatermancerMatchingModeChange={handleWatermancerMatchingModeChange} handleWatermancerSilicaTargetChange={handleWatermancerSilicaTargetChange} handleWatermancerTargetOverrideChange={handleWatermancerTargetOverrideChange} handleWatermancerTargetSourceChange={handleWatermancerTargetSourceChange} hasSaltRecipeTargets={hasSaltRecipeTargets} ionProfileIons={ionProfileIons} profiles={profiles} profileSortMode={profileSortMode} savedProfileValues={savedProfileValues} savedRecipes={savedRecipes} setShowResetConfirm={setShowResetConfirm} setWatermancerStrengthPercent={setWatermancerStrengthPercent} showWatermancer={showWatermancer} watermancerComparisonProfiles={watermancerComparisonProfiles} watermancerCurrentFinalIons={watermancerCurrentFinalIons} watermancerCurrentStatus={watermancerCurrentStatus} watermancerEffectiveIonTargets={watermancerEffectiveIonTargets} watermancerIonTargets={watermancerIonTargets} watermancerMatchingMode={watermancerMatchingMode} watermancerRatioModeAvailable={watermancerRatioModeAvailable} watermancerShareStatus={watermancerShareStatus} watermancerSilicaTargetEnabled={watermancerSilicaTargetEnabled} watermancerSilicaTargetPpmInput={watermancerSilicaTargetPpmInput} watermancerStrengthPercent={watermancerStrengthPercent} watermancerSupplementalIonTotals={watermancerSupplementalIonTotals} watermancerTargetSource={watermancerTargetSource} wmProfiles={wmProfiles} />
          {/* Mineral Table */}
-            <MineralRecipeCard onTasteFeedback={openTasteFeedback} activeProfile={activeProfile} activeRecipe={activeRecipe} activeRecipeId={activeRecipeId} concentrateOn={concentrateOn} concentrateStrength={concentrateStrength} concFeasibility={concFeasibility} directDoseInputDrafts={directDoseInputDrafts} directDoseInputRefs={directDoseInputRefs} displayedRecipeName={displayedRecipeName} dosingSaltTargets={dosingSaltTargets} handleDeleteRecipe={handleDeleteRecipe} handleExportRecipe={handleExportRecipe} handleImportFile={handleImportFile} handleMineralRecipeChange={handleMineralRecipeChange} handleProfileSortModeChange={handleProfileSortModeChange} handleSaveRecipe={handleSaveRecipe} handleUpdateRecipe={handleUpdateRecipe} recipeEditedFrom={recipeEditedFrom} suggestedRecipeName={suggestedRecipeName} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} hasMineralWater={hasMineralWater} hasSaltRecipeTargets={hasSaltRecipeTargets} importInputRef={importInputRef} isSavedRecipeActive={isSavedRecipeActive} L={L} mineralRecipePickerGroups={mineralRecipePickerGroups} mineralRecipeSelectorValue={mineralRecipeSelectorValue} profileSortMode={profileSortMode} publishedTargetLabel={publishedTargetLabel} publishedTargetRecipe={publishedTargetRecipe} safeRows={safeRows} saltOnlyIons={saltOnlyIons} saltTableEntries={saltTableEntries} saltTargets={saltTargets} savedProfileValues={savedProfileValues} selectedSourceRecipe={selectedSourceRecipe} setDirectDoseInputDrafts={setDirectDoseInputDrafts} setShowAdvancedHydrationForms={setShowAdvancedHydrationForms} setShowAllSalts={setShowAllSalts} setShowResetConfirm={setShowResetConfirm} setTargetInputDrafts={setTargetInputDrafts} showAdvancedHydrationForms={showAdvancedHydrationForms} showAlchemist={showAlchemist} showBrewer={showBrewer} showAllSalts={showAllSalts} showRecipeMode={showRecipeMode} splitFeasibility={splitFeasibility} splitMode={splitMode} targetInputDrafts={targetInputDrafts} updateRow={updateRow} directDoseRecipeTarget={alchemistDirectDoseRecipeTarget} />
+            <MineralRecipeCard onTasteFeedback={openTasteFeedback} activeProfile={activeProfile} activeRecipe={activeRecipe} activeRecipeId={activeRecipeId} directDoseInputDrafts={directDoseInputDrafts} directDoseInputRefs={directDoseInputRefs} displayedRecipeName={displayedRecipeName} dosingSaltTargets={dosingSaltTargets} handleDeleteRecipe={handleDeleteRecipe} handleExportRecipe={handleExportRecipe} handleImportFile={handleImportFile} handleMineralRecipeChange={handleMineralRecipeChange} handleProfileSortModeChange={handleProfileSortModeChange} handleSaveRecipe={handleSaveRecipe} handleUpdateRecipe={handleUpdateRecipe} recipeEditedFrom={recipeEditedFrom} suggestedRecipeName={suggestedRecipeName} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} hasMineralWater={hasMineralWater} hasSaltRecipeTargets={hasSaltRecipeTargets} importInputRef={importInputRef} isSavedRecipeActive={isSavedRecipeActive} L={L} mineralRecipePickerGroups={mineralRecipePickerGroups} mineralRecipeSelectorValue={mineralRecipeSelectorValue} profileSortMode={profileSortMode} publishedTargetLabel={publishedTargetLabel} publishedTargetRecipe={publishedTargetRecipe} safeRows={safeRows} saltOnlyIons={saltOnlyIons} saltTableEntries={saltTableEntries} saltTargets={saltTargets} savedProfileValues={savedProfileValues} selectedSourceRecipe={selectedSourceRecipe} setDirectDoseInputDrafts={setDirectDoseInputDrafts} setShowAdvancedHydrationForms={setShowAdvancedHydrationForms} setShowAllSalts={setShowAllSalts} setShowResetConfirm={setShowResetConfirm} setTargetInputDrafts={setTargetInputDrafts} showAdvancedHydrationForms={showAdvancedHydrationForms} showAlchemist={showAlchemist} showBrewer={showBrewer} showAllSalts={showAllSalts} showRecipeMode={showRecipeMode} targetInputDrafts={targetInputDrafts} updateRow={updateRow} directDoseRecipeTarget={alchemistDirectDoseRecipeTarget} />
          {/* Water amount + Concentrate */}
-              <BatchVolumeCard activeWatermancerSaltTargets={activeWatermancerSaltTargets} concDoseMlPerBatch={concDoseMlPerBatch} concDoseMlPerLiter={concDoseMlPerLiter} concentrateMl={concentrateMl} concentrateOn={concentrateOn} concentrateStrength={concentrateStrength} concFeasibility={concFeasibility} concL={concL} concSaltTargets={concSaltTargets} concWarnings={concWarnings} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} L={L} rows={rows} setConcentrateMl={setConcentrateMl} setConcentrateStrength={setConcentrateStrength} onChangeLiters={changeBatchVolume} setSplitMls={setSplitMls} setSplitMode={setSplitMode} setSplitStrengths={setSplitStrengths} setVolumeUnit={setVolumeUnit} showAlchemist={showAlchemist} showBrewer={showBrewer} showRecipeMode={showRecipeMode} showWatermancer={showWatermancer} splitGroupWarnings={splitGroupWarnings} splitMls={splitMls} splitMode={splitMode} splitStrengths={splitStrengths} stockGroups={stockGroups} volumeUnit={volumeUnit} />
+              <BatchVolumeCard activeWatermancerSaltTargets={activeWatermancerSaltTargets} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} L={L} onChangeLiters={changeBatchVolume} setVolumeUnit={setVolumeUnit} showAlchemist={showAlchemist} showBrewer={showBrewer} showRecipeMode={showRecipeMode} showWatermancer={showWatermancer} volumeUnit={volumeUnit} />
 
         {/* GH / KH Summary */}
         {showRecipeMode && (
@@ -5995,10 +5761,6 @@ function App() {
           recipeRows={rows}
           liters={L}
            volumeUnit={volumeUnit}
-          concentrateOn={concentrateOn}
-             allInOneConcentrate={showRecipeMode && concentrateOn}
-          concentrateLiters={concL}
-          concentrateStrength={concentrateStrength}
            baseWaters={showBrewer ? [] : mineralWaters}
            additionWaters={showBrewer ? [] : additionWaters}
           baseWaterScale={showBrewer ? 1 : sourceScale}

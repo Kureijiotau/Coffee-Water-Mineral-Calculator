@@ -4,10 +4,6 @@ import {
   autoCraftSaltTargets,
   normalizeWatermancerTargetSourceForSavedItems,
   roundWatermancerSaltTargetToWholeMg,
-  buildWatermancerPrecisionRecommendation,
-  computeConcentrateStockSaltMassMg,
-  computeConcentrateSaltMgPerDrop,
-  computeConcentrateDropsForSaltMass,
   computeWatermancerBottledIons,
   computeWatermancerFinalIons,
   computeSaltGapOptionPpm,
@@ -1835,59 +1831,5 @@ describe('Watermancer reliability diagnostics', () => {
 
     expect(diagnostics.omittedOptionalSaltIds).toContain('mgso4');
     expect(diagnostics.recommendations.some(item => item.kind === 'enable-salt')).toBe(true);
-  });
-});
-
-describe('buildWatermancerPrecisionRecommendation', () => {
-  it('recommends the smallest half-liter batch that brings the smallest dose above 100 mg', () => {
-    const recommendation = buildWatermancerPrecisionRecommendation(
-      { mgso4: 10, nahco3: 4 },
-      [
-        { target: '', formIdx: 0 },
-        { target: '', formIdx: 0 },
-      ],
-      1,
-      20,
-    );
-
-    expect(recommendation?.status).toBe('needs-volume');
-    expect(recommendation?.currentMinimumMassMg).toBeCloseTo(4, 5);
-    expect(recommendation?.recommendedBatchLiters).toBe(25);
-    expect(recommendation?.recommendedMinimumMassMg).toBeCloseTo(100, 5);
-  });
-
-  it('keeps a measurable recipe at its current volume and calculates the 500x stock dose', () => {
-    const recommendation = buildWatermancerPrecisionRecommendation(
-      { nahco3: 120 },
-      [{ target: '', formIdx: 0 }],
-      1,
-      20,
-    );
-
-    expect(recommendation?.status).toBe('ready');
-    expect(recommendation?.recommendedBatchLiters).toBe(1);
-    expect(recommendation?.stockDoseMlPerLiter).toBe(2);
-    expect(recommendation?.stockDropsPerLiter).toBe(40);
-    expect(recommendation?.stockMasses[0].stockMassMg).toBeCloseTo(30_000, 5);
-  });
-});
-
-describe('concentrate calculations', () => {
-  it('calculates the salt mass for any percentage and total stock weight', () => {
-    expect(computeConcentrateStockSaltMassMg(1, 50)).toBeCloseTo(500, 5);
-    expect(computeConcentrateStockSaltMassMg(5, 50)).toBeCloseTo(2500, 5);
-    expect(computeConcentrateStockSaltMassMg(10, 100)).toBeCloseTo(10000, 5);
-  });
-
-  it('calculates salt delivered by a weighed group of calibrated drops', () => {
-    expect(computeConcentrateSaltMgPerDrop(5, 100, 5)).toBeCloseTo(2.5, 5);
-    expect(computeConcentrateSaltMgPerDrop(1, 25, 1)).toBeCloseTo(0.4, 5);
-    expect(computeConcentrateSaltMgPerDrop(5, 0, 1)).toBe(0);
-  });
-
-  it('converts a target salt mass into drops', () => {
-    expect(computeConcentrateDropsForSaltMass(40, 0.5)).toBeCloseTo(80, 5);
-    expect(computeConcentrateDropsForSaltMass(17.61, 0.55)).toBeCloseTo(32.018, 3);
-    expect(computeConcentrateDropsForSaltMass(40, 0)).toBe(0);
   });
 });

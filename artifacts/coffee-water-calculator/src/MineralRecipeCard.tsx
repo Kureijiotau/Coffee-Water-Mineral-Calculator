@@ -10,7 +10,6 @@ import { MineralRecipePicker } from './WatermancerIonProfileCard';
 import { SaltIonBadges } from './calculatorShared';
 import { IonWatchDisclosure } from './calculatorReadings';
 import { ShowAllSaltsButton } from './ShowAllSaltsButton';
-import { computeRecipeStockSaltMassMg } from './calculatorScreenShared';
 import type { SaltTableEntry } from './waterComparisonSource';
 
 import { saltColor } from './ChemColor';
@@ -21,9 +20,6 @@ export type MineralRecipeCardProps = {
   activeProfile: import("./waterData").WaterProfile;
   activeRecipe: import("./waterData").SaltRecipe | undefined;
   activeRecipeId: string;
-  concentrateOn: boolean;
-  concentrateStrength: number;
-  concFeasibility: { level: "green" | "amber" | "red"; label: string; };
   directDoseInputDrafts: Record<string, string>;
   directDoseInputRefs: RefObject<Record<string, HTMLInputElement | null>>;
   displayedRecipeName: string;
@@ -65,15 +61,13 @@ export type MineralRecipeCardProps = {
   showBrewer: boolean;
   showAllSalts: boolean;
   showRecipeMode: boolean;
-  splitFeasibility: { level: "green" | "amber" | "red"; label: string; };
-  splitMode: boolean;
   targetInputDrafts: Record<string, string>;
   updateRow: (i: number, patch: Partial<import("./calculatorShared").SaltRow>) => void;
   /** The recipe target whose water-adjusted dose is this one (the same target when no mineral water). */
   directDoseRecipeTarget?: (saltId: string, dosingTarget: number) => number;
 };
 
-export function MineralRecipeCard({ onTasteFeedback, activeProfile, activeRecipe, activeRecipeId, concentrateOn, concentrateStrength, concFeasibility, directDoseInputDrafts, directDoseInputRefs, displayedRecipeName, dosingSaltTargets, handleDeleteRecipe, handleExportRecipe, handleImportFile, handleMineralRecipeChange, handleProfileSortModeChange, handleSaveRecipe, handleUpdateRecipe, recipeEditedFrom, suggestedRecipeName, handleSendRecipeToConcentrate, hasMineralWater, hasSaltRecipeTargets, importInputRef, isSavedRecipeActive, L, mineralRecipePickerGroups, mineralRecipeSelectorValue, profileSortMode, publishedTargetLabel, publishedTargetRecipe, safeRows, saltOnlyIons, saltTableEntries, saltTargets, savedProfileValues, selectedSourceRecipe, setDirectDoseInputDrafts, setShowAdvancedHydrationForms, setShowAllSalts, setShowResetConfirm, setTargetInputDrafts, showAdvancedHydrationForms, showAlchemist, showBrewer, showAllSalts, showRecipeMode, splitFeasibility, splitMode, targetInputDrafts, updateRow, directDoseRecipeTarget }: MineralRecipeCardProps): ReactNode {
+export function MineralRecipeCard({ onTasteFeedback, activeProfile, activeRecipe, activeRecipeId, directDoseInputDrafts, directDoseInputRefs, displayedRecipeName, dosingSaltTargets, handleDeleteRecipe, handleExportRecipe, handleImportFile, handleMineralRecipeChange, handleProfileSortModeChange, handleSaveRecipe, handleUpdateRecipe, recipeEditedFrom, suggestedRecipeName, handleSendRecipeToConcentrate, hasMineralWater, hasSaltRecipeTargets, importInputRef, isSavedRecipeActive, L, mineralRecipePickerGroups, mineralRecipeSelectorValue, profileSortMode, publishedTargetLabel, publishedTargetRecipe, safeRows, saltOnlyIons, saltTableEntries, saltTargets, savedProfileValues, selectedSourceRecipe, setDirectDoseInputDrafts, setShowAdvancedHydrationForms, setShowAllSalts, setShowResetConfirm, setTargetInputDrafts, showAdvancedHydrationForms, showAlchemist, showBrewer, showAllSalts, showRecipeMode, targetInputDrafts, updateRow, directDoseRecipeTarget }: MineralRecipeCardProps): ReactNode {
   const [savingName, setSavingName] = useState<string | null>(null);
   const noSalts = !hasSaltRecipeTargets;
   // The eight core salts always show; others show once dosed or with Show all salts on (owner, 2026-12-27).
@@ -104,20 +98,6 @@ export function MineralRecipeCard({ onTasteFeedback, activeProfile, activeRecipe
                <span className="truncate text-xs text-sky-200/70 font-normal normal-case">
                  — {displayedRecipeName}
               </span>
-              {concentrateOn && (() => {
-                const pill = splitMode ? splitFeasibility : concFeasibility;
-                return (
-                  <span className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                    pill.level === 'green'
-                      ? 'text-emerald-300 border-emerald-500/40 bg-emerald-500/10'
-                      : pill.level === 'amber'
-                      ? 'text-amber-300 border-amber-500/40 bg-amber-500/10'
-                      : 'text-rose-300 border-rose-500/40 bg-rose-500/10'
-                  }`}>
-                    {pill.label}
-                  </span>
-                );
-              })()}
             </div>
                <div className="flex min-w-0 flex-1 flex-wrap items-center justify-start gap-2 max-lg:basis-full max-lg:[&>button]:min-h-11 max-sm:[&>button]:min-w-11 max-sm:[&>button]:justify-center max-sm:[&>button[aria-haspopup]]:w-full">
               {selectedSourceRecipe?.sourceUrl && (
@@ -350,19 +330,10 @@ export function MineralRecipeCard({ onTasteFeedback, activeProfile, activeRecipe
                 : sourceValue;
               updateRow(i, { target: Number.isFinite(internalValue) ? String(internalValue) : '' });
             };
-            const mg = L > 0 && target > 0
-              ? computeSaltMg(target, L, form.molarMass, salt.anhydrousMass)
-              : 0;
              const recipeMass = L > 0 && target > 0
                ? computeSaltMg(target, L, form.molarMass, salt.anhydrousMass)
               : 0;
-            const concMg = concentrateOn && target > 0 && concentrateStrength > 0
-              ? computeRecipeStockSaltMassMg(target, concentrateStrength, form.molarMass, salt.anhydrousMass)
-              : 0;
-            const displayMass = concentrateOn ? concMg : mg;
-            const massLabel = concentrateOn && displayMass >= 1000
-              ? `${(displayMass / 1000).toFixed(2)} g`
-              : `${displayMass.toFixed(2)} mg`;
+            const massLabel = `${recipeMass.toFixed(2)} mg`;
             const directDoseValue = recipeMass > 0 ? recipeMass.toFixed(2) : '';
              const directDoseInputValue = Object.prototype.hasOwnProperty.call(directDoseInputDrafts, salt.id)
                ? directDoseInputDrafts[salt.id]
@@ -521,7 +492,7 @@ export function MineralRecipeCard({ onTasteFeedback, activeProfile, activeRecipe
                     </div>
                   ) : (
                      <span className="text-sm font-mono text-emerald-300">
-                       <MilligramTooltipText text={displayMass > 0 ? massLabel : '—'} />
+                       <MilligramTooltipText text={recipeMass > 0 ? massLabel : '—'} />
                      </span>
                   )}
                 </div>

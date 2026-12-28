@@ -1,26 +1,12 @@
 // Moved out of App.tsx unchanged; see the commit history there for earlier changes.
 import { lazy } from 'react';
-import { computeSaltMg, type IonId, ION_MAP, IONS } from '@/waterData';
+import { type IonId, ION_MAP, IONS } from '@/waterData';
 import { type WatermancerIonSourcePreference } from './watermancerPlan';
 import { type VolumeUnit } from './volumeUnits';
 import { type WaterMetadata } from '@/localWaters';
 
 export const LabelScanner = lazy(() => import('./LabelScanner'));
 
-export function computeRecipeStockSaltMassMg(
-  targetPpm: number,
-  strength: number,
-  hydrationMass: number,
-  anhydrousMass: number,
-): number {
-  if (
-    !Number.isFinite(targetPpm) || targetPpm <= 0
-    || !Number.isFinite(strength) || strength <= 0
-  ) {
-    return 0;
-  }
-  return computeSaltMg(targetPpm, 1, hydrationMass, anhydrousMass) * strength;
-}
 export const WATERMANCER_ION_SOURCE_OPTIONS: Array<{
   value: WatermancerIonSourcePreference;
   label: string;

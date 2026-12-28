@@ -392,11 +392,6 @@ export type RecipeShareCardModel = {
     kh: number;
   };
   profile?: RecipeShareCardProfile;
-  concentrateGuide?: {
-    stockLabel: string;
-    doses: Array<{ label: string; milliliters: number; drops: number }>;
-    dropsPerMl: number;
-  };
   qrDataUrl?: string;
   shareQrDataUrl?: string;
   largeRecoveryQr?: boolean;
@@ -500,17 +495,6 @@ export function createRecipeShareCardModel(input: RecipeShareCardInput): RecipeS
           formula: target.formula.trim(),
           value: finiteNumber(target.value),
         })),
-      }
-      : undefined,
-    concentrateGuide: input.concentrateGuide
-      ? {
-        stockLabel: input.concentrateGuide.stockLabel.trim() || 'Concentrate',
-        doses: input.concentrateGuide.doses.map(dose => ({
-          label: dose.label.trim(),
-          milliliters: finiteNumber(dose.milliliters),
-          drops: Math.max(0, Math.round(finiteNumber(dose.drops))),
-        })),
-        dropsPerMl: finiteNumber(input.concentrateGuide.dropsPerMl),
       }
       : undefined,
     qrDataUrl: input.qrDataUrl,
@@ -918,45 +902,6 @@ function renderAnalysisSection(model: RecipeShareCardModel, x: number, y: number
   };
 }
 
-function renderConcentrateGuide(model: RecipeShareCardModel, x: number, y: number, width: number): { svg: string; height: number } {
-  if (!model.concentrateGuide) return { svg: '', height: 0 };
-  const innerX = x + 22;
-  const innerWidth = width - 44;
-  const height = 150;
-  let svg = roundedRect(x, y, width, height, '#e9f3ee', '#7cc3c5');
-  svg += svgText(innerX, y + 27, 'CONCENTRATE DOSING REFERENCE', {
-    fill: '#47737a',
-    size: 11,
-    weight: 700,
-    letterSpacing: 1.5,
-  });
-  svg += svgText(x + width - 22, y + 27, model.concentrateGuide.stockLabel, {
-    fill: '#0d6170',
-    size: 11,
-    weight: 700,
-    anchor: 'end',
-  });
-  const doseWidth = innerWidth / Math.max(1, model.concentrateGuide.doses.length);
-  model.concentrateGuide.doses.forEach((dose, index) => {
-    const doseX = innerX + index * doseWidth;
-    svg += roundedRect(doseX, y + 44, doseWidth - 10, 72, '#ffffff', '#b2d3cf');
-    svg += svgText(doseX + 14, y + 66, dose.label, { fill: '#47737a', size: 11, weight: 700 });
-    svg += svgText(doseX + 14, y + 91, `${dose.milliliters.toFixed(1)} mL`, {
-      fill: '#0d6170',
-      size: 19,
-      weight: 700,
-      family: 'ui-monospace, SFMono-Regular, Consolas, monospace',
-    });
-    svg += svgText(doseX + 14, y + 108, `≈ ${dose.drops.toLocaleString()} drops`, { fill: '#47737a', size: 10, weight: 600 });
-  });
-  svg += svgText(innerX, y + 138, `Calibrated setting: ${model.concentrateGuide.dropsPerMl.toFixed(1)} drops per mL`, {
-    fill: '#47737a',
-    size: 10,
-    weight: 600,
-  });
-  return { svg, height };
-}
-
 function renderQrSection(model: RecipeShareCardModel, x: number, y: number, width: number): { svg: string; height: number } {
   if (!model.qrDataUrl && !model.shareQrDataUrl) return { svg: '', height: 0 };
   const innerX = x + 22;
@@ -1046,9 +991,7 @@ export function buildRecipeShareCardSvg(input: RecipeShareCardInput): { svg: str
   const analysis = renderAnalysisSection(model, RECIPE_SHARE_CARD_PADDING + leftWidth + 28, top, rightWidth);
   const saltTop = top + water.height + 20;
   const salt = renderSaltSection(model, RECIPE_SHARE_CARD_PADDING, saltTop, leftWidth);
-  const guideTop = top + analysis.height + 20;
-  const guide = renderConcentrateGuide(model, RECIPE_SHARE_CARD_PADDING + leftWidth + 28, guideTop, rightWidth);
-  const qrTop = guideTop + guide.height + (guide.height > 0 ? 20 : 0);
+  const qrTop = top + analysis.height + 20;
   const qr = renderQrSection(
     model,
     model.largeRecoveryQr ? RECIPE_SHARE_CARD_PADDING : RECIPE_SHARE_CARD_PADDING + leftWidth + 28,
@@ -1058,7 +1001,7 @@ export function buildRecipeShareCardSvg(input: RecipeShareCardInput): { svg: str
   const finalTop = saltTop + salt.height + 20;
   const finalLines = wrapRecipeShareCardText(model.finalStep, 76);
   const finalHeight = Math.max(92, finalLines.length * 21 + 50);
-  const contentBottom = Math.max(finalTop + finalHeight, guideTop + guide.height, qrTop + qr.height);
+  const contentBottom = Math.max(finalTop + finalHeight, qrTop + qr.height);
   const height = contentBottom + RECIPE_SHARE_CARD_PADDING;
   const headerX = RECIPE_SHARE_CARD_PADDING;
   let body = `<rect width="${RECIPE_SHARE_CARD_WIDTH}" height="${height}" fill="#071a2a"/>`;
@@ -1091,7 +1034,7 @@ export function buildRecipeShareCardSvg(input: RecipeShareCardInput): { svg: str
     weight: 700,
     family: 'ui-monospace, SFMono-Regular, Consolas, monospace',
   });
-  body += water.svg + salt.svg + analysis.svg + guide.svg + qr.svg;
+  body += water.svg + salt.svg + analysis.svg + qr.svg;
   body += roundedRect(RECIPE_SHARE_CARD_PADDING, finalTop, leftWidth, finalHeight, '#12382f', '#3d8f78');
   body += sectionLabel(RECIPE_SHARE_CARD_PADDING + 26, finalTop + 31, 'Final · Verify and brew', '#8ce1b1');
   body += finalLines.map((line, index) => svgText(

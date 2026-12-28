@@ -1,6 +1,6 @@
 // Moved out of App.tsx unchanged; see the commit history there for earlier changes.
 import { type SaltRow, num, formatBatchAmount, formatVolumeValue, volumeUnitShortLabel, mergeRecipeStepTargets, computeModeledTds, saltVisualStyle, SaltIonBadges, MineralAnalysisLabel } from './calculatorShared';
-import { type VolumeUnit, US_GALLON_IN_LITERS } from './volumeUnits';
+import type { VolumeUnit } from './volumeUnits';
 import { type MineralWaterEntry, computeWatermancerBottledIons, completeIonTotals } from './watermancerSolver';
 import { type NerdLevel } from '@/profiles';
 import { createRecipeShareCardModel, buildRecipeCardAdditionalIonRows, buildRecipeShareCardSvg, rasterizeRecipeShareCard, embedWaterRecipeJsonInPng } from './waterRecipeImage';
@@ -9,7 +9,7 @@ import { watermancerSilicaDoseMg, watermancerSilicaPpm as calculateWatermancerSi
 import { resolveWatermancerRecipeAnalysis } from './watermancerMetricValues';
 import { serializeRecipeFile, recipeFilenameSlug } from '@/recipes';
 import { useState, useEffect, type CSSProperties } from 'react';
-import { X, AlertTriangle, Download, Share2, Droplet } from 'lucide-react';
+import { X, Download, Share2 } from 'lucide-react';
 import MilligramTooltip, { MilligramTooltipText } from './MilligramTooltip';
 import type { ShelfBottle } from './bottleShelf';
 import { formatSavedConcentrateDose, savedConcentrateDose } from './savedConcentrateDose';
@@ -22,10 +22,6 @@ export function BrewerRecipeStepsModal({
   recipeRows,
   liters,
   volumeUnit,
-  concentrateOn,
-  allInOneConcentrate,
-  concentrateLiters,
-  concentrateStrength,
   baseWaters,
   additionWaters,
   baseWaterScale,
@@ -45,10 +41,6 @@ export function BrewerRecipeStepsModal({
   recipeRows: SaltRow[];
   liters: number;
   volumeUnit: VolumeUnit;
-  concentrateOn: boolean;
-  allInOneConcentrate: boolean;
-  concentrateLiters: number;
-  concentrateStrength: number;
   baseWaters: MineralWaterEntry[];
   additionWaters: MineralWaterEntry[];
   baseWaterScale: number;
@@ -109,9 +101,7 @@ export function BrewerRecipeStepsModal({
       ? recipeRows[saltIndex]?.formIdx ?? salt.defaultFormIdx ?? 0
       : salt.defaultFormIdx ?? 0;
     const form = salt.hydrationForms[formIndex] ?? salt.hydrationForms[salt.defaultFormIdx ?? 0];
-    const volume = concentrateOn && concentrateLiters > 0 ? concentrateLiters : liters;
-    const mass = computeSaltMg(target, volume || 1, form.molarMass, salt.anhydrousMass)
-      * (concentrateOn ? concentrateStrength : 1);
+    const mass = computeSaltMg(target, liters || 1, form.molarMass, salt.anhydrousMass);
     return formatAmount(mass, 'mg', 'g');
   };
   const amountLabel = (salt: typeof SALTS[number], targets = saltTargets) => {
@@ -128,13 +118,8 @@ export function BrewerRecipeStepsModal({
     const drops = Math.max(1, Math.round(physicalSaltMg / universalStockMgPerDrop));
     return `${drops} drops`;
   };
-  const volumeLabel = concentrateOn
-    ? `${formatVolumeValue(concentrateLiters || 0, volumeUnit)} ${volumeUnitShortLabel(volumeUnit)} stock`
-    : `${formatVolumeValue(liters || 1, volumeUnit)} ${volumeUnitShortLabel(volumeUnit)} water`;
+  const volumeLabel = `${formatVolumeValue(liters || 1, volumeUnit)} ${volumeUnitShortLabel(volumeUnit)} water`;
   const formatWaterVolume = (volumeMl: number) => formatAmount(volumeMl, 'mL', 'L');
-  const concentrateWaterVolume = concentrateLiters > 0
-    ? formatWaterVolume(concentrateLiters * 1000)
-    : 'the selected amount of water';
   const remainingWaterMl = Math.max(
     batchMl
       - configuredBaseWaters.reduce((sum, water) => sum + water.volume, 0)
@@ -146,7 +131,7 @@ export function BrewerRecipeStepsModal({
   // by the current water or matching route.
   const stepSaltTargets = mergeRecipeStepTargets(saltTargets, suggestedSaltTargets);
   // A saved bottle holding exactly these salts can be dosed instead of weighing each one.
-  const savedConcentrate = concentrateBottles && !concentrateOn
+  const savedConcentrate = concentrateBottles
     ? savedConcentrateDose(stepSaltTargets, liters, concentrateBottles)
     : undefined;
   const recipeCardLactatePpm = computeSupplementalIonTotals(stepSaltTargets).lactate;
@@ -194,21 +179,11 @@ export function BrewerRecipeStepsModal({
       : salt.formula.includes('Cl') ? 'Chloride'
         : salt.formula.includes('HCO₃') || salt.formula.includes('CO₃') ? 'Bicarbonate / carbonate'
           : 'Other mineral';
-  const useMixingVessel = !concentrateOn && batchMl > 1000 && dosedStepSaltCount > 0;
+  const useMixingVessel = batchMl > 1000 && dosedStepSaltCount > 0;
   const mixingVesselMl = useMixingVessel ? Math.min(500, batchMl) : batchMl;
-  const concentrateDoseMlPerLiter = concentrateOn && concentrateStrength > 0
-    ? concentrateLiters * 1000 / concentrateStrength
-    : 0;
-  const concentrateDoseMlPerGallon = concentrateDoseMlPerLiter * US_GALLON_IN_LITERS;
-  const concentrateDropsPerLiter = concentrateDoseMlPerLiter > 0 && dropsPerMl > 0
-    ? Math.max(1, Math.round(concentrateDoseMlPerLiter * dropsPerMl))
-    : 0;
-  const concentrateDropsPerGallon = concentrateDropsPerLiter > 0
-    ? Math.max(1, Math.round(concentrateDoseMlPerGallon * dropsPerMl))
-    : 0;
   const shareCardInput: Parameters<typeof createRecipeShareCardModel>[0] = {
     recipeName: recipeName !== 'Custom' ? recipeName : 'Mineral recipe',
-    batchLabel: `${formatVolumeValue(liters || 1, volumeUnit)} ${volumeUnitShortLabel(volumeUnit)} batch · ${concentrateOn ? 'Concentrate dosing' : 'Weighed salts'}`,
+    batchLabel: `${formatVolumeValue(liters || 1, volumeUnit)} ${volumeUnitShortLabel(volumeUnit)} batch · Weighed salts`,
     waterSteps: [
       ...(remainingWaterMl > 0
         ? [{ label: 'RO / distilled water', name: 'Add purified water', amount: formatWaterVolume(remainingWaterMl) }]
@@ -224,16 +199,12 @@ export function BrewerRecipeStepsModal({
         amount: formatWaterVolume(water.volume),
       })),
     ],
-    saltTitle: allInOneConcentrate
-      ? '02 · Mix the all-in-one concentrate'
-      : silicaDrops > 0
-        ? '02 · Add minerals and silica'
-        : '02 · Add the minerals in order',
-    saltIntro: allInOneConcentrate
-      ? `Start with ${concentrateWaterVolume} for the concentrate. Add one salt at a time and stir until fully dissolved before adding the next.`
-      : silicaDrops > 0
-        ? 'Add one salt at a time and stir until fully dissolved before adding the next. Add the silica drops after the salts.'
-        : 'Add one salt at a time. Stir until fully dissolved before adding the next.',
+    saltTitle: silicaDrops > 0
+      ? '02 · Add minerals and silica'
+      : '02 · Add the minerals in order',
+    saltIntro: silicaDrops > 0
+      ? 'Add one salt at a time and stir until fully dissolved before adding the next. Add the silica drops after the salts.'
+      : 'Add one salt at a time. Stir until fully dissolved before adding the next.',
     saltSteps: [
       ...orderedRecipeSalts.map((salt, index) => {
       const saltIndex = SALTS.findIndex(item => item.id === salt.id);
@@ -241,16 +212,12 @@ export function BrewerRecipeStepsModal({
         ? recipeRows[saltIndex]?.formIdx ?? salt.defaultFormIdx ?? 0
         : salt.defaultFormIdx ?? 0;
       const form = salt.hydrationForms[formIndex] ?? salt.hydrationForms[salt.defaultFormIdx ?? 0];
-      const isAlkalinitySalt = salt.formula.includes('HCO₃') || salt.formula.includes('CO₃');
       return {
         name: `${index + 1}. ${nerdLevel === 'brewer' ? simpleSaltNames[salt.id] ?? salt.name : salt.name}`,
         formula: salt.formula,
         form: nerdLevel === 'brewer' ? saltGroup(salt) : form.label,
         amount: amountLabel(salt, stepSaltTargets),
         contributionPpm: computeSaltIonPpmTotal(salt.id, stepSaltTargets[salt.id] ?? 0),
-        note: allInOneConcentrate && isAlkalinitySalt
-          ? 'Last · add only after the other salts are clear'
-          : undefined,
       };
       }),
       ...(silicaDrops > 0
@@ -296,16 +263,6 @@ export function BrewerRecipeStepsModal({
       kh: recipeCardAnalysis.metrics.kh,
     },
     profile,
-    concentrateGuide: concentrateOn && concentrateDoseMlPerLiter > 0 && concentrateLiters > 0
-      ? {
-        stockLabel: `Stock · ${formatWaterVolume(concentrateLiters * 1000)}`,
-        doses: [
-          { label: '1 L', milliliters: concentrateDoseMlPerLiter, drops: concentrateDropsPerLiter },
-          { label: '1 US gal', milliliters: concentrateDoseMlPerGallon, drops: concentrateDropsPerGallon },
-        ],
-        dropsPerMl,
-      }
-      : undefined,
   };
   const shareCardModel = createRecipeShareCardModel(shareCardInput);
 
@@ -342,12 +299,10 @@ export function BrewerRecipeStepsModal({
     return computeSaltMg(stepSaltTargets[salt.id] ?? 0, liters || 1, form.molarMass, salt.anhydrousMass) * (brewScale ?? 0);
   };
   const cupMgLabel = (mg: number) => `${mg >= 10 ? mg.toFixed(1) : mg.toFixed(2)} mg`;
-  const cupStockMl = brewScale && concentrateOn ? concentrateDoseMlPerLiter * (liters || 1) * brewScale : 0;
-  const cupStockDrops = cupStockMl > 0 && dropsPerMl > 0 ? cupDrops(cupStockMl, 1 / dropsPerMl) : null;
   const cupBottleGrams = brewScale && savedConcentrate ? savedConcentrate.grams * brewScale : 0;
   const cupBottleDrops = savedConcentrate ? cupDrops(cupBottleGrams, savedConcentrate.gramsPerDrop) : null;
   const cupSilicaMg = silicaDoseMg * (brewScale ?? 0);
-  const cupHasAdditions = cupWaters.length > 0 || (concentrateOn ? cupStockMl > 0 : orderedRecipeSalts.length > 0 || cupSilicaMg > 0);
+  const cupHasAdditions = cupWaters.length > 0 || orderedRecipeSalts.length > 0 || cupSilicaMg > 0;
   const dropsText = (drops: number) => `${drops} ${drops === 1 ? 'drop' : 'drops'}`;
   const roundingNote = (drops: ReturnType<typeof cupDrops>) => drops && Math.abs(drops.offPercent) > CUP_DROP_WEIGH_PERCENT
     ? `${dropsText(drops.drops)} is ${Math.abs(drops.offPercent).toFixed(0)}% ${drops.offPercent > 0 ? 'strong' : 'weak'}; weigh it for an exact cup.`
@@ -361,35 +316,25 @@ export function BrewerRecipeStepsModal({
     ],
     saltTitle: '02 · Add to the cup',
     saltIntro: 'Stir each into the brewed coffee.',
-    saltSteps: concentrateOn
-      ? (cupStockMl > 0 ? [{
-        name: '1. Concentrate',
-        formula: '',
-        form: 'From the stock',
-        amount: `${cupStockMl.toFixed(2)} mL${cupStockDrops ? ` · ${dropsText(cupStockDrops.drops)}` : ''}`,
-        contributionPpm: 0,
-      }] : [])
-      : [
-        ...orderedRecipeSalts.map((salt, index) => ({
-          ...shareCardInput.saltSteps[index],
-          amount: cupMgLabel(cupSaltMg(salt)),
-          note: undefined,
-        })),
-        ...(cupSilicaMg > 0 ? [{
-          name: `${orderedRecipeSalts.length + 1}. Eidon Silica supplement`,
-          formula: 'SiO₂',
-          form: 'Liquid',
-          amount: cupMgLabel(cupSilicaMg),
-          contributionPpm: silicaConcentrationPpm,
-          contributionLabel: 'mg/L',
-        }] : []),
-      ],
+    saltSteps: [
+      ...orderedRecipeSalts.map((salt, index) => ({
+        ...shareCardInput.saltSteps[index],
+        amount: cupMgLabel(cupSaltMg(salt)),
+      })),
+      ...(cupSilicaMg > 0 ? [{
+        name: `${orderedRecipeSalts.length + 1}. Eidon Silica supplement`,
+        formula: 'SiO₂',
+        form: 'Liquid',
+        amount: cupMgLabel(cupSilicaMg),
+        contributionPpm: silicaConcentrationPpm,
+        contributionLabel: 'mg/L',
+      }] : []),
+    ],
     concentrateAlternative: savedConcentrate && cupBottleDrops
       ? { name: savedConcentrate.bottleName, amount: `${gramsLabel(cupBottleGrams)} · ${dropsText(cupBottleDrops.drops)}` }
       : undefined,
     mixingNote: undefined,
     finalStep: 'Stir and taste. Added after brewing, the minerals change body, sweetness and acidity, not extraction.',
-    concentrateGuide: undefined,
   }) : null;
   const recipeCardPayload = serializeRecipeFile({
     name: recipeName !== 'Custom' ? recipeName : 'Mineral recipe',
@@ -617,14 +562,7 @@ export function BrewerRecipeStepsModal({
                       </div>
                     );
                   })}
-                  {concentrateOn ? (cupStockMl > 0 && (
-                    <div className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${saltStepStyles[0]}`} data-testid="recipe-post-brew-stock">
-                      <div className="min-w-0 text-xs font-semibold sm:text-sm">Concentrate</div>
-                      <span className={`shrink-0 rounded-md border px-2 py-1 font-mono text-base font-bold leading-none tabular-nums sm:text-lg ${saltStepValueStyles[0]}`}>
-                        {cupStockMl.toFixed(2)} mL{cupStockDrops ? ` · ${dropsText(cupStockDrops.drops)}` : ''}
-                      </span>
-                    </div>
-                  )) : orderedRecipeSalts.map((salt, index) => (
+                  {orderedRecipeSalts.map((salt, index) => (
                     <div key={`cup-salt-${salt.id}`} className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${saltStepStyles[index % saltStepStyles.length]}`} style={saltVisualStyle(salt)} data-testid="recipe-post-brew-salt">
                       <div
                         className="min-w-0 text-xs font-semibold text-[color:var(--salt-primary)] sm:text-sm"
@@ -637,7 +575,7 @@ export function BrewerRecipeStepsModal({
                       </span>
                     </div>
                   ))}
-                  {!concentrateOn && cupSilicaMg > 0 && (
+                  {cupSilicaMg > 0 && (
                     <div className="flex items-center justify-between gap-2 rounded-lg border border-violet-300/35 bg-violet-500/[0.08] px-2 py-1.5">
                       <div className="min-w-0 text-xs font-semibold text-violet-100 sm:text-sm">{orderedRecipeSalts.length + 1}. Eidon Silica supplement</div>
                       <span className="shrink-0 rounded-md border border-violet-300/35 bg-violet-400/10 px-2 py-1 font-mono text-base font-bold leading-none tabular-nums text-violet-100 sm:text-lg">
@@ -660,7 +598,6 @@ export function BrewerRecipeStepsModal({
                       {roundingNote(cupBottleDrops) && <p className="mt-1 text-[10px] text-amber-100/80" data-testid="recipe-post-brew-rounding">{roundingNote(cupBottleDrops)}</p>}
                     </div>
                   )}
-                  {concentrateOn && roundingNote(cupStockDrops) && <p className="text-[10px] text-amber-100/80">{roundingNote(cupStockDrops)}</p>}
                   {!cupHasAdditions && <p className="text-xs text-slate-400" data-testid="recipe-post-brew-empty">Nothing to add yet: this recipe has no waters or salts.</p>}
                 </div>
               </div>
@@ -733,39 +670,19 @@ export function BrewerRecipeStepsModal({
               </div>
             </li>
             {(orderedRecipeSalts.length > 0 || silicaDrops > 0) && (
-             <li className={`flex gap-3 rounded-xl p-3 ${
-               allInOneConcentrate
-                 ? 'border-amber-300/55 bg-amber-500/[0.12] ring-1 ring-amber-200/30 shadow-[0_0_18px_-6px_rgba(251,191,36,0.65)]'
-                 : 'border-sky-400/15 bg-slate-900/35'
-             }`}>
-               <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ring-1 ${
-                 allInOneConcentrate
-                   ? 'bg-amber-400/25 text-amber-50 ring-amber-200/35'
-                   : 'bg-sky-400/20 text-sky-100 ring-sky-300/20'
-               }`}>2</span>
+             <li className="flex gap-3 rounded-xl p-3 border-sky-400/15 bg-slate-900/35">
+               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ring-1 bg-sky-400/20 text-sky-100 ring-sky-300/20">2</span>
                 <div className="min-w-0">
-                  <div className={`text-sm font-semibold ${allInOneConcentrate ? 'text-amber-50' : 'text-slate-200'}`}>
-                    {allInOneConcentrate
-                      ? 'Mix the all-in-one concentrate in order'
-                      : orderedRecipeSalts.length > 0
-                        ? 'Add the minerals in order'
-                        : 'Add the silica supplement'}
+                  <div className="text-sm font-semibold text-slate-200">
+                    {orderedRecipeSalts.length > 0
+                      ? 'Add the minerals in order'
+                      : 'Add the silica supplement'}
                   </div>
-                  <div className={`mt-0.5 text-xs leading-relaxed ${allInOneConcentrate ? 'text-amber-100/80' : 'text-slate-400'}`}>
-                    {allInOneConcentrate
-                      ? `Start with ${concentrateWaterVolume} for the concentrate. Add one salt at a time and stir until fully dissolved before adding the next.`
-                    : orderedRecipeSalts.length > 0
+                  <div className="mt-0.5 text-xs leading-relaxed text-slate-400">
+                    {orderedRecipeSalts.length > 0
                       ? 'Add one salt at a time. Stir until fully dissolved before adding the next.'
                       : 'Add the silica supplement after preparing the water.'}
                   </div>
-                  {allInOneConcentrate && (
-                    <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200/35 bg-amber-950/35 px-3 py-2.5 text-[11px] leading-relaxed text-amber-50">
-                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-200" />
-                      <div>
-                        <strong>Mixing order matters.</strong> Keep the solution moving, dissolve each salt completely, and add the final water only after all salts are clear. Bicarbonate/carbonate salts come last to reduce local precipitation risk.
-                      </div>
-                    </div>
-                  )}
                   <div className="mt-2 space-y-2">
                     {orderedRecipeSalts.map((salt, index) => {
                       const saltIndex = SALTS.findIndex(item => item.id === salt.id);
@@ -777,13 +694,8 @@ export function BrewerRecipeStepsModal({
                          salt.id,
                          stepSaltTargets[salt.id] ?? 0,
                        );
-                       const isAlkalinitySalt = salt.formula.includes('HCO₃') || salt.formula.includes('CO₃');
-                       const saltStyle = allInOneConcentrate && isAlkalinitySalt
-                         ? 'border-rose-300/60 bg-rose-500/[0.14] text-rose-50 ring-1 ring-rose-200/30'
-                         : saltStepStyles[index % saltStepStyles.length];
-                       const saltValueStyle = allInOneConcentrate && isAlkalinitySalt
-                         ? 'border-rose-200/40 bg-rose-400/20 text-rose-50'
-                         : saltStepValueStyles[index % saltStepValueStyles.length];
+                       const saltStyle = saltStepStyles[index % saltStepStyles.length];
+                       const saltValueStyle = saltStepValueStyles[index % saltStepValueStyles.length];
                       return (
                           <div key={`step-salt-${salt.id}`} className={`rounded-lg border px-2 py-1.5 ${saltStyle}`} style={saltVisualStyle(salt)}>
                           <div className="flex items-start justify-between gap-2">
@@ -801,11 +713,6 @@ export function BrewerRecipeStepsModal({
                                    <><span>{form.label} ·</span><SaltIonBadges salt={salt} /></>
                                  )}
                               </div>
-                               {allInOneConcentrate && isAlkalinitySalt && (
-                                 <div className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-rose-100">
-                                   Last — add only after the other salts are clear
-                                 </div>
-                               )}
                             </div>
                               <div className="shrink-0 text-right">
                                 <span className={`inline-block rounded-md border px-2 py-1 font-mono text-base font-bold leading-none tabular-nums sm:text-lg ${saltValueStyle}`}>
@@ -948,58 +855,6 @@ export function BrewerRecipeStepsModal({
                   </div>
                 </div>
              </div>
-           {concentrateOn && concentrateDoseMlPerLiter > 0 && concentrateLiters > 0 && (
-             <aside
-               className="relative mt-3 overflow-hidden rounded-[1.35rem] border border-[#7cc3c5] bg-[#e9f3ee] text-[#173f49] shadow-[0_24px_70px_-35px_rgba(0,0,0,0.9)]"
-               aria-label="Concentrate dosing reference"
-               data-light-surface
-             >
-               <div
-                 className="absolute inset-0 opacity-30"
-                 style={{
-                   backgroundImage: 'repeating-linear-gradient(0deg, transparent 0, transparent 7px, rgba(13,97,112,0.12) 8px), repeating-linear-gradient(90deg, transparent 0, transparent 7px, rgba(13,97,112,0.08) 8px)',
-                 }}
-               />
-               <div className="relative p-4 sm:p-5">
-                 <div className="flex items-center justify-between gap-3 border-b-2 border-[#0d6170] pb-3">
-                   <div>
-                     <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#47737a]">Concentrate guide</div>
-                     <h2 className="font-['Georgia'] text-lg font-bold tracking-tight text-[#173f49]">Dosing reference</h2>
-                   </div>
-                   <div className="text-right">
-                     <div className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#0d6170]">Stock</div>
-                     <div className="mt-0.5 text-[9px] text-[#47737a]">{formatWaterVolume(concentrateLiters * 1000)}</div>
-                   </div>
-                 </div>
-                 <div className="mt-3 grid grid-cols-2 gap-2">
-                 {[
-                   {
-                     label: '1 L',
-                     milliliters: concentrateDoseMlPerLiter,
-                     drops: concentrateDropsPerLiter,
-                   },
-                   {
-                     label: '1 US gal',
-                     milliliters: concentrateDoseMlPerGallon,
-                     drops: concentrateDropsPerGallon,
-                   },
-                  ].map(dose => (
-                    <div key={dose.label} className="rounded-lg border border-[#0d6170]/20 bg-white/40 px-2.5 py-2.5">
-                     <div className="font-bold uppercase tracking-[0.16em] text-[#47737a] text-[18px]">{dose.label}</div>
-                     <div className="mt-1.5 font-mono text-base font-bold tabular-nums text-[#0d6170]">{dose.milliliters.toFixed(1)} mL</div>
-                     <div className="mt-0.5 flex items-center gap-1 text-[#47737a] text-[16px]">
-                       <Droplet className="h-3.5 w-3.5 shrink-0 text-[#0d6170]" aria-hidden="true" />
-                       <span>≈ {dose.drops.toLocaleString()} drops</span>
-                     </div>
-                      </div>
-                  ))}
-                 </div>
-                 <div className="mt-3 border-t border-[#0d6170]/35 pt-3 text-[9px] leading-relaxed text-[#47737a]">
-                   Drops use your calibrated setting of <span className="font-mono font-bold text-[#0d6170]">{dropsPerMl.toFixed(1)}</span> drops per mL.
-                 </div>
-               </div>
-             </aside>
-           )}
            </div>
            </div>
           </div>
