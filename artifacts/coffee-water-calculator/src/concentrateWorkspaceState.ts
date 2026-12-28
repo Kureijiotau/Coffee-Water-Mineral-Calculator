@@ -60,6 +60,26 @@ export type ConcentrateRecipeHandoff = {
   finalLiters: number;
 };
 
+/** True when both handoffs hold the same salts at the same targets and hydration forms. */
+export function sameConcentrateRecipeSalts(
+  a: ConcentrateRecipeHandoff | null | undefined,
+  b: ConcentrateRecipeHandoff | null | undefined,
+): boolean {
+  if (!a || !b) return false;
+  const used = (handoff: ConcentrateRecipeHandoff) => Object.keys(handoff.salts)
+    .filter(id => Number(handoff.salts[id].target) > 0)
+    .sort();
+  const idsA = used(a);
+  const idsB = used(b);
+  if (idsA.length === 0 || idsA.join('|') !== idsB.join('|')) return false;
+  return idsA.every(id => {
+    const targetA = Number(a.salts[id].target);
+    const targetB = Number(b.salts[id].target);
+    return a.salts[id].formIdx === b.salts[id].formIdx
+      && Math.abs(targetA - targetB) <= 1e-9 * Math.max(1, Math.abs(targetA), Math.abs(targetB));
+  });
+}
+
 export type ConcentrateWorkspaceStateV1 = {
   selectedGoal: ConcentrateGoal;
   diyMode: DiyConcentrateMode;

@@ -41,7 +41,7 @@ const US_GALLON_IN_ML = 3785.411784;
 const DROP_MASS_SOURCE_LABELS = {
   'stock-measurement': 'Finished-stock measurement',
   calibration: 'Water calibration',
-  'lotus-reference': 'Lotus reference estimate',
+  'default-rate': 'Default drop rate',
 } as const;
 
 export function LotusMassPreparationPanel({
@@ -98,12 +98,19 @@ export function LotusMassPreparationPanel({
     window.addEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, refreshMeasurements);
     return () => window.removeEventListener(ACCOUNT_SYNC_REMOTE_CHANGE_EVENT, refreshMeasurements);
   }, []);
-  const stockDropMeasurement: LotusStockDropMeasurement = stockDropMeasurements[dropper.id]
+  // Weighed drops belong to the tip they were weighed with; the other tip drops differently.
+  const measurementKey = (id: string) => `lotus:${id}:${style}`;
+  const styleMeasurements: Partial<Record<string, LotusStockDropMeasurement>> = Object.fromEntries(
+    LOTUS_DROPPER_DEFINITIONS
+      .map(item => [item.id, stockDropMeasurements[measurementKey(item.id)]] as const)
+      .filter(([, measurement]) => measurement !== undefined),
+  );
+  const stockDropMeasurement: LotusStockDropMeasurement = styleMeasurements[dropper.id]
     ?? { dropsInput: '', weightInput: '' };
   const updateStockDropMeasurement = (field: keyof LotusStockDropMeasurement, value: string) => {
     const nextMeasurements = {
       ...stockDropMeasurements,
-      [dropper.id]: { ...stockDropMeasurement, [field]: value },
+      [measurementKey(dropper.id)]: { ...stockDropMeasurement, [field]: value },
     };
     setStockDropMeasurements(nextMeasurements);
     saveDiyConcentrateInputs({
@@ -131,11 +138,10 @@ export function LotusMassPreparationPanel({
   const volumeText = `${Number(displayedVolume.toFixed(precision))} ${volumeUnit}`;
   const selectedRecipe = LOTUS_RECIPES.find(recipe => recipe.id === selectedRecipeId);
   const recipeDosePlan = selectedRecipe
-    ? calculateLotusDiyRecipeDoses(selectedRecipe, style, brewVolumeMl, calibration, stockDropMeasurements)
+    ? calculateLotusDiyRecipeDoses(selectedRecipe, style, brewVolumeMl, calibration, styleMeasurements, fallbackStraightDropsPerMl)
     : null;
   const referenceScale = LOTUS_BREW_VOLUME_ML / brewVolumeMl;
   const sourceIonPpm = referencePlan.lotusReferenceIonPpmPerDrop * referenceScale;
-  const calibratedIonPpm = calibratedPlan.ionPpmPerDrop * referenceScale;
   const baseStockPlan = lotusMassStockPlan(dropper, bottleVolumeMl);
   const preparedStockPlan = canPrepareWithSelectedRate ? baseStockPlan : null;
   const isPresetBottleVolume = bottleVolumeMl === 60 || bottleVolumeMl === 100;
@@ -161,11 +167,11 @@ export function LotusMassPreparationPanel({
     const plan = lotusCalibratedStockPlan(item, style, bottleVolumeMl, fallbackStraightDropsPerMl, calibration);
     const massPlan = lotusMassStockPlan(item, bottleVolumeMl);
     const stockIons = lotusFinishedStockIonPpm(item, bottleVolumeMl, massPlan);
-    const measuredDropMass = lotusMeasuredStockDropMassG(stockDropMeasurements[item.id]);
+    const measuredDropMass = lotusMeasuredStockDropMassG(styleMeasurements[item.id]);
     const dropMass = resolveBottleDropMassG({
       dropsPerMl: plan.dropsPerMl,
       densityGPerMl: 1,
-      measurement: stockDropMeasurements[item.id],
+      measurement: styleMeasurements[item.id],
     });
     const ionsMgPerDrop = concentrateStockIonMgPerDrop(
       stockIons,
@@ -181,6 +187,10 @@ export function LotusMassPreparationPanel({
     };
   });
   const selectedBottleMetrics = bottleMetrics.find(item => item.dropper.id === dropper.id) ?? bottleMetrics[0];
+  // The drop the mixer counts: a weighed stock drop, else the calibrated or default water drop.
+  const calibratedIonPpm = brewVolumeMl > 0
+    ? (selectedBottleMetrics.ionsMgPerDrop[dropper.ionId] ?? 0) * 1000 / brewVolumeMl
+    : 0;
   const concentrateGh = computeGH(selectedBottleMetrics.stockIons);
   const concentrateKh = computeKH(selectedBottleMetrics.stockIons);
   const concentrateTds = ionProfileTds(selectedBottleMetrics.stockIons);
@@ -494,7 +504,7 @@ export function LotusMassPreparationPanel({
             dropsMeasured: measured,
             calibration: bottleDropCalibration(
               style,
-              parsePositiveDropMeasurement(stockDropMeasurements[stock.id]),
+              parsePositiveDropMeasurement(styleMeasurements[stock.id]),
               parsePositiveDropMeasurement(calibration),
             ),
           }),
@@ -528,15 +538,15 @@ export function LotusMassPreparationPanel({
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <div className="rounded-lg border border-orange-300/20 bg-slate-950/30 p-2.5 text-orange-100">
                 <span className="block text-xs">GH · concentrate</span>
-                <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateGh).toLocaleString()} mg/L as CaCO₃</strong>
+                <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateGh).toLocaleString()} mg/kg as CaCO₃</strong>
               </div>
               <div className="rounded-lg border border-teal-300/20 bg-slate-950/30 p-2.5 text-teal-100">
                 <span className="block text-xs">KH · concentrate</span>
-                <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateKh).toLocaleString()} mg/L as CaCO₃</strong>
+                <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateKh).toLocaleString()} mg/kg as CaCO₃</strong>
               </div>
               <div className="rounded-lg border border-cyan-300/20 bg-slate-950/30 p-2.5 text-cyan-100">
                 <span className="block text-xs">TDS · concentrate</span>
-                <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateTds).toLocaleString()} mg/L</strong>
+                <strong className="mt-1 block text-sm tabular-nums">{Math.round(concentrateTds).toLocaleString()} mg/kg</strong>
               </div>
             </div>
           </section>
@@ -560,13 +570,15 @@ export function LotusMassPreparationPanel({
               </div>
               <div className="rounded-lg border border-cyan-300/25 bg-cyan-400/[0.06] p-2.5" data-testid="lotus-calibrated-ppm-per-drop">
                 <div className="text-[9px] font-semibold uppercase tracking-wider text-cyan-200/75">
-                  Your {style} dropper · {isCalibrated ? 'calibrated' : 'estimate'}
+                  Your {style} dropper · {selectedBottleMetrics.measured ? 'weighed' : isCalibrated ? 'calibrated' : 'estimate'}
                 </div>
                 <div className="mt-1 text-sm font-semibold tabular-nums text-cyan-100">
                   +{calibratedIonPpm.toFixed(3)} mg/L added <IonName ionId={dropper.ionId}>{ionLabel}</IonName> per drop
                 </div>
                 <div className="mt-0.5 text-[9px] text-slate-500">
-                  {calibratedPlan.dropsPerMl.toFixed(1)} drops/mL · {volumeText} final water
+                  {selectedBottleMetrics.measured
+                    ? `${Number(selectedBottleMetrics.gramsPerDrop.toFixed(4))} g per drop`
+                    : `${calibratedPlan.dropsPerMl.toFixed(1)} drops/mL`} · {volumeText} final water
                 </div>
               </div>
             </div>

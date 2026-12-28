@@ -1,4 +1,4 @@
-import { SALTS, type IonId } from './waterData';
+import { SALTS, getMassStockDissolvingLimit, type IonId } from './waterData';
 import {
   LOTUS_RECIPES,
   lotusIonTargetsExact,
@@ -296,7 +296,10 @@ export interface LotusStockPlan {
   hydrationMolarMass: number;
   ionId: IonId;
   dropsPerMl: number;
+  /** mg of salt per g of added water. */
   saltMgPerMl: number;
+  /** mg of salt per g of finished stock (salt + water), which is what a drop carries. */
+  saltMgPerStockG: number;
   saltMgPerDrop: number;
   ionPpmPerDrop: number;
   lotusReferenceSaltMgPerDrop: number;
@@ -334,16 +337,23 @@ export function lotusStockPlan(
     / (LOTUS_BREW_VOLUME_ML / 1000)
     / lotusStyleFactor(style);
   const sourceRoundSaltMgPerDrop = sourceSaltMgPerDrop / lotusStyleFactor('round');
-  const saltToWaterRatio = (
+  const lotusModelRatio = (
     lotusSaltToWaterRatio(sourceSaltMgPerDrop, 'straight')
     + lotusSaltToWaterRatio(sourceRoundSaltMgPerDrop, 'round')
   ) / 2;
-  // The target volume field is used as grams of water in the mixing steps.
-  // Convert the mass ratio to mg/g water; display as mg/mL under the app's
-  // stated approximation that 1 g water is about 1 mL.
+  // A DIY bottle must stay dissolved: the Lotus-model sodium (baking soda) ratio is above what
+  // dissolves at 20 °C, so it is held to 85% of the limit, like every DIY bottle.
+  const safeGPer100GWater = getMassStockDissolvingLimit(dropper.saltId, salt.defaultFormIdx ?? 0)?.safeLimitGPer100GWater;
+  const saltToWaterRatio = safeGPer100GWater !== undefined && Number.isFinite(safeGPer100GWater)
+    ? Math.min(lotusModelRatio, safeGPer100GWater / 100)
+    : lotusModelRatio;
+  // The target volume field is used as grams of water in the mixing steps, so
+  // saltMgPerMl is mg of salt per g of added water (about 1 g per mL).
   const saltMgPerMl = saltToWaterRatio * 1000;
   const saltMassMg = saltMgPerMl * safeStockVolumeMl;
-  const saltMgPerDrop = dropsPerMl > 0 ? saltMgPerMl / dropsPerMl : 0;
+  // A drop is finished stock (salt + water), so per-drop values use mg per g of stock.
+  const saltMgPerStockG = saltToWaterRatio / (1 + saltToWaterRatio) * 1000;
+  const saltMgPerDrop = dropsPerMl > 0 ? saltMgPerStockG / dropsPerMl : 0;
   const ionMgPerDrop = saltMgPerDrop * ionFraction;
   const ionPpmPerDrop = ionMgPerDrop / (LOTUS_BREW_VOLUME_ML / 1000);
 
@@ -359,6 +369,7 @@ export function lotusStockPlan(
     ionId: dropper.ionId,
     dropsPerMl,
     saltMgPerMl,
+    saltMgPerStockG,
     saltMgPerDrop,
     ionPpmPerDrop,
     lotusReferenceSaltMgPerDrop,
@@ -394,7 +405,7 @@ export interface LotusStockDropMeasurement {
   weightInput: string;
 }
 
-export type LotusRecipeDropMassSource = 'stock-measurement' | 'calibration' | 'lotus-reference';
+export type LotusRecipeDropMassSource = 'stock-measurement' | 'calibration' | 'default-rate';
 
 export function lotusMeasuredStockDropMassG(
   measurement?: LotusStockDropMeasurement,
@@ -421,8 +432,9 @@ export interface LotusDiyRecipeDosePlan {
 
 /**
  * Extrapolate a published Lotus ion target into whole drops of Watermancer's
- * modeled DIY stocks. Each valid finished-stock measurement is preferred,
- * followed by calibrated plain-water drop mass and Lotus's published average.
+ * modeled DIY stocks. Each valid finished-stock measurement is preferred, then
+ * the calibrated plain-water drop, then the tip's default drop rate: the same
+ * drop the bottle cards and the mixer use, so the counts and the mixer agree.
  */
 export function calculateLotusDiyRecipeDoses(
   recipe: LotusRecipe,
@@ -430,6 +442,7 @@ export function calculateLotusDiyRecipeDoses(
   brewVolumeMl: number,
   calibration?: LotusDropperCalibration,
   stockMeasurements?: Partial<Record<LotusRecipeStockId, LotusStockDropMeasurement>>,
+  fallbackStraightDropsPerMl = LOTUS_NOMINAL_STRAIGHT_DROPS_PER_ML,
 ): LotusDiyRecipeDosePlan {
   if (!Number.isFinite(brewVolumeMl) || brewVolumeMl <= 0) {
     throw new RangeError('Brew-water volume must be a positive finite number.');
@@ -439,7 +452,7 @@ export function calculateLotusDiyRecipeDoses(
   const hasCalibration = measuredDropsPerMl !== null;
   const dropMassG = hasCalibration
     ? 1 / measuredDropsPerMl
-    : LOTUS_SOURCE_DROP_MASS_MG[style] / 1000;
+    : 1 / lotusDropsPerMl(style, fallbackStraightDropsPerMl);
   const targetIons = lotusIonTargetsExact(recipe.publishedInputs);
   const counts: Record<LotusRecipeStockId, number> = {
     magnesium: 0,
@@ -448,10 +461,10 @@ export function calculateLotusDiyRecipeDoses(
     sodium: 0,
   };
   const stockDropMassSources: Record<LotusRecipeStockId, LotusRecipeDropMassSource> = {
-    magnesium: hasCalibration ? 'calibration' : 'lotus-reference',
-    calcium: hasCalibration ? 'calibration' : 'lotus-reference',
-    potassium: hasCalibration ? 'calibration' : 'lotus-reference',
-    sodium: hasCalibration ? 'calibration' : 'lotus-reference',
+    magnesium: hasCalibration ? 'calibration' : 'default-rate',
+    calcium: hasCalibration ? 'calibration' : 'default-rate',
+    potassium: hasCalibration ? 'calibration' : 'default-rate',
+    sodium: hasCalibration ? 'calibration' : 'default-rate',
   };
 
   for (const dropper of LOTUS_DROPPER_DEFINITIONS) {
@@ -499,7 +512,7 @@ export function lotusCalibratedStockPlan(
   // The tip style and its calibration identify the physical drop size. They
   // must not change the chemistry of the stock bottle or the salt mass to
   // weigh. Adjust only the per-drop values to match the measured drop rate.
-  const saltMgPerDrop = referencePlan.saltMgPerMl / measuredDropsPerMl;
+  const saltMgPerDrop = referencePlan.saltMgPerStockG / measuredDropsPerMl;
   const ionFraction = hydrationIonFraction(dropper.saltId, dropper.ionId);
   return {
     ...referencePlan,

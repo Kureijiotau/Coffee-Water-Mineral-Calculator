@@ -76,3 +76,13 @@ per card without a bulky control.
 **How to apply:** Edit calibration only through `useSharedDropperCalibration`; never reintroduce per-card
 calibration inputs. Browser tests use `e2e/helpers/dropper.ts`, and the Playwright storage state marks
 the first-visit window as seen (its own test is `dropper-calibration-window.spec.ts`).
+
+**Update 2026-12-28 (concentrate math audit, owner asked for exact doses everywhere):**
+- Lotus recipe drop counts use the card's own drop: the weighed drop of that bottle for the chosen tip, else that tip's calibrated or default rate ("Default drop rate"). The published 0.04 g / 0.0716 g drops only shape the reference stock ratio.
+- The modeled stock ratio is capped at 85% of the salt's dissolving limit. Only the sodium (NaHCO₃) stock was over: 10.42 g per 100 g water against a 9.6 g limit, now 8.16 g. That bottle is about 20% weaker and takes more drops.
+- Salt per drop comes from the finished stock (salt per gram of bottle, r/(1+r)), not from salt per gram of water.
+- Weighed bottle drops are kept per tip: `lotus:<dropper>:<tip>`, `apax:<bottle>:<tip>` and `diy-recipe:<bottle>:<tip>:<composition>`. Older weighings saved without a tip are ignored and must be weighed again.
+- A drop that has not been weighed weighs what a water drop from the same tip weighs (drop size follows surface tension, not density). A denser bottle therefore gives more drops per mL: drops per mL = density ÷ grams per drop. This applies to Peak Kitchen.
+- A bottle's own GH, KH and TDS are given in mg/kg.
+
+**Why:** A Lotus bottle made past its dissolving limit drops salt and doses short, and a weighing taken with one tip is wrong for the other.

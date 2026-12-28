@@ -139,6 +139,8 @@ export default function ApaxLabConcentrateTab({
   const isPresetBottleVolume = bottleVolumeMl === 60 || bottleVolumeMl === 100;
   const customVolumeValue = parseCustomBottleVolumeMl(customVolumeInput);
   const dropperStyle = controlledDropperStyle ?? localDropperStyle;
+  // Weighed drops belong to the tip they were weighed with; the other tip drops differently.
+  const measurementKey = (id: string) => `apax:${id}:${dropperStyle}`;
   const silicaMgPerDrop = controlledSilicaMgPerDrop ?? localSilicaMgPerDrop;
   const parsedSilicaMgPerDrop = silicaMgPerDrop.trim() ? Number(silicaMgPerDrop) : Number.NaN;
   const validSilicaDose = Number.isFinite(parsedSilicaMgPerDrop) && parsedSilicaMgPerDrop > 0;
@@ -249,14 +251,14 @@ export default function ApaxLabConcentrateTab({
     };
   }), [dropsPerMl]);
   const selectedBottleDensity = APAX_CONCENTRATE_DENSITY_G_PER_ML[recipe.id] ?? 1;
+  // An unweighed drop weighs what a plain-water drop from the same tip weighs (drop size follows
+  // surface tension, not density), so the denser concentrate packs more drops into each mL.
   const selectedBottleDropMass = resolveBottleDropMassG({
     dropsPerMl,
-    densityGPerMl: selectedBottleDensity,
-    measurement: stockDropMeasurements[recipe.id],
+    densityGPerMl: 1,
+    measurement: stockDropMeasurements[measurementKey(recipe.id)],
   });
-  const selectedEffectiveDropsPerMl = selectedBottleDropMass.measured
-    ? selectedBottleDensity / selectedBottleDropMass.gramsPerDrop
-    : dropsPerMl;
+  const selectedEffectiveDropsPerMl = selectedBottleDensity / selectedBottleDropMass.gramsPerDrop;
   const referenceDose = useMemo(
     () => getApaxReferenceDose(recipe, selectedEffectiveDropsPerMl),
     [selectedEffectiveDropsPerMl, recipe],
@@ -277,10 +279,10 @@ export default function ApaxLabConcentrateTab({
     const itemDensity = APAX_CONCENTRATE_DENSITY_G_PER_ML[item.id] ?? 1;
     const itemDropMass = resolveBottleDropMassG({
       dropsPerMl,
-      densityGPerMl: itemDensity,
-      measurement: stockDropMeasurements[item.id],
+      densityGPerMl: 1,
+      measurement: stockDropMeasurements[measurementKey(item.id)],
     });
-    const itemDropsPerMl = itemDropMass.measured ? itemDensity / itemDropMass.gramsPerDrop : dropsPerMl;
+    const itemDropsPerMl = itemDensity / itemDropMass.gramsPerDrop;
     const itemIonsMgPerDrop = concentrateStockIonMgPerDrop(itemStrength.ions, itemDropsPerMl);
     const itemNonIonTdsMgPerDrop = itemDropsPerMl > 0
       ? Math.max(0, itemStrength.tdsIncludingSilicaPpm - itemStrength.ionTdsPpm) / (1000 * itemDropsPerMl)
@@ -297,7 +299,7 @@ export default function ApaxLabConcentrateTab({
     bottleName: recipe.name,
     brewVolumeMl,
     dropsPerMl,
-    densityGPerMl: selectedBottleDensity,
+    densityGPerMl: 1,
     measuredGramsPerDrop: selectedBottleDropMass.measured ? selectedBottleDropMass.gramsPerDrop : null,
   });
   const mixResult = calculateConcentrateMix({
@@ -577,8 +579,8 @@ export default function ApaxLabConcentrateTab({
       finishedStockItems={[{
         id: recipe.id,
         label: `${recipe.name} bottle`,
-        measurement: stockDropMeasurements[recipe.id],
-        onChange: next => updateStockDropMeasurement(recipe.id, next),
+        measurement: stockDropMeasurements[measurementKey(recipe.id)],
+        onChange: next => updateStockDropMeasurement(measurementKey(recipe.id), next),
       }]}
       brewVolumeMl={brewVolumeMl}
       volumeUnit={volumeUnit}
@@ -601,7 +603,7 @@ export default function ApaxLabConcentrateTab({
           dropsMeasured: item.measured,
           calibration: bottleDropCalibration(
             dropperStyle,
-            parsePositiveDropMeasurement(stockDropMeasurements[item.recipe.id]),
+            parsePositiveDropMeasurement(stockDropMeasurements[measurementKey(item.recipe.id)]),
             parsePositiveDropMeasurement(calibration),
           ),
         }),

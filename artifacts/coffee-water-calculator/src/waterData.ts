@@ -835,11 +835,11 @@ export const RECIPES: SaltRecipe[] = [
       { label: 'Silica', amount: '6.6 mg' },
     ],
     salts: {
-      mgcl2:  { target: '9.5',  sourceTarget: '10', sourceUnit: 'gh-ppm-as-caco3', formIdx: 1 },
-      mgso4:  { target: '6.0',  sourceTarget: '5', sourceUnit: 'gh-ppm-as-caco3', formIdx: 1 },
-      cacl2:  { target: '11.1', sourceTarget: '10', sourceUnit: 'gh-ppm-as-caco3', formIdx: 1 },
+      mgcl2:  { target: '9.512', sourceTarget: '10', sourceUnit: 'gh-ppm-as-caco3', formIdx: 1 },
+      mgso4:  { target: '6.013', sourceTarget: '5', sourceUnit: 'gh-ppm-as-caco3', formIdx: 1 },
+      cacl2:  { target: '11.09', sourceTarget: '10', sourceUnit: 'gh-ppm-as-caco3', formIdx: 1 },
       nacl:   { target: '10',   sourceTarget: '10', sourceUnit: 'salt-ppm', formIdx: 0 },
-      nahco3: { target: '16.8', sourceTarget: '10', sourceUnit: 'kh-ppm-as-caco3', formIdx: 0 },
+      nahco3: { target: '16.79', sourceTarget: '10', sourceUnit: 'kh-ppm-as-caco3', formIdx: 0 },
     },
   },
   {
@@ -858,9 +858,9 @@ export const RECIPES: SaltRecipe[] = [
       { label: 'Silica', amount: '6.6 mg (optional)' },
     ],
     salts: {
-      mgcl2:  { target: '19.0', sourceTarget: '20', sourceUnit: 'gh-ppm-as-caco3', formIdx: 1 },
+      mgcl2:  { target: '19.024', sourceTarget: '20', sourceUnit: 'gh-ppm-as-caco3', formIdx: 1 },
       nacl:   { target: '20',   sourceTarget: '20', sourceUnit: 'salt-ppm', formIdx: 0 },
-      nahco3: { target: '10.1', sourceTarget: '6', sourceUnit: 'kh-ppm-as-caco3', formIdx: 0 },
+      nahco3: { target: '10.074', sourceTarget: '6', sourceUnit: 'kh-ppm-as-caco3', formIdx: 0 },
     },
   },
 ];
@@ -871,7 +871,7 @@ export const RECIPES: SaltRecipe[] = [
 const SALT_SOLUBILITY_G_PER_100ML: Partial<Record<string, number>> = {
   mgso4:  35,
   mgcl2:  54,
-  mgcit:  20,
+  mgcit:  2,
   cacl2:  74.5,
   cacit:  0.085,
   nahco3: 9.6,
@@ -903,31 +903,49 @@ export function getSaltSolubilityLimitGPer100Ml(saltId: string, formIdx = 0): nu
     : anhydrousLimit;
 }
 
+/** Share of the saturated concentration a bottle may hold, so it stays dissolved in a cool cupboard. */
+export const MASS_STOCK_SAFETY_FACTOR = 0.85;
+
 export function getMassStockDissolvingLimit(saltId: string, formIdx = 0): {
+  /** Grams of the chosen form that saturate 100 g of added water. */
   limitGPer100MlWater: number;
+  /**
+   * The most of the chosen form for 100 g of added water: 85% of the saturated concentration,
+   * with a hydrate's crystal water counted as solvent, so every form gets the same headroom.
+   */
+  safeLimitGPer100GWater: number;
   safetyFactor: number;
   reliable: boolean;
 } | null {
   const salt = SALTS.find(item => item.id === saltId);
   if (!salt) return null;
+  const form = salt.hydrationForms[formIdx] ?? salt.hydrationForms[salt.defaultFormIdx ?? 0];
+  const inForm = (anhydrousLimit: number) => form
+    ? hydrateDissolvingLimitPer100GWater(anhydrousLimit, salt.anhydrousMass, form.molarMass)
+    : anhydrousLimit;
+  // Trimagnesium dicitrate re-crystallises as a hydrate that dissolves to about 2% or less
+  // (under 1 g/L for the nonahydrate), so only a precautionary ceiling can be given.
+  if (saltId === 'mgcit') {
+    return { limitGPer100MlWater: 2, safeLimitGPer100GWater: 2, safetyFactor: 1, reliable: false };
+  }
   const reliableAnhydrousLimits: Partial<Record<string, number>> = {
     caso4: 0.17,
     calact: 4.6,
   };
   const reliableLimit = reliableAnhydrousLimits[saltId] ?? SALT_SOLUBILITY_G_PER_100ML[saltId];
   if (reliableLimit != null) {
-    const form = salt.hydrationForms[formIdx] ?? salt.hydrationForms[salt.defaultFormIdx ?? 0];
     return {
-      limitGPer100MlWater: form ? hydrateDissolvingLimitPer100GWater(reliableLimit, salt.anhydrousMass, form.molarMass) : reliableLimit,
-      safetyFactor: 0.85,
+      limitGPer100MlWater: inForm(reliableLimit),
+      safeLimitGPer100GWater: inForm(reliableLimit * MASS_STOCK_SAFETY_FACTOR),
+      safetyFactor: MASS_STOCK_SAFETY_FACTOR,
       reliable: true,
     };
   }
   if (saltId === 'mggly') {
-    return { limitGPer100MlWater: 10, safetyFactor: 1, reliable: false };
+    return { limitGPer100MlWater: 10, safeLimitGPer100GWater: 10, safetyFactor: 1, reliable: false };
   }
   if (saltId === 'mgmalate') {
-    return { limitGPer100MlWater: 1, safetyFactor: 1, reliable: false };
+    return { limitGPer100MlWater: 1, safeLimitGPer100GWater: 1, safetyFactor: 1, reliable: false };
   }
   return null;
 }

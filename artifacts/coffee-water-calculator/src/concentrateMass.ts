@@ -66,9 +66,24 @@ export function recipeStockSaltMasses(saltTargets: Record<string, number>, forms
       ? target * strength * form.molarMass / salt.anhydrousMass : NaN };
   });
 }
+/** "2.216 g Magnesium Sulfate · Heptahydrate (Epsom)": the form is named whenever the salt comes in more than one. */
+export function saltWeighLabel(saltId: string, formIdx: number, grams: string): string {
+  const salt = SALTS.find(item => item.id === saltId);
+  if (!salt) return `${grams} g ${saltId}`;
+  const form = salt.hydrationForms.length > 1
+    ? salt.hydrationForms[formIdx] ?? salt.hydrationForms[salt.defaultFormIdx ?? 0]
+    : undefined;
+  return `${grams} g ${salt.name}${form ? ` · ${form.label}` : ''}`;
+}
+
+/** The chosen hydrate form, else the salt's default form (never silently the anhydrous one). */
+export function saltFormIdx(forms: Record<string, number>, saltId: string): number {
+  return forms[saltId] ?? SALTS.find(salt => salt.id === saltId)?.defaultFormIdx ?? 0;
+}
+
 export function stockCompositionKey(salts: MassStockInput['salts'], totalStockMassG: number, forms: Record<string, number> = {}) {
   return [...salts].sort((a, b) => a.saltId.localeCompare(b.saltId))
-    .map(s => `${s.saltId}:${forms[s.saltId] ?? 0}:${(s.physicalMassMg / totalStockMassG).toPrecision(12)}`).join('|');
+    .map(s => `${s.saltId}:${saltFormIdx(forms, s.saltId)}:${(s.physicalMassMg / totalStockMassG).toPrecision(12)}`).join('|');
 }
 /** Scale preparation size, not mass fraction or the reference strength control. */
 export function scaleMassStockForSaltEdit(stock: { totalStockMassG: number; batchScale?: number }, previousSaltMassG: number, nextSaltMassG: number) {

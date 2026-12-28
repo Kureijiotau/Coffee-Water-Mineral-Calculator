@@ -24,6 +24,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Commercial water research boundary](commercial-water-research.md) — Commercial mineral-water research is stored as structured candidates and only independently verified entries are promoted to the live catalog.
 - [Community waters load fast](community-waters-fast-load.md) — The public water catalog is cached at the CDN edge and on the device, so the community browser opens at once.
 - [Community water share feedback](community-water-share-feedback.md) — Community-water sharing must surface request state and refresh the catalog after success.
+- [Concentrate dose exactness](concentrate-dose-exactness.md) — Rules from the 2026-12-28 math audit so every bottle and dose lands on its target.
 - [Concentrate mass workflow](concentrate-mass-workflow.md) — Owner-required mass basis and preparation sequence for all concentrate tools and explanations.
 - [Concentrate preparation precision](concentrate-preparation-precision.md) — Combined DIY bottle dosing and the owner's 0.1 g scale policy.
 - [Conservative concentrate strength](conservative-aio-strength.md) — Product rule for recommending and overriding precipitation-aware concentrate strengths.

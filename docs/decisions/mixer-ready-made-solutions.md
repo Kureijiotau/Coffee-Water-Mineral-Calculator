@@ -21,6 +21,8 @@ Bottles are saved with the green "Save to My bottles" button under each bottle i
 
 **Why:** The owner asked to keep how a bottle was calibrated where it matters for dosing later. A dose in drops is only right with the dropper that was weighed.
 
+Mixer rows follow later changes to their bottle in My bottles (by shelf id, 2026-12-28): a row dosed in drops keeps its drop count and its grams follow the new drop weight; a row dosed in grams keeps its grams. Doses show to 0.001 g and drop weights to 0.0001 g.
+
 Saved blends sync with the account inside the Concentrates record (`diyConcentrateInputs.mixerBlends`), next to My bottles, and merge one blend at a time with deletion markers.
 
 **Why:** Like coffee grades and My bottles, this avoids a new database column, so shipping needs no production migration.

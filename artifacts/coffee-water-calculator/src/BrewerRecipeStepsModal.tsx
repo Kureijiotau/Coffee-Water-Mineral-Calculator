@@ -93,7 +93,13 @@ export function BrewerRecipeStepsModal({
         ? `${formatBatchAmount(value / 1000, 6)} ${largeUnit}`
         : `${formatBatchAmount(value)} ${unit}`;
     }
-    return value >= 1000 ? `${(value / 1000).toFixed(2)} ${largeUnit}` : `${value.toFixed(0)} ${unit}`;
+    if (value >= 1000) return `${(value / 1000).toFixed(2)} ${largeUnit}`;
+    // Whole mg only where rounding stays under 0.5%; small doses keep their decimals, never "0 mg".
+    const shown = value >= 100 ? value.toFixed(0)
+      : value >= 10 ? String(Number(value.toFixed(1)))
+        : value >= 0.005 ? String(Number(value.toFixed(2)))
+          : '<0.01';
+    return `${shown} ${unit}`;
   };
   const amount = (salt: typeof SALTS[number], targets = saltTargets) => {
     const target = targets[salt.id] ?? 0;
@@ -856,7 +862,11 @@ export function BrewerRecipeStepsModal({
                         <div className="mt-0.5 flex items-start justify-between gap-2">
                           <div className="min-w-0 text-xs font-semibold text-amber-50 sm:text-sm">
                             {savedConcentrate.bottleName}
-                            <div className="mt-0.5 text-[10px] font-normal text-amber-100/65">From My bottles</div>
+                            <div className="mt-0.5 text-[10px] font-normal text-amber-100/65">
+                              {savedConcentrate.drops === null
+                                ? `From My bottles · weigh it (${savedConcentrate.exactDrops.toFixed(1)} drops)`
+                                : 'From My bottles'}
+                            </div>
                           </div>
                           <span className="inline-block shrink-0 rounded-md border border-amber-200/40 bg-amber-300/15 px-2 py-1 font-mono text-base font-bold leading-none tabular-nums text-amber-50 sm:text-lg">
                             {formatSavedConcentrateDose(savedConcentrate)}
@@ -884,7 +894,7 @@ export function BrewerRecipeStepsModal({
               <div className="min-w-0">
                 <div className="text-sm font-medium text-slate-200">Verify and brew</div>
                 <div className="mt-0.5 text-xs leading-relaxed text-slate-400">
-                  TDS meter should read approximately <span className="inline-flex rounded-md border border-emerald-300/45 bg-emerald-400/20 px-1.5 py-0.5 font-mono font-bold tabular-nums text-emerald-100">{tdsTarget.toFixed(0)} ± 1–2 ppm</span>.
+                  Modeled total ≈ <span className="inline-flex rounded-md border border-emerald-300/45 bg-emerald-400/20 px-1.5 py-0.5 font-mono font-bold tabular-nums text-emerald-100">{tdsTarget.toFixed(0)} ppm</span>. A TDS meter estimates from conductivity, so its reading can differ.
                 </div>
               </div>
             </li>

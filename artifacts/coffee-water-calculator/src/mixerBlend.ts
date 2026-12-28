@@ -156,7 +156,7 @@ export function bottleDoseInUnit(part: Pick<MixerBottlePart, 'grams' | 'unit' | 
 }
 
 export function formatBottleDose(part: Pick<MixerBottlePart, 'grams' | 'unit' | 'bottle'>): string {
-  return trimNumber(bottleDoseInUnit(part), part.unit === 'drops' ? 1 : 2);
+  return trimNumber(bottleDoseInUnit(part), part.unit === 'drops' ? 1 : 3);
 }
 
 /** Grams after one click: a whole drop, or 0.1 g. */
@@ -215,6 +215,45 @@ export function updateMixerPart(state: MixerBlendState, partId: string, update: 
 
 export function removeMixerPart(state: MixerBlendState, partId: string): MixerBlendState {
   return { ...state, parts: state.parts.filter(part => part.id !== partId) };
+}
+
+/**
+ * Gives each bottle row the drop weight its My bottles record has now (it changes when the
+ * drops are weighed and the bottle updated). A row dosed in drops keeps its drop count, so the
+ * readout follows what those drops really weigh; a row dosed in grams keeps its grams.
+ * Returns the same state when nothing changed.
+ */
+export function syncMixerBottleDrops(
+  state: MixerBlendState,
+  bottles: ReadonlyArray<Pick<BottleDraft, 'gramsPerDrop' | 'dropsMeasured' | 'calibration'> & { id: string }>,
+): MixerBlendState {
+  const byId = new Map(bottles.map(bottle => [bottle.id, bottle]));
+  let changed = false;
+  const parts = state.parts.map(part => {
+    if (part.kind !== 'bottle') return part;
+    const saved = byId.get(part.bottle.shelfId);
+    if (!saved || !(saved.gramsPerDrop > 0)) return part;
+    const sameDrop = saved.gramsPerDrop === part.bottle.gramsPerDrop
+      && saved.dropsMeasured === part.bottle.dropsMeasured
+      && JSON.stringify(saved.calibration ?? null) === JSON.stringify(part.bottle.calibration ?? null);
+    if (sameDrop) return part;
+    changed = true;
+    const grams = part.unit === 'drops' && part.bottle.gramsPerDrop > 0
+      ? part.grams / part.bottle.gramsPerDrop * saved.gramsPerDrop
+      : part.grams;
+    const { calibration: _previous, ...bottle } = part.bottle;
+    return {
+      ...part,
+      grams,
+      bottle: {
+        ...bottle,
+        gramsPerDrop: saved.gramsPerDrop,
+        dropsMeasured: saved.dropsMeasured,
+        ...(saved.calibration ? { calibration: saved.calibration } : {}),
+      },
+    };
+  });
+  return changed ? { ...state, parts } : state;
 }
 
 // ── The blend ──────────────────────────────────────────────────────────────

@@ -214,7 +214,7 @@ test('shows calibrated mg/L per drop separately from the fixed Lotus reference',
   const fixedReference = page.getByTestId('lotus-fixed-reference');
   const calibratedDrop = page.getByTestId('lotus-calibrated-ppm-per-drop');
   await expect(fixedReference).toContainText('2.430 mg/L');
-  await expect(calibratedDrop).toContainText('3.146 mg/L');
+  await expect(calibratedDrop).toContainText('2.428 mg/L');
   await expect(calibratedDrop).toContainText('450 mL');
   const saltMassBefore = await page.getByTestId('lotus-stock-salt-mass').textContent();
   const waterMassBefore = await page.getByTestId('lotus-stock-water-mass').textContent();
@@ -234,7 +234,7 @@ test('shows calibrated mg/L per drop separately from the fixed Lotus reference',
   });
   await expect(volumeValue).toHaveText('0.9 L');
   await expect(fixedReference).toContainText('1.215 mg/L');
-  await expect(calibratedDrop).toContainText('1.573 mg/L');
+  await expect(calibratedDrop).toContainText('1.214 mg/L');
   await expect(page.getByTestId('lotus-stock-salt-mass')).toHaveText(saltMassBefore ?? '');
   await expect(page.getByTestId('lotus-stock-water-mass')).toHaveText(waterMassBefore ?? '');
   await page.getByRole('group', { name: 'Lotus brew volume units' })
@@ -244,10 +244,10 @@ test('shows calibrated mg/L per drop separately from the fixed Lotus reference',
   await page.getByRole('button', { name: 'Reset brew volume' }).click();
   await expect(volumeValue).toHaveText('450 mL');
   await expect(fixedReference).toContainText('2.430 mg/L');
-  await expect(calibratedDrop).toContainText('3.146 mg/L');
+  await expect(calibratedDrop).toContainText('2.428 mg/L');
 
   await calibrateTip(page, 'straight', '120', '4');
-  await expect(calibratedDrop).toContainText('2.622 mg/L');
+  await expect(calibratedDrop).toContainText('2.023 mg/L');
   await expect(fixedReference).toContainText('2.430 mg/L');
   await expect(page.getByTestId('lotus-stock-salt-mass')).toHaveText(saltMassBefore ?? '');
   await expect(page.getByTestId('lotus-stock-water-mass')).toHaveText(waterMassBefore ?? '');
@@ -417,9 +417,10 @@ test('offers a collapsed published-recipe dosing calculator below stock preparat
   await selectStyle(page, 'Straight');
   await selector.selectOption('lotus-simple-and-sweet');
   await expect(panel.getByTestId('lotus-recipe-dose-results')).toBeVisible();
-  await expect(panel.getByTestId('lotus-recipe-dose-count-magnesium')).toHaveText('3 drops');
-  await expect(panel.getByTestId('lotus-recipe-dose-count-calcium')).toHaveText('6 drops');
-  await expect(panel.getByTestId('lotus-recipe-dose-count-potassium')).toHaveText('3 drops');
+  // Nothing measured: the tip's default 20 drops/mL, the drop the mixer counts.
+  await expect(panel.getByTestId('lotus-recipe-dose-count-magnesium')).toHaveText('2 drops');
+  await expect(panel.getByTestId('lotus-recipe-dose-count-calcium')).toHaveText('5 drops');
+  await expect(panel.getByTestId('lotus-recipe-dose-count-potassium')).toHaveText('2 drops');
   await expect(panel.getByTestId('lotus-recipe-dose-count-sodium')).toHaveText('5 drops');
   await expect(panel).toContainText('Watermancer estimate for DIY stocks');
   await expect(panel.getByRole('link', { name: 'Lotus instructions' }))
@@ -439,15 +440,16 @@ test('recalculates Lotus recipe counts for brew volume and saved tip calibration
   const calciumCount = page.getByTestId('lotus-recipe-dose-count-calcium');
   const potassiumCount = page.getByTestId('lotus-recipe-dose-count-potassium');
   const sodiumCount = page.getByTestId('lotus-recipe-dose-count-sodium');
-  await expect(magnesiumCount).toHaveText('3 drops');
-  await expect(panel).toContainText('Lotus reference estimate');
+  // Nothing measured yet: the tip's default drop, the same drop the mixer counts.
+  await expect(magnesiumCount).toHaveText('2 drops');
+  await expect(panel).toContainText('Default drop rate');
 
   await calibrateTip(page, 'straight', '100', '5');
   await expect(page.getByTestId('lotus-recipe-dose-basis-magnesium')).toHaveText('Water calibration');
   await expect(magnesiumCount).toHaveText('2 drops');
   await expect(calciumCount).toHaveText('5 drops');
   await expect(potassiumCount).toHaveText('2 drops');
-  await expect(sodiumCount).toHaveText('4 drops');
+  await expect(sodiumCount).toHaveText('5 drops');
 
   const slider = page.getByRole('slider', { name: 'Final brewing water volume' });
   await slider.evaluate((element: HTMLInputElement) => {
@@ -460,7 +462,7 @@ test('recalculates Lotus recipe counts for brew volume and saved tip calibration
   await expect(magnesiumCount).toHaveText('5 drops');
   await expect(calciumCount).toHaveText('10 drops');
   await expect(potassiumCount).toHaveText('5 drops');
-  await expect(sodiumCount).toHaveText('8 drops');
+  await expect(sodiumCount).toHaveText('10 drops');
 });
 
 test('keeps published Lotus recipe counts unchanged when bottle volume changes', async ({ page }) => {
@@ -584,16 +586,16 @@ test('scales every published Lotus recipe with a fixed Round-tip calibration', a
       doubled: ['0 drops', '6 drops', '5 drops', '0 drops'],
     },
     'lotus-simple-and-sweet': {
-      baseline: ['1 drops', '3 drops', '1 drops', '2 drops'],
-      doubled: ['3 drops', '6 drops', '3 drops', '5 drops'],
+      baseline: ['1 drops', '3 drops', '1 drops', '3 drops'],
+      doubled: ['3 drops', '6 drops', '3 drops', '6 drops'],
     },
     'lotus-light-and-bright-espresso': {
       baseline: ['1 drops', '0 drops', '4 drops', '0 drops'],
       doubled: ['2 drops', '0 drops', '9 drops', '0 drops'],
     },
     'lotus-simple-and-sweet-espresso': {
-      baseline: ['1 drops', '0 drops', '0 drops', '5 drops'],
-      doubled: ['2 drops', '0 drops', '0 drops', '11 drops'],
+      baseline: ['1 drops', '0 drops', '0 drops', '7 drops'],
+      doubled: ['2 drops', '0 drops', '0 drops', '13 drops'],
     },
     'lotus-bright-and-juicy': {
       baseline: ['2 drops', '2 drops', '1 drops', '1 drops'],
@@ -601,7 +603,7 @@ test('scales every published Lotus recipe with a fixed Round-tip calibration', a
     },
     'lotus-raos-recipe': {
       baseline: ['2 drops', '2 drops', '1 drops', '1 drops'],
-      doubled: ['3 drops', '4 drops', '2 drops', '2 drops'],
+      doubled: ['3 drops', '4 drops', '2 drops', '3 drops'],
     },
     'lotus-ultra-light': {
       baseline: ['1 drops', '1 drops', '1 drops', '0 drops'],
@@ -664,7 +666,7 @@ test('uses and restores a separate finished-stock drop measurement for each stoc
   await panel.getByRole('combobox', { name: 'Published Lotus recipe' })
     .selectOption('lotus-simple-and-sweet');
   await expect(page.getByTestId('lotus-recipe-dose-basis-magnesium'))
-    .toHaveText('Lotus reference estimate');
+    .toHaveText('Default drop rate');
 
   const magnesiumDrops = page.getByRole('textbox', { name: 'Magnesium stock measured drops' });
   const magnesiumWeight = page.getByRole('textbox', { name: 'Magnesium stock measured weight in grams' });
@@ -731,11 +733,11 @@ test('uses each measured stock drop mass across all published Lotus recipes', as
   );
   const expectedCounts: Record<string, readonly [string, string, string, string]> = {
     'lotus-light-and-bright': ['0 drops', '12 drops', '7 drops', '0 drops'],
-    'lotus-simple-and-sweet': ['12 drops', '12 drops', '4 drops', '5 drops'],
+    'lotus-simple-and-sweet': ['12 drops', '12 drops', '4 drops', '6 drops'],
     'lotus-light-and-bright-espresso': ['8 drops', '0 drops', '12 drops', '0 drops'],
-    'lotus-simple-and-sweet-espresso': ['8 drops', '0 drops', '0 drops', '11 drops'],
+    'lotus-simple-and-sweet-espresso': ['8 drops', '0 drops', '0 drops', '14 drops'],
     'lotus-bright-and-juicy': ['14 drops', '7 drops', '2 drops', '2 drops'],
-    'lotus-raos-recipe': ['13 drops', '8 drops', '2 drops', '2 drops'],
+    'lotus-raos-recipe': ['13 drops', '8 drops', '2 drops', '3 drops'],
     'lotus-ultra-light': ['6 drops', '4 drops', '3 drops', '0 drops'],
   };
   expect(recipeIds, 'the fixture should cover every published Lotus recipe')

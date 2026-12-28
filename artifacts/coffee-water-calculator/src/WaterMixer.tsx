@@ -44,6 +44,7 @@ import {
   newBottlePart,
   newLiquidPart,
   removeMixerPart,
+  syncMixerBottleDrops,
   saveMixerDraft,
   serializeMixerBlendFile,
   stepBottleDose,
@@ -369,7 +370,7 @@ function PartRow({
       : { ...part, volumeMl: Math.min(MAX_FINISHED_ML, unitToMl(value, unit)) });
   };
   const detail = isBottle
-    ? `${BOTTLE_ORIGIN_LABELS[part.bottle.origin]} · 1 drop = ${formatLiveIonPpm(part.bottle.gramsPerDrop)} g`
+    ? `${BOTTLE_ORIGIN_LABELS[part.bottle.origin]} · 1 drop = ${Number(part.bottle.gramsPerDrop.toFixed(4))} g`
     : `${part.source.provenance ?? (part.kind === 'water' ? 'Mineral water' : 'Recipe')} · ${formatLiveIonPpm(Number(modeledTds(part.source.ions).toFixed(1)))} mg/L TDS`;
 
   return (
@@ -827,6 +828,11 @@ export default function WaterMixer({
   useEffect(() => {
     saveMixerDraft(mix);
   }, [mix]);
+
+  // A bottle whose drops were weighed (Update in My bottles) doses with its new drop weight here too.
+  useEffect(() => {
+    setMix(current => syncMixerBottleDrops(current, shelf.bottles));
+  }, [shelf.bottles, mix]);
 
   useEffect(() => {
     try {

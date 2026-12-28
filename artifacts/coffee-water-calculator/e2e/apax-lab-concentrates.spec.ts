@@ -197,7 +197,8 @@ test('updates the 3 g reference drop count from the selected measured calibratio
 
   await calibrateTip(page, 'straight', '50', '2');
   await expect(dropperChipRate(page)).toContainText('25.0/mL · measured');
-  await expect(page.getByTestId('apax-reference-dose')).toContainText('73.6 drops');
+  // A 0.04 g water drop: 3 g of concentrate is 75 drops, whatever its density.
+  await expect(page.getByTestId('apax-reference-dose')).toContainText('75.0 drops');
 });
 
 test('keeps the Peak Kitchen dropper choice in a small title-row switch', async ({ page }) => {
@@ -222,18 +223,20 @@ test('keeps Connie silica out of per-drop and blended-mix TDS', async ({ page })
   await page.getByTestId('apax-mix-water-volume').fill('1000');
   await page.getByTestId('apax-mix-drop-count-apax-lab-konflux').fill('74');
   await page.getByTestId('apax-details-section').locator(':scope > summary').click();
-  await expect(page.getByTestId('apax-per-drop-results')).toContainText('1.024 mg/L added per drop');
+  await expect(page.getByTestId('apax-per-drop-results')).toContainText('1.009 mg/L added per drop');
   const results = page.getByTestId('apax-mixed-strength').locator(':scope > div');
-  await expect(results.nth(0)).toContainText('21.1');
-  await expect(results.nth(1)).toContainText('12.4');
-  await expect(results.nth(2)).toContainText('75.8');
+  // An unweighed drop weighs what a water drop weighs, so a drop of this 1.015 g/mL bottle is
+  // 1.5% smaller in volume than before and every value is 1.5% lower.
+  await expect(results.nth(0)).toContainText('20.8');
+  await expect(results.nth(1)).toContainText('12.2');
+  await expect(results.nth(2)).toContainText('74.6');
   await page.getByTestId('apax-per-drop-ion-breakdown').locator('summary').click();
-  await expect(page.getByTestId('apax-per-drop-silica')).toContainText('0.190 mg/drop · not counted in TDS');
+  await expect(page.getByTestId('apax-per-drop-silica')).toContainText('0.187 mg/drop · not counted in TDS');
   await expect(page.getByTestId('concentrate-ion-breakdown')).toHaveAttribute('open', ''); // opens by itself once drops are added
-  await expect(page.getByTestId('apax-mixed-silica')).toContainText('14.1 mg/L · not counted in TDS');
+  await expect(page.getByTestId('apax-mixed-silica')).toContainText('13.8 mg/L · not counted in TDS');
   await page.getByTestId('apax-mix-drop-count-apax-lab-tonik').fill('10');
-  await expect(results.nth(2)).toContainText('87.2');
-  await expect(page.getByTestId('apax-mixed-silica')).toContainText('14.1 mg/L');
+  await expect(results.nth(2)).toContainText('85.9');
+  await expect(page.getByTestId('apax-mixed-silica')).toContainText('13.8 mg/L');
 });
 
 test('adjusts each Apax mixer dose with bounded plus and minus controls', async ({ page }) => {

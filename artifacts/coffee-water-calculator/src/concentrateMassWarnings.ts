@@ -13,6 +13,7 @@ import {
 import {
   buildMassStockPlan,
   computeRecipeMassStrengthForPhysicalSaltPpm,
+  saltFormIdx,
   singleSaltPpmPerDropFactor,
   recipeStockSaltMasses,
   type StockDropCalibration,
@@ -40,7 +41,7 @@ export function planSingleSaltDropTarget(input: {
 
   const saltId = activeSaltIds[0];
   const equivalentFactor = input.targetBasis === 'caco3'
-    ? singleSaltPpmPerDropFactor(saltId, input.formIdxBySaltId[saltId] ?? 0)
+    ? singleSaltPpmPerDropFactor(saltId, saltFormIdx(input.formIdxBySaltId, saltId))
     : 1;
   if (!Number.isFinite(equivalentFactor) || equivalentFactor <= 0) {
     return { valid: false as const, reason: 'This salt has no supported CaCO₃-equivalent conversion.', maxSafeTarget: null, lowered: false, requestedStrength: null };
@@ -294,6 +295,8 @@ export function defaultSaltMgPerStockG(max: number | null): number | null {
 }
 
 export const DISSOLVING_SAFETY_FACTOR = 0.85;
+/** Two significant figures below 10 g, so a gypsum limit reads 0.17, not 0.2. */
+const limitText = (grams: number) => grams < 10 ? String(Number(grams.toPrecision(2))) : grams.toFixed(1);
 export const SLOW_DISSOLVE_THRESHOLD_FACTOR = 0.5;
 
 export function isSolidFormingPairWarning(warning: ConcentrateWarning): boolean {
@@ -340,7 +343,7 @@ export function computeMinimumWaterAndBottleG(input: {
     const formIdx = input.formIdxBySaltId[row.saltId] ?? salt.defaultFormIdx ?? 0;
     const limit = getMassStockDissolvingLimit(row.saltId, formIdx);
     if (limit !== null && limit.limitGPer100MlWater > 0) {
-      const safeLimit = limit.limitGPer100MlWater * limit.safetyFactor;
+      const safeLimit = limit.safeLimitGPer100GWater;
       const neededWaterG = (physicalMassG * 100) / safeLimit;
       if (neededWaterG > minWaterMassG) {
         minWaterMassG = neededWaterG;
@@ -366,6 +369,71 @@ export function shouldShowDropperPrecisionTip(input: {
   if (input.gramsPerDrop === null || !Number.isFinite(input.gramsPerDrop) || input.gramsPerDrop <= 0) return false;
   const doseFor100MlG = (input.totalStockMassG * 0.1) / input.strength;
   return doseFor100MlG < input.gramsPerDrop;
+}
+
+/** Molar masses of the singly charged ions that 1:1 salts share. */
+const MONOVALENT_ION_MOLAR_MASS: Partial<Record<string, number>> = {
+  sodium: 22.990,
+  potassium: 39.098,
+  chloride: 35.450,
+  bicarbonate: 61.017,
+};
+
+/**
+ * In a mixed bottle a 1:1 salt (NaHCO₃, KHCO₃, NaCl, KCl) holds less when another salt brings one
+ * of its ions: sodium from NaCl pushes NaHCO₃ out of solution. Its ion product (mol per kg of
+ * water, every salt counted, crystal water as solvent) must stay under its own product at 85% of
+ * saturation. Salts with doubly charged ions stay on the per-salt check: without activity
+ * corrections a product would badly overstate how soon they crash out.
+ */
+export function sharedIonErrors(
+  salts: Array<{ saltId: string; physicalMassMg: number }>,
+  formIdxBySaltId: Record<string, number>,
+  addedWaterG: number,
+  fixedConcentration?: boolean,
+): ConcentrateWarning[] {
+  const rows = salts.flatMap(row => {
+    const salt = SALTS.find(item => item.id === row.saltId);
+    if (!salt || !Number.isFinite(row.physicalMassMg) || row.physicalMassMg <= 0) return [];
+    const form = salt.hydrationForms[saltFormIdx(formIdxBySaltId, row.saltId)] ?? salt.hydrationForms[0];
+    const crystalG = row.physicalMassMg / 1000;
+    const anhydrousG = form ? crystalG * salt.anhydrousMass / form.molarMass : crystalG;
+    return [{ salt, anhydrousG, crystalWaterG: crystalG - anhydrousG }];
+  });
+  if (rows.length < 2) return [];
+  const crystalWaterG = rows.reduce((sum, row) => sum + row.crystalWaterG, 0);
+  const solventKg = (addedWaterG + crystalWaterG) / 1000;
+  if (!(solventKg > 0)) return [];
+  const ionMolal: Record<string, number> = {};
+  for (const row of rows) {
+    for (const ion of row.salt.ions) {
+      const ionMass = MONOVALENT_ION_MOLAR_MASS[ion.ionId];
+      if (ionMass) ionMolal[ion.ionId] = (ionMolal[ion.ionId] ?? 0) + row.anhydrousG * ion.fraction / ionMass / solventKg;
+    }
+  }
+  const errors: ConcentrateWarning[] = [];
+  for (const row of rows) {
+    const ionIds = row.salt.ions.map(ion => ion.ionId);
+    if (ionIds.length !== 2 || !ionIds.every(id => MONOVALENT_ION_MOLAR_MASS[id])) continue;
+    const limit = getMassStockDissolvingLimit(row.salt.id, 0);
+    if (!limit?.reliable) continue;
+    const safeMolal = limit.limitGPer100MlWater * limit.safetyFactor * 10 / row.salt.anhydrousMass;
+    const ownMolal = row.anhydrousG / row.salt.anhydrousMass / solventKg;
+    if (ownMolal > safeMolal) continue; // the per-salt check already reports it
+    const product = (ionMolal[ionIds[0]] ?? 0) * (ionMolal[ionIds[1]] ?? 0);
+    if (product <= safeMolal ** 2 * (1 + 1e-9)) continue;
+    const partners = rows.filter(other => other !== row && other.salt.ions.some(ion => ionIds.includes(ion.ionId)));
+    const shared = ionIds.filter(id => partners.some(other => other.salt.ions.some(ion => ion.ionId === id)))
+      .map(id => (IONS.find(ion => ion.id === id)?.name ?? id).toLowerCase());
+    // Every molality falls with the water, so the product falls with its square.
+    const neededWaterG = Math.ceil((solventKg * 1000 * Math.sqrt(product) / safeMolal - crystalWaterG) * 10) / 10;
+    errors.push({
+      severity: 'error',
+      saltNames: [row.salt.name, ...partners.map(other => other.salt.name)],
+      message: `${row.salt.name} exceeds 85% of its dissolving limit next to ${partners.map(other => other.salt.name).join(' and ')}, which share${partners.length === 1 ? 's' : ''} its ${shared.join(' and ')}${fixedConcentration ? '' : ` — needs at least ${neededWaterG.toFixed(1)} g of water`}.`,
+    });
+  }
+  return errors;
 }
 
 export function checkMassConcentrate(input: {
@@ -416,7 +484,7 @@ export function checkMassConcentrate(input: {
     if (!limit || limit.limitGPer100MlWater <= 0) continue;
     const physicalMassG = row.physicalMassMg / 1000;
     const gPer100GWater = (physicalMassG / plan.waterMassG) * 100;
-    const safeLimit = limit.limitGPer100MlWater * limit.safetyFactor;
+    const safeLimit = limit.safeLimitGPer100GWater;
     if (gPer100GWater > safeLimit) {
       const neededWaterG = Math.ceil(((physicalMassG * 100) / safeLimit) * 10) / 10;
       const minBottleG = Math.ceil(plan.totalSaltMassMg / 1000 + neededWaterG);
@@ -424,14 +492,14 @@ export function checkMassConcentrate(input: {
         severity: 'error',
         saltNames: [salt.name],
         message: limit.reliable
-          ? `${salt.name} exceeds 85% of its dissolving limit at 20 °C (${gPer100GWater.toFixed(1)} vs ${safeLimit.toFixed(1)} g per 100 g water)${input.fixedConcentration ? '' : ` — needs at least ${neededWaterG.toFixed(1)} g of water (smallest bottle: ${minBottleG} g)`}.`
-          : `${salt.name} is above the unsupported ceiling of ${safeLimit.toFixed(1)} g per 100 g water (${gPer100GWater.toFixed(1)} g per 100 g water). Reduce the salt amount.`,
+          ? `${salt.name} exceeds 85% of its dissolving limit at 20 °C (${limitText(gPer100GWater)} vs ${limitText(safeLimit)} g per 100 g water)${input.fixedConcentration ? '' : ` — needs at least ${neededWaterG.toFixed(1)} g of water (smallest bottle: ${minBottleG} g)`}.`
+          : `${salt.name} is above the unsupported ceiling of ${limitText(safeLimit)} g per 100 g water (${limitText(gPer100GWater)} g per 100 g water). Reduce the salt amount.`,
       });
     } else if (limit.reliable && gPer100GWater > limit.limitGPer100MlWater * SLOW_DISSOLVE_THRESHOLD_FACTOR) {
       warnings.push({
         severity: 'warning',
         saltNames: [salt.name],
-        message: `${salt.name} is above 50% of its dissolving limit in this bottle's water (${gPer100GWater.toFixed(1)} of ${limit.limitGPer100MlWater.toFixed(1)} g per 100 g water) — may dissolve slowly or require gentle warming.`,
+        message: `${salt.name} is above 50% of its dissolving limit in this bottle's water (${limitText(gPer100GWater)} of ${limitText(limit.limitGPer100MlWater)} g per 100 g water) — may dissolve slowly or require gentle warming.`,
       });
     }
     if (!limit.reliable) {
@@ -442,6 +510,7 @@ export function checkMassConcentrate(input: {
       });
     }
   }
+  warnings.push(...sharedIonErrors(salts, input.formIdxBySaltId, plan.waterMassG, input.fixedConcentration));
   warnings.push({ severity: 'info', saltNames: [], message: 'Solubility uses calculated water mass (plain water ≈ 1 g/mL) at ~20 °C; a cold bottle can form crystals. Reactive-pair checks use that solvent volume as a conservative estimate.' });
   const order = { error: 0, warning: 1, info: 2 };
   warnings.sort((a, b) => order[a.severity] - order[b.severity]);

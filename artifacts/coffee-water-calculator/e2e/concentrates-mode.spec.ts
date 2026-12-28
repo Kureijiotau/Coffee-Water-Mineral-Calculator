@@ -35,10 +35,6 @@ async function expectRecipeHandoff(page: import('@playwright/test').Page, expect
   await expect(page.getByTestId('diy-recipe-salt-weight-mgso4')).toContainText(`${expectedSaltMassValue} g salt`);
 }
 
-async function getMagnesiumStockSaltMass(page: import('@playwright/test').Page) {
-  return (await page.getByTestId('diy-recipe-salt-weight-mgso4').innerText()).match(/[\d.]+/)?.[0] ?? '';
-}
-
 test('shows three goal cards and offers the recipe workflow first', async ({ page }) => {
   await page.goto('/');
 
@@ -403,7 +399,8 @@ test('uses consistent visible concentration units across all three goal cards', 
   await expect.poll(visibleCopy).not.toMatch(/\bppm\b/);
 
   await page.getByTestId('concentrate-goal-lotus').click();
-  await expect(page.getByTestId('lotus-concentrate-strength')).toContainText('mg/L as CaCO₃');
+  // A Lotus stock is made by weight, so its strength is per kilogram of bottle.
+  await expect(page.getByTestId('lotus-concentrate-strength')).toContainText('mg/kg as CaCO₃');
   await expect.poll(visibleCopy).not.toMatch(/\bppm\b/);
 
   await page.getByTestId('concentrate-goal-apax').click();
@@ -551,23 +548,23 @@ test('opens Recipe Concentrate with the active Alchemist salt target', async ({ 
   await expectRecipeHandoff(page, expectedStockSaltMassValue('mgso4', 25));
 });
 
-test('opens Recipe Concentrate with Brewer targets instead of Alchemist rows', async ({ page }) => {
+test('opens Recipe Concentrate with the salts Brewer shows', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('mode-alchemist').click();
   await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('');
   await page.getByTestId('mode-brewer').click();
   await page.getByTestId('tab-concentrates').click();
-  await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
-  const defaultBrewerMass = await getMagnesiumStockSaltMass(page);
-  expect(Number.parseFloat(defaultBrewerMass)).toBeGreaterThan(0);
+  // Brewer shows no salts, so there is no recipe to bottle: the single-salt builder opens.
+  await expect(page.getByTestId('concentrate-diy-mode-stock-builder')).toHaveAttribute('aria-selected', 'true');
 
   await page.getByRole('tab', { name: 'Calculator', exact: true }).click();
   await page.getByTestId('mode-alchemist').click();
   await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('100');
   await page.getByTestId('mode-brewer').click();
+  // Brewer's table and recipe steps show this 100 mg/L Epsom row, so its bottles carry it too.
+  await expect(page.getByTestId('brewer-salt-summary')).toContainText(/100\.0\s*mg\/L/);
   await page.getByTestId('tab-concentrates').click();
-  await expect(page.getByTestId('concentrate-diy-mode-recipe')).toHaveAttribute('aria-selected', 'true');
-  expect(await getMagnesiumStockSaltMass(page)).toBe(defaultBrewerMass);
+  await expectRecipeHandoff(page, expectedStockSaltMassValue('mgso4', 100));
 });
 
 test('opens Recipe Concentrate with Watermancer dose overrides', async ({ page }) => {

@@ -8,6 +8,7 @@ import {
   type IonId,
 } from './waterData';
 import type { LotusStockDropMeasurement } from './lotusConcentrate';
+import { CUP_DROP_WEIGH_PERCENT } from './postBrewCup';
 
 export const OVER_FIFTY_DROPS_THRESHOLD = 50;
 
@@ -44,9 +45,19 @@ export function resolveBottleDropMassG({
   };
 }
 
+/** Whole drops further than this from the exact dose also show the grams to weigh instead. */
+export const DROP_ROUNDING_WEIGH_FRACTION = CUP_DROP_WEIGH_PERCENT / 100;
+
+/** Grams to weigh, in the 0.01 g steps of a kitchen scale. */
 export function roundDoseGrams(grams: number): number {
   if (!Number.isFinite(grams) || grams <= 0) return 0;
-  return Math.round(grams * 10) / 10;
+  return Math.round(grams * 100) / 100;
+}
+
+/** "2.61", or "0.012" below 0.1 g where a 0.01 g step would be 10% or more of the dose. */
+export function formatDoseGrams(grams: number): string {
+  if (!Number.isFinite(grams) || grams <= 0) return '0';
+  return grams < 0.1 ? grams.toFixed(3) : roundDoseGrams(grams).toFixed(2);
 }
 
 export function formatDropCountWithOptionalGrams({
@@ -60,14 +71,16 @@ export function formatDropCountWithOptionalGrams({
 }): string {
   const safeDrops = Number.isFinite(drops) && drops > 0 ? Math.round(drops) : 0;
   const unit = safeDrops === 1 ? 'drop' : 'drops';
-  if (safeDrops <= OVER_FIFTY_DROPS_THRESHOLD) {
+  const hasExactGrams = exactGrams !== undefined && Number.isFinite(exactGrams) && exactGrams > 0;
+  const exactDrops = hasExactGrams && gramsPerDrop > 0 ? exactGrams / gramsPerDrop : safeDrops;
+  // Whole drops can miss a small dose badly (2 drops for 2.4 is 17% short): then show the grams too.
+  const roundingOff = exactDrops > 0 && Math.abs(safeDrops - exactDrops) / exactDrops > DROP_ROUNDING_WEIGH_FRACTION;
+  if (safeDrops <= OVER_FIFTY_DROPS_THRESHOLD && !roundingOff) {
     return `${safeDrops} ${unit}`;
   }
-  const rawGrams = exactGrams !== undefined && Number.isFinite(exactGrams)
-    ? exactGrams
-    : safeDrops * gramsPerDrop;
-  const displayGrams = roundDoseGrams(rawGrams);
-  return `${safeDrops} ${unit} (${displayGrams.toFixed(1)} g)`;
+  const grams = formatDoseGrams(hasExactGrams ? exactGrams : safeDrops * gramsPerDrop);
+  if (safeDrops === 0) return `weigh ${grams} g`;
+  return `${safeDrops} ${unit} (${grams} g)`;
 }
 
 export function buildDiyRecipeRecommendedDoseLine({

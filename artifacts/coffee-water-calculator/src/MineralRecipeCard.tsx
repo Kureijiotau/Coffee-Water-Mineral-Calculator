@@ -69,9 +69,11 @@ export type MineralRecipeCardProps = {
   splitMode: boolean;
   targetInputDrafts: Record<string, string>;
   updateRow: (i: number, patch: Partial<import("./calculatorShared").SaltRow>) => void;
+  /** The recipe target whose water-adjusted dose is this one (the same target when no mineral water). */
+  directDoseRecipeTarget?: (saltId: string, dosingTarget: number) => number;
 };
 
-export function MineralRecipeCard({ onTasteFeedback, activeProfile, activeRecipe, activeRecipeId, concentrateOn, concentrateStrength, concFeasibility, directDoseInputDrafts, directDoseInputRefs, displayedRecipeName, dosingSaltTargets, handleDeleteRecipe, handleExportRecipe, handleImportFile, handleMineralRecipeChange, handleProfileSortModeChange, handleSaveRecipe, handleUpdateRecipe, recipeEditedFrom, suggestedRecipeName, handleSendRecipeToConcentrate, hasMineralWater, hasSaltRecipeTargets, importInputRef, isSavedRecipeActive, L, mineralRecipePickerGroups, mineralRecipeSelectorValue, profileSortMode, publishedTargetLabel, publishedTargetRecipe, safeRows, saltOnlyIons, saltTableEntries, saltTargets, savedProfileValues, selectedSourceRecipe, setDirectDoseInputDrafts, setShowAdvancedHydrationForms, setShowAllSalts, setShowResetConfirm, setTargetInputDrafts, showAdvancedHydrationForms, showAlchemist, showBrewer, showAllSalts, showRecipeMode, splitFeasibility, splitMode, targetInputDrafts, updateRow }: MineralRecipeCardProps): ReactNode {
+export function MineralRecipeCard({ onTasteFeedback, activeProfile, activeRecipe, activeRecipeId, concentrateOn, concentrateStrength, concFeasibility, directDoseInputDrafts, directDoseInputRefs, displayedRecipeName, dosingSaltTargets, handleDeleteRecipe, handleExportRecipe, handleImportFile, handleMineralRecipeChange, handleProfileSortModeChange, handleSaveRecipe, handleUpdateRecipe, recipeEditedFrom, suggestedRecipeName, handleSendRecipeToConcentrate, hasMineralWater, hasSaltRecipeTargets, importInputRef, isSavedRecipeActive, L, mineralRecipePickerGroups, mineralRecipeSelectorValue, profileSortMode, publishedTargetLabel, publishedTargetRecipe, safeRows, saltOnlyIons, saltTableEntries, saltTargets, savedProfileValues, selectedSourceRecipe, setDirectDoseInputDrafts, setShowAdvancedHydrationForms, setShowAllSalts, setShowResetConfirm, setTargetInputDrafts, showAdvancedHydrationForms, showAlchemist, showBrewer, showAllSalts, showRecipeMode, splitFeasibility, splitMode, targetInputDrafts, updateRow, directDoseRecipeTarget }: MineralRecipeCardProps): ReactNode {
   const [savingName, setSavingName] = useState<string | null>(null);
   const noSalts = !hasSaltRecipeTargets;
   // The eight core salts always show; others show once dosed or with Show all salts on (owner, 2026-12-27).
@@ -382,7 +384,11 @@ export function MineralRecipeCard({ onTasteFeedback, activeProfile, activeRecipe
                 form.molarMass,
                 salt.anhydrousMass,
               );
-              updateRow(i, { target: Number.isFinite(targetPpm) ? String(targetPpm) : '' });
+              const recipeTarget = Number.isFinite(targetPpm) && directDoseRecipeTarget
+                ? directDoseRecipeTarget(salt.id, targetPpm)
+                : targetPpm;
+              // 6 significant figures: short enough to read, still exact to the 0.01 mg shown.
+              updateRow(i, { target: Number.isFinite(recipeTarget) ? String(Number(recipeTarget.toPrecision(6))) : '' });
                if (selectionStart !== null && selectionEnd !== null) {
                  window.requestAnimationFrame(() => {
                    const input = directDoseInputRefs.current[salt.id];

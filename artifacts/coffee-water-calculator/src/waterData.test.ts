@@ -42,9 +42,10 @@ describe('published Kimoi recipe conversions', () => {
     );
     const ions = computeIonTotals(targets, {}, 1);
 
-    expect(computeGH(ions)).toBeCloseTo(25, 1);
-    expect(computeKH(ions)).toBeCloseTo(10, 1);
-    expect(ions.sodium).toBeCloseTo(10 * (22.99 / 58.44) + 16.8 * (22.99 / 84.007), 3);
+    // Exact to 0.01 ppm, as the recipe card claims, not just to the nearest 0.1 mg/L of salt.
+    expect(computeGH(ions)).toBeCloseTo(25, 2);
+    expect(computeKH(ions)).toBeCloseTo(10, 2);
+    expect(ions.sodium).toBeCloseTo(10 * (22.99 / 58.44) + 16.79 * (22.99 / 84.007), 3);
   });
 
   it('matches Terebat Water GH, KH, and NaCl source values', () => {
@@ -54,9 +55,9 @@ describe('published Kimoi recipe conversions', () => {
     );
     const ions = computeIonTotals(targets, {}, 1);
 
-    expect(computeGH(ions)).toBeCloseTo(20, 1);
-    expect(computeKH(ions)).toBeCloseTo(6, 1);
-    expect(ions.sodium).toBeCloseTo(20 * (22.99 / 58.44) + 10.1 * (22.99 / 84.007), 3);
+    expect(computeGH(ions)).toBeCloseTo(20, 2);
+    expect(computeKH(ions)).toBeCloseTo(6, 2);
+    expect(ions.sodium).toBeCloseTo(20 * (22.99 / 58.44) + 10.074 * (22.99 / 84.007), 3);
   });
 });
 

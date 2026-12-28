@@ -167,9 +167,10 @@ it('matches Part F target: MgSO4.7H2O 5 mg/L as CaCO3 per drop is allowed withou
   });
   expect(over.valid).toBe(false);
   expect(over.maxSafeTarget).not.toBeNull();
-  // Counting Epsom's crystal water raises its limit to 113.2 g per 100 g water (96.2 g with the 15% margin).
-  expect(over.maxSafeTarget!).toBeGreaterThanOrEqual(9.85);
-  expect(over.maxSafeTarget!).toBeLessThanOrEqual(10);
+  // Counting Epsom's crystal water raises its limit to 113.2 g per 100 g water; holding the solution
+  // to 85% of saturation (crystal water counted) allows 88.5 g per 100 g water.
+  expect(over.maxSafeTarget!).toBeGreaterThanOrEqual(9.45);
+  expect(over.maxSafeTarget!).toBeLessThanOrEqual(9.6);
 });
 
 it('matches Part F target: Holy Water Separate salts hard stop is limited by KHCO3 (~1:613)', () => {
@@ -361,7 +362,7 @@ it('offers only a valid larger bottle when salt mass is fixed, never for a pinne
     fixedConcentration: true,
   });
   const pinnedError = pinnedWarnings.find(w => w.severity === 'error');
-  expect(pinnedError?.message).toMatch(/\(150\.0 vs 96\.2 g per 100 g water\)/);
+  expect(pinnedError?.message).toMatch(/\(150\.0 vs 88\.5 g per 100 g water\)/);
   expect(pinnedError?.message).not.toMatch(/needs at least|smallest bottle/i);
 });
 
@@ -485,4 +486,46 @@ it('counts crystal water when a hydrate dissolves (owner\'s pick, sweep 2)', () 
   expect(getMassStockDissolvingLimit('cacl2', 1)?.limitGPer100MlWater).toBeCloseTo(130.2, 1);
   expect(getMassStockDissolvingLimit('mgso4', 0)?.limitGPer100MlWater).toBe(35);
   expect(getMassStockDissolvingLimit('mgso4', 1)?.safetyFactor).toBe(0.85);
+});
+
+it('blocks a 1:1 salt pushed past its limit by an ion another salt in the bottle shares', () => {
+  // 6 g baking soda in 100 g water is 63% of its own limit, and 20 g table salt is 56% of its
+  // own. Together the sodium from the salt pushes the soda out: Solvay chemistry.
+  const mixed = checkMassConcentrate({
+    strength: 100,
+    saltTargets: { nahco3: 60, nacl: 200 },
+    formIdxBySaltId: {},
+    totalStockMassG: 126,
+  });
+  const error = mixed.find(warning => warning.severity === 'error');
+  expect(error?.message).toMatch(/^Sodium Bicarbonate exceeds 85% of its dissolving limit next to Sodium Chloride, which shares its sodium — needs at least \d+(\.\d)? g of water\.$/);
+
+  const alone = checkMassConcentrate({
+    strength: 100,
+    saltTargets: { nahco3: 60 },
+    formIdxBySaltId: {},
+    totalStockMassG: 106,
+  });
+  expect(alone.some(warning => warning.severity === 'error')).toBe(false);
+
+  // The water it asks for clears the error.
+  const neededWaterG = Number(error!.message.match(/at least ([\d.]+) g/)![1]);
+  const diluted = checkMassConcentrate({
+    strength: 100,
+    saltTargets: { nahco3: 60, nacl: 200 },
+    formIdxBySaltId: {},
+    totalStockMassG: 26 + neededWaterG,
+  });
+  expect(diluted.some(warning => warning.severity === 'error')).toBe(false);
+});
+
+it('leaves an ordinary two-bicarbonate KH bottle alone', () => {
+  // A 1:100 KH bottle: 20 mg/L of each bicarbonate is about 2 g per 100 g water, far from either limit.
+  const warnings = checkMassConcentrate({
+    strength: 101,
+    saltTargets: { nahco3: 20, khco3: 20 },
+    formIdxBySaltId: {},
+    totalStockMassG: 100,
+  });
+  expect(warnings.some(warning => warning.severity === 'error')).toBe(false);
 });

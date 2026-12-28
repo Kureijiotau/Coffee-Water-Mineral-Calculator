@@ -53,12 +53,14 @@ const STOCK_PREPARATION_FIXTURES = [
     },
   },
   {
+    // The Lotus-model estimate (0.104228876194) is above what baking soda dissolves at 20 °C
+    // (9.6 g per 100 g water), so the DIY bottle is held to 85% of that limit.
     id: 'sodium',
-    saltToWaterRatio: 0.104228876194,
+    saltToWaterRatio: 0.0816,
     amounts: {
-      20: ['1.888', '18.112'],
-      100: ['9.439', '90.561'],
-      250: ['23.598', '226.402'],
+      20: ['1.509', '18.491'],
+      100: ['7.544', '92.456'],
+      250: ['18.861', '231.139'],
     },
   },
   {
@@ -224,10 +226,13 @@ describe('DIY Lotus Drops calculations', () => {
     expect(LOTUS_SOURCE_DROP_MASS_MG).toEqual({ round: 71.6, straight: 40 });
     expect(round.saltMgPerMl).toBeCloseTo(straight.saltMgPerMl, 8);
     expect(round.saltMgPerMl).toBeCloseTo(estimatedSaltMgPerGramWater, 6);
-    expect(round.saltMgPerDrop).toBeCloseTo(round.saltMgPerMl / round.dropsPerMl, 8);
-    expect(straight.saltMgPerDrop).toBeCloseTo(straight.saltMgPerMl / straight.dropsPerMl, 8);
-    expect(round.ionPpmPerDrop).toBeCloseTo(7.02308349, 6);
-    expect(straight.ionPpmPerDrop).toBeCloseTo(3.93292675, 6);
+    // A drop is finished stock, so it carries salt per gram of stock: r / (1 + r), not r.
+    expect(round.saltMgPerStockG).toBeCloseTo(estimatedSaltMgPerGramWater / (1 + estimatedSaltMgPerGramWater / 1000), 6);
+    expect(round.saltMgPerDrop).toBeCloseTo(round.saltMgPerStockG / round.dropsPerMl, 8);
+    expect(straight.saltMgPerDrop).toBeCloseTo(straight.saltMgPerStockG / straight.dropsPerMl, 8);
+    expect(round.ionPpmPerDrop).toBeCloseTo(7.02308349 / (1 + estimatedSaltMgPerGramWater / 1000), 6);
+    expect(round.ionPpmPerDrop).toBeCloseTo(5.41873084, 6);
+    expect(straight.ionPpmPerDrop).toBeCloseTo(3.03448927, 6);
     expect(round.saltMassG).toBeCloseTo(17.4684, 3);
     expect(round.stockVolumeMl).toBe(LOTUS_BOTTLE_VOLUME_ML);
   });
@@ -241,7 +246,7 @@ describe('DIY Lotus Drops calculations', () => {
     expect(plan.stockVolumeMl).toBe(100);
     expect(plan.saltMgPerMl).toBeCloseTo(nominalPlan.saltMgPerMl, 8);
     expect(plan.saltMassG).toBeCloseTo(nominalPlan.saltMassG, 8);
-    expect(plan.saltMgPerDrop).toBeCloseTo(plan.saltMgPerMl / plan.dropsPerMl, 8);
+    expect(plan.saltMgPerDrop).toBeCloseTo(plan.saltMgPerStockG / plan.dropsPerMl, 8);
     expect(plan.saltMassG).toBeGreaterThan(0);
   });
 
@@ -291,11 +296,11 @@ describe('DIY Lotus Drops calculations', () => {
     expect(magnesiumPlan.saltMassG).toBeCloseTo(lotusStockPlan(magnesium, 'round').saltMassG, 8);
     expect(calciumPlan.saltMassG).toBeCloseTo(lotusStockPlan(calcium, 'straight').saltMassG, 8);
     expect(magnesiumPlan.saltMgPerDrop).toBeCloseTo(
-      magnesiumPlan.saltMgPerMl / magnesiumPlan.dropsPerMl,
+      magnesiumPlan.saltMgPerStockG / magnesiumPlan.dropsPerMl,
       8,
     );
     expect(calciumPlan.saltMgPerDrop).toBeCloseTo(
-      calciumPlan.saltMgPerMl / calciumPlan.dropsPerMl,
+      calciumPlan.saltMgPerStockG / calciumPlan.dropsPerMl,
       8,
     );
   });
@@ -464,16 +469,45 @@ describe('DIY Lotus published-recipe doses', () => {
     },
   } as const;
 
-  it('matches all seven published 450 mL drop counts with Lotus reference drop weights', () => {
+  // Drops that weigh what Lotus's published drops weigh: 0.040 g Straight, 0.0716 g Round.
+  const lotusDrops = {
+    straight: { dropsInput: '25', weightInput: '1', style: 'straight' as const },
+    round: { dropsInput: '1000', weightInput: '71.6', style: 'round' as const },
+  };
+  // The DIY sodium bottle is held to 85% of baking soda's dissolving limit, so it is weaker
+  // than the Lotus-model estimate and some recipes need more of its drops.
+  const cappedSodiumCounts = {
+    'lotus-light-and-bright': { round: 0, straight: 0 },
+    'lotus-simple-and-sweet': { round: 3, straight: 6 },
+    'lotus-light-and-bright-espresso': { round: 0, straight: 0 },
+    'lotus-simple-and-sweet-espresso': { round: 8, straight: 14 },
+    'lotus-bright-and-juicy': { round: 1, straight: 2 },
+    'lotus-raos-recipe': { round: 2, straight: 3 },
+    'lotus-ultra-light': { round: 0, straight: 0 },
+  } as const;
+
+  it('matches all seven published 450 mL drop counts when the drops weigh what Lotus drops weigh', () => {
     expect(LOTUS_RECIPES.map(recipe => recipe.id)).toEqual(Object.keys(publishedCounts));
 
     for (const recipe of LOTUS_RECIPES) {
       for (const style of ['round', 'straight'] as const) {
-        const plan = calculateLotusDiyRecipeDoses(recipe, style, 450);
-        expect(plan.counts).toEqual(publishedCounts[recipe.id as keyof typeof publishedCounts][style]);
-        expect(plan.dropMassSource).toBe('lotus-reference');
+        const plan = calculateLotusDiyRecipeDoses(recipe, style, 450, lotusDrops[style]);
+        const published = publishedCounts[recipe.id as keyof typeof publishedCounts][style];
+        expect({ ...plan.counts, sodium: published.sodium }).toEqual(published);
+        expect(plan.counts.sodium).toBe(cappedSodiumCounts[recipe.id as keyof typeof cappedSodiumCounts][style]);
+        expect(plan.counts.sodium).toBeGreaterThanOrEqual(published.sodium);
       }
     }
+  });
+
+  it('counts with the tip default drop when nothing is measured, the drop the mixer uses', () => {
+    const recipe = LOTUS_RECIPES.find(item => item.id === 'lotus-simple-and-sweet')!;
+    const plan = calculateLotusDiyRecipeDoses(recipe, 'straight', 450);
+    expect(plan.counts).toEqual({ magnesium: 2, calcium: 5, potassium: 2, sodium: 5 });
+    expect(plan.dropMassSource).toBe('default-rate');
+    // A default of 25 drops/mL is a 0.040 g drop, so it gives the Lotus-drop counts.
+    expect(calculateLotusDiyRecipeDoses(recipe, 'straight', 450, undefined, undefined, 25).counts)
+      .toEqual(calculateLotusDiyRecipeDoses(recipe, 'straight', 450, lotusDrops.straight).counts);
   });
 
   it('uses the measured mass per drop for the selected style', () => {
@@ -490,7 +524,7 @@ describe('DIY Lotus published-recipe doses', () => {
     });
 
     expect(straight).toEqual({
-      counts: { magnesium: 2, calcium: 2, potassium: 1, sodium: 1 },
+      counts: { magnesium: 2, calcium: 2, potassium: 1, sodium: 2 },
       dropMassSource: 'calibration',
       stockDropMassSources: {
         magnesium: 'calibration',
@@ -525,7 +559,7 @@ describe('DIY Lotus published-recipe doses', () => {
       magnesium: 1,
       calcium: 5,
       potassium: 2,
-      sodium: 4,
+      sodium: 5,
     });
     expect(plan.dropMassSource).toBe('mixed');
     expect(plan.stockDropMassSources).toEqual({
@@ -637,7 +671,7 @@ describe('DIY Lotus published-recipe doses', () => {
     expect(plan.stockDropMassSources.magnesium).toBe('stock-measurement');
   });
 
-  it('uses Lotus reference weights when calibration is missing or incomplete', () => {
+  it('uses the default drop rate when calibration is missing or incomplete', () => {
     const recipe = LOTUS_RECIPES.find(item => item.id === 'lotus-simple-and-sweet')!;
     const withoutCalibration = calculateLotusDiyRecipeDoses(recipe, 'straight', 450);
     const partialCalibration = calculateLotusDiyRecipeDoses(recipe, 'straight', 450, {
@@ -647,7 +681,7 @@ describe('DIY Lotus published-recipe doses', () => {
     });
 
     expect(partialCalibration).toEqual(withoutCalibration);
-    expect(partialCalibration.dropMassSource).toBe('lotus-reference');
+    expect(partialCalibration.dropMassSource).toBe('default-rate');
   });
 
   it.each([
@@ -667,9 +701,9 @@ describe('DIY Lotus published-recipe doses', () => {
     const recipe = LOTUS_RECIPES.find(item => item.id === 'lotus-simple-and-sweet')!;
 
     expect(calculateLotusDiyRecipeDoses(recipe, 'straight', 900).counts).toEqual({
-      magnesium: 6,
-      calcium: 12,
-      potassium: 6,
+      magnesium: 5,
+      calcium: 10,
+      potassium: 5,
       sodium: 10,
     });
 

@@ -207,7 +207,7 @@ test('lets you pick the hydration form you own and opens the recipe card for it'
   const card = page.getByRole('dialog');
   await expect(card).toContainText('Day 2 pourover recipe');
   await expect(card).toContainText('Dihydrate');
-  await expect(card).toContainText('58 mg');
+  await expect(card).toContainText('58.3 mg');
   await page.keyboard.press('Escape');
 
   // A form you pick is remembered across days and visits.

@@ -28,6 +28,7 @@ import {
   serializeMixerBlendFile,
   stepBottleDose,
   stepLiquidVolume,
+  syncMixerBottleDrops,
   unitToMl,
   type MixerBlendState,
   type MixerBottle,
@@ -330,5 +331,25 @@ describe('recipe card file', () => {
   it('ignores files that are not a Mixer card', () => {
     expect(parseMixerBlendFile({ kind: 'coffee-water-recipe', version: 1 })).toBeNull();
     expect(parseMixerBlendFile({ kind: 'coffee-water-mix', version: 1, parts: [] })).toBeNull();
+  });
+});
+
+describe('syncMixerBottleDrops', () => {
+  const dropsRow = { ...newBottlePart({ ...calciumBottle, gramsPerDrop: 0.05, dropsMeasured: false }, 'drops', 0.5), id: 'drops-row' };
+  const gramsRow = { ...newBottlePart({ ...calciumBottle, gramsPerDrop: 0.05, dropsMeasured: false }, 'g', 1.2), id: 'grams-row' };
+  const mix = state({ parts: [dropsRow, gramsRow] });
+
+  it('takes the weighed drop from My bottles and keeps a drop row at the same drop count', () => {
+    const next = syncMixerBottleDrops(mix, [{ id: 'bottle-calcium', gramsPerDrop: 0.04, dropsMeasured: true }]);
+    const [drops, grams] = next.parts as typeof mix.parts;
+    expect(drops.kind === 'bottle' && drops.bottle.gramsPerDrop).toBe(0.04);
+    expect(drops.kind === 'bottle' && drops.bottle.dropsMeasured).toBe(true);
+    expect(drops.kind === 'bottle' && drops.grams).toBeCloseTo(0.4, 10); // still 10 drops
+    expect(grams.kind === 'bottle' && grams.grams).toBe(1.2); // a weighed dose stays weighed
+  });
+
+  it('returns the same state when the drop has not changed or the bottle is gone', () => {
+    expect(syncMixerBottleDrops(mix, [{ id: 'bottle-calcium', gramsPerDrop: 0.05, dropsMeasured: false }])).toBe(mix);
+    expect(syncMixerBottleDrops(mix, [])).toBe(mix);
   });
 });

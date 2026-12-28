@@ -55,3 +55,24 @@ describe('savedConcentrateDose', () => {
     expect(savedConcentrateDose(targets, 0, [master])).toBeUndefined();
   });
 });
+
+describe('savedConcentrateDose sizes the dose for the finished water', () => {
+  // Salts for 101 L of the recipe in a bottle dosed at 10 g per litre of brewing water (1:100).
+  const strong = bottle('Daily driver · 1:100', Object.fromEntries(
+    Object.entries({ mgso4: 2.75, mgcl2: 6, nacl: 1.25, kcl: 0.5 }).map(([id, grams]) => [id, grams * 0.101]),
+  ));
+
+  it('counts the dose own water, so a 1:100 bottle doses exactly 10 g per litre', () => {
+    const dose = savedConcentrateDose(targets, 1, [strong])!;
+    expect(dose.grams).toBeCloseTo(10, 6);
+    expect(dose.drops).toBe(200);
+  });
+
+  it('asks to weigh when whole drops would miss by more than 10%', () => {
+    const potent = bottle('Potent', { mgso4: 275, mgcl2: 600, nacl: 125, kcl: 50 });
+    const dose = savedConcentrateDose(targets, 1, [potent])!;
+    expect(dose.drops).toBeNull();
+    expect(dose.exactDrops).toBeCloseTo(0.2, 3);
+    expect(formatSavedConcentrateDose(dose)).toBe('0.010 g');
+  });
+});
