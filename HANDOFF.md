@@ -2,11 +2,11 @@
 
 Read this before starting; update it before stopping or switching between Claude Code and Codex. Keep it short and current: replace old entries, don't pile them up. The rules for switching are in `AGENTS.md`.
 
-**Last updated** 2026-12-28 by Claude Code
+**Last updated** 2026-12-29 by Claude Code
 
 ## Where things stand
 
-- Shipped to main on 2026-12-28 at 6fc4e7f; dev only adds this handoff note. It carried:
+- Shipped to main on 2026-12-28 at 6fc4e7f; dev adds this handoff note and a test-only fix: the tablet dock check in `e2e/watermancer-guide.spec.ts` now measures the first frame drawn after each resize (it used to read the button before the page had lifted it above the re-wrapped dock, a state never drawn). Main carried:
   - Every concentrate dose lands on its target (450268c). See `docs/decisions/concentrate-dose-exactness.md`.
   - The Calculator's unreachable volume-based concentrate mode, the bottle card's always-off % w/w mode and their test-only math are removed (6fc4e7f). The saved recipe and bottle formats still read old files.
 - Earlier ships: 7d63283 on 2026-12-27 (tasting inbox, seven sliders, profile toolbar sweep). The ship before it (7c20aae) carried:
@@ -28,7 +28,7 @@ Read this before starting; update it before stopping or switching between Claude
     - Shipped to main in 3517375 (2026-12-27): picking a recipe with only ion targets runs Find the best match by itself (salts, plus waters already added). See `docs/decisions/watermancer-best-match-sweep.md`. Brewer and Alchemist recipe buttons reworked the same way as Watermancer's (inline Save form, Update for an edited saved recipe, no pop-ups); see `docs/decisions/recipe-card-buttons.md`. Coffee grading flavor and defect chips have icons (`src/FlavorIcons.tsx`). The automatic match on pick now always chooses from the salts on show and survives quick switches. Salt tables on every tab show the eight everyday salts with Show all salts at the bottom (the meme toggle is gone); in Watermancer, + on an unused salt turns it on and stepping or typing down to 0 turns it off. New hidden `/waters` page (inbox key) edits the mineral water catalog: see `docs/decisions/water-editor.md`.
     - Profile toolbar sweep 2026-12-27: Save offers Update for a selected saved profile, no pop-ups, Delete and Reset at the end; Submit shows in a "Brewed it?" strip for saved profiles and recipes only. See `docs/decisions/watermancer-profile-seeding.md`.
     - The painted hand with floating ions opens the app and settles into the header logo. See `docs/decisions/startup-animation.md`.
-- Checks on 6fc4e7f, run locally: 858 unit tests, check:unused-live, root typecheck and the production build pass. The full Playwright suite passed before the last, test-only cleanup, apart from the flaky test under Known issues; 118 concentrate, Mixer, Brewer and recipe specs passed after it.
+- Checks on 6fc4e7f, run locally: 858 unit tests, check:unused-live, root typecheck and the production build pass. The full Playwright suite passed before the last, test-only cleanup, apart from that flaky tablet dock test (fixed since: 10 of 10 runs, then 20 of 20 with six browsers at once on a warm dev server, and the whole file passes); 118 concentrate, Mixer, Brewer and recipe specs passed after it.
 
 ## Open, waiting on the owner
 
@@ -45,4 +45,3 @@ Read this before starting; update it before stopping or switching between Claude
 ## Known issues
 
 - The Windows desktop build opens to a blank window.
-- `e2e/watermancer-guide.spec.ts:328` (tablet: recipe action vs. pinned readings dock) fails about 2 runs in 3, at 450268c as well.

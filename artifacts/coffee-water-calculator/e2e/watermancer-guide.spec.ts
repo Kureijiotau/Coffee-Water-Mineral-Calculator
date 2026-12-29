@@ -342,7 +342,11 @@ test('keeps the Watermancer recipe action clear of the pinned readings dock acro
     { label: 'mobile', width: 390, height: 844 },
   ]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    const layout = await page.evaluate(() => {
+    const layout = await page.evaluate(async () => {
+      // Measure the first frame drawn at this size. The page lifts the action above the re-wrapped dock in its
+      // resize handling, which the browser runs just before that frame; reading straight after the resize can
+      // catch the dock grown but the action not yet moved, a state that is never drawn.
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       const action = Array.from(document.querySelectorAll<HTMLElement>('[aria-label="Open recipe steps"]'))
         .find(element => element.getClientRects().length > 0);
       const dock = document.querySelector<HTMLElement>('[aria-label="Current ion readings"]');
