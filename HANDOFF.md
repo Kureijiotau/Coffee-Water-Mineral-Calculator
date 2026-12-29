@@ -6,8 +6,8 @@ Read this before starting; update it before stopping or switching between Claude
 
 ## Where things stand
 
-- Shipped to main on 2026-12-29 at 679a6cd; dev only adds this handoff note. It carried:
-  - Hidden `/lab` page (owner, 2026-12-29; 2a04eaa, plus 679a6cd for its Vercel entry file `api/lab/[tool].mjs`): the owner's Sey sweetness dial, Calcite out card and Four taste dials, one tab each, behind the lab password. Their pages live in `artifacts/api-server/src/data/lab/` and `GET /api/lab/:tool` serves them only with the password in the API's `LAB_PASSWORD` setting. See `docs/decisions/lab-page.md`.
+- Shipped to main on 2026-12-29 at fd1f7d2; dev only adds this handoff note. It carried:
+  - Hidden `/lab` page (owner, 2026-12-29; 2a04eaa, plus 679a6cd for its Vercel entry file `api/lab/[tool].mjs` and fd1f7d2 for Sey's wordmark): the owner's Sey sweetness dial, Calcite out card and Four taste dials, one tab each (Sey's own wordmark on the Sey tab), behind the lab password. Their pages live in `artifacts/api-server/src/data/lab/` and `GET /api/lab/:tool` serves them only with the password in the API's `LAB_PASSWORD` setting. See `docs/decisions/lab-page.md`.
   - Test-only fix (79b784d): the tablet dock check in `e2e/watermancer-guide.spec.ts` now measures the first frame drawn after each resize (it used to read the button before the page had lifted it above the re-wrapped dock, a state never drawn).
 - Shipped to main on 2026-12-28 at 6fc4e7f:
   - Every concentrate dose lands on its target (450268c). See `docs/decisions/concentrate-dose-exactness.md`.
@@ -36,7 +36,6 @@ Read this before starting; update it before stopping or switching between Claude
 ## Open, waiting on the owner
 
 - Set `LAB_PASSWORD` in the API project's Vercel settings (Production), then redeploy the API, to open `/lab`. It never goes in the repo.
-- Sey's own logo for the Sey dial tab (a plain SEY badge stands in): needs the owner's OK to download it.
 
 - Credit name for Daily driver (now "Watermancer signature recipe").
 - Daily driver's Evian figures: keep the community numbers (no chloride) or switch to the label.
