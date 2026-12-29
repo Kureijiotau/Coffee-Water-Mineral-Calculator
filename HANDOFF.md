@@ -6,8 +6,9 @@ Read this before starting; update it before stopping or switching between Claude
 
 ## Where things stand
 
-- Hidden `/lab` page (owner, 2026-12-29): the owner's Sey sweetness dial, Calcite out card and Four taste dials, one tab each, behind the lab password. Their pages live in `artifacts/api-server/src/data/lab/` and `GET /api/lab/:tool` serves them only with the password in the API's `LAB_PASSWORD` setting. See `docs/decisions/lab-page.md`.
-- Test-only fix (79b784d): the tablet dock check in `e2e/watermancer-guide.spec.ts` now measures the first frame drawn after each resize (it used to read the button before the page had lifted it above the re-wrapped dock, a state never drawn).
+- Shipped to main on 2026-12-29 at 2a04eaa; dev only adds this handoff note. It carried:
+  - Hidden `/lab` page (owner, 2026-12-29): the owner's Sey sweetness dial, Calcite out card and Four taste dials, one tab each, behind the lab password. Their pages live in `artifacts/api-server/src/data/lab/` and `GET /api/lab/:tool` serves them only with the password in the API's `LAB_PASSWORD` setting. See `docs/decisions/lab-page.md`.
+  - Test-only fix (79b784d): the tablet dock check in `e2e/watermancer-guide.spec.ts` now measures the first frame drawn after each resize (it used to read the button before the page had lifted it above the re-wrapped dock, a state never drawn).
 - Shipped to main on 2026-12-28 at 6fc4e7f:
   - Every concentrate dose lands on its target (450268c). See `docs/decisions/concentrate-dose-exactness.md`.
   - The Calculator's unreachable volume-based concentrate mode, the bottle card's always-off % w/w mode and their test-only math are removed (6fc4e7f). The saved recipe and bottle formats still read old files.
