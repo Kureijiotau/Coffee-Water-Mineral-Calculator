@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four taste dials</title>
+<meta name="claude:search" content="A coffee brew water designer with four linked sliders for acids, sweetness, body and clarity, built from personal tasting notes. It solves recipes in dry salts only and saves Watermancer recipe cards. Dark navy page with coloured sliders and a salt list.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:wght@700&display=swap" rel="stylesheet">
+<style>
+/* layout: four sliders left, salts and water right; one column on phones */
+:root{color-scheme:dark;--bg:#071b2b;--panel:#10304a;--line:#24516b;--ink:#eaf5f7;--mute:#9bbac6;--teal:#7fe0dc;--good:#7ddf9a;--warn:#ffb266;
+--ca:#f5953f;--mg:#f4d35e;--na:#f4788a;--k:#bf8cf0;--hco3:#5fe0d0;--cl:#6aaef5;--so4:#8d97f0;
+--serif:'Source Serif 4',Georgia,serif;--sans:'Source Sans 3',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--sans)}
+main{max-width:1040px;margin:0 auto;padding:18px 14px 32px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "dials" "salts" "water" "card" "rules"}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"head head" "dials salts" "dials water" "card card" "rules rules";align-items:start}}
+h1{font:700 30px/1.1 var(--serif);margin:0 0 4px}
+h2{font:700 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin:0 0 10px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+button{font:600 14px var(--sans);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer}
+button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#06222c}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.mute{color:var(--mute)}
+.small{font-size:13px}
+
+.dial{padding:8px 0 10px;border-top:1px solid var(--line)}
+.dial:first-of-type{border-top:0;padding-top:0}
+.d-top{display:flex;align-items:baseline;gap:8px}
+.d-top label{font:700 18px var(--serif)}
+.d-val{font:600 24px var(--mono);color:var(--c)}
+.d-delta{font:500 13px var(--mono);color:var(--mute)}
+.d-top button{margin-left:auto;padding:3px 12px}
+.track{position:relative;height:36px;--x:14px}
+.rail,.band,.fill{position:absolute;top:14px;height:8px;border-radius:4px}
+.rail{left:var(--x);right:var(--x);background:#08202f}
+.band{background:color-mix(in srgb,var(--c) 28%,#08202f)}
+.fill{left:var(--x);background:var(--c)}
+.ghost{position:absolute;top:8px;height:20px;width:2px;margin-left:-1px;background:var(--ink);opacity:.75}
+.track input{position:absolute;inset:0;width:100%;height:36px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:pan-y}
+.track input::-webkit-slider-runnable-track{height:36px;background:none}
+.track input::-moz-range-track{background:none}
+.track input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:4px;border-radius:50%;background:var(--ink);border:6px solid var(--c)}
+.track input::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--ink);border:6px solid var(--c)}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:-3px}
+.push{font-size:13px;margin-top:3px;min-height:19px}
+.push span{margin-right:10px;white-space:nowrap}
+.up{color:var(--good)}.down{color:var(--warn)}
+.stop{font-size:13px;color:var(--warn);margin-top:2px}
+.stop:empty{display:none}
+
+.salt{display:grid;grid-template-columns:minmax(0,1fr) 34px 62px 34px;align-items:center;gap:6px;margin-bottom:6px}
+.salt small{display:block;font-size:12px;color:var(--mute);line-height:1.2}
+.salt button{padding:4px 0;font:600 17px var(--mono)}
+.salt output{text-align:center;font:600 18px var(--mono)}
+.salt.off>div,.salt.off output{opacity:.45}
+
+.ions{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:6px;text-align:center}
+.ions div{background:#08202f;border-radius:8px;padding:5px 2px}
+.ions b{display:block;font:600 19px var(--mono)}
+.ions span{font-size:12px;color:var(--mute)}
+.tot{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin-top:10px;font-size:12px;color:var(--mute)}
+.tot b{display:block;font:600 21px var(--mono);color:var(--teal)}
+.tot b.bad,.ions b.bad{color:var(--warn);text-decoration:underline wavy}
+#limits{margin:8px 0 0}
+
+#cname{font:600 16px var(--sans);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0;width:180px}
+#saveCard{background:var(--teal);border-color:var(--teal);color:#06222c}
+#prev{display:block;width:100%;max-width:720px;margin:12px auto 0;border-radius:10px;border:1px solid var(--line)}
+ul{margin:0;padding-left:18px}li{margin-bottom:7px;max-width:68ch}
+p{max-width:68ch}
+</style>
+</head>
+<body>
+<main>
+<header style="grid-area:head">
+  <h1>Four taste dials</h1>
+  <div class="mute">Drag one and the others answer. Built from your tasting notes. Per 1 L of 0 TDS water, dry salts only, 1 drop = 1 mg.</div>
+  <div class="row" style="margin-top:10px"><span class="mute">Start from</span><span class="row" id="presets"></span></div>
+  <div class="small mute" id="pnote" style="margin-top:6px"></div>
+</header>
+
+<section style="grid-area:dials">
+  <div id="dials"></div>
+  <p class="small mute" style="margin:6px 0 0">White tick: where your starting cup sits. Shaded bar: how far that dial can go inside your limits. The words underneath compare with a middle-of-the-road water. Press Hold to keep a dial still while you drag another.</p>
+</section>
+
+<section style="grid-area:salts">
+  <h2>Salts, drops per litre</h2>
+  <div id="salts"></div>
+  <div class="row" style="margin-top:8px"><button id="reset">Back to start</button><button id="copy">Copy recipe</button></div>
+</section>
+
+<section style="grid-area:water">
+  <h2>The water, mg/L</h2>
+  <div class="ions" id="ions"></div>
+  <div class="tot"><div>GH<b id="gh"></b></div><div>KH<b id="kh"></b></div><div>TDS<b id="tds"></b></div><div>Cl + SO₄<b id="an"></b></div></div>
+  <p class="small" id="limits" role="status"></p>
+</section>
+
+<section style="grid-area:card">
+  <h2>Watermancer recipe card</h2>
+  <div class="row"><label for="cname">Name</label><input id="cname" maxlength="28" autocomplete="off"><button id="saveCard">Save card</button></div>
+  <p class="mute" id="saveMsg" role="status" style="margin:8px 0 0">The saved .WATER.png carries the recipe inside, for importing into Watermancer.</p>
+  <img id="prev" alt="Preview of the recipe card">
+</section>
+
+<section style="grid-area:rules">
+  <h2>Your rules, as the dials use them</h2>
+  <ul>
+    <li><b>Magnesium is the pop.</b> Nearly all magnesium was clean but one-note (V41).</li>
+    <li><b>Calcium and sodium bring body and sweetness</b> and take the sparkle off high acids, which suits medium roast.</li>
+    <li><b>Sodium sets sweetness.</b> Juicy around 2 (V68, V69), sweetness jumps out around 2.6 (V60), still good near 4 (V65), a little too sweet at 5 to 6 (Sey copy, V58).</li>
+    <li><b>About 1 of potassium</b> takes the savoury edge off sodium (V75).</li>
+    <li><b>Chloride plus sulfate</b> matters more than their split: about 15 ideal, 20 starts going south, sulfate near 7 at most (V66).</li>
+    <li><b>Buffer:</b> GH about 2.2 times KH gave the best finish (V66). Less buffer leaned drying (V45).</li>
+    <li><b>Stay near 40 ppm or lower.</b></li>
+  </ul>
+  <h2 style="margin-top:16px">Limits the dials stay within</h2>
+  <p class="small" id="limitList"></p>
+  <h2 style="margin-top:16px">How far to trust it</h2>
+  <p class="small">The 0 to 10 scores are a model of your notes, not a measurement, and they say nothing about the bean or the roast. I tuned the weights until they agreed with 35 of 36 side-by-side verdicts from your history, so that agreement is by construction, not proof. Clarity is the shakiest dial, because your notes say the least about it.</p>
+  <p class="small">With dry salts only, buffer can only arrive as sodium or potassium bicarbonate. So very low sodium with KH 10, as in V68, cannot be copied exactly.</p>
+  <p class="small mute">Assumes calcium chloride dihydrate, magnesium chloride hexahydrate, Epsom heptahydrate, and the rest anhydrous.</p>
+</section>
+</main>
+
+<script>
+const SALTS={
+ mgcl:{n:'Magnesium chloride',sub:'MgCl₂·6H₂O',max:45,i:{mg:.11955,cl:.34878}},
+ epsom:{n:'Epsom',sub:'MgSO₄·7H₂O',max:30,i:{mg:.09861,so4:.38975}},
+ cacl:{n:'Calcium chloride',sub:'CaCl₂·2H₂O',max:30,i:{ca:.27262,cl:.48232}},
+ nacl:{n:'Sodium chloride',sub:'NaCl',max:20,i:{na:.39337,cl:.60663}},
+ nahco3:{n:'Sodium bicarb',sub:'NaHCO₃',max:25,i:{na:.27366,hco3:.72634}},
+ khco3:{n:'Potassium bicarb',sub:'KHCO₃',max:8,i:{k:.39051,hco3:.60945}},
+ kcl:{n:'Potassium chloride',sub:'KCl',max:6,i:{k:.52446,cl:.47554}}};
+const SK=Object.keys(SALTS);
+/* written out longhand because the search calls it tens of thousands of times */
+const ionsOf=s=>({ca:.27262*s.cacl,mg:.11955*s.mgcl+.09861*s.epsom,na:.39337*s.nacl+.27366*s.nahco3,k:.39051*s.khco3+.52446*s.kcl,
+  hco3:.72634*s.nahco3+.60945*s.khco3,cl:.34878*s.mgcl+.48232*s.cacl+.60663*s.nacl+.47554*s.kcl,so4:.38975*s.epsom});
+const totalsOf=v=>({tds:v.ca+v.mg+v.na+v.k+v.hco3+v.cl+v.so4,gh:2.497*v.ca+4.118*v.mg,kh:.8202*v.hco3,an:v.cl+v.so4});
+
+/* each term: [what it measures, weight, plain name]; 5 = a middle water (Ca 3, Mg 3.5, Na 3, KH 10, Cl 10, SO4 3) */
+const F={
+ mg:v=>v.mg-3.5, ca:v=>v.ca-3, na:v=>v.na-3, na6:v=>Math.min(v.na,6)-3, na3:v=>Math.max(0,v.na-3),
+ kh:v=>.8202*v.hco3-10, cl:v=>v.cl-10, so4:v=>v.so4-3,
+ an16:v=>v.cl+v.so4-16, anx:v=>Math.max(0,v.cl+v.so4-16), anx18:v=>Math.max(0,v.cl+v.so4-18),
+ so7:v=>Math.max(0,v.so4-7), so8:v=>Math.max(0,v.so4-8), khx:v=>Math.max(0,.8202*v.hco3-15)};
+const TRAITS={
+ acid:{name:'Acids',lo:'soft, rounded',hi:'bright, juicy',color:'#f4d35e',
+   terms:[['mg',.6,'magnesium'],['ca',-.35,'calcium'],['na',-.3,'sodium'],['kh',-.3,'buffer'],['anx',-.15,'chloride + sulfate']]},
+ sweet:{name:'Sweetness',lo:'dry, lean',hi:'very sweet',color:'#f4788a',
+   terms:[['na6',.7,'sodium'],['ca',.35,'calcium'],['cl',.1,'chloride'],['mg',.08,'magnesium'],['so8',-.25,'sulfate'],['anx18',-.15,'chloride + sulfate'],['khx',-.3,'high buffer']]},
+ body:{name:'Body',lo:'light, tea-like',hi:'thick, heavy',color:'#f5953f',
+   terms:[['ca',.5,'calcium'],['na',.35,'sodium'],['kh',.15,'buffer'],['cl',.12,'chloride'],['mg',.1,'magnesium'],['so4',.03,'sulfate']]},
+ clar:{name:'Clarity',lo:'blended',hi:'separated',color:'#5fe0d0',
+   terms:[['mg',.38,'magnesium'],['ca',-.19,'calcium'],['na3',-.2,'sodium'],['kh',-.18,'buffer'],['an16',-.26,'chloride + sulfate'],['so7',-.2,'extra sulfate']]}};
+const TK=Object.keys(TRAITS);
+const RAW={
+  acid:v=>5+.6*(v.mg-3.5)-.35*(v.ca-3)-.3*(v.na-3)-.3*(.8202*v.hco3-10)-.15*Math.max(0,v.cl+v.so4-16),
+  sweet:v=>5+.7*(Math.min(v.na,6)-3)+.35*(v.ca-3)+.1*(v.cl-10)+.08*(v.mg-3.5)-.25*Math.max(0,v.so4-8)-.15*Math.max(0,v.cl+v.so4-18)-.3*Math.max(0,.8202*v.hco3-15),
+  body:v=>5+.5*(v.ca-3)+.35*(v.na-3)+.15*(.8202*v.hco3-10)+.12*(v.cl-10)+.1*(v.mg-3.5)+.03*(v.so4-3),
+  clar:v=>5+.38*(v.mg-3.5)-.19*(v.ca-3)-.2*Math.max(0,v.na-3)-.18*(.8202*v.hco3-10)-.26*(v.cl+v.so4-16)-.2*Math.max(0,v.so4-7)};
+const raw=(t,v)=>RAW[t](v);
+const clamp10=x=>Math.max(0,Math.min(10,x));
+const scoresOf=v=>Object.fromEntries(TK.map(t=>[t,raw(t,v)]));
+
+/* limits read out of your notes: [name, value, floor, ceiling, strictness] */
+const LIMITS=[
+ ['TDS',(v,t)=>t.tds,27,44,1],['KH',(v,t)=>t.kh,7,14,4],['GH',(v,t)=>t.gh,16,33,.5],
+ ['sulfate',v=>v.so4,0,9,1],['chloride',v=>v.cl,0,16,1],['chloride + sulfate',(v,t)=>t.an,0,21,1],
+ ['potassium',v=>v.k,0,2,8],['sodium',v=>v.na,0,6,6],['calcium',v=>v.ca,0,7,4],['magnesium',v=>v.mg,1,7.5,4]];
+const over=(x,lo,hi)=>x>hi?(x-hi)*(x-hi):x<lo?(lo-x)*(lo-x):0;
+function penalty(v){
+  const an=v.cl+v.so4,kh=.8202*v.hco3,gh=2.497*v.ca+4.118*v.mg,tds=v.ca+v.mg+v.na+v.k+v.hco3+an;
+  return over(tds,27,44)+4*over(kh,7,14)+.5*over(gh,16,33)+over(v.so4,0,9)+over(v.cl,0,16)+over(an,0,21)+
+    8*over(v.k,0,2)+6*over(v.na,0,6)+4*over(v.ca,0,7)+4*over(v.mg,1,7.5);
+}
+const atLimit=v=>{const t=totalsOf(v);return LIMITS.flatMap(([n,f,lo,hi])=>{const x=f(v,t),near=Math.max(.35,hi*.04);return x>hi-near?[n+' at its ceiling of '+hi]:lo&&x<lo+near?[n+' at its floor of '+lo]:[]})};
+
+/* integer-mg search. anchor = where the drag started, want = {trait:value}, held = {trait:value} */
+/* home = the starting cup: a light pull back to it, so returning a dial brings you close to where you were */
+function solve(anchor,want,held={},seed=anchor,home=anchor,quick=false){
+  const from=scoresOf(ionsOf(anchor)),base=scoresOf(ionsOf(home));
+  let stiff=100; /* search loosely first, then tighten the limits */
+  const cost=s=>{
+    const v=ionsOf(s);let j=stiff*penalty(v);
+    for(const t of TK){const x=raw(t,v);
+      if(t in want)j+=60*(x-want[t])**2;else if(t in held)j+=2500*(x-held[t])**2;else j+=.1*(x-from[t])**2+.25*(x-base[t])**2}
+    for(const k of SK)j+=.015*(s[k]-anchor[k])**2+.008*(s[k]-home[k])**2;
+    /* your preferences: about 1 potassium to tame sodium's savoury edge, sulfate nearer 7 than 9 */
+    j+=.4*(v.k-1)**2+8*Math.max(0,.8-v.k)**2+.3*Math.max(0,v.so4-7)**2;
+    return j;
+  };
+  const RATIOS=[[1,1],[3,3],[3,2],[2,3],[4,3],[3,4],[2,1],[1,2]];
+  const climb=start=>{
+    let s={...start},best=cost(s);
+    for(let it=0;it<150;it++){
+      let next=null,nb=best-1e-9;
+      const tryIt=(a,da,b,db)=>{const x=s[a]+da;if(x<0||x>SALTS[a].max)return;const c={...s,[a]:x};
+        if(b){const y=s[b]+db;if(y<0||y>SALTS[b].max)return;c[b]=y}
+        const j=cost(c);if(j<nb){nb=j;next=c}};
+      for(let i=0;i<SK.length;i++){const a=SK[i];
+        for(const d of [1,-1,4,-4])tryIt(a,d);
+        for(let k=i+1;k<SK.length;k++){const b=SK[k];for(const [n,m] of RATIOS){tryIt(a,n,b,m);tryIt(a,n,b,-m);tryIt(a,-n,b,m);tryIt(a,-n,b,-m)}}}
+      if(!next)break;s=next;best=nb;
+    }
+    return{s,j:best};
+  };
+  const run=start=>{stiff=100;const loose=climb(start).s;stiff=2500;const tight=climb(loose);
+    const direct=climb(start);return direct.j<tight.j?direct:tight};
+  if(quick)return run(seed).s; /* while a finger is moving */
+  const starts=[anchor];if(seed!==anchor)starts.push(seed);if(home!==anchor)starts.push(home);
+  return starts.map(run).reduce((a,b)=>b.j<a.j?b:a).s;
+}
+const mk=(mgcl=0,epsom=0,cacl=0,nacl=0,nahco3=0,khco3=0,kcl=0)=>({mgcl,epsom,cacl,nacl,nahco3,khco3,kcl});
+
+const $=id=>document.getElementById(id);
+const PRESETS={
+ 'Test 7':{s:mk(24,7,10,2,12,0,2),was:[2.7,3.6,4.1,1.1,9,15.2,2.8]},
+ 'Test 6':{s:mk(22,13,10,0,9,4,0),was:[2.7,4.1,2.1,1.1,9,12.2,4.7]},
+ 'V60':{s:mk(20,23,6,0,11,3,0),was:[2.0,5.1,2.6,0,11.2,9.0,8.9]},
+ 'V68':{s:mk(27,18,0,0,10,5,0),was:[0,5.5,2.0,1.0,12.3,8.2,6.2]},
+ 'V45':{s:mk(5,23,11,3,13,1,1),was:[3.1,3.0,4.8,1.1,9.8,9.1,9.1]},
+ 'Sey copy':{s:mk(6,6,24,0,18,2,0),was:[6.5,1.3,4.9,0.8,14.3,13.7,2.3]},
+ 'Daily driver':{s:mk(26,13,9,0,10,5,0),was:[2.7,4.8,2.2,1.1,12.2,12.4,4.8]}};
+const ION=[['ca','Calcium'],['mg','Magnesium'],['na','Sodium'],['k','Potassium'],['cl','Chloride'],['hco3','Bicarb'],['so4','Sulfate']];
+let st={preset:'Test 7',name:'Test 11',s:{...PRESETS['Test 7'].s},held:{}};
+let drag=null,reach={},stops={};
+const now=()=>scoresOf(ionsOf(st.s));
+const shown=x=>clamp10(x).toFixed(1);
+const pos=x=>`calc(var(--x) + (100% - 2 * var(--x)) * ${clamp10(x)/10})`;
+const heldFor=t=>Object.fromEntries(Object.entries(st.held).filter(([k])=>k!==t));
+
+function ranges(){
+  for(const t of TK){const h=heldFor(t),home=PRESETS[st.preset].s,a=raw(t,ionsOf(solve(st.s,{[t]:0},h,st.s,home,true))),b=raw(t,ionsOf(solve(st.s,{[t]:10},h,st.s,home,true))),c=raw(t,ionsOf(st.s));
+    reach[t]=[Math.min(a,c),Math.max(b,c)]}
+}
+function draw(active){
+  const v=ionsOf(st.s),sc=scoresOf(v),base=scoresOf(ionsOf(PRESETS[st.preset].s)),t=totalsOf(v);
+  for(const k of TK){
+    $('v-'+k).textContent=shown(sc[k]);
+    const d=clamp10(sc[k])-clamp10(base[k]);
+    $('d-'+k).textContent=Math.abs(d)<.05?'':(d>0?'+':'−')+Math.abs(d).toFixed(1)+' vs '+st.preset;
+    if(k!==active&&k!==drag?.k)$('i-'+k).value=clamp10(sc[k]);
+    $('f-'+k).style.width=`calc((100% - 2 * var(--x)) * ${clamp10(sc[k])/10})`;
+    $('g-'+k).style.left=pos(base[k]);
+    const [lo,hi]=reach[k].map(clamp10);
+    $('b-'+k).style.left=pos(lo);$('b-'+k).style.width=`calc((100% - 2 * var(--x)) * ${(hi-lo)/10})`;
+    const parts=TRAITS[k].terms.map(([f,w,n])=>[n,w*F[f](v)]).filter(p=>Math.abs(p[1])>=.25).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,3);
+    $('p-'+k).innerHTML=parts.map(([n,c])=>`<span class="${c>0?'up':'down'}">${c>0?'▲':'▼'} ${n} ${Math.abs(c).toFixed(1)}</span>`).join(' ')||'<span class="mute">sitting in the middle</span>';
+    $('h-'+k).setAttribute('aria-pressed',k in st.held);
+    $('s-'+k).textContent=stops[k]||'';
+  }
+  for(const k of SK){$('n-'+k).textContent=st.s[k];$('r-'+k).classList.toggle('off',!st.s[k])}
+  const bad=new Set(),msgs=[];
+  for(const [n,f,lo,hi] of LIMITS){const x=f(v,t);if(x>hi+.35||x<lo-.35){bad.add(n);msgs.push(`${n} is ${x.toFixed(1)}, ${x>hi?'over '+hi:'under '+lo}`)}}
+  $('ions').innerHTML=ION.map(([k,n])=>{const full={ca:'calcium',mg:'magnesium',na:'sodium',k:'potassium',cl:'chloride',so4:'sulfate'}[k];
+    return `<div><b class="${bad.has(full)?'bad':''}" style="${bad.has(full)?'':'color:var(--'+k+')'}">${v[k].toFixed(1)}</b><span>${n}</span></div>`}).join('');
+  for(const [id,x,n] of [['gh',t.gh,'GH'],['kh',t.kh,'KH'],['tds',t.tds,'TDS'],['an',t.an,'chloride + sulfate']]){$(id).textContent=x.toFixed(1);$(id).classList.toggle('bad',bad.has(n))}
+  const savoury=v.na>=2.4&&v.k<.6?' Sodium with little potassium: your notes say that can taste savoury.':'';
+  $('limits').textContent=(msgs.length?'Outside your limits: '+msgs.join('; ')+'.':'Inside all your limits.')+savoury;
+  $('limits').className='small '+(msgs.length?'down':'up');
+  for(const b of $('presets').children)b.setAttribute('aria-pressed',b.textContent===st.preset);
+  const p=PRESETS[st.preset],pv=ionsOf(p.s);
+  const diff=ION.map(([k,n],i)=>{const j=['ca','mg','na','k','hco3','cl','so4'].indexOf(k);return Math.abs(pv[k]-p.was[j])>=.4?`${n.toLowerCase()} ${pv[k].toFixed(1)} (yours ${p.was[j]})`:null}).filter(Boolean);
+  $('pnote').textContent=diff.length?`Closest dry-salt version of ${st.preset}: ${diff.join(', ')}.`:`This is your ${st.preset} in dry salts.`;
+  $('cname').value===st.name||document.activeElement===$('cname')||($('cname').value=st.name);
+  later();
+}
+let rt;
+function refresh(){for(const t of TK)reach[t]??=[0,10];draw();clearTimeout(rt);rt=setTimeout(()=>{ranges();draw()},30)}
+
+$('dials').innerHTML=TK.map(k=>{const T=TRAITS[k];return `<div class="dial" style="--c:${T.color}">
+ <div class="d-top"><label for="i-${k}">${T.name}</label><span class="d-val" id="v-${k}"></span><span class="d-delta" id="d-${k}"></span><button id="h-${k}" aria-pressed="false" aria-label="Hold ${T.name}">Hold</button></div>
+ <div class="track"><div class="rail"></div><div class="band" id="b-${k}"></div><div class="fill" id="f-${k}"></div><div class="ghost" id="g-${k}"></div><input type="range" id="i-${k}" min="0" max="10" step="0.1"></div>
+ <div class="ends"><span>${T.lo}</span><span>${T.hi}</span></div>
+ <div class="push" id="p-${k}"></div><div class="stop" id="s-${k}" role="status"></div></div>`}).join('');
+
+let pending=null;
+for(const k of TK){
+  const el=$('i-'+k);
+  const step=quick=>{
+    if(!pending)return;const want=pending;pending=null;
+    st.s=solve(drag.anchor,{[k]:want.x},drag.held,st.s,PRESETS[st.preset].s,quick);draw(k);
+  };
+  el.oninput=()=>{
+    if(!drag||drag.k!==k){drag={k,anchor:{...st.s},held:heldFor(k)};stops={};clearTimeout(rt)}
+    drag.x=+el.value;
+    const first=!pending;pending={x:+el.value};
+    if(first)requestAnimationFrame(()=>step(true));
+  };
+  el.onchange=()=>{
+    if(!drag)return;
+    const asked=drag.x;pending={x:asked};step(false); /* one thorough search when the finger lifts */
+    const x=clamp10(raw(k,ionsOf(st.s)));
+    if(Math.abs(asked-x)>.3){
+      const l=atLimit(ionsOf(st.s)).slice(0,3);
+      stops={[k]:`Stops at ${x.toFixed(1)} here${l.length?': '+l.join(', '):''}${Object.keys(drag.held).length?'. Releasing a Hold may give more room':''}.`};
+    }
+    if(k in st.held)st.held[k]=raw(k,ionsOf(st.s));
+    drag=null;refresh();
+  };
+  $('h-'+k).onclick=()=>{k in st.held?delete st.held[k]:st.held[k]=raw(k,ionsOf(st.s));stops={};refresh()};
+}
+$('salts').innerHTML=SK.map(k=>`<div class="salt" id="r-${k}"><div>${SALTS[k].n}<small>${SALTS[k].sub}</small></div><button data-k="${k}" data-d="-1" aria-label="One less drop of ${SALTS[k].n}">−</button><output id="n-${k}"></output><button data-k="${k}" data-d="1" aria-label="One more drop of ${SALTS[k].n}">+</button></div>`).join('');
+$('salts').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;const k=b.dataset.k,x=st.s[k]+ +b.dataset.d;
+  if(x<0||x>SALTS[k].max)return;
+  st.s={...st.s,[k]:x};stops={};for(const t in st.held)st.held[t]=raw(t,ionsOf(st.s));refresh();
+};
+for(const n in PRESETS){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{st.preset=n;st.s={...PRESETS[n].s};st.held={};stops={};refresh()};$('presets').appendChild(b)}
+$('reset').onclick=()=>{st.s={...PRESETS[st.preset].s};st.held={};stops={};refresh()};
+$('copy').onclick=async()=>{
+  const {v,tds,gh,kh}=totals();
+  const text=`${cardName()} (per 1 L)\n`+CARD.filter(c=>st.s[c[0]]).map(c=>`${SALTS[c[0]].n} ${SALTS[c[0]].sub}: ${st.s[c[0]]} mg`).join('\n')+`\nGH ${gh.toFixed(1)}  KH ${kh.toFixed(1)}  TDS ${tds.toFixed(1)}`;
+  try{await navigator.clipboard.writeText(text);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy not available'}
+  setTimeout(()=>$('copy').textContent='Copy recipe',1500);
+};
+$('limitList').textContent='TDS 27 to 44 (your Sey copy and V65 sit at 44), KH 7 to 14, GH 16 to 33, sodium up to 6, potassium up to 2, calcium up to 7, magnesium 1 to 7.5, chloride up to 16, sulfate up to 9 (V60 sits there), chloride plus sulfate up to 21, give or take a few tenths. The salt buttons can step outside these; the page will say so.';
+/* Watermancer card: same layout and embedded recipe format as your saved .WATER.png cards */
+const CARD=[['epsom','mgso4','Magnesium Sulfate','Heptahydrate (Epsom) · MgSO₄',.488347655330785,1],
+ ['mgcl','mgcl2','Magnesium Chloride','Hexahydrate · MgCl₂',.468295778181121,1],
+ ['cacl','cacl2','Calcium Chloride','Dihydrate · CaCl₂',.754911297344362,1],
+ ['nacl','nacl','Sodium Chloride','Anhydrous · NaCl',1,0],
+ ['nahco3','nahco3','Sodium Bicarbonate','Anhydrous · NaHCO₃',1,0],
+ ['kcl','kcl','Potassium Chloride','Anhydrous · KCl',1,0],
+ ['khco3','khco3','Potassium Bicarbonate','Anhydrous · KHCO₃',1,0]];
+const CAT=[['ca','Ca','2+','','Calcium','#e8913a'],['mg','Mg','2+','','Magnesium','#d4b62a'],['na','Na','+','','Sodium','#e0607a'],['k','K','+','','Potassium','#a77be0']];
+const AN=[['hco3','HCO','−','3','Bicarbonate','#2fb8ad'],['cl','Cl','−','','Chloride','#4f8fe0'],['so4','SO','2−','4','Sulfate','#7178e0']];
+const SANS='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',MONO='ui-monospace,"SF Mono",Menlo,Consolas,monospace',SERIF='Georgia,"Times New Roman",serif';
+const cardName=()=>st.name.trim()||'Test 11';
+function totals(){const v=ionsOf(st.s);return{v,...totalsOf(v)}}
+function recipe(){
+  const {v,tds}=totals(),salts={};
+  for(const [k,id,,,f,form] of CARD)if(st.s[k])salts[id]={target:String(st.s[k]*f),formIdx:form};
+  return{kind:'coffee-water-recipe',version:1,name:cardName(),salts,
+    finishedWaterIons:{sodium:v.na,potassium:v.k,magnesium:v.mg,calcium:v.ca,chloride:v.cl,sulfate:v.so4,bicarbonate:v.hco3,carbonate:0,citrates:0,bicitrates:0,biphosphates:0,phosphates:0},
+    finishedWaterMetadata:{tds},sourceWaters:{liters:'1',volumeUnit:'liters',mineralWaters:[],additionWaters:[]}};
+}
+function drawCard(){
+  const {v,tds,gh,kh}=totals(),name=cardName(),rows=CARD.filter(c=>st.s[c[0]]);
+  const W=1800,h2=156+rows.length*139,finalY=600+h2+30,H=Math.max(finalY+170,1370)+100;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  const box=(X,Y,w,hh,r,fill,stroke)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+hh,r);x.arcTo(X+w,Y+hh,X,Y+hh,r);x.arcTo(X,Y+hh,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();x.fillStyle=fill;x.fill();if(stroke){x.strokeStyle=stroke;x.lineWidth=2;x.stroke()}};
+  const txt=(t,X,Y,font,color,align='left')=>{x.font=font;x.fillStyle=color;x.textAlign=align;x.fillText(t,X,Y)};
+  const spaced=(t,X,Y,font,color,sp,align='left')=>{x.font=font;x.fillStyle=color;x.textAlign='left';const w=[...t].reduce((a,c)=>a+x.measureText(c).width+sp,-sp);if(align==='right')X-=w;if(align==='center')X-=w/2;for(const c of t){x.fillText(c,X,Y);X+=x.measureText(c).width+sp}};
+  x.fillStyle='#081726';x.fillRect(0,0,W,H);x.fillStyle='#0b2034';x.fillRect(0,0,W,315);
+  x.fillStyle='#0f2d40';x.beginPath();x.arc(1615,125,98,0,7);x.fill();x.fillStyle='#123349';x.beginPath();x.arc(1530,55,52,0,7);x.fill();
+  spaced('WATERMANCER · COFFEE WATER RECIPE',84,86,'700 20px '+SANS,'#5fd3cf',4);
+  txt(name,84,158,'700 54px '+SERIF,'#fff');
+  txt('1 L batch · Weighed salts',84,214,'400 21px '+SANS,'#9dbccb');
+  box(1326,66,390,108,30,'#123a48','#2e6b78');
+  spaced('ESTIMATED FINAL TDS',1356,106,'700 16px '+SANS,'#9fd8dc',3);
+  txt(tds.toFixed(1)+' ppm',1356,152,'700 36px '+MONO,'#fff');
+  box(84,357,1034,210,28,'#0f2a3f','#1f4660');
+  spaced('01 · PREPARE THE WATER',124,405,'700 20px '+SANS,'#5fd3cf',4.5);
+  box(122,437,958,96,22,'#133349','#23506a');
+  spaced('RO / DISTILLED WATER',150,470,'700 15px '+SANS,'#8fb3c4',2.5);
+  txt('Add purified water',150,506,'700 27px '+SANS,'#fff');
+  txt('1 L',1052,496,'700 32px '+MONO,'#7fd8e6','right');
+  box(84,600,1034,h2,28,'#0f2a3f','#1f4660');
+  spaced('02 · ADD THE MINERALS IN ORDER',124,648,'700 20px '+SANS,'#5fd3cf',4.5);
+  txt('Add one salt at a time. Stir until fully dissolved before adding the next.',124,696,'400 21px '+SANS,'#9dbccb');
+  rows.forEach(([k,,nm,sub,f],i)=>{const Y=734+i*139;
+    box(122,Y,958,125,22,'#1f3150','#2b4466');
+    txt((i+1)+'. '+nm,150,Y+48,'700 29px '+SANS,'#fff');
+    txt(sub,150,Y+86,'400 20px '+SANS,'#9fb4c4');
+    txt(st.s[k]+' mg',1052,Y+54,'700 34px '+MONO,'#bfe3ff','right');
+    txt((st.s[k]*f).toFixed(1)+' ppm total',1052,Y+98,'700 17px '+MONO,'#7fd8e6','right');
+  });
+  box(84,finalY,1034,170,28,'#143a2e','#2f7a5a');
+  spaced('FINAL · VERIFY AND BREW',124,finalY+48,'700 20px '+SANS,'#8fe0a8',4.5);
+  txt(tds.toFixed(1)+' ppm target',1078,finalY+48,'700 19px '+MONO,'#e6f1f5','right');
+  txt('Check that the water is clear and all minerals are fully dissolved. Proceed',124,finalY+98,'400 23px '+SANS,'#e6f1f5');
+  txt('with your brew method and adjust extraction to taste.',124,finalY+132,'400 23px '+SANS,'#e6f1f5');
+  box(1161,357,556,1013,30,'#eef5f0','#bfe3df');
+  const px=1201,pr=1677,mid=1439,line=(Y,c)=>{x.strokeStyle=c;x.lineWidth=2;x.beginPath();x.moveTo(px,Y);x.lineTo(pr,Y);x.stroke()};
+  spaced('MINERAL ANALYSIS',px,404,'700 18px '+SANS,'#4c6b74',3.5);
+  spaced('FINAL MIX',pr,404,'700 16px '+SANS,'#1d6e7a',3,'right');
+  txt(name,mid,485,'700 38px '+SERIF,'#155e6a','center');line(528,'#a9c9c8');
+  const ion=([k,sym,charge,sub,nm,col],Y)=>{
+    txt(sym,px,Y+26,'800 22px '+SANS,col);let w=x.measureText(sym).width;
+    if(sub){txt(sub,px+w,Y+32,'800 13px '+SANS,col);w+=x.measureText(sub).width}
+    txt(charge,px+w+1,Y+14,'800 13px '+SANS,col);
+    txt(nm,px,Y+56,'400 20px '+SANS,'#16323b');
+    txt(v[k].toFixed(1),pr,Y+40,'800 30px '+MONO,col,'right');
+    txt('mg/L',pr,Y+62,'700 14px '+MONO,'#4c6b74','right');
+    line(Y+70,col+'88');
+  };
+  spaced('CATIONS',px,568,'700 16px '+SANS,'#4c6b74',3);CAT.forEach((d,i)=>ion(d,590+i*72));
+  spaced('ANIONS',px,920,'700 16px '+SANS,'#4c6b74',3);AN.forEach((d,i)=>ion(d,942+i*72));
+  line(1180,'#a9c9c8');
+  [['APPROX. TDS',tds,1281],['GH',gh,mid],['KH',kh,1597]].forEach(([l,n,X])=>{
+    spaced(l,X,1222,'700 15px '+SANS,'#4c6b74',2,'center');
+    txt(n.toFixed(1),X,1275,'800 46px '+MONO,'#155e6a','center');
+    txt('ppm',X,1303,'700 14px '+MONO,'#4c6b74','center');
+  });
+  txt('Estimated final TDS: '+tds.toFixed(1)+' ppm',px,1342,'400 17px '+SANS,'#2d5560');
+  txt('GH:KH '+(kh?(gh/kh).toFixed(1):'–')+':1',pr,1342,'400 16px '+MONO,'#2d5560','right');
+  txt('mg/L = ppm · Mix carefully and adjust extraction to taste',W/2,H-38,'400 18px '+SANS,'#6d8fa0','center');
+  return cv;
+}
+const CRC=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;return c>>>0});
+const crc32=b=>{let c=0xFFFFFFFF;for(const y of b)c=CRC[(c^y)&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+async function makeCard(){
+  const json=JSON.stringify(recipe(),null,2),name=cardName();
+  const blob=await new Promise(r=>drawCard().toBlob(r,'image/png'));
+  const png=new Uint8Array(await blob.arrayBuffer()),enc=new TextEncoder(),kb=enc.encode('Watermancer-Recipe'),tb=enc.encode(json);
+  const data=new Uint8Array(kb.length+5+tb.length);data.set(kb);data.set(tb,kb.length+5);
+  const chunk=new Uint8Array(12+data.length),dv=new DataView(chunk.buffer);
+  dv.setUint32(0,data.length);chunk.set(enc.encode('iTXt'),4);chunk.set(data,8);dv.setUint32(8+data.length,crc32(chunk.subarray(4,8+data.length)));
+  const at=33,out=new Uint8Array(png.length+chunk.length);
+  out.set(png.subarray(0,at));out.set(chunk,at);out.set(png.subarray(at),at+chunk.length);
+  return{blob:new Blob([out],{type:'image/png'}),file:(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'recipe')+'.WATER.png'};
+}
+
+let timer,url;
+function show(blob){if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);$('prev').src=url}
+function later(){clearTimeout(timer);timer=setTimeout(async()=>{show((await makeCard()).blob);try{localStorage.setItem('taste-dials',JSON.stringify(st))}catch(e){}},300)}
+const dlReady=window.claude?.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+$('cname').oninput=e=>{st.name=e.target.value;later()};
+$('saveCard').onclick=async()=>{
+  const say=t=>$('saveMsg').textContent=t,{blob,file}=await makeCard();show(blob);
+  const dl=await Promise.race([dlReady,new Promise(r=>setTimeout(()=>r(null),3000))]);
+  try{
+    if(dl){await dl.save({filename:file,data:blob});say('Saved '+file)}
+    else{const a=document.createElement('a');a.href=url;a.download=file;document.body.appendChild(a);a.click();a.remove();say('If nothing downloaded, press and hold the card below to save it.')}
+  }catch(e){say(e.code==='declined'?'Not saved. Press Save card to try again.':'Saving is not available here. Press and hold the card below to save it.')}
+};
+function start(d){
+  let saved=d&&d.s?d:null;
+  if(!saved)try{saved=JSON.parse(localStorage.getItem('taste-dials'))}catch(e){}
+  if(saved&&saved.s&&PRESETS[saved.preset])st={...st,...saved};
+  $('cname').value=st.name;
+  refresh();
+}
+window.claude?.hot?.snapshot?.(()=>st);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>

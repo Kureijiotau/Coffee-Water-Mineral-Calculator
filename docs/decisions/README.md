@@ -46,6 +46,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Ion ratio import boundary](ion-ratio-import-boundary.md) — The accepted relationship editor behavior and its safe Watermancer handoff.
 - [Ion ratio swap persistence](ion-ratio-swap-persistence.md) — Preserve row orientation while editing ratios after a user swaps the two ions.
 - [Ion tooltip research boundary](ion-tooltip-research-boundary.md) — Research-backed sensory guidance for Watermancer ion cards must remain presentation-only.
+- [Lab page](lab-page.md) — The owner's standalone tools live at the hidden /lab page, one tab each, served only with the lab password.
 - [Large JSX patch boundaries](large-jsx-patch-boundaries.md) — Safe editing guidance for the calculator's large App.tsx JSX tree
 - [Legacy payload migrations](legacy-payload-migrations.md) — Rules for recovering historical water recipe data safely across persistence and import boundaries
 - [Live unused-code validation](live-unused-code-check.md) — Scope unused import and CSS checks to active calculator workflows while preserving archived source compatibility.

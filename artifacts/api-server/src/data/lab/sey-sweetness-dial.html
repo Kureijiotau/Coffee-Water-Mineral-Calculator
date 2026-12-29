@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sey sweetness dial</title>
+<meta name="claude:search" content="A coffee brew water calculator built around the SEY Coffee water reports. A sweetness slider and salt sliders trade calcium for sodium while chloride and bicarbonate are checked against limits. Dark navy page with colour-coded ion bars, GH, KH and TDS.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:wght@700&display=swap" rel="stylesheet">
+<style>
+/* layout: controls left, report comparison right; one column on phones */
+:root{color-scheme:dark;--bg:#071b2b;--panel:#10304a;--line:#24516b;--ink:#eaf5f7;--mute:#9bbac6;--teal:#7fe0dc;--good:#7ddf9a;--warn:#ffb266;
+--ca:#f5953f;--mg:#f4d35e;--na:#f4788a;--k:#bf8cf0;--hco3:#5fe0d0;--cl:#6aaef5;--so4:#8d97f0;
+--serif:'Source Serif 4',Georgia,serif;--sans:'Source Sans 3',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--sans)}
+main{max-width:1040px;margin:0 auto;padding:20px 16px 32px;display:grid;gap:14px;grid-template-areas:"head" "sweet" "vs" "salts" "card" "foot"}
+@media(min-width:840px){main{grid-template-columns:1fr 1fr;grid-template-areas:"head head" "sweet vs" "salts vs" "card card" "foot foot";align-items:start}}
+h1{font:700 32px/1.1 var(--serif);margin:0 0 4px}
+h2{font:700 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin:0 0 12px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+input[type=range]{width:100%;margin:0;height:30px;cursor:pointer}
+button{font:600 14px var(--sans);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#06222c}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header style="grid-area:head">
+  <h1>Sey sweetness dial</h1>
+  <div class="mute">Per 1 L of 0 TDS water. 1 drop = 1 mg of salt.</div>
+  <div class="row" style="margin-top:10px">
+    <span class="mute">Report:</span>
+    <button id="r-jul" data-r="jul">30 Jul 2026</button>
+    <button id="r-apr" data-r="apr">7 Apr 2026</button>
+    <button id="t9">Load Test 9</button>
+  </div>
+</header>
+
+<style>
+.big{display:flex;align-items:baseline;gap:8px}.big b{font:600 44px/1 var(--mono);color:var(--na)}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+#status{display:inline-block;margin-top:12px;border-radius:99px;padding:3px 12px;font-weight:700;border:1px solid currentColor;color:var(--good)}
+#status.bad{color:var(--warn)}
+#note{margin:10px 0 0}
+</style>
+<section style="grid-area:sweet">
+  <h2><label for="sweet">Sweetness (sodium)</label></h2>
+  <div class="big"><b id="naV">–</b><span class="mute">mg/L sodium · <span id="naP"></span> of Sey's</span></div>
+  <input type="range" id="sweet" min="3" max="12.5" step="0.5" style="accent-color:var(--na)">
+  <div class="scale"><span>brighter</span><span>more sodium, less calcium</span></div>
+  <div id="status" role="status"></div>
+  <p id="note"></p>
+</section>
+
+<style>
+.m{margin-bottom:12px}
+.m-top{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.track{position:relative;height:12px;background:#08202f;border-radius:6px;margin-top:4px}
+.fill{position:absolute;inset:0 auto 0 0;border-radius:6px;transition:width .15s}
+.tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.cap{background:var(--warn)}
+.key{font-size:13px;margin:0 0 12px}
+.key i{display:inline-block;width:2px;height:12px;vertical-align:-1px;margin:0 4px 0 10px;background:var(--ink)}
+.tot{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;border-top:1px solid var(--line);padding-top:12px}
+.tot b{display:block;font:600 24px var(--mono);color:var(--teal)}
+</style>
+<section style="grid-area:vs">
+  <h2>Against the report</h2>
+  <p class="key mute">mg/L <i></i>Sey's value <i class="cap"></i>your limit</p>
+  <div id="meters"></div>
+  <div class="tot"><div>GH<b id="gh"></b></div><div>KH<b id="kh"></b></div><div>TDS<b id="tds"></b></div></div>
+</section>
+
+<style>
+.s{margin-bottom:10px}
+.s-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.s small{color:var(--mute)}
+.grp{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px;margin:14px 0 8px}
+.lim{display:grid;grid-template-columns:1fr auto;column-gap:10px;font-size:14px}
+.lim input{grid-column:1/-1}
+</style>
+<section style="grid-area:salts">
+  <h2>Salts, drops per litre</h2>
+  <div id="salts"></div>
+  <div class="grp">Your limits above the report</div>
+  <div class="lim"><label for="clOver">Chloride may go over by</label><span class="num" id="clOverV"></span><input type="range" id="clOver" min="0" max="30" step="1" style="accent-color:var(--cl)"></div>
+  <div class="lim"><label for="hcOver">Bicarbonate may go over by</label><span class="num" id="hcOverV"></span><input type="range" id="hcOver" min="0" max="30" step="1" style="accent-color:var(--hco3)"></div>
+  <label class="row" style="margin:8px 0 12px"><input type="checkbox" id="guard"> Stop salt sliders at the limits</label>
+  <button id="copy">Copy recipe</button>
+</section>
+
+<style>
+#cname{font:600 16px var(--sans);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0;width:180px}
+#saveCard{background:var(--teal);border-color:var(--teal);color:#06222c}
+#prev{display:block;width:100%;max-width:720px;margin:12px auto 0;border-radius:10px;border:1px solid var(--line)}
+</style>
+<section style="grid-area:card">
+  <h2>Watermancer recipe card</h2>
+  <div class="row"><label for="cname">Name</label><input id="cname" maxlength="28" autocomplete="off"><button id="saveCard">Save card</button></div>
+  <p class="mute" id="saveMsg" role="status" style="margin:8px 0 0">The saved .WATER.png carries the recipe inside, for importing into Watermancer.</p>
+  <img id="prev" alt="Preview of the recipe card">
+</section>
+
+<footer style="grid-area:foot;font-size:14px" class="mute">
+  The report shows more positive ions than its chloride, bicarbonate and sulfate can balance. With real salts every extra sodium needs chloride or bicarbonate, so near these limits sodium only rises if calcium comes down.
+  The notes on each sweetness level come from your own tastings, mostly light roast. Assumes calcium chloride dihydrate, magnesium chloride hexahydrate, Epsom heptahydrate, the rest dry anhydrous salts.
+</footer>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const R={jul:{ca:6.502,mg:1.347,na:11.935,k:.667,hco3:14.04,cl:11.71,so4:2.18},
+         apr:{ca:6.908,mg:1.457,na:11.604,k:2.091,hco3:14.17,cl:12.99,so4:4.07}};
+const S={
+ nacl:{n:'Sodium chloride',max:25,i:{na:.39337,cl:.60663},c:'na'},
+ nahco3:{n:'Sodium bicarbonate',max:30,i:{na:.27366,hco3:.72634},c:'na'},
+ cacl:{n:'Calcium chloride',max:35,i:{ca:.27262,cl:.48232},c:'ca'},
+ mgcl:{n:'Magnesium chloride',max:25,i:{mg:.11955,cl:.34878},c:'mg'},
+ khco3:{n:'Potassium bicarbonate',max:8,i:{k:.39051,hco3:.60945},c:'k'},
+ kcl:{n:'Potassium chloride',max:8,i:{k:.52446,cl:.47554},c:'k'},
+ epsom:{n:'Magnesium sulfate (Epsom)',max:15,i:{mg:.09861,so4:.38975},c:'so4'}};
+const SWEET=['nacl','nahco3','cacl'];
+const IONS=[['na','Sodium'],['ca','Calcium'],['mg','Magnesium'],['k','Potassium'],['cl','Chloride'],['hco3','Bicarbonate'],['so4','Sulfate']];
+let st={report:'jul',target:8,clOver:15,hcOver:15,guard:true,name:'Test 10',s:{nacl:6,nahco3:20,cacl:14,mgcl:8,khco3:2,kcl:0,epsom:0}},msg='';
+
+const ions=(keys=Object.keys(S))=>{const o={ca:0,mg:0,na:0,k:0,hco3:0,cl:0,so4:0};for(const s of keys)for(const i in S[s].i)o[i]+=S[s].i[i]*st.s[s];return o};
+const caps=()=>({cl:R[st.report].cl*(1+st.clOver/100),hco3:R[st.report].hco3*(1+st.hcOver/100)});
+
+// sweetness moves sodium bicarbonate, sodium chloride and calcium chloride only
+function solve(){
+  const o=ions(['mgcl','khco3','kcl','epsom']),c=caps(),T=st.target;
+  const bic=Math.max(0,Math.floor((c.hco3-o.hco3)/S.nahco3.i.hco3+1e-9));
+  const nahco3=Math.min(Math.round(T/S.nahco3.i.na),bic,S.nahco3.max);
+  const room=Math.max(0,c.cl-o.cl);
+  const nacl=Math.max(0,Math.min(Math.round((T-nahco3*S.nahco3.i.na)/S.nacl.i.na),Math.floor(room/S.nacl.i.cl),S.nacl.max));
+  const cacl=Math.max(0,Math.min(Math.floor((room-nacl*S.nacl.i.cl)/S.cacl.i.cl+1e-9),Math.round(R[st.report].ca/S.cacl.i.ca),S.cacl.max));
+  Object.assign(st.s,{nahco3,nacl,cacl});
+}
+function clampSalt(key,v,ignore){
+  const c=caps(),o=ions(Object.keys(S).filter(k=>k!==key&&!ignore.includes(k)));
+  let m=v;
+  for(const a of ['cl','hco3']) if(S[key].i[a]) m=Math.min(m,Math.max(0,Math.floor((c[a]-o[a])/S[key].i[a]+1e-9)));
+  if(m<v) msg=S[key].n+' stopped at the '+(S[key].i.cl?'chloride':'bicarbonate')+' limit. Lower another salt to make room.';
+  return m;
+}
+
+$('salts').innerHTML=Object.entries(S).map(([k,s],n)=>(n===3?'<div class="grp">The rest (sweetness keeps these where you set them)</div>':'')+
+ `<div class="s"><div class="s-top"><label for="s-${k}">${s.n}</label><span class="num" id="v-${k}"></span></div><input type="range" id="s-${k}" min="0" max="${s.max}" step="1" style="accent-color:var(--${s.c})"></div>`).join('');
+$('meters').innerHTML=IONS.map(([k,n])=>`<div class="m"><div class="m-top"><span style="color:var(--${k});font-weight:700">${n}</span><span><b class="num" id="y-${k}"></b> <span class="mute" id="c-${k}"></span></span></div><div class="track"><div class="fill" id="f-${k}" style="background:var(--${k})"></div><div class="tick" id="t-${k}"></div>${k==='cl'||k==='hco3'?`<div class="tick cap" id="l-${k}"></div>`:''}</div></div>`).join('');
+
+function draw(){
+  const v=ions(),r=R[st.report],c=caps();
+  for(const [k] of IONS){
+    const top=Math.max(r[k]*1.6,v[k]*1.1,1.5),pc=x=>(x/top*100)+'%',d=Math.round((v[k]/r[k]-1)*100);
+    $('y-'+k).textContent=v[k].toFixed(1);
+    $('c-'+k).textContent='vs '+r[k].toFixed(1)+' ('+(d>0?'+':'')+d+'%)';
+    $('f-'+k).style.width=pc(v[k]);$('t-'+k).style.left=pc(r[k]);
+    if(c[k])$('l-'+k).style.left=pc(c[k]);
+  }
+  for(const k in S){$('s-'+k).value=st.s[k];$('v-'+k).textContent=st.s[k]}
+  $('naV').textContent=v.na.toFixed(1);$('naP').textContent=Math.round(v.na/r.na*100)+'%';
+  $('sweet').value=st.target;
+  $('gh').textContent=(2.497*v.ca+4.118*v.mg).toFixed(0);
+  $('kh').textContent=(.8202*v.hco3).toFixed(0);
+  $('tds').textContent=Object.values(v).reduce((a,b)=>a+b).toFixed(0);
+  const over=[['cl','chloride'],['hco3','bicarbonate']].filter(([k])=>v[k]>c[k]+.05).map(([k,n])=>n+' is '+Math.round((v[k]/r[k]-1)*100)+'% over Sey');
+  $('status').textContent=over.length?'Over your limit: '+over.join(', '):'Inside your limits';
+  $('status').className=over.length?'bad':'';
+  let t=v.na<=3.2?'Sweet and still bright. Version 60 (2.6) is where your sweetness jumped out.'
+    :v.na<=4.5?'Sweeter, with acids starting to soften. Versions 57 and 65 sat here, and so did Test 7.'
+    :v.na<=6.2?'Very sweet. Your Sey copy (4.9) and version 58 (5.8) tasted a bit too sweet.'
+    :'Past anything you have tasted. Watch for salty or flat.';
+  if(v.ca<3)t+=' Calcium is under 3, so expect to lose some of the body it gives you.';
+  if(st.target-v.na>.6)t+=' Sodium tops out here with your current limits.';
+  $('note').textContent=msg||t;
+  for(const k of ['jul','apr'])$('r-'+k).setAttribute('aria-pressed',k===st.report);
+  for(const k of ['clOver','hcOver']){$(k).value=st[k];$(k+'V').textContent=st[k]+'%'}
+  $('guard').checked=st.guard;
+  try{localStorage.setItem('sey-dial',JSON.stringify(st))}catch(e){}
+  if(document.activeElement!==$('cname'))$('cname').value=st.name;
+  later();
+}
+
+$('sweet').oninput=e=>{msg='';st.target=+e.target.value;solve();draw()};
+for(const k in S)$('s-'+k).oninput=e=>{
+  msg='';let v=+e.target.value;const isSweet=SWEET.includes(k);
+  if(st.guard)v=clampSalt(k,v,isSweet?[]:SWEET);
+  st.s[k]=v;
+  if(isSweet)st.target=Math.min(12.5,Math.max(3,ions().na));else solve();
+  draw();
+};
+for(const k of ['clOver','hcOver'])$(k).oninput=e=>{msg='';st[k]=+e.target.value;solve();draw()};
+for(const k of ['jul','apr'])$('r-'+k).onclick=()=>{msg='';st.report=k;solve();draw()};
+$('guard').onchange=e=>{st.guard=e.target.checked;msg='';draw()};
+$('t9').onclick=()=>{msg='';st.s={nacl:0,nahco3:18,cacl:24,mgcl:6,khco3:2,kcl:0,epsom:6};st.target=ions().na;draw()};
+$('copy').onclick=async()=>{
+  const v=ions();
+  const text='Per 1 L, 0 TDS water (mg)\n'+Object.keys(S).filter(k=>st.s[k]).map(k=>S[k].n+': '+st.s[k]).join('\n')+'\n'+IONS.map(([k,n])=>n+' '+v[k].toFixed(1)).join(', ');
+  try{await navigator.clipboard.writeText(text);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy was blocked'}
+  setTimeout(()=>$('copy').textContent='Copy recipe',1500);
+};
+/* Watermancer card: same layout and embedded recipe format as your saved .WATER.png cards */
+const CARD=[['epsom','mgso4','Magnesium Sulfate','Heptahydrate (Epsom) · MgSO₄',.488347655330785,1],
+ ['mgcl','mgcl2','Magnesium Chloride','Hexahydrate · MgCl₂',.468295778181121,1],
+ ['cacl','cacl2','Calcium Chloride','Dihydrate · CaCl₂',.754911297344362,1],
+ ['nacl','nacl','Sodium Chloride','Anhydrous · NaCl',1,0],
+ ['nahco3','nahco3','Sodium Bicarbonate','Anhydrous · NaHCO₃',1,0],
+ ['kcl','kcl','Potassium Chloride','Anhydrous · KCl',1,0],
+ ['khco3','khco3','Potassium Bicarbonate','Anhydrous · KHCO₃',1,0]];
+const CAT=[['ca','Ca','2+','','Calcium','#e8913a'],['mg','Mg','2+','','Magnesium','#d4b62a'],['na','Na','+','','Sodium','#e0607a'],['k','K','+','','Potassium','#a77be0']];
+const AN=[['hco3','HCO','−','3','Bicarbonate','#2fb8ad'],['cl','Cl','−','','Chloride','#4f8fe0'],['so4','SO','2−','4','Sulfate','#7178e0']];
+const SANS='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',MONO='ui-monospace,"SF Mono",Menlo,Consolas,monospace',SERIF='Georgia,"Times New Roman",serif';
+const cardName=()=>st.name.trim()||'Test 10';
+function totals(){const v=ions();return{v,tds:Object.values(v).reduce((a,b)=>a+b),gh:2.497*v.ca+4.118*v.mg,kh:.8202*v.hco3}}
+function recipe(){
+  const {v,tds}=totals(),salts={};
+  for(const [k,id,,,f,form] of CARD)if(st.s[k])salts[id]={target:String(st.s[k]*f),formIdx:form};
+  return{kind:'coffee-water-recipe',version:1,name:cardName(),salts,
+    finishedWaterIons:{sodium:v.na,potassium:v.k,magnesium:v.mg,calcium:v.ca,chloride:v.cl,sulfate:v.so4,bicarbonate:v.hco3,carbonate:0,citrates:0,bicitrates:0,biphosphates:0,phosphates:0},
+    finishedWaterMetadata:{tds},sourceWaters:{liters:'1',volumeUnit:'liters',mineralWaters:[],additionWaters:[]}};
+}
+function drawCard(){
+  const {v,tds,gh,kh}=totals(),name=cardName(),rows=CARD.filter(c=>st.s[c[0]]);
+  const W=1800,h2=156+rows.length*139,finalY=600+h2+30,H=Math.max(finalY+170,1370)+100;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  const box=(X,Y,w,hh,r,fill,stroke)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+hh,r);x.arcTo(X+w,Y+hh,X,Y+hh,r);x.arcTo(X,Y+hh,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();x.fillStyle=fill;x.fill();if(stroke){x.strokeStyle=stroke;x.lineWidth=2;x.stroke()}};
+  const txt=(t,X,Y,font,color,align='left')=>{x.font=font;x.fillStyle=color;x.textAlign=align;x.fillText(t,X,Y)};
+  const spaced=(t,X,Y,font,color,sp,align='left')=>{x.font=font;x.fillStyle=color;x.textAlign='left';const w=[...t].reduce((a,c)=>a+x.measureText(c).width+sp,-sp);if(align==='right')X-=w;if(align==='center')X-=w/2;for(const c of t){x.fillText(c,X,Y);X+=x.measureText(c).width+sp}};
+  x.fillStyle='#081726';x.fillRect(0,0,W,H);x.fillStyle='#0b2034';x.fillRect(0,0,W,315);
+  x.fillStyle='#0f2d40';x.beginPath();x.arc(1615,125,98,0,7);x.fill();x.fillStyle='#123349';x.beginPath();x.arc(1530,55,52,0,7);x.fill();
+  spaced('WATERMANCER · COFFEE WATER RECIPE',84,86,'700 20px '+SANS,'#5fd3cf',4);
+  txt(name,84,158,'700 54px '+SERIF,'#fff');
+  txt('1 L batch · Weighed salts',84,214,'400 21px '+SANS,'#9dbccb');
+  box(1326,66,390,108,30,'#123a48','#2e6b78');
+  spaced('ESTIMATED FINAL TDS',1356,106,'700 16px '+SANS,'#9fd8dc',3);
+  txt(tds.toFixed(1)+' ppm',1356,152,'700 36px '+MONO,'#fff');
+  box(84,357,1034,210,28,'#0f2a3f','#1f4660');
+  spaced('01 · PREPARE THE WATER',124,405,'700 20px '+SANS,'#5fd3cf',4.5);
+  box(122,437,958,96,22,'#133349','#23506a');
+  spaced('RO / DISTILLED WATER',150,470,'700 15px '+SANS,'#8fb3c4',2.5);
+  txt('Add purified water',150,506,'700 27px '+SANS,'#fff');
+  txt('1 L',1052,496,'700 32px '+MONO,'#7fd8e6','right');
+  box(84,600,1034,h2,28,'#0f2a3f','#1f4660');
+  spaced('02 · ADD THE MINERALS IN ORDER',124,648,'700 20px '+SANS,'#5fd3cf',4.5);
+  txt('Add one salt at a time. Stir until fully dissolved before adding the next.',124,696,'400 21px '+SANS,'#9dbccb');
+  rows.forEach(([k,,nm,sub,f],i)=>{const Y=734+i*139;
+    box(122,Y,958,125,22,'#1f3150','#2b4466');
+    txt((i+1)+'. '+nm,150,Y+48,'700 29px '+SANS,'#fff');
+    txt(sub,150,Y+86,'400 20px '+SANS,'#9fb4c4');
+    txt(st.s[k]+' mg',1052,Y+54,'700 34px '+MONO,'#bfe3ff','right');
+    txt((st.s[k]*f).toFixed(1)+' ppm total',1052,Y+98,'700 17px '+MONO,'#7fd8e6','right');
+  });
+  box(84,finalY,1034,170,28,'#143a2e','#2f7a5a');
+  spaced('FINAL · VERIFY AND BREW',124,finalY+48,'700 20px '+SANS,'#8fe0a8',4.5);
+  txt(tds.toFixed(1)+' ppm target',1078,finalY+48,'700 19px '+MONO,'#e6f1f5','right');
+  txt('Check that the water is clear and all minerals are fully dissolved. Proceed',124,finalY+98,'400 23px '+SANS,'#e6f1f5');
+  txt('with your brew method and adjust extraction to taste.',124,finalY+132,'400 23px '+SANS,'#e6f1f5');
+  box(1161,357,556,1013,30,'#eef5f0','#bfe3df');
+  const px=1201,pr=1677,mid=1439,line=(Y,c)=>{x.strokeStyle=c;x.lineWidth=2;x.beginPath();x.moveTo(px,Y);x.lineTo(pr,Y);x.stroke()};
+  spaced('MINERAL ANALYSIS',px,404,'700 18px '+SANS,'#4c6b74',3.5);
+  spaced('FINAL MIX',pr,404,'700 16px '+SANS,'#1d6e7a',3,'right');
+  txt(name,mid,485,'700 38px '+SERIF,'#155e6a','center');line(528,'#a9c9c8');
+  const ion=([k,sym,charge,sub,nm,col],Y)=>{
+    txt(sym,px,Y+26,'800 22px '+SANS,col);let w=x.measureText(sym).width;
+    if(sub){txt(sub,px+w,Y+32,'800 13px '+SANS,col);w+=x.measureText(sub).width}
+    txt(charge,px+w+1,Y+14,'800 13px '+SANS,col);
+    txt(nm,px,Y+56,'400 20px '+SANS,'#16323b');
+    txt(v[k].toFixed(1),pr,Y+40,'800 30px '+MONO,col,'right');
+    txt('mg/L',pr,Y+62,'700 14px '+MONO,'#4c6b74','right');
+    line(Y+70,col+'88');
+  };
+  spaced('CATIONS',px,568,'700 16px '+SANS,'#4c6b74',3);CAT.forEach((d,i)=>ion(d,590+i*72));
+  spaced('ANIONS',px,920,'700 16px '+SANS,'#4c6b74',3);AN.forEach((d,i)=>ion(d,942+i*72));
+  line(1180,'#a9c9c8');
+  [['APPROX. TDS',tds,1281],['GH',gh,mid],['KH',kh,1597]].forEach(([l,n,X])=>{
+    spaced(l,X,1222,'700 15px '+SANS,'#4c6b74',2,'center');
+    txt(n.toFixed(1),X,1275,'800 46px '+MONO,'#155e6a','center');
+    txt('ppm',X,1303,'700 14px '+MONO,'#4c6b74','center');
+  });
+  txt('Estimated final TDS: '+tds.toFixed(1)+' ppm',px,1342,'400 17px '+SANS,'#2d5560');
+  txt('GH:KH '+(kh?(gh/kh).toFixed(1):'–')+':1',pr,1342,'400 16px '+MONO,'#2d5560','right');
+  txt('mg/L = ppm · Mix carefully and adjust extraction to taste',W/2,H-38,'400 18px '+SANS,'#6d8fa0','center');
+  return cv;
+}
+const CRC=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;return c>>>0});
+const crc32=b=>{let c=0xFFFFFFFF;for(const y of b)c=CRC[(c^y)&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+async function makeCard(){
+  const json=JSON.stringify(recipe(),null,2),name=cardName();
+  const blob=await new Promise(r=>drawCard().toBlob(r,'image/png'));
+  const png=new Uint8Array(await blob.arrayBuffer()),enc=new TextEncoder(),kb=enc.encode('Watermancer-Recipe'),tb=enc.encode(json);
+  const data=new Uint8Array(kb.length+5+tb.length);data.set(kb);data.set(tb,kb.length+5);
+  const chunk=new Uint8Array(12+data.length),dv=new DataView(chunk.buffer);
+  dv.setUint32(0,data.length);chunk.set(enc.encode('iTXt'),4);chunk.set(data,8);dv.setUint32(8+data.length,crc32(chunk.subarray(4,8+data.length)));
+  const at=33,out=new Uint8Array(png.length+chunk.length);
+  out.set(png.subarray(0,at));out.set(chunk,at);out.set(png.subarray(at),at+chunk.length);
+  return{blob:new Blob([out],{type:'image/png'}),file:(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'recipe')+'.WATER.png'};
+}
+let timer,url;
+function show(blob){if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);$('prev').src=url}
+function later(){clearTimeout(timer);timer=setTimeout(async()=>show((await makeCard()).blob),300)}
+const dlReady=window.claude?.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+$('cname').oninput=e=>{st.name=e.target.value;draw()};
+$('saveCard').onclick=async()=>{
+  const say=t=>$('saveMsg').textContent=t,{blob,file}=await makeCard();show(blob);
+  const dl=await Promise.race([dlReady,new Promise(r=>setTimeout(()=>r(null),3000))]);
+  try{
+    if(dl){await dl.save({filename:file,data:blob});say('Saved '+file)}
+    else{const a=document.createElement('a');a.href=url;a.download=file;document.body.appendChild(a);a.click();a.remove();say('If nothing downloaded, press and hold the card below to save it.')}
+  }catch(e){say(e.code==='declined'?'Not saved. Press Save card to try again.':'Saving is not available here. Press and hold the card below to save it.')}
+};
+function start(d){
+  let saved=d&&d.s?d:null;
+  if(!saved)try{saved=JSON.parse(localStorage.getItem('sey-dial'))}catch(e){}
+  if(saved&&saved.s)st={...st,...saved};
+  draw();
+}
+window.claude?.hot?.snapshot?.(()=>st);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>

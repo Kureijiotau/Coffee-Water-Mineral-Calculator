@@ -5,6 +5,7 @@ import scanLabelRouter from "./scan-label";
 import watersRouter from "./waters";
 import tasteFeedbackRouter from "./taste-feedback";
 import watersAdminRouter from "./waters-admin";
+import labRouter from "./lab";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(scanLabelRouter);
 router.use(watersRouter);
 router.use(tasteFeedbackRouter);
 router.use(watersAdminRouter);
+router.use(labRouter);
 
 export default router;

@@ -14,6 +14,8 @@ const queryClient = new QueryClient();
 const TasteInbox = lazy(() => import("./TasteInbox"));
 // The owner's mineral water editor; nothing links to it either.
 const WaterEditor = lazy(() => import("./WaterEditor"));
+// The owner's password-only lab of standalone tools; nothing links to it.
+const LabPage = lazy(() => import("./LabPage"));
 setAccountSyncScope(null);
 
 function RootApp() {
@@ -31,6 +33,9 @@ function RootApp() {
           </Route>
           <Route path="/waters">
             <Suspense fallback={null}><WaterEditor /></Suspense>
+          </Route>
+          <Route path="/lab">
+            <Suspense fallback={null}><LabPage /></Suspense>
           </Route>
           <Route component={() => <Redirect to="/" />} />
         </Switch>

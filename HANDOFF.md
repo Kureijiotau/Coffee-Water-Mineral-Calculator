@@ -6,7 +6,9 @@ Read this before starting; update it before stopping or switching between Claude
 
 ## Where things stand
 
-- Shipped to main on 2026-12-28 at 6fc4e7f; dev adds this handoff note and a test-only fix: the tablet dock check in `e2e/watermancer-guide.spec.ts` now measures the first frame drawn after each resize (it used to read the button before the page had lifted it above the re-wrapped dock, a state never drawn). Main carried:
+- Hidden `/lab` page (owner, 2026-12-29): the owner's Sey sweetness dial, Calcite out card and Four taste dials, one tab each, behind the lab password. Their pages live in `artifacts/api-server/src/data/lab/` and `GET /api/lab/:tool` serves them only with the password in the API's `LAB_PASSWORD` setting. See `docs/decisions/lab-page.md`.
+- Test-only fix (79b784d): the tablet dock check in `e2e/watermancer-guide.spec.ts` now measures the first frame drawn after each resize (it used to read the button before the page had lifted it above the re-wrapped dock, a state never drawn).
+- Shipped to main on 2026-12-28 at 6fc4e7f:
   - Every concentrate dose lands on its target (450268c). See `docs/decisions/concentrate-dose-exactness.md`.
   - The Calculator's unreachable volume-based concentrate mode, the bottle card's always-off % w/w mode and their test-only math are removed (6fc4e7f). The saved recipe and bottle formats still read old files.
 - Earlier ships: 7d63283 on 2026-12-27 (tasting inbox, seven sliders, profile toolbar sweep). The ship before it (7c20aae) carried:
@@ -31,6 +33,9 @@ Read this before starting; update it before stopping or switching between Claude
 - Checks on 6fc4e7f, run locally: 858 unit tests, check:unused-live, root typecheck and the production build pass. The full Playwright suite passed before the last, test-only cleanup, apart from that flaky tablet dock test (fixed since: 10 of 10 runs, then 20 of 20 with six browsers at once on a warm dev server, and the whole file passes); 118 concentrate, Mixer, Brewer and recipe specs passed after it.
 
 ## Open, waiting on the owner
+
+- Set `LAB_PASSWORD` in the API project's Vercel settings (Production), then redeploy the API, to open `/lab`. It never goes in the repo.
+- Sey's own logo for the Sey dial tab (a plain SEY badge stands in): needs the owner's OK to download it.
 
 - Credit name for Daily driver (now "Watermancer signature recipe").
 - Daily driver's Evian figures: keep the community numbers (no chloride) or switch to the label.
