@@ -9,4 +9,4 @@ The page asks once for the lab password and keeps it on that device until Lock. 
 
 **Why:** The owner wants to try these tools privately and fold the ones that work well into the main site later.
 
-**How to apply:** Add a tool by putting its page in that folder and listing it in both `artifacts/api-server/src/routes/lab.ts` and `src/LabPage.tsx`. When a tool moves into the main app, rebuild it there as a proper feature rather than framing its page.
+**How to apply:** Add a tool by putting its page in that folder and listing it in both `artifacts/api-server/src/routes/lab.ts` and `src/LabPage.tsx`. Vercel reaches the nested `/api/lab/:tool` path only through its own entry file, `api/lab/[tool].mjs` (see `vercel-monorepo-api-deploy.md`); without it production answers NOT_FOUND although local runs work. When a tool moves into the main app, rebuild it there as a proper feature rather than framing its page.
