@@ -32,6 +32,53 @@ test('recipe picker selects by pointer and keyboard, then dismisses correctly', 
   await expect(dialog).toBeHidden();
 });
 
+test('recipe picker search narrows the list and picks by keyboard', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('mode-alchemist').click();
+
+  const picker = page.getByRole('button', { name: 'Select mineral recipe' });
+  const dialog = page.getByRole('dialog', { name: 'Mineral recipes' });
+  const search = dialog.getByRole('combobox', { name: 'Search recipes' });
+  await picker.click();
+  await expect(search).toBeFocused();
+  const everything = await dialog.getByRole('option').count();
+
+  await search.fill('TEREB');
+  await expect(dialog.getByRole('option')).toHaveText(['Terebat Water', 'Terebat']);
+  await search.fill('kimoi tereb');
+  await expect(dialog.getByRole('option')).toHaveText(['Terebat Water']);
+  await search.press('Enter');
+  await expect(picker).toContainText('Terebat Water');
+  await expect(dialog).toBeHidden();
+  await expect(picker).toBeFocused();
+
+  // Typing on the closed picker opens it with that search; the box is empty again next time.
+  await picker.press('e');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('e');
+  await search.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(dialog.getByRole('option')).toHaveCount(everything);
+  await search.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  // Group names count, so one word can list a whole group; every word has to match.
+  await picker.click();
+  await search.fill('espresso');
+  await expect(dialog.getByRole('group')).toHaveCount(1);
+  await expect(dialog.getByRole('group')).toHaveAccessibleName(/Espresso/);
+  await search.fill('espresso zzz');
+  await expect(dialog.getByTestId('recipe-picker-empty')).toHaveText('Nothing matches this search.');
+  await expect(dialog.getByRole('option')).toHaveCount(0);
+
+  await search.fill('kimoi');
+  const matches = await dialog.getByRole('option').allInnerTexts();
+  expect(matches.length).toBeGreaterThan(1);
+  await search.press('ArrowDown');
+  await search.press('Enter');
+  await expect(picker).toContainText(matches[1].trim());
+});
+
 test('first-visit concentrate tour highlights the goal cards', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.removeItem('watermancer.concentrates-tour.v1'));
@@ -97,6 +144,24 @@ test.describe('mobile touch picker interactions', () => {
     await picker.tap();
     await expect(dialog).toBeVisible();
     await page.getByTestId('mode-watermancer').tap();
+    await expect(dialog).toBeHidden();
+  });
+
+  test('recipe search waits for a tap, so the keyboard does not cover the list', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('mode-alchemist').tap();
+
+    const picker = page.getByRole('button', { name: 'Select mineral recipe' });
+    const dialog = page.getByRole('dialog', { name: 'Mineral recipes' });
+    const search = dialog.getByRole('combobox', { name: 'Search recipes' });
+    await picker.tap();
+    await expect(search).toBeVisible();
+    await expect(search).not.toBeFocused();
+
+    await search.tap();
+    await search.fill('terebat');
+    await dialog.getByRole('option', { name: 'Terebat Water', exact: true }).tap();
+    await expect(picker).toContainText('Terebat Water');
     await expect(dialog).toBeHidden();
   });
 

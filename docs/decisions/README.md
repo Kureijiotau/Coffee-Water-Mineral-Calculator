@@ -68,6 +68,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Recipe-card salt import boundary](recipe-card-salt-import.md) — Rules for restoring Watermancer salts from saved or read recipe cards
 - [Recipe concentrate stock mass](recipe-concentrate-bottle-volume.md) — Recipe equivalents and total stock weight are separate; historical mL stocks must not become grams.
 - [Recipe image export](recipe-image-export.md) — The stable approach for exporting a deterministic recipe share card without capturing modal layout
+- [Recipe picker search](recipe-picker-search.md) — The shared recipe picker opens with a search box that narrows its grouped list
 - [Recipe picker personal section](recipe-picker-personal-section.md) — How saved recipes and Watermancer profiles are grouped with catalog sources
 - [Salt-mass stock-weight anchor](salt-mass-bottle-volume-anchor.md) — Separate-salt mass edits preserve potency while scaling target stock weight and prepared recipe equivalents.
 - [Saved water picker](saved-water-picker.md) — Idempotent behavior for saved and community water selection

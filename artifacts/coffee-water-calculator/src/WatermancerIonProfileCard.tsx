@@ -1,10 +1,11 @@
 // Moved out of App.tsx unchanged; see the commit history there for earlier changes.
 import { getOptionalSaltRecipeGroup } from './optionalSaltRecipes';
-import { type ReactNode, type CSSProperties, useRef, useState, useMemo, useEffect, startTransition } from 'react';
+import { type ReactNode, type CSSProperties, useRef, useState, useMemo, useEffect, useId, startTransition } from 'react';
 import { type IonId, ION_MAP, type SupplementalIonId, type WaterProfile, type SaltRecipe, IONS, computeKH, computeGH, ACTIVE_ION_IDS, AIKI_DEFAULT_PROFILE, RECIPES, WATERMANCER_SENSORY_PROFILE, SUPPLEMENTAL_ION_MAP } from '@/waterData';
 import { type ProfilePickerSortMode, sortSavedProfileGroups } from './savedProfileSorting';
+import { filterPickerGroups } from './recipePickerSearch';
 import { SubmitRecipeStrip } from './SubmitRecipeButton';
-import { FlaskConical, ChevronDown, ListChecks, Check, Gauge, Pencil, Save, X, Trash2, Download, Import, RotateCcw, Scale, Sparkles, PinOff, Pin } from 'lucide-react';
+import { FlaskConical, ChevronDown, ListChecks, Check, Search, Gauge, Pencil, Save, X, Trash2, Download, Import, RotateCcw, Scale, Sparkles, PinOff, Pin } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { SIGNATURE_RECIPE_PICKER_GROUP, findSignatureRecipe, type SignatureRecipe } from './signatureRecipes';
 import { SignatureRecipeAbout } from './SignatureRecipeAbout';
@@ -129,7 +130,10 @@ export function MineralRecipePicker({
   const menuRef = useRef<HTMLDivElement>(null);
   const sortButtonRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const listboxId = useId();
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [menuPosition, setMenuPosition] = useState({
     top: 0,
@@ -140,6 +144,11 @@ export function MineralRecipePicker({
   });
   const options = useMemo(() => groups.flatMap(group => group.options), [groups]);
   const selectedOption = options.find(option => option.value === value) ?? (placeholder ? undefined : options[0]);
+  // The search narrows what the open list shows; the arrow keys and Enter move through those entries only.
+  const visibleGroups = useMemo(() => filterPickerGroups(groups, query), [groups, query]);
+  const visibleOptions = useMemo(() => visibleGroups.flatMap(group => group.options), [visibleGroups]);
+  const visibleKey = visibleOptions.map(option => option.value).join('\n');
+  const searching = query.trim() !== '';
   const [sorting, setSorting] = useState(false);
   const canSort = Boolean(onSortModeChange)
     && options.some(option => sortableValues.includes(option.value));
@@ -162,9 +171,10 @@ export function MineralRecipePicker({
   };
 
   useEffect(() => {
-    const selectedIndex = Math.max(0, options.findIndex(option => option.value === value));
-    setActiveIndex(selectedIndex);
-  }, [value, options]);
+    // A search starts on its first match; otherwise the list opens on the chosen entry. Keyed on the entries
+    // themselves, so a parent re-render with the same list doesn't move the highlight.
+    setActiveIndex(searching ? 0 : Math.max(0, visibleOptions.findIndex(option => option.value === value)));
+  }, [value, visibleKey, searching]);
 
   useEffect(() => {
     if (!open) return;
@@ -195,7 +205,14 @@ export function MineralRecipePicker({
   }, [activeIndex, open]);
 
   useEffect(() => {
-    if (!open) setSorting(false);
+    if (!open) {
+      setSorting(false);
+      setQuery('');
+      return;
+    }
+    // Ready to type on a computer. On a touch screen the keyboard waits for a tap on the box, so it doesn't
+    // cover the list the moment it opens.
+    if (window.matchMedia?.('(pointer: fine)').matches) searchRef.current?.focus({ preventScroll: true });
   }, [open]);
 
   const selectOption = (option: RecipePickerOption) => {
@@ -217,13 +234,7 @@ export function MineralRecipePicker({
         setOpen(true);
         return;
       }
-      const delta = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
-      const nextIndex = event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-        ? options.length - 1
-        : Math.min(options.length - 1, Math.max(0, activeIndex + delta));
-      setActiveIndex(nextIndex);
+      moveActive(event.key);
       return;
     }
     if (event.key === 'Enter' || event.key === ' ') {
@@ -231,9 +242,45 @@ export function MineralRecipePicker({
       if (!open) {
         setOpen(true);
       } else {
-        const option = options[activeIndex];
+        const option = visibleOptions[activeIndex];
         if (option) selectOption(option);
       }
+      return;
+    }
+    // Typing on the picker button starts a search with that letter.
+    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      setSorting(false);
+      setQuery(previous => previous + event.key);
+      setOpen(true);
+      requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true }));
+    }
+  };
+
+  const moveActive = (key: string) => {
+    const last = visibleOptions.length - 1;
+    if (last < 0) return;
+    setActiveIndex(previous => key === 'Home'
+      ? 0
+      : key === 'End'
+      ? last
+      : Math.min(last, Math.max(0, previous + (key === 'ArrowUp' ? -1 : 1))));
+  };
+
+  const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    // Home and End move the text cursor once something is typed.
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || (query === '' && (event.key === 'Home' || event.key === 'End'))) {
+      event.preventDefault();
+      moveActive(event.key);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const option = visibleOptions[activeIndex];
+      if (option) selectOption(option);
+    } else if (event.key === 'Escape' && query) {
+      // The first Escape clears the search; the next one closes the list.
+      event.preventDefault();
+      event.stopPropagation();
+      setQuery('');
     }
   };
 
@@ -295,6 +342,31 @@ export function MineralRecipePicker({
             maxHeight: menuPosition.maxHeight,
           }}
         >
+          {!sorting && (
+            <div className="sticky -top-1.5 z-[1] -mx-1.5 -mt-1.5 mb-1 bg-slate-950 px-1.5 pb-1 pt-1.5">
+              <label className="relative block">
+                <span className="sr-only">Search recipes</span>
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+                <input
+                  ref={searchRef}
+                  type="search"
+                  role="combobox"
+                  aria-expanded="true"
+                  aria-controls={listboxId}
+                  aria-autocomplete="list"
+                  aria-activedescendant={visibleOptions[activeIndex] ? `${listboxId}-${activeIndex}` : undefined}
+                  value={query}
+                  onChange={event => setQuery(event.target.value)}
+                  onKeyDown={handleSearchKeyDown}
+                  placeholder="Search"
+                  autoComplete="off"
+                  spellCheck={false}
+                  data-testid="recipe-picker-search"
+                  className="h-9 w-full rounded-xl border border-slate-700 bg-slate-900/80 pl-8 pr-2 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-300/60 focus:outline-none focus:ring-1 focus:ring-cyan-300/40 sm:text-xs"
+                />
+              </label>
+            </div>
+          )}
           {canSort && (
             <button
               ref={sortButtonRef}
@@ -350,9 +422,11 @@ export function MineralRecipePicker({
                 ))}
               </div>
             </div>
+          ) : visibleOptions.length === 0 ? (
+            <p className="px-2.5 py-3 text-[11px] text-slate-400" data-testid="recipe-picker-empty">Nothing matches this search.</p>
           ) : (
-            <div role="listbox" aria-label="Mineral recipes">
-              {groups.map(group => (
+            <div id={listboxId} role="listbox" aria-label="Mineral recipes">
+              {visibleGroups.map(group => (
                 <div key={group.label} role="group" aria-label={group.label} className="mb-1.5 last:mb-0">
                   <div className={`flex items-center gap-2 px-2.5 pb-1 pt-2 text-[9px] font-bold uppercase tracking-[0.18em] ${accentStyles[group.accent]}`}>
                     {group.flair === 'signature'
@@ -361,20 +435,21 @@ export function MineralRecipePicker({
                     <span className={group.flair === 'signature' ? 'signature-recipe-name' : undefined}>{group.label}</span>
                   </div>
                   {group.options.map(option => {
-                    const optionIndex = options.findIndex(item => item.value === option.value);
+                    const optionIndex = visibleOptions.findIndex(item => item.value === option.value);
                     const selected = option.value === value;
                     const active = optionIndex === activeIndex;
                     const signature = option.flair === 'signature';
                     return (
                       <button
                         key={option.value}
+                        id={`${listboxId}-${optionIndex}`}
                         ref={element => { optionRefs.current[optionIndex] = element; }}
                         type="button"
                         role="option"
                         aria-selected={selected}
                         onMouseEnter={() => setActiveIndex(optionIndex)}
                         onClick={() => selectOption(option)}
-                        className={`flex w-full items-center gap-2 rounded-xl px-2.5 text-left text-[11px] transition ${
+                        className={`flex w-full scroll-mt-12 items-center gap-2 rounded-xl px-2.5 text-left text-[11px] transition ${
                           signature
                             ? `signature-recipe-option my-0.5 py-2.5 ${selected ? 'bg-cyan-400/15 text-cyan-50' : active ? 'bg-indigo-400/15 text-indigo-50' : 'bg-gradient-to-r from-amber-300/[0.08] via-cyan-400/[0.06] to-transparent text-slate-200'}`
                             : `py-2 ${selected
