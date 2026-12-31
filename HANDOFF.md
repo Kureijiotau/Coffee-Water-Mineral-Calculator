@@ -2,11 +2,13 @@
 
 Read this before starting; update it before stopping or switching between Claude Code and Codex. Keep it short and current: replace old entries, don't pile them up. The rules for switching are in `AGENTS.md`.
 
-**Last updated** 2026-12-29 by Claude Code
+**Last updated** 2026-12-31 by Claude Code
 
 ## Where things stand
 
-- Shipped to main on 2026-12-29 at fd1f7d2; dev only adds this handoff note. It carried:
+- Shipped to main on 2026-12-31 at 32cde7d; dev only adds this handoff note. It carried:
+  - Recipe picker search (owner, 2026-12-31): the shared `MineralRecipePicker` (Calculator, Watermancer, profile comparison, Concentrates) opens with a search box; matching lives in `src/recipePickerSearch.ts`. See `docs/decisions/recipe-picker-search.md`.
+- Shipped to main on 2026-12-29 at fd1f7d2:
   - Hidden `/lab` page (owner, 2026-12-29; 2a04eaa, plus 679a6cd for its Vercel entry file `api/lab/[tool].mjs` and fd1f7d2 for Sey's wordmark): the owner's Sey sweetness dial, Calcite out card and Four taste dials, one tab each (Sey's own wordmark on the Sey tab), behind the lab password. Their pages live in `artifacts/api-server/src/data/lab/` and `GET /api/lab/:tool` serves them only with the password in the API's `LAB_PASSWORD` setting. See `docs/decisions/lab-page.md`.
   - Test-only fix (79b784d): the tablet dock check in `e2e/watermancer-guide.spec.ts` now measures the first frame drawn after each resize (it used to read the button before the page had lifted it above the re-wrapped dock, a state never drawn).
 - Shipped to main on 2026-12-28 at 6fc4e7f:
