@@ -3,6 +3,7 @@ import { Router, type IRouter } from "express";
 import seyDial from "../data/lab/sey-sweetness-dial.html";
 import calciteCard from "../data/lab/calcite-out-card.html";
 import tasteDials from "../data/lab/four-taste-dials.html";
+import khGhDial from "../data/lab/kh-gh-dial.html";
 
 // The owner's tools for the hidden /lab page (owner, 2026-12-29; docs/decisions/lab-page.md). They live here, not
 // in the public app, and are served only to a request carrying the password in the server's LAB_PASSWORD setting.
@@ -11,6 +12,7 @@ const TOOLS: Record<string, string> = {
   "sey-dial": seyDial,
   "calcite-card": calciteCard,
   "taste-dials": tasteDials,
+  "khgh-dial": khGhDial,
 };
 const digest = (value: string) => createHash("sha256").update(value).digest();
 

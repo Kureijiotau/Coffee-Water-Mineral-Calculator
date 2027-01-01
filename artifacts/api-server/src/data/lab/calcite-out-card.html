@@ -134,6 +134,8 @@ var cur=null, nameTouched=false;
 function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function load(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}}
 var s=load("wm_calcite_card");if(s){$("r").value=s.r;$("rb").value=s.b;}
+// The KH / GH dial edits the same readings; follow it when it changes them.
+window.addEventListener("storage",function(ev){if(ev.key!=="wm_calcite_card")return;var c=load("wm_calcite_card");if(!c)return;$("r").value=c.r;$("rb").value=c.b;calc();});
 function f1(x){return x.toFixed(1)}
 function symHTML(d){return d[1]+(d[3]?"<sub>"+d[3]+"</sub>":"")+"<sup>"+d[2]+"</sup>"}
 function row(d,v){return '<div class="ion" style="border-color:'+d[5]+'66"><div><div class="sym" style="color:'+d[5]+'">'+symHTML(d)+'</div><div class="nm">'+d[4]+'</div></div><div class="iv" style="color:'+d[5]+'">'+f1(v)+'<small>mg/L</small></div></div>'}

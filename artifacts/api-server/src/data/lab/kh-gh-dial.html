@@ -1,0 +1,548 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0b1f33">
+<title>Watermancer · KH / GH dial</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#081726;color:#e6f1f5;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:28px}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.serif{font-family:Georgia,"Times New Roman",serif}
+header{background:#0b2034;padding:22px 20px 18px;position:relative;overflow:hidden}
+header:after{content:"";position:absolute;right:-60px;top:-40px;width:200px;height:200px;border-radius:50%;background:#123349;opacity:.7}
+.kick{color:#5fd3cf;font-size:11px;letter-spacing:2.6px;font-weight:700;position:relative;z-index:1}
+h1{font-size:32px;font-weight:700;margin:6px 0 4px;position:relative;z-index:1}
+.sub{color:#9dbccb;font-size:14px;position:relative;z-index:1}
+.wrap{padding:16px;max-width:600px;margin:0 auto}
+.box{background:#0f2a3f;border:1px solid #1f4660;border-radius:18px;padding:16px;margin-bottom:14px}
+.boxt{display:flex;justify-content:space-between;align-items:baseline;color:#5fd3cf;font-size:11px;letter-spacing:2.4px;font-weight:700;margin-bottom:12px}
+.boxt .big{font-family:ui-monospace,Menlo,monospace;font-size:26px;letter-spacing:0;color:#fff}
+.boxt .big small{font-size:12px;color:#8fb3c4;margin-left:4px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.f{display:flex;flex-direction:column;gap:5px;font-size:11px;letter-spacing:1.6px;font-weight:700;color:#8fb3c4}
+.f div{display:flex;align-items:baseline;gap:6px}
+.f input{width:100%;min-width:0;font-size:18px;font-weight:700;background:#081726;color:#fff;border:1px solid #2b5a78;border-radius:10px;padding:8px 9px;font-family:ui-monospace,Menlo,monospace}
+.f span{font-size:12px;color:#8fb3c4;letter-spacing:0;font-weight:600}
+.small{font-size:12.5px;color:#8fb3c4;line-height:1.45;margin-top:10px}
+.warn{color:#f0a25a}
+.ticks{display:flex;justify-content:space-between;font-size:11px;color:#8fb3c4;margin-top:2px;padding:0 2px}
+.ticks span.on{color:#fff;font-weight:700}
+.zone{margin-top:10px;font-size:13px;color:#cfe6ee}
+.zone b{font-family:ui-monospace,Menlo,monospace}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.seg button{padding:9px 8px;border-radius:11px;border:1px solid #2b5a78;background:#0b2236;color:#bfe3ea;font-size:13px;font-weight:600;text-align:left;line-height:1.25}
+.seg button small{display:block;font-size:11px;color:#7d9aa8;font-weight:500}
+.seg button[aria-pressed=true]{background:#1d5a6e;border-color:#5fd3cf;color:#fff}
+.seg button[aria-pressed=true] small{color:#bfe3ea}
+/* sliders: sweet band above, Aiki-colored rail, the Watermancer wall and a hatched no-go area */
+.sl{position:relative;height:50px;margin-top:2px}
+.sl .band{position:absolute;top:2px;height:7px;border-radius:4px;background:rgba(127,216,230,.28);border:1px solid rgba(127,216,230,.85)}
+.sl .rail{position:absolute;left:11px;right:11px;top:26px;height:10px;border-radius:6px;background:#22455c;overflow:hidden}
+.sl .over{position:absolute;top:0;bottom:0;right:0;background:repeating-linear-gradient(135deg,rgba(8,23,38,.8) 0 4px,rgba(8,23,38,.35) 4px 8px)}
+.sl .wall{position:absolute;top:18px;width:3px;height:26px;margin-left:-1.5px;border-radius:2px;background:#fff;box-shadow:0 0 0 1px #081726;display:none}
+.sl .wall.hit{animation:hit .6s ease}
+@keyframes hit{0%,100%{transform:scaleY(1)}40%{transform:scaleY(1.35);background:#f0a25a}}
+.sl input{position:absolute;left:0;right:0;top:14px;width:100%;height:34px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;touch-action:pan-y}
+.sl input::-webkit-slider-runnable-track{height:34px;background:transparent}
+.sl input::-moz-range-track{height:34px;background:transparent}
+.sl input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:6px;border-radius:50%;background:#fff;border:3px solid #5fd3cf;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.sl input::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #5fd3cf}
+.sl input:disabled::-webkit-slider-thumb{border-color:#4c6b74;background:#9fb4c4}
+.sl input:focus-visible{outline:2px solid #5fd3cf;outline-offset:2px;border-radius:8px}
+.walltxt{font-size:11.5px;color:#cfe6ee;margin-top:2px;min-height:16px}
+.walltxt b{font-family:ui-monospace,Menlo,monospace}
+.amt{font-size:13.5px;color:#cfe6ee;margin-top:6px}
+.amt b{font-family:ui-monospace,Menlo,monospace;color:#fff}
+.salt{border-top:1px solid #1c3c52;margin-top:14px;padding-top:12px}
+.salt .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.salt .nm{font-size:15px;font-weight:700}
+.salt .nm small{font-weight:500;color:#8fb3c4;font-size:12px;margin-left:6px}
+.salt .v{font-family:ui-monospace,Menlo,monospace;font-size:17px;font-weight:700;white-space:nowrap}
+.salt .v small{font-size:11px;color:#8fb3c4}
+.salt .x{background:none;border:0;color:#7d9aa8;font-size:18px;padding:0 2px 0 8px;cursor:pointer}
+.salt .adds{font-size:12px;color:#8fb3c4;margin-top:2px}
+.add{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.add button{padding:7px 10px;border-radius:10px;border:1px dashed #2b5a78;background:transparent;color:#bfe3ea;font-size:13px;font-weight:600}
+.tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;gap:8px}
+.tot .l{font-size:10.5px;letter-spacing:1.8px;font-weight:700;color:#8fb3c4}
+.tot .v{font-family:ui-monospace,Menlo,monospace;font-size:28px;font-weight:800;color:#fff;margin-top:2px}
+.ratio{text-align:center;font-size:13px;color:#cfe6ee;margin:8px 0 4px}
+.ratio b{font-family:ui-monospace,Menlo,monospace}
+.ion{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #1c3c52}
+.ion:last-child{border-bottom:0}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.ion .sym{font-weight:800;font-size:14px;width:52px}
+.ion .sym sup,.ion .sym sub{font-size:10px}
+.ion .n{flex:1;font-size:13.5px;color:#cfe6ee}
+.ion .val{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:16px}
+.ion .wm{font-size:10px;letter-spacing:1px;font-weight:800;border-radius:6px;padding:2px 5px;background:#3a2a12;color:#f0c27a;border:1px solid #7a5a2a}
+.flags{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.flag{font-size:13px;line-height:1.4;border-radius:10px;padding:8px 10px;background:#133349;border:1px solid #23506a}
+.flag.wm{background:#2b2110;border-color:#7a5a2a;color:#f6d9a8}
+.flag.y{border-color:#8a7424}
+.flag.r{border-color:#8a3a3a}
+.flag.zone{background:#102f2a;border-color:#2f7a5a;color:#d6f3e2}
+.rec .row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #1c3c52;font-size:14.5px}
+.rec .row:last-child{border-bottom:0}
+.rec .row b{font-family:ui-monospace,Menlo,monospace;white-space:nowrap}
+.rec .row small{display:block;color:#8fb3c4;font-size:12px}
+.namein{width:100%;font-size:16px;background:#081726;color:#fff;border:1px solid #2b5a78;border-radius:10px;padding:10px;margin-top:12px}
+.btn{display:block;width:100%;padding:14px;border-radius:14px;border:1px solid #2f7a8a;background:#1d5a6e;color:#fff;font-size:16px;font-weight:700;margin-top:10px}
+.btn.alt{background:#0f2a3f;border-color:#2b5a78;color:#bfe3ea;font-size:14px;padding:10px}
+#prev{width:100%;border-radius:12px;margin-top:12px;display:none;border:1px solid #1f4660}
+details.box summary{cursor:pointer;color:#5fd3cf;font-size:11px;letter-spacing:2.4px;font-weight:700;list-style:none}
+details.box summary::-webkit-details-marker{display:none}
+details.box summary:after{content:" ▾"}
+details[open].box summary:after{content:" ▴"}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+th{font-size:10px;letter-spacing:1.4px;color:#8fb3c4;text-align:left;font-weight:700;padding:4px 4px}
+td{padding:4px;border-top:1px solid #1c3c52;vertical-align:middle}
+td input{width:64px;font-size:14px;background:#081726;color:#fff;border:1px solid #2b5a78;border-radius:8px;padding:5px 6px;font-family:ui-monospace,Menlo,monospace}
+td .aiki{font-family:ui-monospace,Menlo,monospace;color:#cfe6ee;font-size:12px}
+.note{font-size:12px;color:#7d9aa8;text-align:center;margin-top:14px;line-height:1.5}
+</style></head><body>
+<header>
+ <div class="kick">WATERMANCER · LAB</div>
+ <h1 class="serif">KH / GH dial</h1>
+ <div class="sub">Set the roast, dial the buffer, then the hardness.</div>
+</header>
+<div class="wrap">
+
+ <section class="box" aria-labelledby="t-waters">
+  <div class="boxt" id="t-waters">WATERS</div>
+  <div class="grid3">
+   <label class="f">CALCITE<div><input id="r" type="number" inputmode="decimal" step="0.5" min="0" aria-label="Calcite water pen reading in ppm"><span>ppm</span></div></label>
+   <label class="f">MEMBRANE<div><input id="b" type="number" inputmode="decimal" step="0.5" min="0" aria-label="Membrane water pen reading in ppm"><span>ppm</span></div></label>
+   <label class="f">BATCH<div><input id="liters" type="number" inputmode="decimal" step="0.1" min="0.1" aria-label="Batch in liters"><span>L</span></div></label>
+  </div>
+  <div class="small" id="watersNote"></div>
+ </section>
+
+ <section class="box" aria-labelledby="t-roast">
+  <div class="boxt" id="t-roast">ROAST <span class="big" id="roastName" style="font-size:18px;font-family:inherit"></span></div>
+  <input id="roast" type="range" min="0" max="4" step="1" aria-label="Roast level" style="width:100%;accent-color:#5fd3cf;height:32px">
+  <div class="ticks" id="roastTicks"></div>
+  <div class="zone" id="zoneText"></div>
+ </section>
+
+ <section class="box" aria-labelledby="t-kh">
+  <div class="boxt" id="t-kh">KH <span class="big" id="khV"></span></div>
+  <div class="seg" id="sources" role="group" aria-label="KH source"></div>
+  <div class="sl" id="khSl"><div class="band"></div><div class="rail"><div class="over"></div></div><div class="wall"></div><input id="kh" type="range" aria-label="KH"></div>
+  <div class="walltxt" id="khWall"></div>
+  <div class="amt" id="khAmt"></div>
+ </section>
+
+ <section class="box" aria-labelledby="t-gh">
+  <div class="boxt" id="t-gh">GH <span class="big" id="ghV"></span></div>
+  <div class="sl" id="ghSl"><div class="band"></div><div class="rail"><div class="over"></div></div><div class="wall"></div><input id="gh" type="range" aria-label="GH"></div>
+  <div class="walltxt" id="ghWall"></div>
+  <div id="salts"></div>
+  <div class="add" id="addSalts"></div>
+ </section>
+
+ <section class="box" aria-labelledby="t-water">
+  <div class="boxt" id="t-water">THE WATER</div>
+  <div class="tot">
+   <div><div class="l">GH</div><div class="v" id="oGh"></div></div>
+   <div><div class="l">KH</div><div class="v" id="oKh"></div></div>
+   <div><div class="l">TDS</div><div class="v" id="oTds"></div></div>
+  </div>
+  <div class="ratio" id="ratio"></div>
+  <div id="ions"></div>
+  <div class="flags" id="flags"></div>
+ </section>
+
+ <section class="box rec" aria-labelledby="t-rec">
+  <div class="boxt" id="t-rec">RECIPE <span class="big" id="recL" style="font-size:16px"></span></div>
+  <div id="recipe"></div>
+  <input class="namein" id="cname" aria-label="Recipe name">
+  <button class="btn" id="saveCard">Save recipe card</button>
+  <img id="prev" alt="Saved recipe card">
+  <div class="small">Saves a .WATER.png card with the recipe inside. Import it in Watermancer.</div>
+ </section>
+
+ <details class="box" id="settings">
+  <summary>LIMITS AND ZONES</summary>
+  <div class="small">Your Watermancer limits stop a slider. Aiki's ranges color it: green, yellow, then red. Leave a limit empty for none.</div>
+  <table><thead><tr><th>ION</th><th>AIKI</th><th>WATERMANCER LIMIT</th></tr></thead><tbody id="wallRows"></tbody></table>
+  <div class="small" style="margin-top:16px">Sweet spots by roast. Starting guesses: change them as you taste.</div>
+  <table><thead><tr><th>ROAST</th><th>KH FROM–TO</th><th>GH FROM–TO</th></tr></thead><tbody id="zoneRows"></tbody></table>
+  <button class="btn alt" id="reset">Reset limits and zones</button>
+ </details>
+
+ <p class="note">mg/L = ppm · GH and KH as CaCO₃ · Salts are mg of the dry (anhydrous) salt. Calcite water is estimated from the pen readings: everything above the membrane reading counts as calcium bicarbonate. Everything stays on this device.</p>
+</div>
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+
+/* ---------- chemistry (same numbers as the Watermancer app and the Calcite out card) ---------- */
+var MEM={Ca:.105,Mg:.025,Na:.201,K:.013,HCO3:.58,Cl:.171,SO4:.028}; // membrane water, mg/L per pen ppm
+var CAL={Ca:.36,HCO3:1.10};                                          // calcite adds calcium bicarbonate, mg/L per pen ppm
+var IONS=["Ca","Mg","Na","K","HCO3","Cl","SO4"];
+var ION={Ca:["Calcium","Ca","2+","","#e8913a"],Mg:["Magnesium","Mg","2+","","#d4b62a"],Na:["Sodium","Na","+","","#e0607a"],
+ K:["Potassium","K","+","","#a77be0"],HCO3:["Bicarbonate","HCO","−","3","#2fb8ad"],Cl:["Chloride","Cl","−","","#4f8fe0"],SO4:["Sulfate","SO","2−","4","#7178e0"]};
+var AIKI={Na:[10,20],K:[3,5],Mg:[20,40],Ca:[12,25],Cl:[25,35],SO4:[15,25],HCO3:[20,35]}; // green up to, yellow up to, then red
+var GHF={Ca:2.497,Mg:4.118},KHF=0.820;
+var SALT={
+ mgcl2:{n:"Magnesium chloride",f:"MgCl<sub>2</sub>",ions:{Mg:.25529,Cl:.74471},form:1,hyd:["hexahydrate",203.301/95.205]},
+ cacl2:{n:"Calcium chloride",f:"CaCl<sub>2</sub>",ions:{Ca:.36113,Cl:.63887},form:1,hyd:["dihydrate",147.008/110.978]},
+ mgso4:{n:"Magnesium sulfate",f:"MgSO<sub>4</sub>",ions:{Mg:.20193,SO4:.79807},form:1,hyd:["Epsom",246.474/120.365]},
+ caso4:{n:"Calcium sulfate",f:"CaSO<sub>4</sub>",ions:{Ca:.29439,SO4:.70561},form:1,hyd:["gypsum",172.171/136.138]},
+ nacl:{n:"Sodium chloride",f:"NaCl",ions:{Na:.39339,Cl:.60661},form:0},
+ kcl:{n:"Potassium chloride",f:"KCl",ions:{K:.52445,Cl:.47551},form:0},
+ nahco3:{n:"Baking soda",f:"NaHCO<sub>3</sub>",ions:{Na:.27367,HCO3:.72633},form:0},
+ khco3:{n:"Potassium bicarbonate",f:"KHCO<sub>3</sub>",ions:{K:.39053,HCO3:.60947},form:0},
+ mgoh2:{n:"Magnesium hydroxide",f:"Mg(OH)<sub>2</sub> + CO<sub>2</sub>",ions:{Mg:.41676,HCO3:2.09252},form:0}
+};
+var APP_ID={Ca:"calcium",Mg:"magnesium",Na:"sodium",K:"potassium",HCO3:"bicarbonate",Cl:"chloride",SO4:"sulfate"};
+var GH_SALTS=["mgcl2","cacl2","mgso4","caso4"],ADDABLE=["mgcl2","cacl2","mgso4","caso4","nacl","kcl"];
+var SOURCES=[["calcite","Calcite water","Ca(HCO<sub>3</sub>)<sub>2</sub>"],["nahco3","Baking soda","NaHCO<sub>3</sub>"],["khco3","Potassium bicarbonate","KHCO<sub>3</sub>"],["mgoh2","Magnesium bicarbonate","Mg(OH)<sub>2</sub> + CO<sub>2</sub>"]];
+var ROASTS=["Ultra light","Light","Medium-light","Medium","Dark"];
+var KH_SALT_RANGE=80,GH_RANGE=120,SALT_MAX=100;
+// Walls from the light-roast starting points in the Watermancer guide; sweet spots are starting guesses to tune by tasting.
+var DEFAULT_WALLS={Ca:null,Mg:null,Na:3.4,K:1.5,HCO3:null,Cl:null,SO4:7,ClSO4:20};
+var DEFAULT_ZONES=[{kh:[0,10],gh:[20,40]},{kh:[8,15],gh:[22,45]},{kh:[15,25],gh:[25,50]},{kh:[25,40],gh:[30,55]},{kh:[35,55],gh:[30,55]}];
+
+function clone(x){return JSON.parse(JSON.stringify(x))}
+function clamp(v,a,b){return Math.min(b,Math.max(a,v))}
+function num(v,d){v=parseFloat(v);return isFinite(v)?v:d}
+function zeros(){var o={};IONS.forEach(function(k){o[k]=0});return o}
+function addSalt(ions,id,mg){var s=SALT[id];for(var k in s.ions)ions[k]+=s.ions[k]*mg}
+function ghOf(i){return i.Ca*GHF.Ca+i.Mg*GHF.Mg}
+function khOf(i){return i.HCO3*KHF}
+function waters(s){
+ var base=Math.min(s.r,s.b),ex=Math.max(0,s.r-s.b),mem=zeros(),cal=zeros();
+ IONS.forEach(function(k){mem[k]=(MEM[k]||0)*s.b;cal[k]=(MEM[k]||0)*base+(CAL[k]||0)*ex});
+ return {mem:mem,cal:cal};
+}
+function khRange(s,w){
+ var lo=khOf(w.mem);
+ if(s.source==="calcite") return {lo:lo,hi:Math.max(lo,khOf(w.cal))};
+ return {lo:lo,hi:lo+KH_SALT_RANGE};
+}
+function build(s){
+ var w=waters(s),rg=khRange(s,w),kh=clamp(s.kh,rg.lo,rg.hi),share=0,khMg=0,ions=zeros();
+ if(s.source==="calcite") share=rg.hi-rg.lo>1e-9?(kh-rg.lo)/(rg.hi-rg.lo):0;
+ else khMg=(kh-rg.lo)/KHF/SALT[s.source].ions.HCO3;
+ IONS.forEach(function(k){ions[k]=w.mem[k]*(1-share)+w.cal[k]*share});
+ if(khMg>0) addSalt(ions,s.source,khMg);
+ s.salts.forEach(function(x){addSalt(ions,x.id,x.mg)});
+ var tds=0;IONS.forEach(function(k){tds+=ions[k]});
+ return {ions:ions,share:share,khMg:khMg,range:rg,waters:w,gh:ghOf(ions),kh:khOf(ions),tds:tds};
+}
+function ghPerMg(id){var i=SALT[id].ions;return (i.Ca||0)*GHF.Ca+(i.Mg||0)*GHF.Mg}
+function ghBase(s){var t=clone(s);t.salts.forEach(function(x){if(GH_SALTS.indexOf(x.id)>=0)x.mg=0});return build(t).gh}
+// Set the total GH by scaling the magnesium and calcium salts together, keeping their shares.
+function withGh(s,G){
+ var t=clone(s),need=Math.max(0,G-ghBase(s)),gs=t.salts.filter(function(x){return GH_SALTS.indexOf(x.id)>=0});
+ if(!gs.length) return t;
+ var now=gs.reduce(function(a,x){return a+x.mg*ghPerMg(x.id)},0);
+ gs.forEach(function(x){x.mg=now>1e-9?x.mg*need/now:need/gs.length/ghPerMg(x.id)});
+ return t;
+}
+function withKh(s,v){var t=clone(s);t.kh=v;return t}
+function withSalt(id){return function(s,v){var t=clone(s);t.salts.forEach(function(x){if(x.id===id)x.mg=v});return t}}
+function wallVal(i,k){return k==="ClSO4"?i.Cl+i.SO4:i[k]}
+function wallKeys(s){return Object.keys(s.walls).filter(function(k){return s.walls[k]!=null&&isFinite(s.walls[k])})}
+// A control may not push any ion past its Watermancer limit (an ion already over it from elsewhere may not rise further).
+function firstBroken(s,i0,i){
+ var ks=wallKeys(s);
+ for(var j=0;j<ks.length;j++){var k=ks[j];if(wallVal(i,k)>Math.max(s.walls[k],wallVal(i0,k))+1e-6)return k}
+ return null;
+}
+function limit(s,apply,lo,hi){
+ var i0=build(apply(s,lo)).ions;
+ if(!firstBroken(s,i0,build(apply(s,hi)).ions)) return {max:hi,by:null};
+ var a=lo,b=hi;
+ for(var n=0;n<44;n++){var m=(a+b)/2;if(firstBroken(s,i0,build(apply(s,m)).ions))b=m;else a=m}
+ return {max:a,by:firstBroken(s,i0,build(apply(s,b)).ions)};
+}
+function level(k,v){var r=AIKI[k];return v<=r[0]+1e-9?0:v<=r[1]+1e-9?1:2}
+// Rail colors: the worst Aiki level, along the slider, of the ions this control changes.
+function railStops(s,apply,lo,hi){
+ var a=build(apply(s,lo)).ions,b=build(apply(s,hi)).ions,moved=IONS.filter(function(k){return Math.abs(b[k]-a[k])>1e-6}),out=[];
+ if(!moved.length||hi-lo<1e-9) return [[0,0],[1,0]];
+ for(var n=0;n<=40;n++){
+  var v=lo+(hi-lo)*n/40,i=build(apply(s,v)).ions,lv=0;
+  moved.forEach(function(k){lv=Math.max(lv,level(k,i[k]))});
+  out.push([n/40,lv]);
+ }
+ return out;
+}
+var LV=["#2f9e6a","#d1a63a","#d4524a"];
+function gradient(stops){
+ var parts=[];
+ stops.forEach(function(st,n){
+  var c=LV[st[1]],p=(st[0]*100).toFixed(2)+"%";
+  if(n>0&&stops[n-1][1]!==st[1]) parts.push(LV[stops[n-1][1]]+" "+p);
+  parts.push(c+" "+p);
+ });
+ return "linear-gradient(90deg,"+parts.join(",")+")";
+}
+window.khghModel={build:build,withGh:withGh,ghBase:ghBase,limit:limit,withKh:withKh,withSalt:withSalt,DEFAULT_WALLS:DEFAULT_WALLS,DEFAULT_ZONES:DEFAULT_ZONES};
+
+/* ---------- state ---------- */
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function load(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}}
+var saved=load("wm_khgh_dial")||{},cal=load("wm_calcite_card")||{};
+var S={
+ r:num(cal.r,30),b:num(cal.b,8),liters:num(saved.liters,1),roast:clamp(Math.round(num(saved.roast,1)),0,4),
+ source:SOURCES.some(function(x){return x[0]===saved.source})?saved.source:"calcite",
+ kh:num(saved.kh,NaN),
+ salts:Array.isArray(saved.salts)?saved.salts.filter(function(x){return x&&ADDABLE.indexOf(x.id)>=0}).map(function(x){return {id:x.id,mg:Math.max(0,num(x.mg,0))}}):[{id:"mgcl2",mg:20}],
+ walls:Object.assign(clone(DEFAULT_WALLS),saved.walls||{}),
+ zones:Array.isArray(saved.zones)&&saved.zones.length===5?saved.zones:clone(DEFAULT_ZONES)
+};
+if(!isFinite(S.kh)){var z0=S.zones[S.roast].kh;S.kh=(z0[0]+z0[1])/2}
+function persist(){store("wm_khgh_dial",{liters:S.liters,roast:S.roast,source:S.source,kh:S.kh,salts:S.salts,walls:S.walls,zones:S.zones})}
+
+/* ---------- drawing ---------- */
+function f1(x){return (Math.round(x*10)/10).toFixed(1)}
+function fmt(x){return (Math.round(x*10)/10).toString()}
+function sym(k){var d=ION[k];return d[1]+(d[3]?"<sub>"+d[3]+"</sub>":"")+"<sup>"+d[2]+"</sup>"}
+function pct(v,lo,hi){return hi-lo>1e-9?clamp((v-lo)/(hi-lo),0,1)*100:0}
+function wallName(k){return k==="ClSO4"?"Chloride + sulfate":ION[k][0]}
+function drawSlider(box,lo0,hi0,val,lim,stops,band,step){
+ var el=box.querySelector("input"),rail=box.querySelector(".rail"),over=box.querySelector(".over"),wall=box.querySelector(".wall"),bd=box.querySelector(".band");
+ // Ends on the step grid, widened outward, so both ends stay reachable; the water itself stays within lo0..hi0.
+ var disabled=hi0-lo0<1e-9,lo=Math.floor(lo0/step+1e-9)*step,hi=disabled?lo:Math.ceil(hi0/step-1e-9)*step;
+ el.min=lo.toFixed(1);el.max=hi.toFixed(1);el.step=step;
+ stops=stops.map(function(st){return [pct(lo0+(hi0-lo0)*st[0],lo,hi)/100,st[1]]});
+ if(document.activeElement!==el||Math.abs(+el.value-val)>step) el.value=val.toFixed(2);
+ el.disabled=disabled;
+ rail.style.background=gradient(stops);
+ var wp=pct(lim.max,lo,hi);
+ if(lim.by){over.style.left=wp+"%";wall.style.display="block";wall.style.left="calc(11px + (100% - 22px) * "+(wp/100)+")"}
+ else{over.style.left="100%";wall.style.display="none"}
+ if(band){
+  var a=pct(band[0],lo,hi),b=pct(band[1],lo,hi);
+  bd.style.display=b-a>0.5||(band[0]<=hi&&band[1]>=lo)?"block":"none";
+  bd.style.left="calc(11px + (100% - 22px) * "+(a/100)+")";bd.style.width="calc((100% - 22px) * "+((b-a)/100)+")";
+ }else bd.style.display="none";
+}
+function wallText(lim,label){
+ if(!lim.by) return "";
+ return "Stops at <b>"+label+"</b>: Watermancer limit, "+wallName(lim.by)+" "+fmt(S.walls[lim.by])+" mg/L";
+}
+function renderStatic(){
+ $("roastTicks").innerHTML=ROASTS.map(function(n,i){return '<span data-i="'+i+'">'+n.replace("Medium-light","Med-light")+"</span>"}).join("");
+ $("sources").innerHTML=SOURCES.map(function(x){return '<button type="button" data-src="'+x[0]+'" aria-pressed="false">'+x[1]+"<small>"+x[2]+"</small></button>"}).join("");
+ $("sources").onclick=function(ev){var b=ev.target.closest("button");if(!b)return;S.source=b.dataset.src;update();};
+ var keys=["Ca","Mg","Na","K","HCO3","Cl","SO4","ClSO4"];
+ $("wallRows").innerHTML=keys.map(function(k){
+  var a=AIKI[k];
+  return "<tr><td>"+(k==="ClSO4"?"Cl + SO<sub>4</sub>":wallName(k))+'</td><td class="aiki">'+(a?a[0]+" / "+a[1]:"–")+'</td><td><input type="number" inputmode="decimal" step="0.1" min="0" data-wall="'+k+'" aria-label="Watermancer limit for '+wallName(k)+'"></td></tr>';
+ }).join("");
+ $("zoneRows").innerHTML=ROASTS.map(function(n,i){
+  return "<tr><td>"+n+'</td><td><input type="number" inputmode="decimal" data-z="'+i+'" data-m="kh" data-e="0" aria-label="'+n+' KH from"> <input type="number" inputmode="decimal" data-z="'+i+'" data-m="kh" data-e="1" aria-label="'+n+' KH to"></td><td><input type="number" inputmode="decimal" data-z="'+i+'" data-m="gh" data-e="0" aria-label="'+n+' GH from"> <input type="number" inputmode="decimal" data-z="'+i+'" data-m="gh" data-e="1" aria-label="'+n+' GH to"></td></tr>';
+ }).join("");
+ fillSettings();
+}
+function fillSettings(){
+ document.querySelectorAll("[data-wall]").forEach(function(el){var v=S.walls[el.dataset.wall];el.value=v==null?"":v});
+ document.querySelectorAll("[data-z]").forEach(function(el){el.value=S.zones[+el.dataset.z][el.dataset.m][+el.dataset.e]});
+}
+function renderSalts(){
+ $("salts").innerHTML=S.salts.map(function(x){
+  var s=SALT[x.id];
+  return '<div class="salt" data-salt="'+x.id+'"><div class="h"><div class="nm">'+s.n+"<small>"+s.f+'</small></div><div><span class="v" id="sv-'+x.id+'"></span><button type="button" class="x" data-x="'+x.id+'" aria-label="Remove '+s.n+'">✕</button></div></div>'
+   +'<div class="sl" id="ss-'+x.id+'"><div class="band"></div><div class="rail"><div class="over"></div></div><div class="wall"></div><input type="range" aria-label="'+s.n+' in mg per liter"></div>'
+   +'<div class="adds" id="sa-'+x.id+'"></div><div class="walltxt" id="sw-'+x.id+'"></div></div>';
+ }).join("");
+ S.salts.forEach(function(x){
+  var el=$("ss-"+x.id).querySelector("input");
+  el.addEventListener("input",function(){
+   var v=+el.value,lim=limit(S,withSalt(x.id),0,SALT_MAX);
+   if(lim.by&&v>lim.max+1e-9){v=Math.floor(lim.max*10)/10;el.value=v;bump($("ss-"+x.id))}
+   S.salts.forEach(function(y){if(y.id===x.id)y.mg=v});update();
+  });
+ });
+ $("addSalts").innerHTML=ADDABLE.filter(function(id){return !S.salts.some(function(x){return x.id===id})}).map(function(id){
+  return '<button type="button" data-add="'+id+'">+ '+SALT[id].f+"</button>";
+ }).join("");
+}
+function bump(box){var w=box.querySelector(".wall");w.classList.remove("hit");void w.offsetWidth;w.classList.add("hit")}
+var nameTouched=false,cur=null;
+function update(){
+ var o=build(S),z=S.zones[S.roast],rg=o.range;cur=o;
+ S.kh=clamp(S.kh,rg.lo,rg.hi);
+ /* waters */
+ var cw=khOf(o.waters.cal),cg=ghOf(o.waters.cal);
+ $("watersNote").innerHTML=S.r<=S.b?'<span class="warn">The calcite isn\'t adding anything yet: its reading is at or below the membrane water.</span>'
+  :"Calcite water: KH <b>"+f1(cw)+"</b> · GH <b>"+f1(cg)+"</b>. Shared with the Calcite out card.";
+ /* roast */
+ $("roast").value=S.roast;$("roastName").textContent=ROASTS[S.roast];
+ document.querySelectorAll("#roastTicks span").forEach(function(sp){sp.className=+sp.dataset.i===S.roast?"on":""});
+ $("zoneText").innerHTML="Sweet spot: KH <b>"+fmt(z.kh[0])+"–"+fmt(z.kh[1])+"</b> · GH <b>"+fmt(z.gh[0])+"–"+fmt(z.gh[1])+"</b>";
+ /* KH */
+ document.querySelectorAll("#sources button").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.src===S.source))});
+ var khLim=limit(S,withKh,rg.lo,rg.hi);
+ drawSlider($("khSl"),rg.lo,rg.hi,o.kh,khLim,railStops(S,withKh,rg.lo,rg.hi),z.kh,0.1);
+ $("khV").innerHTML=f1(o.kh);
+ $("khWall").innerHTML=wallText(khLim,"KH "+f1(khLim.max));
+ var L=S.liters,ml=function(x){return Math.round(x*L*1000)};
+ $("khAmt").innerHTML=S.source==="calcite"
+  ?(rg.hi-rg.lo<1e-9?"No calcite water until its reading is above the membrane water.":"Calcite water <b>"+ml(o.share)+" mL</b> · membrane water <b>"+ml(1-o.share)+" mL</b>")
+  :SALT[S.source].n+" <b>"+f1(o.khMg*L)+" mg</b> in "+fmt(L)+" L"+(S.source==="mgoh2"?", dissolved with CO<sub>2</sub>":"");
+ /* GH */
+ var gb=ghBase(S),hasGh=S.salts.some(function(x){return GH_SALTS.indexOf(x.id)>=0}),ghHi=hasGh?gb+GH_RANGE:gb;
+ var ghLim=hasGh?limit(S,withGh,gb,ghHi):{max:gb,by:null};
+ drawSlider($("ghSl"),gb,ghHi,o.gh,ghLim,hasGh?railStops(S,withGh,gb,ghHi):[[0,0],[1,0]],z.gh,0.1);
+ $("ghV").innerHTML=f1(o.gh);
+ $("ghWall").innerHTML=hasGh?wallText(ghLim,"GH "+f1(ghLim.max)):"Add a magnesium or calcium salt to dial GH.";
+ S.salts.forEach(function(x){
+  var box=$("ss-"+x.id);if(!box)return;
+  var lim=limit(S,withSalt(x.id),0,SALT_MAX);
+  drawSlider(box,0,SALT_MAX,x.mg,lim,railStops(S,withSalt(x.id),0,SALT_MAX),null,0.1);
+  $("sv-"+x.id).innerHTML=f1(x.mg)+"<small> mg/L</small>";
+  var s=SALT[x.id];
+  $("sa-"+x.id).innerHTML=Object.keys(s.ions).map(function(k){return '<span style="color:'+ION[k][4]+'">+'+f1(s.ions[k]*x.mg)+" "+ION[k][1]+(ION[k][3]?"<sub>"+ION[k][3]+"</sub>":"")+"</span>"}).join(" · ");
+  $("sw-"+x.id).innerHTML=wallText(lim,f1(lim.max)+" mg/L");
+ });
+ /* the water */
+ $("oGh").textContent=f1(o.gh);$("oKh").textContent=f1(o.kh);$("oTds").textContent=Math.round(o.tds);
+ $("ratio").innerHTML="GH:KH <b>"+(o.kh>0.05?(o.gh/o.kh).toFixed(2)+":1":"–")+"</b>";
+ var atWall=function(k){var w=S.walls[k];return w!=null&&isFinite(w)&&wallVal(o.ions,k)>=w-0.05};
+ $("ions").innerHTML=IONS.map(function(k){
+  var v=o.ions[k],lv=level(k,v);
+  return '<div class="ion"><span class="dot" style="background:'+LV[lv]+'" title="Aiki '+["green","yellow","red"][lv]+'"></span><span class="sym" style="color:'+ION[k][4]+'">'+sym(k)+'</span><span class="n">'+ION[k][0]+"</span>"
+   +(atWall(k)?'<span class="wm">LIMIT</span>':"")+'<span class="val">'+f1(v)+"</span></div>";
+ }).join("");
+ var fl=[];
+ wallKeys(S).forEach(function(k){if(atWall(k))fl.push('<div class="flag wm">Watermancer limit: '+wallName(k)+" at "+f1(wallVal(o.ions,k))+" of "+fmt(S.walls[k])+" mg/L.</div>")});
+ IONS.forEach(function(k){var lv=level(k,o.ions[k]);if(lv)fl.push('<div class="flag '+(lv===1?"y":"r")+'">Aiki: '+ION[k][0]+" is "+(lv===1?"in the yellow ("+AIKI[k][0]+"–"+AIKI[k][1]+")":"over "+AIKI[k][1])+" mg/L.</div>")});
+ var zn=[],rn=ROASTS[S.roast];
+ if(o.kh>z.kh[1]+0.05) zn.push("KH is above the "+rn+" sweet spot: the cup may go muted.");
+ else if(o.kh<z.kh[0]-0.05) zn.push("KH is below the "+rn+" sweet spot: the cup may turn sharp.");
+ if(o.gh>z.gh[1]+0.05) zn.push("GH is above the "+rn+" sweet spot: the minerals may start to show.");
+ else if(o.gh<z.gh[0]-0.05) zn.push("GH is below the "+rn+" sweet spot: the cup may taste thin.");
+ if(!zn.length) zn.push("KH and GH sit in the "+rn+" sweet spot.");
+ $("flags").innerHTML=zn.map(function(t){return '<div class="flag zone">'+t+"</div>"}).join("")+fl.join("");
+ /* recipe */
+ $("recL").textContent=fmt(L)+" L";
+ var rows=[];
+ if(S.source==="calcite"&&o.share>0) rows.push(["Calcite water","Calcite "+fmt(S.r)+" ppm on the pen",ml(o.share)+" mL"]);
+ rows.push(["Membrane water","Membrane "+fmt(S.b)+" ppm on the pen",ml(1-o.share)+" mL"]);
+ if(o.khMg>0) rows.push([SALT[S.source].n,S.source==="mgoh2"?"Dissolved with CO₂":"For the KH",f1(o.khMg*L)+" mg"]);
+ S.salts.forEach(function(x){if(x.mg>0.05){var s=SALT[x.id];rows.push([s.n,s.hyd?"= "+f1(x.mg*L*s.hyd[1])+" mg "+s.hyd[0]:"",f1(x.mg*L)+" mg"])}});
+ $("recipe").innerHTML=rows.map(function(r){return '<div class="row"><div>'+r[0]+(r[1]?"<small>"+r[1]+"</small>":"")+"</div><b>"+r[2]+"</b></div>"}).join("");
+ if(!nameTouched) $("cname").value=rn+" · KH "+Math.round(o.kh)+" GH "+Math.round(o.gh);
+ persist();
+}
+
+/* ---------- controls ---------- */
+function readWaters(){
+ S.r=Math.max(0,num($("r").value,0));S.b=Math.max(0,num($("b").value,0));S.liters=Math.max(0.1,num($("liters").value,1));
+ store("wm_calcite_card",{r:S.r,b:S.b});update();
+}
+$("r").value=S.r;$("b").value=S.b;$("liters").value=S.liters;
+["r","b","liters"].forEach(function(id){$(id).addEventListener("input",readWaters)});
+// The Calcite out card writes the same readings; follow it when it changes them.
+window.addEventListener("storage",function(ev){
+ if(ev.key!=="wm_calcite_card")return;var c=load("wm_calcite_card");if(!c)return;
+ S.r=num(c.r,S.r);S.b=num(c.b,S.b);$("r").value=S.r;$("b").value=S.b;update();
+});
+$("roast").addEventListener("input",function(){S.roast=+$("roast").value;update()});
+$("roastTicks").addEventListener("click",function(ev){var sp=ev.target.closest("span");if(sp){S.roast=+sp.dataset.i;update()}});
+$("kh").addEventListener("input",function(){
+ var el=$("kh"),o=build(S),rg=o.range,v=+el.value,lim=limit(S,withKh,rg.lo,rg.hi);
+ if(lim.by&&v>lim.max+1e-9){v=Math.floor(lim.max*10)/10;el.value=v;bump($("khSl"))}
+ S.kh=v;update();
+});
+$("gh").addEventListener("input",function(){
+ var el=$("gh"),gb=ghBase(S),v=+el.value,lim=limit(S,withGh,gb,gb+GH_RANGE);
+ if(lim.by&&v>lim.max+1e-9){v=Math.floor(lim.max*10)/10;el.value=v;bump($("ghSl"))}
+ S.salts=withGh(S,v).salts;update();
+});
+$("salts").addEventListener("click",function(ev){
+ var b=ev.target.closest("[data-x]");if(!b)return;
+ S.salts=S.salts.filter(function(x){return x.id!==b.dataset.x});renderSalts();update();
+});
+$("addSalts").addEventListener("click",function(ev){
+ var b=ev.target.closest("[data-add]");if(!b)return;
+ S.salts.push({id:b.dataset.add,mg:0});renderSalts();update();
+});
+$("settings").addEventListener("input",function(ev){
+ var el=ev.target;
+ if(el.dataset.wall){var v=el.value.trim();S.walls[el.dataset.wall]=v===""?null:Math.max(0,num(v,0))}
+ else if(el.dataset.z){var zz=S.zones[+el.dataset.z][el.dataset.m];zz[+el.dataset.e]=Math.max(0,num(el.value,zz[+el.dataset.e]))}
+ update();
+});
+$("reset").onclick=function(){S.walls=clone(DEFAULT_WALLS);S.zones=clone(DEFAULT_ZONES);fillSettings();update()};
+$("cname").oninput=function(){nameTouched=true};
+
+/* ---------- recipe card (PNG with the recipe inside, like the Calcite out card) ---------- */
+function recipe(o,name){
+ var s2=function(x){return (Math.round(x*100)/100).toString()},L=S.liters,salts={},ions={},mw=[];
+ if(o.khMg>0) salts[S.source]={target:o.khMg.toFixed(2),formIdx:SALT[S.source].form};
+ S.salts.forEach(function(x){if(x.mg>0.005)salts[x.id]={target:x.mg.toFixed(2),formIdx:SALT[x.id].form}});
+ IONS.forEach(function(k){ions[APP_ID[k]]=o.ions[k]});
+ ["carbonate","citrates","bicitrates","biphosphates","phosphates"].forEach(function(k){ions[k]=0});
+ function water(label,w,share){
+  var wi={};IONS.forEach(function(k){wi[APP_ID[k]]=s2(w[k])});
+  return {name:label,ions:wi,metadata:{},volumeMl:String(Math.round(share*L*1000)),sourceLocalId:"lw_"+Date.now()+"_"+Math.random().toString(36).slice(2,8)};
+ }
+ if(o.share>0) mw.push(water("Calcite water "+fmt(S.r)+" ppm",o.waters.cal,o.share));
+ if(o.share<1) mw.push(water("Membrane water "+fmt(S.b)+" ppm",o.waters.mem,1-o.share));
+ return {kind:"coffee-water-recipe",version:1,name:name,salts:salts,finishedWaterIons:ions,finishedWaterMetadata:{tds:o.tds},
+  sourceWaters:{liters:String(L),volumeUnit:"liters",mineralWaters:mw,additionWaters:[]}};
+}
+var SANS='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',MONO='ui-monospace,"SF Mono",Menlo,Consolas,monospace',SERIF='Georgia,"Times New Roman",serif';
+function rr(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()}
+function drawCard(o,name){
+ var rows=$("recipe").querySelectorAll(".row"),W=1200,H=560+rows.length*86+IONS.length*52,cv=document.createElement("canvas");cv.width=W;cv.height=H;
+ var x=cv.getContext("2d"),z=S.zones[S.roast];
+ x.fillStyle="#081726";x.fillRect(0,0,W,H);
+ x.fillStyle="#5fd3cf";x.font="700 20px "+SANS;x.fillText("WATERMANCER · KH / GH DIAL",70,80);
+ x.fillStyle="#fff";x.font="700 50px "+SERIF;x.fillText(name.slice(0,38),70,146);
+ x.fillStyle="#9dbccb";x.font="400 22px "+SANS;x.fillText(ROASTS[S.roast]+" roast · sweet spot KH "+fmt(z.kh[0])+"–"+fmt(z.kh[1])+", GH "+fmt(z.gh[0])+"–"+fmt(z.gh[1])+" · "+fmt(S.liters)+" L",70,190);
+ [["GH",f1(o.gh)],["KH",f1(o.kh)],["TDS",String(Math.round(o.tds))]].forEach(function(t,i){
+  var X=70+i*360;rr(x,X,230,330,120,22);x.fillStyle="#0f2a3f";x.fill();x.strokeStyle="#1f4660";x.lineWidth=2;x.stroke();
+  x.fillStyle="#8fb3c4";x.font="700 18px "+SANS;x.fillText(t[0],X+28,272);x.fillStyle="#fff";x.font="800 46px "+MONO;x.fillText(t[1],X+28,330);
+ });
+ var Y=410;x.fillStyle="#5fd3cf";x.font="700 18px "+SANS;x.fillText("RECIPE",70,Y);Y+=24;
+ rows.forEach(function(r){
+  var lab=r.querySelector("div").childNodes[0].textContent,sm=r.querySelector("small"),val=r.querySelector("b").textContent;
+  rr(x,70,Y,W-140,72,16);x.fillStyle="#133349";x.fill();
+  x.fillStyle="#fff";x.font="700 24px "+SANS;x.fillText(lab,96,Y+(sm?32:44));
+  if(sm){x.fillStyle="#8fb3c4";x.font="400 18px "+SANS;x.fillText(sm.textContent,96,Y+58)}
+  x.textAlign="right";x.fillStyle="#7fd8e6";x.font="700 28px "+MONO;x.fillText(val,W-96,Y+46);x.textAlign="left";Y+=86;
+ });
+ Y+=30;x.fillStyle="#5fd3cf";x.font="700 18px "+SANS;x.fillText("THE WATER · mg/L",70,Y);Y+=16;
+ IONS.forEach(function(k){
+  Y+=52;x.fillStyle=ION[k][4];x.font="800 24px "+SANS;x.fillText(ION[k][1]+(ION[k][3]||""),96,Y);
+  x.fillStyle="#cfe6ee";x.font="400 22px "+SANS;x.fillText(ION[k][0],200,Y);
+  x.textAlign="right";x.fillStyle="#fff";x.font="700 26px "+MONO;x.fillText(f1(o.ions[k]),W-96,Y);x.textAlign="left";
+ });
+ return cv;
+}
+var CRC=(function(){var t=[],c,n,k;for(n=0;n<256;n++){c=n;for(k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){var c=0xFFFFFFFF;for(var i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function itxt(key,text){
+ var enc=new TextEncoder(),kb=enc.encode(key),tb=enc.encode(text);
+ var data=new Uint8Array(kb.length+5+tb.length);data.set(kb,0);data.set(tb,kb.length+5);
+ var type=enc.encode("iTXt"),ch=new Uint8Array(12+data.length),dv=new DataView(ch.buffer);
+ dv.setUint32(0,data.length);ch.set(type,4);ch.set(data,8);
+ var forCrc=new Uint8Array(4+data.length);forCrc.set(type,0);forCrc.set(data,4);
+ dv.setUint32(8+data.length,crc32(forCrc));return ch;
+}
+window.khghRecipe=function(){return recipe(cur,($("cname").value||"KH / GH dial").trim())};
+$("saveCard").onclick=function(){
+ var name=($("cname").value||"KH / GH dial").trim(),o=cur,json=JSON.stringify(recipe(o,name),null,2);
+ drawCard(o,name).toBlob(function(blob){
+  blob.arrayBuffer().then(function(ab){
+   var png=new Uint8Array(ab),ihdrEnd=8+12+new DataView(ab).getUint32(8);
+   var chunk=itxt("Watermancer-Recipe",json),out=new Uint8Array(png.length+chunk.length);
+   out.set(png.subarray(0,ihdrEnd),0);out.set(chunk,ihdrEnd);out.set(png.subarray(ihdrEnd),ihdrEnd+chunk.length);
+   var fname=name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+".WATER.png";
+   var url=URL.createObjectURL(new Blob([out],{type:"image/png"})),a=document.createElement("a");
+   a.href=url;a.download=fname;document.body.appendChild(a);a.click();a.remove();
+   $("prev").src=url;$("prev").style.display="block";
+  });
+ },"image/png");
+};
+
+renderStatic();renderSalts();update();
+})();
+</script></body></html>

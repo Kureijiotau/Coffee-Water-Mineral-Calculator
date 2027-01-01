@@ -57,7 +57,18 @@ function TasteDialsMark({ active }: { active: boolean }) {
   );
 }
 
-type ToolId = 'sey-dial' | 'calcite-card' | 'taste-dials';
+/** Two slider rails: KH in bicarbonate teal, GH in magnesium yellow. */
+function KhGhMark({ active }: { active: boolean }) {
+  return (
+    <svg viewBox="0 0 28 28" width={18} height={18} fill="none" aria-hidden="true" className={active ? '' : 'opacity-60'}>
+      <path d="M4 9.5h20M4 18.5h20" stroke="currentColor" strokeOpacity=".55" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="11" cy="9.5" r="3.2" fill="#2fb8ad" />
+      <circle cx="18" cy="18.5" r="3.2" fill="#d4b62a" />
+    </svg>
+  );
+}
+
+type ToolId = 'sey-dial' | 'calcite-card' | 'taste-dials' | 'khgh-dial';
 const TOOLS: { id: ToolId; label: string; short: string; activeClass: string; iconClass: string; icon: (active: boolean, className: string) => ReactNode }[] = [
   {
     id: 'sey-dial', label: 'Sey sweetness dial', short: 'Sey dial',
@@ -73,6 +84,11 @@ const TOOLS: { id: ToolId; label: string; short: string; activeClass: string; ic
     id: 'taste-dials', label: 'Four taste dials', short: 'Taste dials',
     activeClass: 'border-indigo-400/40 bg-indigo-500/20 text-indigo-200', iconClass: 'text-indigo-200',
     icon: active => <TasteDialsMark active={active} />,
+  },
+  {
+    id: 'khgh-dial', label: 'KH / GH dial', short: 'KH / GH',
+    activeClass: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200', iconClass: 'text-emerald-200',
+    icon: active => <KhGhMark active={active} />,
   },
 ];
 const isToolId = (value: string): value is ToolId => TOOLS.some(tool => tool.id === value);
@@ -146,7 +162,7 @@ export default function LabPage() {
         </form>
       )}
       {key && (
-        <div role="group" aria-label="Lab tools" className="grid w-full shrink-0 grid-cols-3 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1 sm:w-[34rem]">
+        <div role="group" aria-label="Lab tools" className="grid w-full shrink-0 grid-cols-4 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1 sm:w-[44rem]">
           {TOOLS.map(tool => {
             const active = tool.id === tab;
             return (
@@ -157,7 +173,7 @@ export default function LabPage() {
                 aria-pressed={active}
                 aria-label={tool.label}
                 data-testid={`lab-tab-${tool.id}`}
-                className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold transition sm:py-1.5 ${
+                className={`inline-flex min-h-10 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-[11px] font-semibold leading-tight transition sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs ${
                   active ? `${tool.activeClass} shadow-sm` : 'border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
                 }`}
               >

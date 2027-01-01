@@ -7,6 +7,7 @@ const PAGES: Record<string, string> = {
   'sey-dial': toolPage('sey-sweetness-dial'),
   'calcite-card': toolPage('calcite-out-card'),
   'taste-dials': toolPage('four-taste-dials'),
+  'khgh-dial': toolPage('kh-gh-dial'),
 };
 const PASSWORD = 'test lab password';
 
@@ -38,7 +39,7 @@ test('the hidden lab asks for the password, then runs each tool in its own tab',
 
   await unlock(page, PASSWORD);
   const tabs = page.getByRole('group', { name: 'Lab tools' });
-  await expect(tabs.getByRole('button')).toHaveCount(3);
+  await expect(tabs.getByRole('button')).toHaveCount(4);
   await expect(tabs.getByRole('button', { name: 'Sey sweetness dial' })).toHaveAttribute('aria-pressed', 'true');
   const sey = page.frameLocator('iframe[title="Sey sweetness dial"]');
   await expect(sey.getByRole('heading', { name: 'Sey sweetness dial' })).toBeVisible();
@@ -79,4 +80,77 @@ test('the lab tabs fit a phone screen', async ({ page }) => {
   const overflow = await tabs.evaluate(element => element.scrollWidth - element.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await expect(page.frameLocator('iframe[title="Sey sweetness dial"]').getByRole('heading', { name: 'Sey sweetness dial' })).toBeVisible();
+});
+
+async function openDial(page: Page) {
+  await serveLab(page);
+  await page.goto('/lab');
+  await unlock(page, PASSWORD);
+  await page.getByRole('group', { name: 'Lab tools' }).getByRole('button', { name: 'KH / GH dial' }).click();
+  const dial = page.frameLocator('iframe[title="KH / GH dial"]');
+  await expect(dial.getByRole('heading', { name: 'KH / GH dial' })).toBeVisible();
+  await dial.getByLabel('Calcite water pen reading in ppm').fill('30');
+  await dial.getByLabel('Membrane water pen reading in ppm').fill('8');
+  return dial;
+}
+
+test('the KH / GH dial reads the calcite water from the pen readings and shares them with Calcite out', async ({ page }) => {
+  const dial = await openDial(page);
+  // Membrane 8 ppm plus 22 ppm of calcium bicarbonate: (8 × 0.58 + 22 × 1.10) mg/L bicarbonate × 0.82.
+  await expect(dial.locator('#watersNote')).toContainText('KH 23.6');
+
+  // Full calcite water is the top of the KH slider.
+  await dial.getByRole('slider', { name: 'KH' }).fill('23.7');
+  await expect(dial.locator('#khAmt')).toContainText('Calcite water 1000 mL');
+  await expect(dial.locator('#khV')).toHaveText('23.6');
+
+  // The Calcite out card follows readings changed here.
+  await dial.getByLabel('Membrane water pen reading in ppm').fill('10');
+  await page.getByRole('group', { name: 'Lab tools' }).getByRole('button', { name: 'Calcite out card' }).click();
+  await expect(page.frameLocator('iframe[title="Calcite out card"]').locator('#rb')).toHaveValue('10');
+});
+
+test('a Watermancer limit stops the KH slider, and the recipe keeps the salts', async ({ page }) => {
+  const dial = await openDial(page);
+  await dial.getByRole('button', { name: /Baking soda/ }).click();
+  // Sodium stops at 3.4 mg/L: the membrane water's 1.6 leaves room for KH 7.7 in all.
+  await dial.getByRole('slider', { name: 'KH' }).fill('40');
+  await expect(dial.locator('#khV')).toHaveText('7.7');
+  await expect(dial.locator('#khWall')).toContainText('Sodium 3.4');
+  await expect(dial.locator('#flags')).toContainText('Watermancer limit: Sodium');
+
+  // Clearing the limit lets it go on.
+  await dial.locator('summary', { hasText: 'LIMITS AND ZONES' }).click();
+  await dial.getByLabel('Watermancer limit for Sodium').fill('');
+  await dial.getByRole('slider', { name: 'KH' }).fill('20');
+  await expect(dial.locator('#khV')).toHaveText('20.0');
+
+  const recipe = await dial.locator('body').evaluate(() => (window as unknown as { khghRecipe: () => {
+    salts: Record<string, { target: string }>;
+    sourceWaters: { mineralWaters: { volumeMl: string }[] };
+  } }).khghRecipe());
+  expect(Object.keys(recipe.salts).sort()).toEqual(['mgcl2', 'nahco3']);
+  expect(recipe.sourceWaters.mineralWaters.map(water => water.volumeMl)).toEqual(['1000']);
+});
+
+test('the GH slider moves the salts together and keeps their shares', async ({ page }) => {
+  const dial = await openDial(page);
+  // Both salts add chloride, so the chloride + sulfate limit (20) would stop them first.
+  await dial.locator('summary', { hasText: 'LIMITS AND ZONES' }).click();
+  await dial.getByLabel('Watermancer limit for Chloride + sulfate').fill('');
+  await dial.getByRole('button', { name: '+ CaCl2' }).click();
+  await dial.getByRole('slider', { name: 'Calcium chloride in mg per liter' }).fill('10');
+  await dial.getByRole('slider', { name: 'Magnesium chloride in mg per liter' }).fill('20');
+  await dial.getByRole('slider', { name: 'GH' }).fill('60');
+  await expect(dial.locator('#ghV')).toHaveText('60.0');
+  const mg = Number((await dial.locator('#sv-mgcl2').innerText()).replace(/[^\d.]/g, ''));
+  const ca = Number((await dial.locator('#sv-cacl2').innerText()).replace(/[^\d.]/g, ''));
+  expect(mg / ca).toBeCloseTo(2, 1);
+  await expect(dial.locator('#oGh')).toHaveText('60.0');
+
+  // With the limit back, pushing GH higher stops at chloride + sulfate 20.
+  await dial.getByRole('button', { name: 'Reset limits and zones' }).click();
+  await dial.getByRole('slider', { name: 'GH' }).fill('40');
+  await dial.getByRole('slider', { name: 'GH' }).fill('80');
+  await expect(dial.locator('#ghWall')).toContainText('Chloride + sulfate 20');
 });
