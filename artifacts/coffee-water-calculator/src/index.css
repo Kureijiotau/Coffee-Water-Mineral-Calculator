@@ -1233,3 +1233,106 @@ html:has(.mobile-menu[open]) {
 /* Recipe concentrate cards: the production version of the approved
    bottle-first workflow. These tokens intentionally share the mockup's
    cyan/violet/amber instrument-console accents. */
+
+/* ── Phone studio (src/phone) ─────────────────────────────────────────────── */
+html.phone-studio-active,
+html.phone-studio-active body {
+  background-color: #020617;
+}
+
+/* Jumps to a section (tours, "scroll into view") stop below the phone's sticky header. */
+html.phone-studio-active {
+  scroll-padding-top: calc(7.5rem + env(safe-area-inset-top));
+  scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+}
+
+/* Only the root: locking body too would make it the scroller and unstick the readings bar. */
+html.phone-sheet-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.phone-studio {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+.phone-press {
+  transition: transform 120ms ease, background-color 160ms ease, opacity 160ms ease;
+}
+.phone-press:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+@keyframes phone-pulse {
+  0% { box-shadow: 0 0 0 0 var(--pulse-color, rgb(56 189 248 / 0.55)); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+.phone-pulse {
+  animation: phone-pulse 650ms ease-out;
+}
+
+@keyframes phone-card-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+.phone-card-in {
+  animation: phone-card-in 260ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@keyframes phone-toast-in {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: none; }
+}
+.phone-toast {
+  animation: phone-toast-in 240ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* A thumb-sized range slider for water amounts. */
+.phone-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2.25rem;
+  background: transparent;
+  touch-action: pan-y;
+}
+.phone-range::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgb(34 211 238) 0%, rgb(34 211 238) var(--fill, 0%), rgb(51 65 85) var(--fill, 0%), rgb(51 65 85) 100%);
+}
+.phone-range::-moz-range-track {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: rgb(51 65 85);
+}
+.phone-range::-moz-range-progress {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: rgb(34 211 238);
+}
+.phone-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: -0.6875rem;
+  border-radius: 9999px;
+  background: white;
+  border: 3px solid rgb(34 211 238);
+  box-shadow: 0 2px 10px rgb(2 6 23 / 0.6);
+}
+.phone-range::-moz-range-thumb {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  background: white;
+  border: 3px solid rgb(34 211 238);
+  box-shadow: 0 2px 10px rgb(2 6 23 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-press, .phone-pulse, .phone-card-in, .phone-toast {
+    animation: none;
+    transition: none;
+  }
+}

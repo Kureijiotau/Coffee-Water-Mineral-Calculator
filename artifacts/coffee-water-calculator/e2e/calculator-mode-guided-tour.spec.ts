@@ -8,6 +8,8 @@ async function openFreshCalculator(page: Page, width = 1280, height = 900) {
   await page.addInitScript(() => {
     if (sessionStorage.getItem('watermancer.test.initialized') === 'true') return;
     localStorage.clear();
+    // These tours belong to the full site, also at phone widths (the phone view has its own spec).
+    localStorage.setItem('watermancer.phone-view.v1', 'full');
     sessionStorage.setItem('watermancer.test.initialized', 'true');
   });
   await page.goto('/');

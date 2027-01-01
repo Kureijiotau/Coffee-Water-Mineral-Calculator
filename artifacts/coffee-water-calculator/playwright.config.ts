@@ -106,6 +106,8 @@ export default defineConfig({
           { name: 'watermancer.mixer-tour.v1', value: 'seen' },
           // The first-visit dropper window is covered by its own test (dropper-calibration-window.spec.ts).
           { name: 'watermancer.dropper-calibration-prompt.v1', value: 'seen' },
+          // Phone-sized specs test the full site; the phone studio has its own (mobile-phone-studio.spec.ts).
+          { name: 'watermancer.phone-view.v1', value: 'full' },
         ],
       }],
     },

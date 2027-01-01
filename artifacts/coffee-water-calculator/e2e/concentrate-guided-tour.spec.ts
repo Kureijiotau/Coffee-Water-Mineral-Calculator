@@ -11,7 +11,7 @@ async function openFreshConcentratesTour(page: Page, width = 1280, height = 900)
   });
   await page.setViewportSize({ width, height });
   await page.goto('/');
-  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('watermancer.dropper-calibration-prompt.v1', 'seen'); });
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('watermancer.dropper-calibration-prompt.v1', 'seen'); localStorage.setItem('watermancer.phone-view.v1', 'full'); });
   await page.reload();
   await page.getByTestId('tab-concentrates').click();
   await expect(tourDialog(page)).toBeVisible();
@@ -214,7 +214,7 @@ test('uses the recipe branch and leaves recipe and calibration values unchanged'
     localStorage.setItem('watermancer.alchemist-tour.update', '1');
   });
   await page.goto('/');
-  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('watermancer.dropper-calibration-prompt.v1', 'seen'); });
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('watermancer.dropper-calibration-prompt.v1', 'seen'); localStorage.setItem('watermancer.phone-view.v1', 'full'); });
   await page.reload();
   await page.getByTestId('mode-alchemist').click();
   await page.getByRole('textbox', { name: 'Magnesium Sulfate target ppm', exact: true }).fill('30');

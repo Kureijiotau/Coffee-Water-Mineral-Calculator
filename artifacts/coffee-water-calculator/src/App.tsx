@@ -5,13 +5,13 @@ import watermancerMarkImage from '@assets/image_1787373159788.png';
 import watermancerHeaderImage from '@assets/watermancer-header-256.webp';
 import { FeedbackLink, MobileMenu, WorkspaceTabs, type AppTab } from './WorkspaceNavigation';
 import { HelpTip } from './HelpTip';
-import { Gauge, RotateCcw, ListChecks, Coffee, ChevronLeft, CircleHelp } from 'lucide-react';
+import { Gauge, RotateCcw, ListChecks, Coffee, ChevronLeft, CircleHelp, Smartphone } from 'lucide-react';
 import { PwaControls } from './PwaControls';
 import { resume, saveForUpdate } from './updateSession';
 import {
   SALTS, CORE_SALT_IDS, IONS, ACTIVE_ION_IDS, ION_MAP, AIKI_DEFAULT_PROFILE, WATERMANCER_SENSORY_PROFILE, RECIPES, WATERMANCER_SALT_ORDER, classifyIon, computeSaltMg,
   computeIonTotals, computeSupplementalIonTotals, computeNaClTargetForSodiumGap, computeGH, computeKH, type IonId, type WaterProfile, type RangeSet,
-  type SaltRecipe, type SaltRecipeEntry, type RecipeWaterSource,
+  type SaltRecipe, type SaltRecipeEntry, type RecipeWaterSource, type RecipeWaterSources,
 } from '@/waterData';
 import {
   loadSavedRecipes, saveSavedRecipes, serializeRecipeFile, parseRecipeFile, newRecipeId,
@@ -263,6 +263,9 @@ import { WatermancerTargetSection } from './WatermancerTargetSection';
 import { useDialogDismiss } from './useDialogDismiss';
 import { type WaterComparisonSource } from './waterComparisonSource';
 import type { SaltTableEntry } from './waterComparisonSource';
+import { PhoneApp } from './phone/PhoneApp';
+import { choosePhoneView, usePhoneView } from './phone/usePhoneView';
+import type { PhoneStudioModel } from './phone/phoneModel';
 
 const Week1Guide = lazy(() => import('./Week1Guide'));
 const OPTIONAL_SALT_RECIPES = getOptionalSaltRecipes();
@@ -1856,6 +1859,12 @@ function App() {
     setCalculatorMode(mode);
     setAppTab('calculator');
   };
+  // Phones get the phone studio (src/phone), which is Alchemist mode: salts plus mineral water.
+  const phoneView = usePhoneView();
+  useEffect(() => {
+    if (phoneView.active && calculatorMode !== 'alchemist') handleCalculatorModeChange('alchemist');
+    // Only entering the phone view, or a recipe that moved the calculator to another mode, matters here.
+  }, [phoneView.active, calculatorMode]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeCalculatorTour = (reason: ConcentrateTourCloseReason) => {
     if (reason === 'skip' && calculatorTourMode) {
       if (calculatorTourUpdateOnly) rememberCalculatorTourUpdate(calculatorTourMode);
@@ -4042,24 +4051,40 @@ function App() {
   const handleOpenConcentrates = () => handleOpenConcentrateFromCurrentRecipe({ fromTab: true });
 
   // Save opens a name form in the recipe card; there are no pop-ups (owner, 2026-12-27).
-  const handleSaveRecipe = (name: string) => {
+  /** The waters and batch of the workspace, in the shape a recipe file carries (and picking a recipe restores). */
+  const buildCurrentSourceWaters = (): RecipeWaterSources => ({
+    liters,
+    volumeUnit,
+    mineralWaters: mineralWaters.map(({ id: _id, ...water }) => ({
+      ...water,
+      ions: { ...water.ions },
+      metadata: { ...water.metadata },
+    })),
+    additionWaters: additionWaters.map(({ id: _id, ...water }) => ({
+      ...water,
+      ions: { ...water.ions },
+      metadata: { ...water.metadata },
+    })),
+  });
+  const handleSaveRecipe = (name: string, options: { withWaters?: boolean } = {}) => {
     const salts = buildCurrentSalts();
     if (Object.keys(salts).length === 0 || !name.trim()) return;
     const recipe: SaltRecipe = {
       id: newRecipeId(),
       name: name.trim(),
       salts,
+      ...(options.withWaters ? { sourceWaters: buildCurrentSourceWaters() } : {}),
     };
     setSavedRecipes(prev => [...prev, recipe]);
     setActiveRecipeId(recipe.id);
     setRecipeEditedFromId(null);
   };
-  const handleUpdateRecipe = (recipeId: string) => {
+  const handleUpdateRecipe = (recipeId: string, options: { withWaters?: boolean } = {}) => {
     const salts = buildCurrentSalts();
     if (Object.keys(salts).length === 0) return;
     setSavedRecipes(prev => prev.map(recipe => {
       if (recipe.id !== recipeId) return recipe;
-      return { ...recipe, salts };
+      return { ...recipe, salts, ...(options.withWaters ? { sourceWaters: buildCurrentSourceWaters() } : {}) };
     }));
     setActiveRecipeId(recipeId);
     setRecipeEditedFromId(null);
@@ -4074,10 +4099,19 @@ function App() {
     return `Saved recipe ${n}`;
   })();
 
-  const handleDeleteRecipe = (recipeId = activeRecipeId) => {
+  /** Empties every salt target for a fresh recipe; the forms, waters and batch stay. */
+  const handleClearSalts = () => {
+    setBrewerRecipeOverride(null);
+    setRows(prev => prev.map(row => ({ ...row, target: '' })));
+    setActiveRecipeId('custom');
+    setExternalRecipeId('custom');
+    setRecipeEditedFromId(null);
+  };
+
+  const handleDeleteRecipe = (recipeId = activeRecipeId, { confirmed = false }: { confirmed?: boolean } = {}) => {
     const recipe = savedRecipes.find(r => r.id === recipeId);
     if (!recipe) return;
-    if (!window.confirm(`Delete saved recipe "${recipe.name}"? This cannot be undone.`)) return;
+    if (!confirmed && !window.confirm(`Delete saved recipe "${recipe.name}"? This cannot be undone.`)) return;
     setSavedRecipes(prev => prev.filter(r => r.id !== recipe.id));
     if (recipeEditedFromId === recipe.id) setRecipeEditedFromId(null);
     if (activeRecipeId === recipe.id) {
@@ -5091,7 +5125,20 @@ function App() {
     },
   };
 
+  const phoneReturn = phoneView.canReturn ? (
+    <button
+      type="button"
+      onClick={() => choosePhoneView('phone')}
+      data-testid="return-to-phone-view"
+      className="mx-auto flex h-10 items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-500/10 px-4 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+    >
+      <Smartphone className="h-4 w-4" aria-hidden="true" />
+      Phone view
+    </button>
+  ) : null;
   const appHeader = (
+    <>
+    {phoneReturn}
     <div className={`app-header flex items-center gap-3 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-r pr-4 shadow-2xl ${appTab === 'concentrates' ? 'from-violet-950 via-fuchsia-950/80 to-slate-950' : appTab === 'guide' ? 'from-emerald-950 via-cyan-950/80 to-slate-950' : appTab === 'watermancer-guide' ? 'from-cyan-950 via-blue-950/80 to-slate-950' : 'from-slate-950 via-cyan-950/80 to-indigo-950'}`}>
       <div className="app-header__bar flex min-w-0 flex-1 items-center justify-between gap-2">
         <div className="app-header__brand flex min-w-0 flex-1 items-center gap-3.5">
@@ -5134,6 +5181,7 @@ function App() {
       </div>
       <WorkspaceTabs {...navigation} />
     </div>
+    </>
   );
 
   const recipeImportLayer = (
@@ -5159,6 +5207,201 @@ function App() {
       )}
     </>
   );
+
+  const recipeStepsModal = showBrewerSteps ? (
+    <BrewerRecipeStepsModal
+      recipeName={recipeStepsProfileName}
+      saltTargets={recipeStepsSaltTargets}
+      recipeRows={rows}
+      liters={L}
+      volumeUnit={volumeUnit}
+      baseWaters={showBrewer ? [] : mineralWaters}
+      additionWaters={showBrewer ? [] : additionWaters}
+      baseWaterScale={showBrewer ? 1 : sourceScale}
+      batchMl={batchMl}
+      suggestedSaltTargets={recipeStepsSuggestedSaltTargets}
+      watermancerSilicaDrops={showWatermancer ? watermancerSilicaDrops : 0}
+      nerdLevel={nerdLevel}
+      tdsTarget={showBrewer ? tdsSalt : tdsForRecipeSteps}
+      dropsPerMl={brewerDropsPerMl}
+      dosingMethod={showBrewerSteps}
+      profile={recipeShareProfile}
+      concentrateBottles={signatureRecipeStepsBottles}
+      onClose={() => setShowBrewerSteps(null)}
+    />
+  ) : null;
+
+  // The Concentrates tools below the workflow picker: My bottles and the chosen workflow. The phone view shows
+  // the same tools on its Concentrates screen.
+  const concentrateTools = (
+    <>
+      <BottleShelfPanel />
+      <DeferredPanelBoundary label="Concentrates">
+      <Suspense fallback={<DeferredPanelFallback label="Concentrates" />}>
+      {concentrateWorkspaceState.selectedGoal === 'apax' ? (
+        <ApaxLabConcentrateTab
+          recipeId={concentrateWorkspaceState.apaxLab.recipeId}
+          bottleVolumeMl={concentrateWorkspaceState.apaxLab.bottleVolumeMl}
+          customBottleVolumeMl={concentrateWorkspaceState.apaxLab.customBottleVolumeMl}
+          dropperStyle={concentrateWorkspaceState.apaxLab.dropperStyle}
+          silicaMgPerDrop={concentrateWorkspaceState.apaxLab.silicaMgPerDrop}
+          fallbackStraightDropsPerMl={brewerDropsPerMl}
+          onStateChange={updateApaxConcentrate}
+          initialMixer={concentrateWorkspaceState.apaxMixer}
+          onMixerChange={updateApaxMixer}
+        />
+      ) : (
+        <MassConcentrateWorkspace
+          key={`${concentrateWorkspaceState.selectedGoal}:${concentrateWorkspaceState.diyMode}:${concentrateWorkspaceState.diyRecipe.selectedRecipeId ?? 'blank'}:${JSON.stringify(concentrateRecipeHandoff)}`}
+          workspaceMode={concentrateWorkspaceState.selectedGoal === 'diy' && concentrateWorkspaceState.diyMode === 'recipe' ? 'recipe' : 'diy'}
+          workflow={concentrateWorkspaceState.selectedGoal === 'lotus'
+            ? 'lotus'
+            : concentrateWorkspaceState.selectedGoal === 'diy'
+              ? concentrateWorkspaceState.diyMode
+              : 'stock-builder'}
+          diyMode={concentrateWorkspaceState.diyMode}
+          volumeUnit={volumeUnit}
+          onToggleVolumeUnit={() => setVolumeUnit(unit => unit === 'liters' ? 'gallons' : 'liters')}
+          recipeHandoff={concentrateWorkspaceState.selectedGoal === 'diy' && concentrateWorkspaceState.diyMode === 'recipe' ? concentrateRecipeHandoff : null}
+          savedRecipes={savedRecipes}
+          builtInRecipes={CONCENTRATE_BUILT_IN_RECIPES}
+          recipePickerGroups={concentrateRecipePickerGroups}
+          recipeSortMode={profileSortMode}
+          onRecipeSortModeChange={handleProfileSortModeChange}
+          selectedRecipeId={concentrateWorkspaceState.diyRecipe.selectedRecipeId}
+          onSelectedRecipeIdChange={selectDiySavedRecipe}
+          onDiyModeChange={changeDiyConcentrateMode}
+          initialPlan={concentrateWorkspaceState.selectedGoal === 'lotus'
+            ? concentrateWorkspaceState.lotusDrops
+            : concentrateWorkspaceState.diyMode === 'recipe'
+              ? concentrateWorkspaceState.diyRecipe.plan
+              : concentrateWorkspaceState.diyStockBuilder}
+          lotusBottleVolumeMl={concentrateWorkspaceState.lotusBottleVolumeMl}
+          lotusCustomBottleVolumeMl={concentrateWorkspaceState.lotusCustomBottleVolumeMl}
+          onLotusBottleVolumeChange={updateLotusBottleVolume}
+          initialLotusMixer={concentrateWorkspaceState.lotusMixer}
+          onLotusMixerChange={updateLotusMixer}
+          initialDiyRecipeMixer={concentrateWorkspaceState.diyRecipeMixer}
+          onDiyRecipeMixerChange={updateDiyRecipeMixer}
+          initialDiySingleSaltMixer={concentrateWorkspaceState.diySingleSaltMixer}
+          onDiySingleSaltMixerChange={updateDiySingleSaltMixer}
+          initialDiySingleSaltDropTargets={concentrateWorkspaceState.diySingleSaltDropTargets}
+          onDiySingleSaltDropTargetsChange={updateDiySingleSaltDropTargets}
+          onWorkflowPlanChange={concentrateWorkspaceState.selectedGoal === 'lotus'
+            ? saveLotusDropsPlan
+            : concentrateWorkspaceState.diyMode === 'recipe'
+              ? saveRecipeConcentratePlan
+              : saveStockBuilderPlan}
+          onClearRecipeHandoff={clearDiyRecipeSelection}
+          onNavigateToCalculator={() => setAppTab('calculator')}
+          dropsPerMl={brewerDropsPerMl}
+          diySaltTargets={dosingSaltTargets}
+          diySaltForms={concentrateDiySaltForms}
+          diyFinalLiters={L > 0 ? L : 1}
+          initialSnapshot={concentrateSnapshot}
+          restoreSnapshot={pendingConcentrateRestore}
+          onRestoreSnapshotConsumed={consumeConcentrateRestore}
+          onSnapshotChange={setConcentrateSnapshot}
+          onSaveSnapshot={() => {
+            const name = window.prompt('Name this concentrate snapshot:')?.trim();
+            if (name) handleSaveWaterPlan(name);
+          }}
+        />
+      )}
+      </Suspense>
+      </DeferredPanelBoundary>
+    </>
+  );
+
+  if (phoneView.active) {
+    const phoneModel: PhoneStudioModel = {
+      recipe: {
+        name: displayedRecipeName,
+        source: selectedSourceRecipe
+          ? { source: selectedSourceRecipe.source, sourceUrl: selectedSourceRecipe.sourceUrl, attribution: selectedSourceRecipe.attribution }
+          : null,
+        isSaved: isSavedRecipeActive,
+        savedId: isSavedRecipeActive ? activeRecipeId : null,
+        editedFrom: recipeEditedFrom ? { id: recipeEditedFrom.id, name: recipeEditedFrom.name } : null,
+        suggestedName: suggestedRecipeName,
+        pickerGroups: mineralRecipePickerGroups,
+        pickerValue: mineralRecipeSelectorValue,
+        savedRecipeIds: savedRecipes.map(recipe => recipe.id),
+      },
+      salts: {
+        rows: safeRows,
+        targets: saltTargets,
+        dosing: alchemistDosingSaltTargets,
+      },
+      batch: {
+        liters: L,
+        unit: volumeUnit,
+        ml: batchMl,
+        restMl: Math.max(0, batchMl - rawSourceMl),
+        overfill: rawSourceMl > batchMl + 0.5,
+      },
+      waters: {
+        entries: mineralWaters,
+        additions: additionWaters,
+        saved: localWaters,
+        community: { waters: communityWaters, loading: communityLoading, error: communityLoadError },
+      },
+      readings: {
+        finished: recipeModeTasteIons,
+        fromSalts: hasMineralWater ? finalSaltIons : saltOnlyIons,
+        recipe: saltOnlyIons,
+        tds: tdsForRecipeSteps,
+        hasWater: hasMineralWater,
+        profile: activeProfile,
+      },
+      screen: appTab === 'concentrates' ? 'concentrates' : 'recipe',
+      concentrateGoal: concentrateWorkspaceState.selectedGoal,
+      notice: sharedRecipeNotice,
+      recipeCardOpen: Boolean(showBrewerSteps),
+      actions: {
+        pickRecipe: handleMineralRecipeChange,
+        saveRecipe: (name, withWaters) => handleSaveRecipe(name, { withWaters }),
+        updateRecipe: (id, withWaters) => handleUpdateRecipe(id, { withWaters }),
+        clearSalts: handleClearSalts,
+        deleteRecipe: id => handleDeleteRecipe(id, { confirmed: true }),
+        downloadRecipe: handleExportRecipe,
+        importFile: file => { void handleImportFile(file); },
+        reset: handleReset,
+        openRecipeCard: openRecipeSteps,
+        closeRecipeCard: () => setShowBrewerSteps(null),
+        updateSalt: updateRow,
+        changeLiters: changeBatchVolume,
+        changeUnit: setVolumeUnit,
+        addWater: addMineralWater,
+        updateWater: updateMineralWater,
+        removeWater: removeMineralWater,
+        updateAddition: updateAdditionWater,
+        removeAddition: removeAdditionWater,
+        importWaterFile,
+        saveLocalWaters: saveWaters,
+        loadCommunityWaters: () => { void loadCommunityWaters(); },
+        openFullSite: () => choosePhoneView('full'),
+        dismissNotice: () => setSharedRecipeNotice(null),
+        showConcentrates: handleOpenConcentrates,
+        showRecipe: () => setAppTab('calculator'),
+        makeConcentrate: () => handleOpenConcentrateFromCurrentRecipe(),
+        chooseConcentrateGoal: goal => updateConcentrateWorkspaceState(previous => ({ ...previous, selectedGoal: goal })),
+      },
+    };
+    return (
+      <PhoneApp
+        model={phoneModel}
+        concentrates={(
+          <>
+            {/* One dropper calibration window for DIY, Lotus and Peak Kitchen; opens by itself on the first visit. */}
+            <DropperCalibrationDialog fallbackStraightDropsPerMl={brewerDropsPerMl} />
+            {concentrateTools}
+          </>
+        )}
+        overlays={<>{recipeImportLayer}{recipeStepsModal}</>}
+      />
+    );
+  }
 
   if (appTab === 'coffee-grading') {
     return (
@@ -5263,81 +5506,7 @@ function App() {
             selectedGoal={concentrateWorkspaceState.selectedGoal}
             onSelectGoal={goal => updateConcentrateWorkspaceState(previous => ({ ...previous, selectedGoal: goal }))}
           />
-          <BottleShelfPanel />
-          <DeferredPanelBoundary label="Concentrates">
-          <Suspense fallback={<DeferredPanelFallback label="Concentrates" />}>
-          {concentrateWorkspaceState.selectedGoal === 'apax' ? (
-            <ApaxLabConcentrateTab
-              recipeId={concentrateWorkspaceState.apaxLab.recipeId}
-              bottleVolumeMl={concentrateWorkspaceState.apaxLab.bottleVolumeMl}
-              customBottleVolumeMl={concentrateWorkspaceState.apaxLab.customBottleVolumeMl}
-              dropperStyle={concentrateWorkspaceState.apaxLab.dropperStyle}
-              silicaMgPerDrop={concentrateWorkspaceState.apaxLab.silicaMgPerDrop}
-              fallbackStraightDropsPerMl={brewerDropsPerMl}
-              onStateChange={updateApaxConcentrate}
-              initialMixer={concentrateWorkspaceState.apaxMixer}
-              onMixerChange={updateApaxMixer}
-            />
-          ) : (
-            <MassConcentrateWorkspace
-              key={`${concentrateWorkspaceState.selectedGoal}:${concentrateWorkspaceState.diyMode}:${concentrateWorkspaceState.diyRecipe.selectedRecipeId ?? 'blank'}:${JSON.stringify(concentrateRecipeHandoff)}`}
-              workspaceMode={concentrateWorkspaceState.selectedGoal === 'diy' && concentrateWorkspaceState.diyMode === 'recipe' ? 'recipe' : 'diy'}
-              workflow={concentrateWorkspaceState.selectedGoal === 'lotus'
-                ? 'lotus'
-                : concentrateWorkspaceState.selectedGoal === 'diy'
-                  ? concentrateWorkspaceState.diyMode
-                  : 'stock-builder'}
-              diyMode={concentrateWorkspaceState.diyMode}
-              volumeUnit={volumeUnit}
-              onToggleVolumeUnit={() => setVolumeUnit(unit => unit === 'liters' ? 'gallons' : 'liters')}
-              recipeHandoff={concentrateWorkspaceState.selectedGoal === 'diy' && concentrateWorkspaceState.diyMode === 'recipe' ? concentrateRecipeHandoff : null}
-              savedRecipes={savedRecipes}
-              builtInRecipes={CONCENTRATE_BUILT_IN_RECIPES}
-              recipePickerGroups={concentrateRecipePickerGroups}
-              recipeSortMode={profileSortMode}
-              onRecipeSortModeChange={handleProfileSortModeChange}
-              selectedRecipeId={concentrateWorkspaceState.diyRecipe.selectedRecipeId}
-              onSelectedRecipeIdChange={selectDiySavedRecipe}
-              onDiyModeChange={changeDiyConcentrateMode}
-              initialPlan={concentrateWorkspaceState.selectedGoal === 'lotus'
-                ? concentrateWorkspaceState.lotusDrops
-                : concentrateWorkspaceState.diyMode === 'recipe'
-                  ? concentrateWorkspaceState.diyRecipe.plan
-                  : concentrateWorkspaceState.diyStockBuilder}
-              lotusBottleVolumeMl={concentrateWorkspaceState.lotusBottleVolumeMl}
-              lotusCustomBottleVolumeMl={concentrateWorkspaceState.lotusCustomBottleVolumeMl}
-              onLotusBottleVolumeChange={updateLotusBottleVolume}
-              initialLotusMixer={concentrateWorkspaceState.lotusMixer}
-              onLotusMixerChange={updateLotusMixer}
-              initialDiyRecipeMixer={concentrateWorkspaceState.diyRecipeMixer}
-              onDiyRecipeMixerChange={updateDiyRecipeMixer}
-              initialDiySingleSaltMixer={concentrateWorkspaceState.diySingleSaltMixer}
-              onDiySingleSaltMixerChange={updateDiySingleSaltMixer}
-              initialDiySingleSaltDropTargets={concentrateWorkspaceState.diySingleSaltDropTargets}
-              onDiySingleSaltDropTargetsChange={updateDiySingleSaltDropTargets}
-              onWorkflowPlanChange={concentrateWorkspaceState.selectedGoal === 'lotus'
-                ? saveLotusDropsPlan
-                : concentrateWorkspaceState.diyMode === 'recipe'
-                  ? saveRecipeConcentratePlan
-                  : saveStockBuilderPlan}
-              onClearRecipeHandoff={clearDiyRecipeSelection}
-              onNavigateToCalculator={() => setAppTab('calculator')}
-              dropsPerMl={brewerDropsPerMl}
-              diySaltTargets={dosingSaltTargets}
-              diySaltForms={concentrateDiySaltForms}
-              diyFinalLiters={L > 0 ? L : 1}
-              initialSnapshot={concentrateSnapshot}
-              restoreSnapshot={pendingConcentrateRestore}
-              onRestoreSnapshotConsumed={consumeConcentrateRestore}
-              onSnapshotChange={setConcentrateSnapshot}
-              onSaveSnapshot={() => {
-                const name = window.prompt('Name this concentrate snapshot:')?.trim();
-                if (name) handleSaveWaterPlan(name);
-              }}
-            />
-          )}
-          </Suspense>
-          </DeferredPanelBoundary>
+          {concentrateTools}
         </div>
         </div>
       </div>
@@ -5754,28 +5923,7 @@ function App() {
         </div>
        )}
         </div>
-      {showBrewerSteps && (
-        <BrewerRecipeStepsModal
-          recipeName={recipeStepsProfileName}
-          saltTargets={recipeStepsSaltTargets}
-          recipeRows={rows}
-          liters={L}
-           volumeUnit={volumeUnit}
-           baseWaters={showBrewer ? [] : mineralWaters}
-           additionWaters={showBrewer ? [] : additionWaters}
-          baseWaterScale={showBrewer ? 1 : sourceScale}
-          batchMl={batchMl}
-          suggestedSaltTargets={recipeStepsSuggestedSaltTargets}
-          watermancerSilicaDrops={showWatermancer ? watermancerSilicaDrops : 0}
-          nerdLevel={nerdLevel}
-           tdsTarget={showBrewer ? tdsSalt : tdsForRecipeSteps}
-           dropsPerMl={brewerDropsPerMl}
-          dosingMethod={showBrewerSteps}
-           profile={recipeShareProfile}
-          concentrateBottles={signatureRecipeStepsBottles}
-          onClose={() => setShowBrewerSteps(null)}
-        />
-      )}
+      {recipeStepsModal}
       {/* ── Community waters modal ── */}
       <CommunityWatersModal addMineralWater={addMineralWater} communityLoading={communityLoading} communityModalOpen={communityModalOpen} communitySearch={communitySearch} communitySortDescending={communitySortDescending} communitySortIon={communitySortIon} communityVisibleWaters={communityVisibleWaters} communityWaters={communityWaters} localWaters={localWaters} saveWaters={saveWaters} setCommunityModalOpen={setCommunityModalOpen} setCommunitySearch={setCommunitySearch} setCommunitySortDescending={setCommunitySortDescending} setCommunitySortIon={setCommunitySortIon} />
     </div>

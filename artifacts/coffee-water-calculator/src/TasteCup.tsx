@@ -318,7 +318,8 @@ function setTasteCupHidden(hidden: boolean) {
   }
   hiddenListeners.forEach(listener => listener());
 }
-function useTasteCupHidden(): boolean {
+/** Whether the person hid the taste cups on this device. */
+export function useTasteCupHidden(): boolean {
   return useSyncExternalStore(
     listener => {
       hiddenListeners.add(listener);
