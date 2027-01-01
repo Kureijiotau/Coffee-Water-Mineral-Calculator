@@ -104,10 +104,15 @@ export default defineConfig({
           { name: 'watermancer.alchemist-tour.update', value: '1' },
           { name: 'watermancer.watermancer-tour.update', value: '1' },
           { name: 'watermancer.mixer-tour.v1', value: 'seen' },
+          { name: 'watermancer.lotus-tour.v1', value: 'seen' },
+          { name: 'watermancer.phone-recipe-tour.v1', value: 'seen' },
+          { name: 'watermancer.phone-lotus-tour.v1', value: 'seen' },
           // The first-visit dropper window is covered by its own test (dropper-calibration-window.spec.ts).
           { name: 'watermancer.dropper-calibration-prompt.v1', value: 'seen' },
           // Phone-sized specs test the full site; the phone studio has its own (mobile-phone-studio.spec.ts).
           { name: 'watermancer.phone-view.v1', value: 'full' },
+          // Every What's new note counts as read; whats-new.spec.ts covers the card itself.
+          { name: 'watermancer.whats-new.v1', value: '9999-12-31' },
         ],
       }],
     },

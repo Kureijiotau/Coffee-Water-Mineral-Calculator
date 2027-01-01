@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { SALTS } from '../src/waterData';
 import { encodeWaterRecipeSharePayload, type WaterRecipeSharePayload } from '../src/waterRecipeShare';
+import { extractWaterRecipeJsonFromPng } from '../src/waterRecipeImage';
 
 const targetInputs = [
   'Magnesium Sulfate target ppm',
@@ -114,6 +115,15 @@ test('downloads a complete deterministic PNG for a long mineral recipe', async (
   }
   expect(svg).not.toContain('Save Recipe Image');
   expect(svg).not.toContain('Close recipe steps');
+});
+
+test('a saved card still carries its exact recipe for import', async ({ page }) => {
+  await configureLongMineralRecipe(page);
+  const card = await downloadShareCard(page);
+  // Import reads this data first, so the card's look never changes what comes back.
+  const saved = JSON.parse(extractWaterRecipeJsonFromPng(card) ?? '{}') as { kind?: string; salts?: Record<string, unknown> };
+  expect(saved.kind).toBe('coffee-water-recipe');
+  expect(Object.keys(saved.salts ?? {})).toHaveLength(targetInputs.length);
 });
 
 test('restores the save action and reports a conversion failure', async ({ page }) => {

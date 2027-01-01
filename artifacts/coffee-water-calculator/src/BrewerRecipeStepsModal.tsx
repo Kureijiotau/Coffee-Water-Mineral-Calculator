@@ -1,5 +1,5 @@
 // Moved out of App.tsx unchanged; see the commit history there for earlier changes.
-import { type SaltRow, num, formatBatchAmount, formatVolumeValue, volumeUnitShortLabel, mergeRecipeStepTargets, computeModeledTds, saltVisualStyle, SaltIonBadges, MineralAnalysisLabel } from './calculatorShared';
+import { type SaltRow, num, formatBatchAmount, formatVolumeValue, volumeUnitShortLabel, mergeRecipeStepTargets, computeModeledTds, SaltIonBadges, MineralAnalysisLabel, STEP_CARD, STEP_NUMBER, STEP_TITLE, STEP_EYEBROW, STEP_ROW, STEP_ROW_BLOCK, STEP_AMOUNT } from './calculatorShared';
 import type { VolumeUnit } from './volumeUnits';
 import { type MineralWaterEntry, computeWatermancerBottledIons, completeIonTotals } from './watermancerSolver';
 import { type NerdLevel } from '@/profiles';
@@ -15,6 +15,7 @@ import type { ShelfBottle } from './bottleShelf';
 import { formatSavedConcentrateDose, savedConcentrateDose } from './savedConcentrateDose';
 import { HelpTip } from './HelpTip';
 import { CUP_DROP_WEIGH_PERCENT, cupDrops, loadPostBrewCupG, loadPostBrewMode, postBrewScale, savePostBrewCupG, savePostBrewMode } from './postBrewCup';
+
 
 export function BrewerRecipeStepsModal({
   recipeName,
@@ -372,38 +373,6 @@ export function BrewerRecipeStepsModal({
       })),
     },
   });
-  const waterStepStyles = [
-    'border-cyan-300/35 bg-cyan-400/[0.08] text-cyan-100',
-    'border-sky-300/35 bg-sky-400/[0.08] text-sky-100',
-    'border-teal-300/35 bg-teal-400/[0.08] text-teal-100',
-    'border-blue-300/35 bg-blue-400/[0.08] text-blue-100',
-    'border-indigo-300/35 bg-indigo-400/[0.08] text-indigo-100',
-    'border-emerald-300/35 bg-emerald-400/[0.08] text-emerald-100',
-  ];
-  const waterStepValueStyles = [
-    'border-cyan-300/30 bg-cyan-400/15 text-cyan-100',
-    'border-sky-300/30 bg-sky-400/15 text-sky-100',
-    'border-teal-300/30 bg-teal-400/15 text-teal-100',
-    'border-blue-300/30 bg-blue-400/15 text-blue-100',
-    'border-indigo-300/30 bg-indigo-400/15 text-indigo-100',
-    'border-emerald-300/30 bg-emerald-400/15 text-emerald-100',
-  ];
-  const saltStepStyles = [
-    'border-violet-300/35 bg-violet-400/[0.08] text-violet-100',
-    'border-fuchsia-300/35 bg-fuchsia-400/[0.08] text-fuchsia-100',
-    'border-amber-300/35 bg-amber-400/[0.08] text-amber-100',
-    'border-rose-300/35 bg-rose-400/[0.08] text-rose-100',
-    'border-lime-300/35 bg-lime-400/[0.08] text-lime-100',
-    'border-orange-300/35 bg-orange-400/[0.08] text-orange-100',
-  ];
-  const saltStepValueStyles = [
-    'border-violet-300/30 bg-violet-400/15 text-violet-100',
-    'border-fuchsia-300/30 bg-fuchsia-400/15 text-fuchsia-100',
-    'border-amber-300/30 bg-amber-400/15 text-amber-100',
-    'border-rose-300/30 bg-rose-400/15 text-rose-100',
-    'border-lime-300/30 bg-lime-400/15 text-lime-100',
-    'border-orange-300/30 bg-orange-400/15 text-orange-100',
-  ];
   const [isSavingImage, setIsSavingImage] = useState(false);
   const [saveImageError, setSaveImageError] = useState(false);
 
@@ -506,15 +475,15 @@ export function BrewerRecipeStepsModal({
            <div className="min-w-0">
           {showPostBrew ? (
           <ol className="space-y-2.5" data-testid="recipe-post-brew-steps">
-            <li className="flex gap-3 rounded-xl border border-sky-400/15 bg-slate-900/35 p-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-xs font-bold text-sky-100 ring-1 ring-sky-300/20">1</span>
+            <li className={STEP_CARD}>
+              <span className={STEP_NUMBER}>1</span>
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium text-slate-200">Brew with RO / distilled water</div>
-                <div className={`mt-3 flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${waterStepStyles[0]}`}>
+                <div className={STEP_TITLE}>Brew with RO / distilled water</div>
+                <div className={`mt-2 ${STEP_ROW}`}>
                   <div className="flex min-w-0 items-center gap-1.5">
                     <div className="min-w-0">
-                      <div className="text-[9px] font-semibold uppercase tracking-[0.14em] opacity-70">Weigh it</div>
-                      <div className="mt-0.5 text-xs font-semibold sm:text-sm">Brewed coffee</div>
+                      <div className={STEP_EYEBROW}>Weigh it</div>
+                      <div className="mt-0.5 text-sm font-semibold text-slate-100">Brewed coffee</div>
                     </div>
                     <HelpTip
                       testId="recipe-post-brew-cup-help"
@@ -523,7 +492,7 @@ export function BrewerRecipeStepsModal({
                       text="Weigh the coffee in the cup, not the water you brewed with: the grounds keep about twice their weight in water. 250 g of water and 15 g of coffee leave about 220 g."
                     />
                   </div>
-                  <label className={`flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 ${waterStepValueStyles[0]}`}>
+                  <label className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-600/60 bg-slate-950/60 px-2 py-1 text-white">
                     <input
                       type="number"
                       inputMode="decimal"
@@ -534,64 +503,63 @@ export function BrewerRecipeStepsModal({
                       aria-label="Brewed coffee in grams"
                       aria-invalid={!brewScale}
                       data-testid="recipe-post-brew-cup"
-                      className="w-16 bg-transparent text-right font-mono text-base font-bold leading-none tabular-nums text-cyan-50 outline-none sm:text-lg"
+                      className="w-16 bg-transparent text-right text-[17px] font-extrabold leading-none tabular-nums text-white outline-none"
                     />
-                    <span className="font-mono text-sm font-bold">g</span>
+                    <span className="text-xs font-semibold text-slate-400">g</span>
                   </label>
                 </div>
                 {!brewScale && <p role="alert" className="mt-2 text-xs text-amber-200">Enter the coffee's weight.</p>}
               </div>
             </li>
             {brewScale && (
-            <li className="flex gap-3 rounded-xl border border-sky-400/15 bg-slate-900/35 p-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-xs font-bold text-sky-100 ring-1 ring-sky-300/20">2</span>
+            <li className={STEP_CARD}>
+              <span className={STEP_NUMBER}>2</span>
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-slate-200">Add to the cup</div>
-                <div className="mt-2 space-y-2">
+                <div className={STEP_TITLE}>Add to the cup</div>
+                <div className="mt-2">
                   {cupWaters.map((water, index) => {
-                    const styleIndex = (index + 1) % waterStepStyles.length;
                     return (
-                      <div key={`cup-water-${water.id}`} className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${waterStepStyles[styleIndex]}`} data-testid="recipe-post-brew-water">
+                      <div key={`cup-water-${water.id}`} className={STEP_ROW} data-testid="recipe-post-brew-water">
                         <div className="min-w-0">
-                          <div className="text-[9px] font-semibold uppercase tracking-[0.14em] opacity-70">Mineral water</div>
-                          <div className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{water.name}</div>
+                          <div className={STEP_EYEBROW}>Mineral water</div>
+                          <div className="mt-0.5 truncate text-sm font-semibold text-slate-100">{water.name}</div>
                         </div>
-                        <span className={`shrink-0 rounded-md border px-2 py-1 font-mono text-base font-bold leading-none tabular-nums sm:text-lg ${waterStepValueStyles[styleIndex]}`}>
+                        <span className={STEP_AMOUNT}>
                           {gramsLabel(water.grams)}
                         </span>
                       </div>
                     );
                   })}
                   {orderedRecipeSalts.map((salt, index) => (
-                    <div key={`cup-salt-${salt.id}`} className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${saltStepStyles[index % saltStepStyles.length]}`} style={saltVisualStyle(salt)} data-testid="recipe-post-brew-salt">
+                    <div key={`cup-salt-${salt.id}`} className={STEP_ROW} data-testid="recipe-post-brew-salt">
                       <div
-                        className="min-w-0 text-xs font-semibold text-[color:var(--salt-primary)] sm:text-sm"
+                        className="min-w-0 text-sm font-semibold text-[color:var(--salt-primary)]"
                         style={{ '--salt-primary': getSaltColorTokens(salt).primary } as CSSProperties}
                       >
                         {index + 1}. {nerdLevel === 'brewer' ? simpleSaltNames[salt.id] ?? salt.name : salt.name}
                       </div>
-                      <span className={`inline-block shrink-0 rounded-md border px-2 py-1 font-mono text-base font-bold leading-none tabular-nums sm:text-lg ${saltStepValueStyles[index % saltStepValueStyles.length]}`}>
+                      <span className={STEP_AMOUNT}>
                         <MilligramTooltipText text={cupMgLabel(cupSaltMg(salt))} />
                       </span>
                     </div>
                   ))}
                   {cupSilicaMg > 0 && (
-                    <div className="flex items-center justify-between gap-2 rounded-lg border border-violet-300/35 bg-violet-500/[0.08] px-2 py-1.5">
-                      <div className="min-w-0 text-xs font-semibold text-violet-100 sm:text-sm">{orderedRecipeSalts.length + 1}. Eidon Silica supplement</div>
-                      <span className="shrink-0 rounded-md border border-violet-300/35 bg-violet-400/10 px-2 py-1 font-mono text-base font-bold leading-none tabular-nums text-violet-100 sm:text-lg">
+                    <div className={STEP_ROW}>
+                      <div className="min-w-0 text-sm font-semibold text-violet-300">{orderedRecipeSalts.length + 1}. Eidon Silica supplement</div>
+                      <span className={STEP_AMOUNT}>
                         <MilligramTooltipText text={cupMgLabel(cupSilicaMg)} />
                       </span>
                     </div>
                   )}
                   {savedConcentrate && cupBottleDrops && (
-                    <div className="rounded-lg border border-amber-200/45 bg-gradient-to-r from-amber-400/[0.12] via-slate-900/40 to-cyan-400/[0.08] px-2 py-1.5" data-testid="recipe-post-brew-bottle">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-200/80">Or, instead of the salts</div>
+                    <div className={STEP_ROW_BLOCK} data-testid="recipe-post-brew-bottle">
+                      <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-200/80">Or, instead of the salts</div>
                       <div className="mt-0.5 flex items-start justify-between gap-2">
-                        <div className="min-w-0 text-xs font-semibold text-amber-50 sm:text-sm">
+                        <div className="min-w-0 text-sm font-semibold text-slate-100">
                           {savedConcentrate.bottleName}
-                          <div className="mt-0.5 text-[10px] font-normal text-amber-100/65">From My bottles</div>
+                          <div className="mt-0.5 text-[10px] font-normal text-slate-500">From My bottles</div>
                         </div>
-                        <span className="inline-block shrink-0 rounded-md border border-amber-200/40 bg-amber-300/15 px-2 py-1 font-mono text-base font-bold leading-none tabular-nums text-amber-50 sm:text-lg">
+                        <span className={STEP_AMOUNT}>
                           {gramsLabel(cupBottleGrams)} · {dropsText(cupBottleDrops.drops)}
                         </span>
                       </div>
@@ -604,25 +572,25 @@ export function BrewerRecipeStepsModal({
             </li>
             )}
             {brewScale && (
-            <li className="flex gap-3 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] p-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-xs font-bold text-emerald-100 ring-1 ring-emerald-300/20">3</span>
-              <div className="min-w-0 text-sm font-medium text-slate-200">Stir and taste</div>
+            <li className={STEP_CARD}>
+              <span className={STEP_NUMBER}>3</span>
+              <div className={`min-w-0 ${STEP_TITLE}`}>Stir and taste</div>
             </li>
             )}
           </ol>
           ) : (
           <ol className="space-y-2.5">
-            <li className="flex gap-3 rounded-xl border border-sky-400/15 bg-slate-900/35 p-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-xs font-bold text-sky-100 ring-1 ring-sky-300/20">1</span>
-              <div className="min-w-0">
-                <div className="text-sm font-medium text-slate-200">Prepare the water</div>
+            <li className={STEP_CARD}>
+              <span className={STEP_NUMBER}>1</span>
+              <div className="min-w-0 flex-1">
+                <div className={STEP_TITLE}>Prepare the water</div>
                 {remainingWaterMl > 0 ? (
-                  <div className={`mt-3 flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${waterStepStyles[0]}`}>
+                  <div className={`mt-2 ${STEP_ROW}`}>
                     <div className="min-w-0">
-                      <div className="text-[9px] font-semibold uppercase tracking-[0.14em] opacity-70">RO / distilled water</div>
-                      <div className="mt-0.5 text-xs font-semibold sm:text-sm">Add purified water</div>
+                      <div className={STEP_EYEBROW}>RO / distilled water</div>
+                      <div className="mt-0.5 text-sm font-semibold text-slate-100">Add purified water</div>
                     </div>
-                    <span className={`shrink-0 rounded-md border px-2 py-1 font-mono text-base font-bold leading-none tabular-nums sm:text-lg ${waterStepValueStyles[0]}`}>
+                    <span className={STEP_AMOUNT}>
                       {formatWaterVolume(remainingWaterMl)}
                     </span>
                   </div>
@@ -631,36 +599,34 @@ export function BrewerRecipeStepsModal({
                     Prepare {volumeLabel} of water.
                   </div>
                 )}
-                <div className="mt-2 space-y-1.5">
+                <div>
                   {configuredBaseWaters.map((water, index) => {
-                    const styleIndex = (index + 1) % waterStepStyles.length;
                     return (
                     <div
                       key={`step-base-${water.id}`}
-                      className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${waterStepStyles[styleIndex]}`}
+                      className={STEP_ROW}
                     >
                       <div className="min-w-0">
-                        <div className="text-[9px] font-semibold uppercase tracking-[0.14em] opacity-70">Base water</div>
-                        <div className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{water.name || 'Unnamed base water'}</div>
+                        <div className={STEP_EYEBROW}>Base water</div>
+                        <div className="mt-0.5 truncate text-sm font-semibold text-slate-100">{water.name || 'Unnamed base water'}</div>
                       </div>
-                      <span className={`shrink-0 rounded-md border px-2 py-1 font-mono text-base font-bold leading-none tabular-nums sm:text-lg ${waterStepValueStyles[styleIndex]}`}>
+                      <span className={STEP_AMOUNT}>
                         {formatWaterVolume(water.volume)}
                       </span>
                     </div>
                     );
                   })}
                   {configuredAdditionWaters.map((water, index) => {
-                    const styleIndex = (configuredBaseWaters.length + index + 1) % waterStepStyles.length;
                     return (
                     <div
                       key={`step-addition-${water.id}`}
-                      className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${waterStepStyles[styleIndex]}`}
+                      className={STEP_ROW}
                     >
                       <div className="min-w-0">
-                        <div className="text-[9px] font-semibold uppercase tracking-[0.14em] opacity-70">Addition water</div>
-                        <div className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{water.name || 'Unnamed addition water'}</div>
+                        <div className={STEP_EYEBROW}>Addition water</div>
+                        <div className="mt-0.5 truncate text-sm font-semibold text-slate-100">{water.name || 'Unnamed addition water'}</div>
                       </div>
-                      <span className={`shrink-0 rounded-md border px-2 py-1 font-mono text-base font-bold leading-none tabular-nums sm:text-lg ${waterStepValueStyles[styleIndex]}`}>
+                      <span className={STEP_AMOUNT}>
                         {formatWaterVolume(water.volume)}
                       </span>
                     </div>
@@ -670,10 +636,10 @@ export function BrewerRecipeStepsModal({
               </div>
             </li>
             {(orderedRecipeSalts.length > 0 || silicaDrops > 0) && (
-             <li className="flex gap-3 rounded-xl p-3 border-sky-400/15 bg-slate-900/35">
-               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ring-1 bg-sky-400/20 text-sky-100 ring-sky-300/20">2</span>
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-slate-200">
+             <li className={STEP_CARD}>
+               <span className={STEP_NUMBER}>2</span>
+                <div className="min-w-0 flex-1">
+                  <div className={STEP_TITLE}>
                     {orderedRecipeSalts.length > 0
                       ? 'Add the minerals in order'
                       : 'Add the silica supplement'}
@@ -683,7 +649,7 @@ export function BrewerRecipeStepsModal({
                       ? 'Add one salt at a time. Stir until fully dissolved before adding the next.'
                       : 'Add the silica supplement after preparing the water.'}
                   </div>
-                  <div className="mt-2 space-y-2">
+                  <div className="mt-2">
                     {orderedRecipeSalts.map((salt, index) => {
                       const saltIndex = SALTS.findIndex(item => item.id === salt.id);
                       const formIndex = saltIndex >= 0
@@ -694,19 +660,17 @@ export function BrewerRecipeStepsModal({
                          salt.id,
                          stepSaltTargets[salt.id] ?? 0,
                        );
-                       const saltStyle = saltStepStyles[index % saltStepStyles.length];
-                       const saltValueStyle = saltStepValueStyles[index % saltStepValueStyles.length];
                       return (
-                          <div key={`step-salt-${salt.id}`} className={`rounded-lg border px-2 py-1.5 ${saltStyle}`} style={saltVisualStyle(salt)}>
+                          <div key={`step-salt-${salt.id}`} className={STEP_ROW_BLOCK}>
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                                 <div
-                                  className="text-xs font-semibold text-[color:var(--salt-primary)] sm:text-sm"
+                                  className="text-sm font-semibold text-[color:var(--salt-primary)]"
                                   style={{ '--salt-primary': getSaltColorTokens(salt).primary } as CSSProperties}
                                 >
                                 {index + 1}. {nerdLevel === 'brewer' ? simpleSaltNames[salt.id] ?? salt.name : salt.name}
                               </div>
-                                <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-300/65">
+                                <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-500">
                                  {nerdLevel === 'brewer' ? (
                                    <><span>{saltGroup(salt)} ·</span><SaltIonBadges salt={salt} /></>
                                  ) : (
@@ -715,11 +679,11 @@ export function BrewerRecipeStepsModal({
                               </div>
                             </div>
                               <div className="shrink-0 text-right">
-                                <span className={`inline-block rounded-md border px-2 py-1 font-mono text-base font-bold leading-none tabular-nums sm:text-lg ${saltValueStyle}`}>
+                                <span className={`inline-block ${STEP_AMOUNT}`}>
                                   <MilligramTooltipText text={amountLabel(salt, stepSaltTargets)} />
                                 </span>
                                 {saltContributionPpm > 0 && (
-                                  <div className="mt-1 text-[10px] font-medium tabular-nums text-cyan-200/80">
+                                  <div className="mt-1 text-[10px] font-medium tabular-nums text-slate-500">
                                     {saltContributionPpm.toFixed(1)} ppm total
                                   </div>
                                 )}
@@ -730,15 +694,15 @@ export function BrewerRecipeStepsModal({
                     })}
                     {silicaDrops > 0 && (
                       <div
-                        className="rounded-lg border border-violet-300/35 bg-violet-500/[0.08] px-2 py-1.5"
+                        className={STEP_ROW_BLOCK}
                         data-testid="recipe-silica-step"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-violet-100 sm:text-sm">
+                            <div className="text-sm font-semibold text-violet-300">
                               {orderedRecipeSalts.length + 1}. Eidon Silica supplement
                             </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-violet-200/70">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-500">
                                SiO₂ ·{' '}
                                <MilligramTooltip amountMg={EIDON_SILICA_LABEL_BASIS.silicaMgPerDrop} suffix="/drop">
                                  {EIDON_SILICA_LABEL_BASIS.silicaMgPerDrop.toFixed(1)} mg/drop
@@ -747,13 +711,13 @@ export function BrewerRecipeStepsModal({
                             </div>
                           </div>
                           <div className="shrink-0 text-right">
-                            <span className="inline-block rounded-md border border-violet-300/35 bg-violet-400/10 px-2 py-1 font-mono text-base font-bold leading-none tabular-nums text-violet-100 sm:text-lg">
+                            <span className={`inline-block ${STEP_AMOUNT}`}>
                                {silicaDrops} {silicaDrops === 1 ? 'drop' : 'drops'} ·{' '}
                                <MilligramTooltip amountMg={silicaDoseMg}>
                                  {silicaDoseMg.toFixed(1)} mg
                                </MilligramTooltip>
                             </span>
-                            <div className="mt-1 text-[10px] font-medium tabular-nums text-violet-200/80">
+                            <div className="mt-1 text-[10px] font-medium tabular-nums text-slate-500">
                               {silicaConcentrationPpm.toFixed(2)} mg/L
                             </div>
                           </div>
@@ -762,20 +726,20 @@ export function BrewerRecipeStepsModal({
                     )}
                     {savedConcentrate && (
                       <div
-                        className="rounded-lg border border-amber-200/45 bg-gradient-to-r from-amber-400/[0.12] via-slate-900/40 to-cyan-400/[0.08] px-2 py-1.5"
+                        className={STEP_ROW_BLOCK}
                         data-testid="recipe-saved-concentrate-step"
                       >
-                        <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-200/80">Or, instead of the salts</div>
+                        <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-200/80">Or, instead of the salts</div>
                         <div className="mt-0.5 flex items-start justify-between gap-2">
-                          <div className="min-w-0 text-xs font-semibold text-amber-50 sm:text-sm">
+                          <div className="min-w-0 text-sm font-semibold text-slate-100">
                             {savedConcentrate.bottleName}
-                            <div className="mt-0.5 text-[10px] font-normal text-amber-100/65">
+                            <div className="mt-0.5 text-[10px] font-normal text-slate-500">
                               {savedConcentrate.drops === null
                                 ? `From My bottles · weigh it (${savedConcentrate.exactDrops.toFixed(1)} drops)`
                                 : 'From My bottles'}
                             </div>
                           </div>
-                          <span className="inline-block shrink-0 rounded-md border border-amber-200/40 bg-amber-300/15 px-2 py-1 font-mono text-base font-bold leading-none tabular-nums text-amber-50 sm:text-lg">
+                          <span className={STEP_AMOUNT}>
                             {formatSavedConcentrateDose(savedConcentrate)}
                           </span>
                         </div>
@@ -786,22 +750,22 @@ export function BrewerRecipeStepsModal({
               </li>
             )}
             {useMixingVessel && (
-            <li className="flex gap-3 rounded-xl border border-sky-400/15 bg-slate-900/35 p-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-xs font-bold text-sky-100 ring-1 ring-sky-300/20">3</span>
-              <div className="min-w-0">
-                  <div className="text-sm font-medium text-slate-200">Combine the salt concentrate</div>
+            <li className={STEP_CARD}>
+              <span className={STEP_NUMBER}>3</span>
+              <div className="min-w-0 flex-1">
+                  <div className={STEP_TITLE}>Combine the salt concentrate</div>
                   <div className="mt-0.5 text-xs leading-relaxed text-slate-400">
                     Reserve {formatWaterVolume(mixingVesselMl)} of the prepared water for the salt concentrate. Dissolve the salts completely, then add the concentrate to the remaining water, rinse the vessel into the batch, and stir thoroughly.
                   </div>
                 </div>
               </li>
             )}
-            <li className="flex gap-3 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] p-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-xs font-bold text-emerald-100 ring-1 ring-emerald-300/20">{useMixingVessel ? 4 : orderedRecipeSalts.length > 0 || silicaDrops > 0 ? 3 : 2}</span>
-              <div className="min-w-0">
-                <div className="text-sm font-medium text-slate-200">Verify and brew</div>
+            <li className={STEP_CARD}>
+              <span className={STEP_NUMBER}>{useMixingVessel ? 4 : orderedRecipeSalts.length > 0 || silicaDrops > 0 ? 3 : 2}</span>
+              <div className="min-w-0 flex-1">
+                <div className={STEP_TITLE}>Verify and brew</div>
                 <div className="mt-0.5 text-xs leading-relaxed text-slate-400">
-                  Modeled total ≈ <span className="inline-flex rounded-md border border-emerald-300/45 bg-emerald-400/20 px-1.5 py-0.5 font-mono font-bold tabular-nums text-emerald-100">{tdsTarget.toFixed(0)} ppm</span>. A TDS meter estimates from conductivity, so its reading can differ.
+                  Modeled total ≈ <span className="font-extrabold tabular-nums text-white">{tdsTarget.toFixed(0)} ppm</span>. A TDS meter estimates from conductivity, so its reading can differ.
                 </div>
               </div>
             </li>

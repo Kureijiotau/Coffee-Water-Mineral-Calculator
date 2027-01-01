@@ -70,6 +70,7 @@ Durable rules agreed with the owner while building Watermancer. Read the relevan
 - [Recipe image export](recipe-image-export.md) — The stable approach for exporting a deterministic recipe share card without capturing modal layout
 - [Recipe picker search](recipe-picker-search.md) — The shared recipe picker opens with a search box that narrows its grouped list
 - [Recipe picker personal section](recipe-picker-personal-section.md) — How saved recipes and Watermancer profiles are grouped with catalog sources
+- [Recipe-card water profile](recipe-card-water-profile.md) — The Mineral analysis panel on every recipe card, and on the saved card picture, is dark with one bar per ion and a GH | GH:KH | KH strip.
 - [Salt-mass stock-weight anchor](salt-mass-bottle-volume-anchor.md) — Separate-salt mass edits preserve potency while scaling target stock weight and prepared recipe equivalents.
 - [Saved water picker](saved-water-picker.md) — Idempotent behavior for saved and community water selection
 - [Shared water fallback catalog](shared-water-fallback-catalog.md) — Keep the public bundled water catalog synchronized with shared database entries.

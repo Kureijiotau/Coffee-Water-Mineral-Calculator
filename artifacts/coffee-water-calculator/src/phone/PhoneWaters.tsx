@@ -191,7 +191,7 @@ export function WatersSection({ model, onAdd, onEdit, highlightId }: {
   const { entries, additions } = model.waters;
   const batchMl = model.batch.ml;
   return (
-    <section aria-labelledby="phone-water-title" className="px-3">
+    <section aria-labelledby="phone-water-title" className="px-3" data-testid="phone-waters-section">
       <div className="flex items-center justify-between px-1 pb-2 pt-6">
         <h2 id="phone-water-title" className="flex items-center gap-1.5 text-[13px] font-semibold uppercase tracking-[0.12em] text-slate-400">
           Water

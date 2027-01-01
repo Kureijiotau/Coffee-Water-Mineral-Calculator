@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import type { ConcentrateTourStep } from './concentrateGuidedTour';
+import { noteGuidedTourOpen } from './guidedTour';
 
 export type ConcentrateTourCloseReason = 'skip' | 'missing-target';
 
@@ -145,6 +146,8 @@ export function ConcentrateGuidedTour({
   const onCloseRef = useRef(onClose);
   const measureRef = useRef<() => void>(() => {});
   onCloseRef.current = onClose;
+
+  useEffect(() => noteGuidedTourOpen(), []);
 
   useEffect(() => {
     if (!currentStep || typeof document === 'undefined') {

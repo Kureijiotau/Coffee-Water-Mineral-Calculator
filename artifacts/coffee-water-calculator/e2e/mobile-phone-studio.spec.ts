@@ -322,20 +322,77 @@ test('Lotus drops has its own tab, with the bottles and a recipe card', async ({
   const screen = page.getByTestId('phone-lotus');
   await expect(screen).toBeVisible();
   await expect(page.getByTestId('phone-tab-lotus')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByTestId('phone-readings')).toHaveCount(0);
   await expect(screen.getByTestId('lotus-match-percent')).toBeVisible();
+
+  // The same readings bar as the Recipe screen, with the Lotus water's numbers and no taste cup.
+  await expect(page.getByTestId('phone-readings')).toBeVisible();
+  await expect(page.getByTestId('phone-taste-button')).toHaveCount(0);
+  await expect(page.getByTestId('phone-ion-magnesium')).toBeVisible();
+  const ghBefore = Number(await reading(page, 'gh').textContent());
+  expect(ghBefore).toBeGreaterThan(0);
 
   const magnesium = screen.getByTestId('lotus-drops-magnesium-value');
   const before = Number((await magnesium.innerText()).match(/\d+/)?.[0]);
   await screen.getByTestId('lotus-drops-magnesium-plus').tap();
   await expect(magnesium).toContainText(String(before + 1));
+  await expect.poll(async () => Number(await reading(page, 'gh').textContent())).toBeGreaterThan(ghBefore);
   await expect(screen.getByTestId('lotus-match-button')).toBeEnabled();
 
   await screen.getByTestId('lotus-recipe-steps').tap();
   await expect(page.getByTestId('lotus-steps')).toBeVisible();
   await expect(page.getByTestId('lotus-step-magnesium')).toContainText(`${before + 1} drops`);
+  // The card shows the water's full mineral analysis, like the other recipe cards.
+  const analysis = page.getByTestId('lotus-steps-analysis');
+  await expect(analysis).toContainText('Mineral analysis');
+  for (const ion of ['Calcium', 'Magnesium', 'Sodium', 'Potassium', 'Chloride']) await expect(analysis).toContainText(ion);
   await page.getByRole('button', { name: 'Close recipe steps' }).tap();
 
   await page.getByTestId('phone-tab-recipe').tap();
   await expect(page.getByTestId('phone-recipe-button')).toBeVisible();
+});
+
+test('the Recipe and Lotus screens each show their tour once, and the ? replays it', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('phone-tour-test')) return;
+    sessionStorage.setItem('phone-tour-test', '1');
+    localStorage.removeItem('watermancer.phone-recipe-tour.v1');
+    localStorage.removeItem('watermancer.phone-lotus-tour.v1');
+  });
+  await openStudio(page);
+  const tour = page.getByTestId('phone-guided-tour-dialog');
+  const progress = page.getByTestId('phone-guided-tour-progress');
+  const spotlight = page.getByTestId('phone-guided-tour-spotlight');
+  const viewportHeight = page.viewportSize()!.height;
+  await expect(page.getByRole('dialog', { name: 'Recipe tour' })).toBeVisible({ timeout: 10_000 });
+  await expect(progress).toHaveText('1 of 8');
+  await expect(spotlight).toHaveAttribute('data-target-testid', 'phone-recipe-button');
+  for (let step = 2; step <= 8; step += 1) {
+    await tour.getByRole('button', { name: 'Next', exact: true }).tap();
+    await expect(progress).toHaveText(`${step} of 8`);
+    const card = await tour.boundingBox();
+    expect(card!.y).toBeGreaterThanOrEqual(0);
+    expect(card!.y + card!.height).toBeLessThanOrEqual(viewportHeight);
+    if (step === 3) {
+      // The Salts section is scrolled clear of the sticky header, not under it.
+      await expect(spotlight).toHaveAttribute('data-target-testid', 'phone-salts-section');
+      const header = await page.locator('[data-testid="phone-studio"] header').boundingBox();
+      const spot = await spotlight.boundingBox();
+      expect(spot!.y).toBeGreaterThanOrEqual(header!.y + header!.height - 6);
+    }
+  }
+  await tour.getByRole('button', { name: 'Finish', exact: true }).tap();
+  await expect(tour).toBeHidden();
+
+  await page.reload();
+  await expect(page.getByTestId('phone-studio')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(tour).toBeHidden();
+
+  await page.getByTestId('phone-tab-lotus').tap();
+  await expect(page.getByRole('dialog', { name: 'Lotus tour' })).toBeVisible();
+  await expect(progress).toHaveText('1 of 4');
+  await tour.getByRole('button', { name: 'Skip', exact: true }).tap();
+  await expect(tour).toBeHidden();
+  await page.getByTestId('phone-tour-button').tap();
+  await expect(page.getByRole('dialog', { name: 'Lotus tour' })).toBeVisible();
 });

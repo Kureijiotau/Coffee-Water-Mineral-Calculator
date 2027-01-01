@@ -175,7 +175,7 @@ export function SaltsSection({
   const currentFormIdx = formIndex >= 0 ? model.salts.rows[formIndex]?.formIdx : undefined;
 
   return (
-    <section aria-labelledby="phone-salts-title" className="px-3">
+    <section aria-labelledby="phone-salts-title" className="px-3" data-testid="phone-salts-section">
       <div className="flex items-center justify-between px-1 pb-2 pt-5">
         <h2 id="phone-salts-title" className="flex items-center gap-1.5 text-[13px] font-semibold uppercase tracking-[0.12em] text-slate-400">
           Salts

@@ -10,6 +10,8 @@ async function openFreshCalculator(page: Page, width = 1280, height = 900) {
     localStorage.clear();
     // These tours belong to the full site, also at phone widths (the phone view has its own spec).
     localStorage.setItem('watermancer.phone-view.v1', 'full');
+    // What's new has its own spec; here it would only wait for each tour to close.
+    localStorage.setItem('watermancer.whats-new.v1', '9999-12-31');
     sessionStorage.setItem('watermancer.test.initialized', 'true');
   });
   await page.goto('/');
@@ -52,6 +54,33 @@ test('keeps the guided-tour spotlight outline compact', async ({ page }) => {
     .toBe('1px');
   await expect.poll(() => spotlight.evaluate(element => getComputedStyle(element).boxShadow))
     .toContain('2px');
+});
+
+test('opens the Lotus tour once on the first Lotus visit and offers replay', async ({ page }) => {
+  await openFreshCalculator(page);
+  await expect(tourDialog(page, 'Alchemist')).toBeVisible();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+
+  await page.getByTestId('mode-lotus').click();
+  const lotus = page.getByRole('dialog', { name: 'Lotus tour' });
+  const spotlight = page.getByTestId('calculator-guided-tour-spotlight');
+  await expect(lotus).toBeVisible();
+  await expect(page.getByTestId('calculator-guided-tour-progress')).toHaveText('1 of 4');
+  await expect(spotlight).toHaveAttribute('data-target-testid', 'lotus-recipe-section');
+  for (const target of ['lotus-bottles-section', 'lotus-readings', 'lotus-recipe-steps']) {
+    await lotus.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(spotlight).toHaveAttribute('data-target-testid', target);
+  }
+  await lotus.getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(lotus).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('watermancer.lotus-tour.v1'))).toBe('seen');
+
+  await page.getByTestId('mode-alchemist').click();
+  await page.getByTestId('mode-lotus').click();
+  await expect(lotus).toBeHidden();
+  await expect(page.getByTestId('calculator-guided-tour-trigger')).toContainText('Lotus tour');
+  await page.getByTestId('calculator-guided-tour-trigger').click();
+  await expect(lotus).toBeVisible();
 });
 
 test('announces calculator tour steps without exposing diagrams and traps keyboard focus', async ({ page }) => {

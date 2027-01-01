@@ -3,7 +3,7 @@ import {
   TWO_WATER_RECIPE_CARD_FIXTURE,
   TWO_WATER_RECIPE_CARD_SHARE_TOKEN,
 } from '../src/testFixtures/twoWaterRecipeCard.ts';
-import { createWaterRecipeQrDataUrl, embedWaterRecipeJsonInPng } from '../src/waterRecipeImage.ts';
+import { buildRecipeShareCardSvg, createWaterRecipeQrDataUrl, embedWaterRecipeJsonInPng } from '../src/waterRecipeImage.ts';
 
 /** A picture of somebody else's recipe, with nothing hidden inside. */
 async function pictureOf(browser: Browser, rows: string[], height = 120 + rows.length * 60): Promise<Buffer> {
@@ -67,6 +67,41 @@ test('restores the exact recipe from the QR code in a screenshot of our own card
   // Exact data needs no checking, and wins over the words on the card.
   await expect(page.getByText(`Imported “${TWO_WATER_RECIPE_CARD_FIXTURE.name}” into Watermancer`)).toBeVisible({ timeout: 45_000 });
   await expect(page.getByTestId('recipe-review')).toHaveCount(0);
+});
+
+test('reads our own card by its words when the hidden data and QR are lost', async ({ page, browser }) => {
+  const ions = [
+    { id: 'calcium', name: 'Calcium', formula: 'Ca²⁺', value: 23.4, category: 'Cations' },
+    { id: 'magnesium', name: 'Magnesium', formula: 'Mg²⁺', value: 7.7, category: 'Cations' },
+    { id: 'sodium', name: 'Sodium', formula: 'Na⁺', value: 11.4, category: 'Cations' },
+    { id: 'potassium', name: 'Potassium', formula: 'K⁺', value: 12.3, category: 'Cations' },
+    { id: 'bicarbonate', name: 'Bicarbonate', formula: 'HCO₃⁻', value: 49.4, category: 'Anions' },
+    { id: 'chloride', name: 'Chloride', formula: 'Cl⁻', value: 63.8, category: 'Anions' },
+    { id: 'sulfate', name: 'Sulfate', formula: 'SO₄²⁻', value: 0, category: 'Anions' },
+  ] as const;
+  const { svg, width, height } = buildRecipeShareCardSvg({
+    recipeName: 'Simple and Sweet',
+    batchLabel: '1.00 L batch',
+    waterSteps: [{ label: 'RO / distilled water', name: 'Add purified water', amount: '1.00 L' }],
+    saltTitle: '02 · Add the minerals in order',
+    saltIntro: '',
+    saltSteps: [],
+    finalStep: 'Check that the water is clear before brewing.',
+    tdsTarget: 0,
+    analysis: { ions: [...ions], tds: 168, gh: 90.1, kh: 40.5 },
+  });
+  // A plain screenshot of the card: no data inside the PNG and no QR code.
+  const shot = await browser.newPage({ viewport: { width, height } });
+  await shot.setContent(`<body style="margin:0">${svg}</body>`);
+  const picture = await shot.screenshot();
+  await shot.close();
+
+  await page.goto('/');
+  await importPicture(page, picture);
+  await expect(page.getByTestId('recipe-review')).toBeVisible({ timeout: 45_000 });
+  for (const ion of ions.filter(item => item.value > 0)) {
+    await expect(page.getByTestId(`review-ion-${ion.id}`)).toHaveValue(String(ion.value), { timeout: 45_000 });
+  }
 });
 
 test('asks for what is missing and never ends in a dead end', async ({ page, browser }) => {

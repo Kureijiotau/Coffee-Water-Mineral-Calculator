@@ -1,11 +1,12 @@
 import type { GuidedTourStep } from './guidedTour';
 
-export type CalculatorTourMode = 'brewer' | 'alchemist' | 'watermancer';
+export type CalculatorTourMode = 'brewer' | 'alchemist' | 'watermancer' | 'lotus';
 
 const TOUR_STORAGE_KEYS: Record<CalculatorTourMode, string> = {
   brewer: 'watermancer.brewer-tour.v1',
   alchemist: 'watermancer.alchemist-tour.v1',
   watermancer: 'watermancer.watermancer-tour.v1',
+  lotus: 'watermancer.lotus-tour.v1',
 };
 
 /** The latest update seen of each tour, so new steps are shown once to people who saw it before. */
@@ -13,6 +14,7 @@ const TOUR_UPDATE_STORAGE_KEYS: Record<CalculatorTourMode, string> = {
   brewer: 'watermancer.brewer-tour.update',
   alchemist: 'watermancer.alchemist-tour.update',
   watermancer: 'watermancer.watermancer-tour.update',
+  lotus: 'watermancer.lotus-tour.update',
 };
 
 /** Steps added in update 1 (2026-12): importing recipe cards, and Watermancer's Strength. */
@@ -161,9 +163,34 @@ const WATERMANCER_STEPS: GuidedTourStep[] = [
   },
 ];
 
+/** The Lotus tab (2027-01-01). The phone's Lotus screen uses the same steps. */
+export const LOTUS_STEPS: GuidedTourStep[] = [
+  {
+    targetTestId: 'lotus-recipe-section',
+    title: 'Pick a recipe to match',
+    description: 'Choose one of Lotus’s recipes, one of yours, or any recipe in the app. The % shows how close your drops come, and Match with Lotus picks the closest whole drops.',
+  },
+  {
+    targetTestId: 'lotus-bottles-section',
+    title: 'Set the batch and the drops',
+    description: 'Set your batch and your dropper tip, then tap − or + for whole drops of each bottle. Turn off a bottle you don’t have.',
+  },
+  {
+    targetTestId: 'lotus-readings',
+    title: 'Check the readings',
+    description: 'GH, KH, TDS and each mineral change with every drop. With a recipe picked, its targets show beside them.',
+  },
+  {
+    targetTestId: 'lotus-recipe-steps',
+    title: 'Get the recipe card',
+    description: 'Drops per bottle, ready to follow. Save the drops as your own recipe, or the card as a picture to share or import later.',
+  },
+];
+
 export function getCalculatorTourSteps(mode: CalculatorTourMode): GuidedTourStep[] {
   if (mode === 'brewer') return BREWER_STEPS;
   if (mode === 'alchemist') return ALCHEMIST_STEPS;
+  if (mode === 'lotus') return LOTUS_STEPS;
   return WATERMANCER_STEPS;
 }
 
@@ -199,7 +226,7 @@ export function rememberCalculatorTourUpdate(mode: CalculatorTourMode): void {
 }
 
 export function getCalculatorTourLabel(mode: CalculatorTourMode): string {
-  return mode === 'brewer' ? 'Brewer' : mode === 'alchemist' ? 'Alchemist' : 'Watermancer';
+  return mode === 'brewer' ? 'Brewer' : mode === 'alchemist' ? 'Alchemist' : mode === 'lotus' ? 'Lotus' : 'Watermancer';
 }
 
 export function hasSeenCalculatorTour(mode: CalculatorTourMode): boolean {

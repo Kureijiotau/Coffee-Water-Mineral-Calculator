@@ -1,18 +1,20 @@
 // The phone studio: one screen for crafting a recipe with salts and mineral water, with the water's readings
 // always in view. It presents App's calculator (Alchemist mode) and calls App's handlers; see phoneModel.ts.
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Bookmark, ChevronDown, Droplets, FlaskConical, MoreHorizontal, ScrollText, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Bookmark, ChevronDown, CircleHelp, Droplets, FlaskConical, MoreHorizontal, ScrollText, X } from 'lucide-react';
 import lotusMarkImage from '@assets/lotus-mark.webp';
 import watermancerHeaderImage from '@assets/watermancer-header-256.webp';
 import { SALTS } from '../waterData';
 import type { MineralWaterEntry } from '../watermancerSolver';
 import type { ConcentrateGoal } from '../concentrateWorkspaceState';
-import type { PhoneStudioModel } from './phoneModel';
+import { type PhoneStudioModel, LOTUS_READINGS_SLOT } from './phoneModel';
 import { CompositionSheet, ReadingsBar, TasteSheet } from './PhoneReadings';
 import { AddSaltSheet, SaltsSection, saltsInOrder } from './PhoneSalts';
 import { AddWaterSheet, EditWaterSheet, WatersSection } from './PhoneWaters';
 import { ConfirmSheet, MoreSheet, RecipeLibrarySheet, SaveSheet } from './PhoneRecipes';
 import { useBackToClose } from './ui';
+import { ConcentrateGuidedTour } from '../ConcentrateGuidedTour.tsx';
+import { getPhoneTourSteps, hasSeenPhoneTour, phoneTourTitle, rememberPhoneTour, type PhoneTourScreen } from './phoneTour';
 
 type SheetName = 'library' | 'save' | 'more' | 'composition' | 'taste' | 'add-salt' | 'add-water' | 'reset';
 
@@ -80,6 +82,24 @@ export function PhoneApp({ model, concentrates, lotus, overlays }: {
     };
   }, []);
 
+  // Things scrolled into view (tour steps, a new salt) land below the sticky header, not under it.
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const root = document.documentElement;
+    const apply = () => {
+      root.style.scrollPaddingTop = `${Math.ceil(header.getBoundingClientRect().height) + 8}px`;
+    };
+    apply();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(apply);
+    observer?.observe(header);
+    return () => {
+      observer?.disconnect();
+      root.style.scrollPaddingTop = '';
+    };
+  }, []);
+
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
     onScroll();
@@ -93,6 +113,38 @@ export function PhoneApp({ model, concentrates, lotus, overlays }: {
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [model.screen]);
+
+  // Recipe and Lotus each have a tour, shown once on the first visit once the opening animation is gone and
+  // the screen is drawn; the ? in the header replays it. Concentrates' tools carry their own tours.
+  const tourScreen: PhoneTourScreen | null = onConcentrates ? null : onLotus ? 'lotus' : 'recipe';
+  const [tour, setTour] = useState<PhoneTourScreen | null>(null);
+  const shownTours = useRef(new Set<PhoneTourScreen>());
+  useEffect(() => {
+    // A tour left open by changing screens counts as seen.
+    setTour(current => {
+      if (current && current !== tourScreen) rememberPhoneTour(current);
+      return current === tourScreen ? current : null;
+    });
+    if (!tourScreen || shownTours.current.has(tourScreen) || hasSeenPhoneTour(tourScreen)) return;
+    const firstTarget = getPhoneTourSteps(tourScreen)[0].targetTestId;
+    let tries = 0;
+    let timer = 0;
+    const check = () => {
+      tries += 1;
+      if (!document.getElementById('boot-splash') && document.querySelector(`[data-testid="${firstTarget}"]`)) {
+        shownTours.current.add(tourScreen);
+        setTour(tourScreen);
+      } else if (tries < 60) {
+        timer = window.setTimeout(check, 250);
+      }
+    };
+    timer = window.setTimeout(check, 400);
+    return () => window.clearTimeout(timer);
+  }, [tourScreen]);
+  const closeTour = (seen: boolean) => {
+    if (tour && seen) rememberPhoneTour(tour);
+    setTour(null);
+  };
 
   useEffect(() => {
     if (!toast) return;
@@ -134,6 +186,7 @@ export function PhoneApp({ model, concentrates, lotus, overlays }: {
   return (
     <div className="phone-studio min-h-[100dvh] bg-slate-950 font-sans text-slate-100" data-testid="phone-studio">
       <header
+        ref={headerRef}
         className={`sticky top-0 z-30 border-b bg-slate-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-[border-color,box-shadow] duration-200 ${scrolled ? 'border-white/[0.07] shadow-[0_10px_30px_-12px_rgba(2,6,23,0.9)]' : 'border-transparent'}`}
       >
         <div className="mx-auto flex h-14 max-w-lg items-center gap-2.5 px-3">
@@ -169,6 +222,18 @@ export function PhoneApp({ model, concentrates, lotus, overlays }: {
             </span>
           </button>
           )}
+          {tourScreen && (
+          <button
+            type="button"
+            onClick={() => setTour(tourScreen)}
+            aria-label={`Open the ${phoneTourTitle(tourScreen)}`}
+            aria-haspopup="dialog"
+            data-testid="phone-tour-button"
+            className="phone-press inline-flex h-11 w-10 shrink-0 items-center justify-center rounded-full text-slate-400 active:bg-white/10 active:text-slate-200"
+          >
+            <CircleHelp className="h-[22px] w-[22px]" aria-hidden="true" />
+          </button>
+          )}
           {!onLotus && (
           <button
             type="button"
@@ -182,7 +247,8 @@ export function PhoneApp({ model, concentrates, lotus, overlays }: {
           )}
         </div>
         <div className="mx-auto max-w-lg">
-          {onLotus ? null : onConcentrates ? (
+          {/* The Lotus screen draws its own readings here (its drops live in the Lotus calculator). */}
+          {onLotus ? <div id={LOTUS_READINGS_SLOT} /> : onConcentrates ? (
             <div role="tablist" aria-label="Concentrate workflow" className="mx-3 mb-2.5 mt-0.5 grid grid-cols-3 gap-1 rounded-2xl bg-slate-800/70 p-1" data-testid="phone-concentrate-goals">
               {CONCENTRATE_GOALS.map(goal => {
                 const selected = model.concentrateGoal === goal.id;
@@ -328,6 +394,16 @@ export function PhoneApp({ model, concentrates, lotus, overlays }: {
         }}
         testId="phone-reset"
       />
+      {tour && (
+        <ConcentrateGuidedTour
+          key={tour}
+          steps={getPhoneTourSteps(tour)}
+          tourTitle={phoneTourTitle(tour)}
+          testIdPrefix="phone-guided-tour"
+          onClose={reason => closeTour(reason === 'skip')}
+          onFinish={() => closeTour(true)}
+        />
+      )}
       {overlays}
     </div>
   );

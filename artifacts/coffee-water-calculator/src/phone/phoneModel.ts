@@ -6,6 +6,9 @@ import type { RecipePickerGroup } from '../WatermancerIonProfileCard';
 import type { VolumeUnit } from '../volumeUnits';
 import type { ConcentrateGoal } from '../concentrateWorkspaceState';
 
+/** Where the Lotus calculator puts its readings bar: a spot in the phone's sticky header (its drops live there). */
+export const LOTUS_READINGS_SLOT = 'phone-lotus-readings';
+
 /** The phone's two screens: crafting a recipe, and the Concentrates tools. */
 export type PhoneScreen = 'recipe' | 'concentrates' | 'lotus';
 

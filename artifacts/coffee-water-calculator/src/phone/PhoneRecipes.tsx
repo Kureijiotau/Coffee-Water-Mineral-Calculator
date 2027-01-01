@@ -1,6 +1,7 @@
 // Picking, saving and moving recipes in and out. The lists and the saves are App's own.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Check, Download, FilePlus2, FileUp, FlaskConical, Monitor, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Check, Download, FilePlus2, FileUp, FlaskConical, Monitor, RotateCcw, Search, Sparkles, Trash2 } from 'lucide-react';
+import { showWhatsNew } from '../WhatsNew';
 import { filterPickerGroups } from '../recipePickerSearch';
 import { RECIPE_IMPORT_ACCEPT } from '../recipeImport';
 import type { PhoneStudioModel } from './phoneModel';
@@ -313,6 +314,10 @@ export function MoreSheet({ open, onClose, model, onStartOver }: {
           onClose();
           onStartOver();
         }, 'phone-more-reset')}
+        {item(<Sparkles className="h-[18px] w-[18px] text-amber-300" />, "What's new", 'What the latest update added', () => {
+          onClose();
+          showWhatsNew();
+        }, 'phone-more-whats-new')}
         {item(<Monitor className="h-[18px] w-[18px] text-slate-300" />, 'Full site', 'Every tool, made for bigger screens', model.actions.openFullSite, 'phone-more-full-site')}
       </ul>
       <input

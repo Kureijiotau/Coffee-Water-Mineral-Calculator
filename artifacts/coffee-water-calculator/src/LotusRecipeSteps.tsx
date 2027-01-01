@@ -6,7 +6,7 @@ import calciumBottle from '@assets/lotus-bottle-calcium.webp';
 import potassiumBottle from '@assets/lotus-bottle-potassium.webp';
 import sodiumBottle from '@assets/lotus-bottle-sodium.webp';
 import { SALTS, ION_MAP, computeGH, computeIonTotals, computeKH, computeSaltIonPpmTotal, type IonId } from './waterData';
-import { computeModeledTds, formatVolumeValue, volumeUnitShortLabel } from './calculatorShared';
+import { MineralAnalysisLabel, STEP_AMOUNT, STEP_CARD, STEP_NUMBER, computeModeledTds, formatVolumeValue, volumeUnitShortLabel } from './calculatorShared';
 import type { VolumeUnit } from './volumeUnits';
 import { createRecipeShareCardModel, buildRecipeShareCardSvg, rasterizeRecipeShareCard, embedWaterRecipeJsonInPng } from './waterRecipeImage';
 import { serializeRecipeFile, recipeFilenameSlug } from './recipes';
@@ -156,31 +156,27 @@ export function LotusRecipeStepsModal({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           <ol className="space-y-2.5">
-            <li className="flex items-center gap-3 rounded-xl border border-sky-400/15 bg-slate-900/35 p-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-xs font-bold text-sky-100">1</span>
-              <div className="min-w-0 flex-1 text-sm text-slate-200">RO / distilled water</div>
-              <span className="rounded-lg border border-cyan-300/30 bg-cyan-400/15 px-2 py-1 text-sm font-semibold tabular-nums text-cyan-100">{waterAmount(liters)}</span>
+            <li className={`${STEP_CARD} items-center`}>
+              <span className={STEP_NUMBER}>1</span>
+              <div className="min-w-0 flex-1 text-sm font-semibold text-slate-100">RO / distilled water</div>
+              <span className={STEP_AMOUNT}>{waterAmount(liters)}</span>
             </li>
             {bottles.map((bottle, index) => (
-              <li key={bottle.id} className="flex items-center gap-3 rounded-xl border border-rose-300/15 bg-slate-900/35 p-3" data-testid={`lotus-step-${bottle.id}`}>
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-400/20 text-xs font-bold text-rose-100">{index + 2}</span>
+              <li key={bottle.id} className={`${STEP_CARD} items-center`} data-testid={`lotus-step-${bottle.id}`}>
+                <span className={STEP_NUMBER}>{index + 2}</span>
                 <img src={BOTTLE_PHOTOS[bottle.id]} alt="" aria-hidden="true" className="h-12 w-auto shrink-0 object-contain" />
-                <div className="min-w-0 flex-1 text-sm text-slate-200">Lotus {bottle.label}</div>
-                <span className="rounded-lg border border-rose-300/30 bg-rose-400/15 px-2 py-1 text-sm font-semibold tabular-nums text-rose-100">{dropsText(drops[bottle.id])}</span>
+                <div className="min-w-0 flex-1 text-sm font-semibold text-slate-100">Lotus {bottle.label}</div>
+                <span className={STEP_AMOUNT}>{dropsText(drops[bottle.id])}</span>
               </li>
             ))}
-            <li className="flex items-center gap-3 rounded-xl border border-emerald-300/15 bg-slate-900/35 p-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-xs font-bold text-emerald-100">{bottles.length + 2}</span>
-              <div className="min-w-0 flex-1 text-sm text-slate-200">Stir, then brew</div>
+            <li className={`${STEP_CARD} items-center`}>
+              <span className={STEP_NUMBER}>{bottles.length + 2}</span>
+              <div className="min-w-0 flex-1 text-sm font-semibold text-slate-100">Stir, then brew</div>
             </li>
           </ol>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-            {[['GH', gh], ['KH', kh], ['TDS', tds]].map(([label, value]) => (
-              <div key={label as string} className="rounded-xl border border-slate-700/60 bg-slate-900/50 px-2 py-2">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}</div>
-                <div className="text-base font-semibold tabular-nums text-white">{(value as number).toFixed(1)}</div>
-              </div>
-            ))}
+          {/* The same mineral analysis as the other recipe cards: TDS, GH, KH and each ion. */}
+          <div className="mt-3" data-testid="lotus-steps-analysis">
+            <MineralAnalysisLabel recipeName={recipeName} ionReadings={ions} tds={tds} gh={gh} kh={kh} />
           </div>
         </div>
         <div className="shrink-0 border-t border-slate-700/50 p-3">

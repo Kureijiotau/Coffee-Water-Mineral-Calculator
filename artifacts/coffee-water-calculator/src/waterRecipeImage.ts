@@ -26,7 +26,7 @@ const RECIPE_ION_COLORS: Record<string, string> = {
 };
 
 function recipeIonColor(id: string): string {
-  return RECIPE_ION_COLORS[id] ?? '#0d6170';
+  return RECIPE_ION_COLORS[id] ?? '#cbd5e1';
 }
 
 export function getRecipeImageMimeType(
@@ -559,7 +559,7 @@ function roundedRect(x: number, y: number, width: number, height: number, fill: 
   return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="18" fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width="1"` : ''}/>`;
 }
 
-function sectionLabel(x: number, y: number, label: string, color = '#79d9df'): string {
+function sectionLabel(x: number, y: number, label: string, color = '#7c8ba1'): string {
   return svgText(x, y, label.toUpperCase(), {
     fill: color,
     size: 13,
@@ -576,9 +576,9 @@ function renderWaterSection(model: RecipeShareCardModel, x: number, y: number, w
   for (const [index, step] of model.waterSteps.entries()) {
     const nameLines = wrapRecipeShareCardText(step.name, 36);
     const rowHeight = Math.max(58, nameLines.length * 20 + 28);
-    svg += roundedRect(innerX, cursor, innerWidth, rowHeight, index % 2 === 0 ? '#17384a' : '#153346', '#2a6473');
+    svg += roundedRect(innerX, cursor, innerWidth, rowHeight, index % 2 === 0 ? '#0d1624' : '#0d1624', '#253246');
     svg += svgText(innerX + 16, cursor + 22, step.label.toUpperCase(), {
-      fill: '#80b8c2',
+      fill: '#7c8ba1',
       size: 10,
       weight: 700,
       letterSpacing: 1.4,
@@ -587,20 +587,19 @@ function renderWaterSection(model: RecipeShareCardModel, x: number, y: number, w
       innerX + 16,
       cursor + 43 + lineIndex * 20,
       line,
-      { fill: '#ecf7f8', size: 17, weight: 700 },
+      { fill: '#f1f5f9', size: 17, weight: 700 },
     )).join('');
     svg += svgText(innerX + innerWidth - 16, cursor + rowHeight / 2 + 6, step.amount, {
-      fill: '#9ce7e7',
+      fill: '#ffffff',
       size: 21,
-      weight: 700,
-      family: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+      weight: 800,
       anchor: 'end',
     });
     cursor += rowHeight + 10;
   }
   const height = Math.max(100, cursor - y + 18);
   return {
-    svg: roundedRect(x, y, width, height, '#102d3d', '#285466')
+    svg: roundedRect(x, y, width, height, '#111c2b', '#2c3d52')
       + sectionLabel(innerX, y + 31, '01 · Prepare the water')
       + svg,
     height,
@@ -613,7 +612,7 @@ function renderSaltSection(model: RecipeShareCardModel, x: number, y: number, wi
   let cursor = y + 58;
   let svg = '';
   const intro = svgWrappedText(innerX, cursor, model.saltIntro, 73, {
-    fill: '#a8c3cc',
+    fill: '#94a3b8',
     size: 14,
     lineHeight: 20,
   });
@@ -629,21 +628,21 @@ function renderSaltSection(model: RecipeShareCardModel, x: number, y: number, wi
     const isLast = Boolean(step.note);
     const isSilica = step.formula === 'SiO₂';
     const silicaAccent = recipeIonColor('silica');
-    const rowFill = isLast ? '#513245' : isSilica ? '#251e38' : index % 2 === 0 ? '#20334d' : '#213047';
-    const rowStroke = isLast ? '#df8797' : isSilica ? '#7c6da8' : '#3e5c7b';
+    const rowFill = isLast ? '#513245' : isSilica ? '#251e38' : '#0d1624';
+    const rowStroke = isLast ? '#df8797' : isSilica ? '#7c6da8' : '#253246';
     svg += roundedRect(innerX, cursor, innerWidth, rowHeight, rowFill, rowStroke);
     svg += nameLines.map((line, lineIndex) => svgText(
       innerX + 16,
       cursor + 26 + lineIndex * 21,
       line,
-      { fill: isLast ? '#fff0f2' : isSilica ? '#ede8ff' : '#e7f2ff', size: 17, weight: 700 },
+      { fill: isLast ? '#fff0f2' : isSilica ? '#ede8ff' : '#f1f5f9', size: 17, weight: 700 },
     )).join('');
     const metaY = cursor + 26 + nameLines.length * 21;
     svg += metaLines.map((line, lineIndex) => svgText(
       innerX + 16,
       metaY + lineIndex * 17,
       line,
-      { fill: isSilica ? silicaAccent : '#9eb9c9', size: 12, weight: 600 },
+      { fill: isSilica ? silicaAccent : '#7c8ba1', size: 12, weight: 600 },
     )).join('');
     if (noteLines.length > 0) {
       const noteY = metaY + metaLines.length * 17 + 16;
@@ -655,25 +654,23 @@ function renderSaltSection(model: RecipeShareCardModel, x: number, y: number, wi
       )).join('');
     }
     svg += svgText(innerX + innerWidth - 16, cursor + 31, step.amount, {
-      fill: isLast ? '#fff2b5' : isSilica ? silicaAccent : '#b8e6ff',
+      fill: isLast ? '#fff2b5' : isSilica ? silicaAccent : '#ffffff',
       size: 20,
-      weight: 700,
-      family: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+      weight: 800,
       anchor: 'end',
     });
     if (step.contributionPpm > 0) {
       svg += svgText(innerX + innerWidth - 16, cursor + rowHeight - 15, `${step.contributionPpm.toFixed(1)} ${step.contributionLabel ?? 'ppm total'}`, {
-        fill: isSilica ? silicaAccent : '#8ed9e6',
+        fill: isSilica ? silicaAccent : '#7c8ba1',
         size: 11,
         weight: 600,
-        family: 'ui-monospace, SFMono-Regular, Consolas, monospace',
-        anchor: 'end',
+          anchor: 'end',
       });
     }
     cursor += rowHeight + 10;
   }
   if (model.saltSteps.length === 0) {
-    svg += svgText(innerX, cursor + 16, model.emptySaltText?.trim() || 'No mineral salts are needed for this recipe.', { fill: '#a8c3cc', size: 14 });
+    svg += svgText(innerX, cursor + 16, model.emptySaltText?.trim() || 'No mineral salts are needed for this recipe.', { fill: '#94a3b8', size: 14 });
     cursor += 36;
   }
   if (model.concentrateAlternative) {
@@ -692,7 +689,6 @@ function renderSaltSection(model: RecipeShareCardModel, x: number, y: number, wi
       fill: '#ffe9a8',
       size: 20,
       weight: 700,
-      family: 'ui-monospace, SFMono-Regular, Consolas, monospace',
       anchor: 'end',
     });
     cursor += rowHeight + 10;
@@ -700,9 +696,9 @@ function renderSaltSection(model: RecipeShareCardModel, x: number, y: number, wi
   if (model.mixingNote) {
     const noteLines = wrapRecipeShareCardText(model.mixingNote, 72);
     const noteHeight = noteLines.length * 19 + 34;
-    svg += roundedRect(innerX, cursor, innerWidth, noteHeight, '#173b4a', '#4c8791');
+    svg += roundedRect(innerX, cursor, innerWidth, noteHeight, '#0d1624', '#253246');
     svg += svgText(innerX + 16, cursor + 22, 'MIXING VESSEL', {
-      fill: '#8ed9d7',
+      fill: '#7c8ba1',
       size: 10,
       weight: 700,
       letterSpacing: 1.4,
@@ -711,193 +707,119 @@ function renderSaltSection(model: RecipeShareCardModel, x: number, y: number, wi
       innerX + 16,
       cursor + 42 + index * 19,
       line,
-      { fill: '#d1eef0', size: 13, weight: 600 },
+      { fill: '#e2e8f0', size: 13, weight: 600 },
     )).join('');
     cursor += noteHeight + 10;
   }
   const height = Math.max(124, cursor - y + 18);
-  svg = roundedRect(x, y, width, height, '#102d3d', '#285466')
+  svg = roundedRect(x, y, width, height, '#111c2b', '#2c3d52')
     + sectionLabel(innerX, y + 31, model.saltTitle)
     + svg;
   return { svg, height };
 }
 
+const SVG_SANS = 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+
+/**
+ * The water profile, drawn like the recipe card's Mineral analysis panel:
+ * one bar per ion against the largest reading, then GH | GH:KH | KH.
+ */
 function renderAnalysisSection(model: RecipeShareCardModel, x: number, y: number, width: number): { svg: string; height: number } {
   const innerX = x + 26;
   const innerWidth = width - 52;
+  const right = innerX + innerWidth;
   const isTargetPreview = model.analysis.source === 'target-preview';
-  // A hairline blue-gray keyline keeps the ion palette readable on the pale card
-  // without the weight of a black outline or drop shadow.
-  const ionTextOutline = { stroke: '#4b6970', strokeWidth: 0.7, strokeOpacity: 0.85 };
-  const analysisText = (
-    textX: number,
-    textY: number,
-    text: string,
-    options: Parameters<typeof svgText>[3] = {},
-  ) => {
-    const fill = options.fill ?? '#d8e9ef';
-    return svgText(textX, textY, text, {
-      ...options,
-      fill,
-    });
-  };
-  let cursor = y + 58;
+  const muted = '#7c8ba1';
   let svg = '';
-  svg += svgText(innerX, y + 31, 'MINERAL ANALYSIS', {
-    fill: '#47737a',
-    size: 13,
-    weight: 700,
-    letterSpacing: 2.1,
-  });
-  svg += svgText(x + width - 26, y + 31, isTargetPreview ? 'TARGET PREVIEW' : 'FINAL MIX', {
-    fill: '#0d6170',
-    size: 11,
-    weight: 700,
-    letterSpacing: 1.6,
-    anchor: 'end',
-  });
-  const nameLines = wrapRecipeShareCardText(model.recipeName, 26);
-  svg += nameLines.map((line, index) => svgText(
-    x + width / 2,
-    cursor + 25 + index * 25,
-    line,
-    { fill: '#0d6170', size: 23, weight: 700, family: 'Georgia, serif', anchor: 'middle' },
-  )).join('');
-  cursor += Math.max(56, nameLines.length * 25 + 30);
-  svg += `<line x1="${innerX}" y1="${cursor}" x2="${innerX + innerWidth}" y2="${cursor}" stroke="#0d6170" stroke-opacity="0.3"/>`;
-  cursor += 24;
+  let defs = '';
 
+  svg += svgText(innerX, y + 34, isTargetPreview ? 'TARGET PREVIEW' : 'MINERAL ANALYSIS', {
+    fill: muted, size: 12, weight: 700, letterSpacing: 2,
+  });
+  svg += svgText(right, y + 34, isTargetPreview ? 'TARGET TDS' : 'TDS', {
+    fill: muted, size: 12, weight: 700, letterSpacing: 2, anchor: 'end',
+  });
+  svg += svgText(right, y + 68, model.analysis.tds.toFixed(1), { fill: '#ffffff', size: 32, weight: 800, anchor: 'end' });
+  svg += svgText(right, y + 86, 'mg/L', { fill: muted, size: 11, weight: 600, anchor: 'end' });
+  const nameLines = wrapRecipeShareCardText(model.recipeName, 16);
+  svg += nameLines.map((line, index) => svgText(innerX, y + 64 + index * 26, line, {
+    fill: '#ffffff', size: 22, weight: 700,
+  })).join('');
+  const subtitleY = y + 60 + nameLines.length * 26;
+  svg += svgText(innerX, subtitleY, isTargetPreview ? 'selected profile targets' : 'per litre of finished water', {
+    fill: muted, size: 11, weight: 600,
+  });
+  let cursor = Math.max(y + 100, subtitleY + 14) + 20;
+
+  const maximum = Math.max(0, ...model.analysis.ions.map(ion => ion.value));
   const categories: Array<RecipeShareCardIon['category']> = [
     'Cations',
     'Anions',
     'Other modeled ions',
     'Supplemental ions',
   ];
-  for (const category of categories) {
+  categories.forEach((category, categoryIndex) => {
     const ions = model.analysis.ions.filter(ion => ion.category === category);
-    if (ions.length === 0) continue;
-    svg += svgText(innerX, cursor, category.toUpperCase(), {
-      fill: '#47737a',
-      size: 11,
-      weight: 700,
-      letterSpacing: 1.7,
+    if (ions.length === 0) return;
+    svg += svgText(innerX, cursor, category.toUpperCase(), { fill: muted, size: 11, weight: 700, letterSpacing: 1.7 });
+    cursor += 6;
+    ions.forEach((ion, index) => {
+      const color = recipeIonColor(ion.id);
+      const nameFill = model.colorIonReferences ? color : '#e2e8f0';
+      svg += `<text x="${innerX}" y="${cursor + 24}" fill="${nameFill}" font-family="${SVG_SANS}" font-size="15" font-weight="600">${escapeXml(ion.name)}<tspan dx="8" fill="${color}" font-size="12" font-weight="700">${escapeXml(ion.formula)}</tspan></text>`;
+      svg += `<text x="${right}" y="${cursor + 24}" fill="#ffffff" font-family="${SVG_SANS}" font-size="17" font-weight="800" text-anchor="end">${ion.value.toFixed(1)}<tspan dx="4" fill="${muted}" font-size="10" font-weight="600">mg/L</tspan></text>`;
+      const barY = cursor + 33;
+      svg += `<rect x="${innerX}" y="${barY}" width="${innerWidth}" height="7" rx="3.5" fill="#0a111d"/>`;
+      const barWidth = maximum > 0 ? innerWidth * Math.min(1, Math.max(0, ion.value / maximum)) : 0;
+      if (barWidth > 0) {
+        const gradientId = `recipe-ion-bar-${categoryIndex}-${index}`;
+        defs += `<linearGradient id="${gradientId}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="${color}" stop-opacity="0.55"/><stop offset="1" stop-color="${color}"/></linearGradient>`;
+        svg += `<rect x="${innerX}" y="${barY}" width="${barWidth.toFixed(1)}" height="7" rx="${Math.min(3.5, barWidth / 2).toFixed(2)}" fill="url(#${gradientId})"/>`;
+      }
+      if (index < ions.length - 1) {
+        svg += `<line x1="${innerX}" y1="${cursor + 50}" x2="${right}" y2="${cursor + 50}" stroke="#334155" stroke-opacity="0.45"/>`;
+      }
+      cursor += 50;
     });
-    cursor += 18;
-    for (const ion of ions) {
-      const rowHeight = 48;
-      svg += `<line x1="${innerX}" y1="${cursor + rowHeight}" x2="${innerX + innerWidth}" y2="${cursor + rowHeight}" stroke="${recipeIonColor(ion.id)}" stroke-opacity="0.42"/>`;
-      svg += analysisText(innerX, cursor + 18, ion.formula, {
-        fill: recipeIonColor(ion.id),
-        size: 13,
-        weight: 700,
-        ...ionTextOutline,
-      });
-      svg += svgText(innerX, cursor + 36, ion.name, {
-        fill: model.colorIonReferences ? recipeIonColor(ion.id) : '#0b1117',
-        size: 12,
-        weight: 600,
-      });
-      svg += svgText(innerX + innerWidth, cursor + rowHeight / 2 + 5, ion.value.toFixed(1), {
-        fill: recipeIonColor(ion.id),
-        size: 18,
-        weight: 700,
-        family: 'ui-monospace, SFMono-Regular, Consolas, monospace',
-        anchor: 'end',
-        ...ionTextOutline,
-      });
-      svg += svgText(innerX + innerWidth, cursor + rowHeight / 2 + 20, 'mg/L', {
-        fill: '#47737a',
-        size: 9,
-        weight: 700,
-        letterSpacing: 1.1,
-        anchor: 'end',
-      });
-      cursor += rowHeight;
-    }
-    cursor += 18;
-  }
-
-  const metricTop = cursor;
-  svg += `<line x1="${innerX}" y1="${metricTop}" x2="${innerX + innerWidth}" y2="${metricTop}" stroke="#0d6170" stroke-opacity="0.3"/>`;
-  const metrics = [
-    [isTargetPreview ? 'TARGET TDS' : 'APPROX. TDS', model.analysis.tds],
-    ['GH', model.analysis.gh],
-    ['KH', model.analysis.kh],
-  ] as const;
-  const metricWidth = innerWidth / metrics.length;
-  metrics.forEach(([label, value], index) => {
-    const metricX = innerX + metricWidth * index + metricWidth / 2;
-    const metricColor = model.colorIonReferences
-      ? label === 'GH'
-        ? recipeIonColor('magnesium')
-        : label === 'KH'
-          ? recipeIonColor('bicarbonate')
-          : '#47737a'
-      : '#47737a';
-    svg += svgText(metricX, metricTop + 29, label, {
-      fill: metricColor,
-      size: 10,
-      weight: 700,
-      letterSpacing: 1.2,
-      anchor: 'middle',
-    });
-    svg += svgText(metricX, metricTop + 56, value.toFixed(1), {
-      fill: model.colorIonReferences && label === 'GH'
-        ? recipeIonColor('magnesium')
-        : model.colorIonReferences && label === 'KH'
-          ? recipeIonColor('bicarbonate')
-          : '#0d6170',
-      size: 25,
-      weight: 700,
-      family: 'ui-monospace, SFMono-Regular, Consolas, monospace',
-      anchor: 'middle',
-    });
-    svg += svgText(metricX, metricTop + 72, 'ppm', {
-      fill: '#47737a',
-      size: 9,
-      weight: 700,
-      letterSpacing: 1,
-      anchor: 'middle',
-    });
+    cursor += 24;
   });
-  cursor = metricTop + 96;
+
+  // GH takes the colors of the ions it counts, KH the color of bicarbonate.
+  const ghFrom = recipeIonColor('calcium');
+  const ghTo = recipeIonColor('magnesium');
+  const khColor = recipeIonColor('bicarbonate');
+  const stripTop = cursor - 6;
+  const stripHeight = 92;
+  const middleWidth = 86;
+  const sideWidth = (innerWidth - middleWidth) / 2;
+  const middleX = innerX + sideWidth;
   const ratio = model.analysis.kh > 0
-    ? `${(model.analysis.gh / model.analysis.kh).toFixed(1)}:1`
-    : model.analysis.gh > 0 ? '∞:1' : '—';
-  svg += svgText(
-    innerX,
-    cursor + 4,
-    `Estimated ${isTargetPreview ? 'target' : 'final'} TDS: ${model.analysis.tds.toFixed(1)} ppm`,
-    {
-      fill: '#47737a',
-      size: 11,
-      weight: 700,
-    },
-  );
-  if (model.colorIonReferences) {
-    svg += `<text x="${innerX + innerWidth}" y="${cursor + 4}" fill="#47737a" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11" font-weight="700" text-anchor="end"><tspan fill="${recipeIonColor('magnesium')}">GH</tspan><tspan>:</tspan><tspan fill="${recipeIonColor('bicarbonate')}">KH</tspan><tspan> ${escapeXml(ratio)}</tspan></text>`;
-  } else {
-    svg += svgText(innerX + innerWidth, cursor + 4, `GH:KH ${ratio}`, {
-      fill: '#47737a',
-      size: 11,
-      weight: 700,
-      family: 'ui-monospace, SFMono-Regular, Consolas, monospace',
-      anchor: 'end',
-    });
-  }
-  const height = cursor - y + 32;
-  const gridPatternId = 'recipe-analysis-grid';
-  const gridOverlay = `
-    <defs>
-      <pattern id="${gridPatternId}" width="8" height="8" patternUnits="userSpaceOnUse">
-        <path d="M 0 8 L 0 0 L 8 0" fill="none" stroke="#0d6170" stroke-opacity="0.12" stroke-width="1"/>
-        <path d="M 8 0 L 8 8 L 0 8" fill="none" stroke="#0d6170" stroke-opacity="0.08" stroke-width="1"/>
-      </pattern>
-    </defs>
-    <rect x="${x}" y="${y}" width="${width}" height="${height}" rx="18" fill="url(#${gridPatternId})" opacity="0.3"/>
-  `;
+    ? `${(model.analysis.gh / model.analysis.kh).toFixed(1)} : 1`
+    : model.analysis.gh > 0 ? '∞ : 1' : '—';
+  defs += `<clipPath id="recipe-hardness-clip"><rect x="${innerX}" y="${stripTop}" width="${innerWidth}" height="${stripHeight}" rx="16"/></clipPath>`;
+  defs += `<linearGradient id="recipe-gh-fill" x1="0" y1="0" x2="1" y2="0.6"><stop offset="0" stop-color="${ghFrom}" stop-opacity="0.32"/><stop offset="1" stop-color="${ghTo}" stop-opacity="0.1"/></linearGradient>`;
+  defs += `<linearGradient id="recipe-kh-fill" x1="1" y1="0" x2="0" y2="0.6"><stop offset="0" stop-color="${khColor}" stop-opacity="0.3"/><stop offset="1" stop-color="${khColor}" stop-opacity="0.06"/></linearGradient>`;
+  svg += `<g clip-path="url(#recipe-hardness-clip)">`
+    + `<rect x="${innerX}" y="${stripTop}" width="${sideWidth}" height="${stripHeight}" fill="#0d1624"/>`
+    + `<rect x="${innerX}" y="${stripTop}" width="${sideWidth}" height="${stripHeight}" fill="url(#recipe-gh-fill)"/>`
+    + `<rect x="${middleX}" y="${stripTop}" width="${middleWidth}" height="${stripHeight}" fill="#0b1222"/>`
+    + `<rect x="${middleX + middleWidth}" y="${stripTop}" width="${sideWidth}" height="${stripHeight}" fill="#0d1624"/>`
+    + `<rect x="${middleX + middleWidth}" y="${stripTop}" width="${sideWidth}" height="${stripHeight}" fill="url(#recipe-kh-fill)"/>`
+    + `</g>`;
+  svg += `<rect x="${innerX}" y="${stripTop}" width="${innerWidth}" height="${stripHeight}" rx="16" fill="none" stroke="#334155"/>`;
+  svg += svgText(innerX + 16, stripTop + 24, 'GH', { fill: ghFrom, size: 11, weight: 800, letterSpacing: 1.8 });
+  svg += svgText(innerX + 16, stripTop + 58, model.analysis.gh.toFixed(1), { fill: '#ffffff', size: 30, weight: 800 });
+  svg += svgText(innerX + 16, stripTop + 78, 'hardness', { fill: '#94a3b8', size: 11, weight: 600 });
+  svg += svgText(middleX + middleWidth / 2, stripTop + 40, 'GH : KH', { fill: muted, size: 9, weight: 700, letterSpacing: 1.2, anchor: 'middle' });
+  svg += svgText(middleX + middleWidth / 2, stripTop + 62, ratio, { fill: '#ffffff', size: 17, weight: 800, anchor: 'middle' });
+  svg += svgText(right - 16, stripTop + 24, 'KH', { fill: khColor, size: 11, weight: 800, letterSpacing: 1.8, anchor: 'end' });
+  svg += svgText(right - 16, stripTop + 58, model.analysis.kh.toFixed(1), { fill: '#ffffff', size: 30, weight: 800, anchor: 'end' });
+  svg += svgText(right - 16, stripTop + 78, 'buffer', { fill: '#94a3b8', size: 11, weight: 600, anchor: 'end' });
+  cursor = stripTop + stripHeight + 24;
+  svg += svgText(right, cursor, 'GH and KH in mg/L as CaCO₃', { fill: muted, size: 10, weight: 600, anchor: 'end' });
+  const height = cursor - y + 22;
   return {
-    svg: roundedRect(x, y, width, height, '#e9f3ee', '#7cc3c5') + gridOverlay + svg,
+    svg: roundedRect(x, y, width, height, '#111c2b', '#2c3d52') + `<defs>${defs}</defs>` + svg,
     height,
   };
 }
@@ -1004,8 +926,8 @@ export function buildRecipeShareCardSvg(input: RecipeShareCardInput): { svg: str
   const contentBottom = Math.max(finalTop + finalHeight, qrTop + qr.height);
   const height = contentBottom + RECIPE_SHARE_CARD_PADDING;
   const headerX = RECIPE_SHARE_CARD_PADDING;
-  let body = `<rect width="${RECIPE_SHARE_CARD_WIDTH}" height="${height}" fill="#071a2a"/>`;
-  body += `<rect x="0" y="0" width="${RECIPE_SHARE_CARD_WIDTH}" height="${RECIPE_SHARE_CARD_PADDING + headerHeight}" fill="#0a2435"/>`;
+  let body = `<rect width="${RECIPE_SHARE_CARD_WIDTH}" height="${height}" fill="#070d19"/>`;
+  body += `<rect x="0" y="0" width="${RECIPE_SHARE_CARD_WIDTH}" height="${RECIPE_SHARE_CARD_PADDING + headerHeight}" fill="#0b1322"/>`;
   body += `<circle cx="${RECIPE_SHARE_CARD_WIDTH - 95}" cy="82" r="66" fill="#1a6670" fill-opacity="0.2"/>`;
   body += `<circle cx="${RECIPE_SHARE_CARD_WIDTH - 140}" cy="30" r="35" fill="#55c9c5" fill-opacity="0.1"/>`;
   body += svgText(headerX, 62, 'WATERMANCER · COFFEE WATER RECIPE', {
@@ -1021,34 +943,32 @@ export function buildRecipeShareCardSvg(input: RecipeShareCardInput): { svg: str
     { fill: '#f2fbfa', size: 31, weight: 700, family: 'Georgia, serif' },
   )).join('');
   body += svgText(headerX, 102 + titleLines.length * 34 + 6, model.batchLabel, { fill: '#a4c5cc', size: 14, weight: 600 });
-  body += roundedRect(RECIPE_SHARE_CARD_WIDTH - RECIPE_SHARE_CARD_PADDING - 260, 44, 260, 72, '#123c4a', '#2b7880');
+  body += roundedRect(RECIPE_SHARE_CARD_WIDTH - RECIPE_SHARE_CARD_PADDING - 260, 44, 260, 72, '#111c2b', '#2c3d52');
   body += svgText(RECIPE_SHARE_CARD_WIDTH - RECIPE_SHARE_CARD_PADDING - 240, 69, 'ESTIMATED FINAL TDS', {
-    fill: '#8ed9d7',
+    fill: '#7c8ba1',
     size: 11,
     weight: 700,
     letterSpacing: 1.5,
   });
   body += svgText(RECIPE_SHARE_CARD_WIDTH - RECIPE_SHARE_CARD_PADDING - 240, 99, `${model.analysis.tds.toFixed(1)} ppm`, {
-    fill: '#f6ffff',
+    fill: '#ffffff',
     size: 26,
-    weight: 700,
-    family: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+    weight: 800,
   });
   body += water.svg + salt.svg + analysis.svg + qr.svg;
-  body += roundedRect(RECIPE_SHARE_CARD_PADDING, finalTop, leftWidth, finalHeight, '#12382f', '#3d8f78');
-  body += sectionLabel(RECIPE_SHARE_CARD_PADDING + 26, finalTop + 31, 'Final · Verify and brew', '#8ce1b1');
+  body += roundedRect(RECIPE_SHARE_CARD_PADDING, finalTop, leftWidth, finalHeight, '#111c2b', '#2c3d52');
+  body += sectionLabel(RECIPE_SHARE_CARD_PADDING + 26, finalTop + 31, 'Final · Verify and brew', '#7c8ba1');
   body += finalLines.map((line, index) => svgText(
     RECIPE_SHARE_CARD_PADDING + 26,
     finalTop + 58 + index * 21,
     line,
-    { fill: '#dcf8e8', size: 14, weight: 600 },
+    { fill: '#e2e8f0', size: 14, weight: 600 },
   )).join('');
   if (model.tdsTarget > 0) {
     body += svgText(RECIPE_SHARE_CARD_PADDING + leftWidth - 26, finalTop + 31, `${model.tdsTarget.toFixed(1)} ppm target`, {
-      fill: '#baf5d0',
+      fill: '#ffffff',
       size: 13,
-      weight: 700,
-      family: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+      weight: 800,
       anchor: 'end',
     });
   }
@@ -1103,7 +1023,7 @@ export async function rasterizeRecipeShareCard(
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Could not create the recipe share card canvas.');
     context.scale(safeRatio, safeRatio);
-    context.fillStyle = '#071a2a';
+    context.fillStyle = '#070d19';
     context.fillRect(0, 0, width, height);
     context.drawImage(image, 0, 0, width, height);
     return await new Promise<Blob>((resolve, reject) => {

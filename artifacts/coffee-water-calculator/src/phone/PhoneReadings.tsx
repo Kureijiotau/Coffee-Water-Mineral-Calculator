@@ -1,7 +1,7 @@
 // The live readings of the water being made: a bar that stays on screen while you edit, and a sheet with the
 // full composition. Numbers come straight from App (see PhoneStudioModel.readings).
 import { ChevronDown } from 'lucide-react';
-import { ION_MAP, classifyIon, computeGH, computeKH, findIonOvershoots, type IonId, type TrafficLevel } from '../waterData';
+import { ION_MAP, classifyIon, computeGH, computeKH, findIonOvershoots, type IonId, type TrafficLevel, type WaterProfile } from '../waterData';
 import { HelpTip } from '../HelpTip';
 import { IonName } from '../ChemColor';
 import { TasteCupMini, TasteCupPanel, useTasteCupHidden } from '../TasteCup';
@@ -19,7 +19,10 @@ const LEVEL_BAR: Record<TrafficLevel, string> = {
   red: 'bg-rose-500',
 };
 
-const shownIons = (readings: PhoneStudioModel['readings']) => [
+/** What the bar needs: the finished water and its TDS; with a profile, each ion gets its range color. */
+type BarReadings = { finished: Record<IonId, number>; tds: number; profile?: WaterProfile };
+
+const shownIons = (readings: BarReadings) => [
   ...MAIN_IONS,
   ...(readings.finished.citrates > 0.05 ? (['citrates'] as IonId[]) : []),
 ];
@@ -57,15 +60,16 @@ function Metric({ label, value, testId }: { label: string; value: number; testId
   );
 }
 
-export function ReadingsBar({ readings, onOpen, onOpenTaste }: {
-  readings: PhoneStudioModel['readings'];
+export function ReadingsBar({ readings, onOpen, onOpenTaste, openLabel = "Open the water's full composition" }: {
+  readings: BarReadings;
   onOpen: () => void;
-  /** Opens the big taste cup. */
-  onOpenTaste: () => void;
+  /** Opens the big taste cup. Without it the bar shows no cup. */
+  onOpenTaste?: () => void;
+  openLabel?: string;
 }) {
   const { finished, profile } = readings;
   const ions = shownIons(readings);
-  const cupHidden = useTasteCupHidden();
+  const cupHidden = useTasteCupHidden() || !onOpenTaste;
   return (
     <div className="relative px-3 pb-2.5 pt-2">
       {/* The whole bar opens the composition; the cup in its corner opens the taste cup. */}
@@ -73,7 +77,7 @@ export function ReadingsBar({ readings, onOpen, onOpenTaste }: {
         type="button"
         onClick={onOpen}
         data-testid="phone-readings"
-        aria-label="Open the water's full composition"
+        aria-label={openLabel}
         className="absolute inset-0 active:bg-white/[0.03]"
       />
       <div className="pointer-events-none relative flex min-h-[34px] items-center justify-between gap-2">
@@ -105,7 +109,7 @@ export function ReadingsBar({ readings, onOpen, onOpenTaste }: {
             key={id}
             id={id}
             value={finished[id] ?? 0}
-            level={(finished[id] ?? 0) > 0.05 ? classifyIon(finished[id] ?? 0, profile.ranges[id]) : null}
+            level={profile && (finished[id] ?? 0) > 0.05 ? classifyIon(finished[id] ?? 0, profile.ranges[id]) : null}
           />
         ))}
       </div>

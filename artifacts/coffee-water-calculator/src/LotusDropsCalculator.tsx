@@ -1,6 +1,7 @@
 // Lotus drops: craft a recipe with the four official Lotus bottles, one drop at a time.
 // Rules in docs/decisions/lotus-drops-calculator.md.
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ExternalLink, ListChecks, Save, Sparkles, X } from 'lucide-react';
 import lotusLogo from '@assets/lotus-logo.webp';
 import magnesiumBottle from '@assets/lotus-bottle-magnesium.webp';
@@ -15,7 +16,8 @@ import { volumeUnitShortLabel, computeModeledTds } from './calculatorShared';
 import { createVolumeInputValues, updateVolumeInputValue, type VolumeUnit } from './volumeUnits';
 import { HelpTip } from './HelpTip';
 import { Stepper } from './phone/ui';
-import { TasteCupPanel } from './TasteCup';
+import { ReadingsBar } from './phone/PhoneReadings';
+import { LOTUS_READINGS_SLOT } from './phone/phoneModel';
 import { IonName, SaltName } from './ChemColor';
 import { SALTS, computeGH, computeKH, ION_MAP, type IonId, type SaltRecipeEntry } from './waterData';
 import { lotusStyleFactor, type LotusDropperStyle } from './lotusConcentrate';
@@ -273,6 +275,13 @@ export function LotusDropsCalculator({
   };
   const canUpdate = Boolean(savedRecipeId) && anyDrops && score < 0.9995;
 
+  // On the phone, the same readings bar as the Recipe screen sits in the sticky header (no taste cup here).
+  const readingsRef = useRef<HTMLElement>(null);
+  const [phoneBarSlot, setPhoneBarSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setPhoneBarSlot(layout === 'phone' ? document.getElementById(LOTUS_READINGS_SLOT) : null);
+  }, [layout]);
+
   const gh = computeGH(ions);
   const kh = computeKH(ions);
   const tds = computeModeledTds(saltTargets, {}, 1);
@@ -284,7 +293,15 @@ export function LotusDropsCalculator({
 
   return (
     <div className="flex flex-col gap-4" data-testid="lotus-drops">
-      <section className="app-card app-panel-surface overflow-hidden rounded-2xl border border-rose-300/25 bg-slate-800/70 shadow-xl backdrop-blur">
+      {phoneBarSlot && createPortal(
+        <ReadingsBar
+          readings={{ finished: ions, tds }}
+          openLabel="Show the readings against the recipe"
+          onOpen={() => readingsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+        />,
+        phoneBarSlot,
+      )}
+      <section className="app-card app-panel-surface overflow-hidden rounded-2xl border border-rose-300/25 bg-slate-800/70 shadow-xl backdrop-blur" data-testid="lotus-recipe-section">
         <div className="flex items-center gap-3 border-b border-rose-300/15 bg-gradient-to-r from-rose-500/10 via-transparent to-transparent px-4 py-3 sm:px-6">
           <img src={lotusLogo} alt="Lotus" className="h-9 w-auto shrink-0 drop-shadow-[0_0_10px_rgba(251,113,133,0.25)]" />
           <div className="min-w-0 flex-1">
@@ -423,7 +440,7 @@ export function LotusDropsCalculator({
         </div>
       </section>
 
-      <section className="app-card app-panel-surface overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-800/70 shadow-xl backdrop-blur">
+      <section className="app-card app-panel-surface overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-800/70 shadow-xl backdrop-blur" data-testid="lotus-bottles-section">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-slate-700/50 px-4 py-3 sm:px-6">
           <BatchVolume liters={batchLiters} volumeUnit={volumeUnit} onChangeLiters={onChangeLiters} setVolumeUnit={setVolumeUnit} />
           <div className="flex items-center gap-1.5">
@@ -468,6 +485,7 @@ export function LotusDropsCalculator({
       </section>
 
       <section
+        ref={readingsRef}
         className="app-card app-panel-surface overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-800/70 px-4 py-4 shadow-xl backdrop-blur sm:px-6"
         data-testid="lotus-readings"
       >
@@ -493,8 +511,6 @@ export function LotusDropsCalculator({
           })}
         </div>
       </section>
-
-      <TasteCupPanel ions={ions} />
 
       {layout === 'page' ? (
         <button
@@ -602,11 +618,13 @@ function BottleCard({
         enabled ? 'border-slate-600/60 bg-slate-900/50' : 'border-slate-800 bg-slate-950/40'
       }`}
     >
-      <img
-        src={BOTTLE_PHOTOS[bottle.id]}
-        alt={`Lotus ${bottle.label} bottle`}
-        className={`h-28 w-auto shrink-0 self-center object-contain transition ${enabled ? '' : 'opacity-40 grayscale'}`}
-      />
+      <div className={`flex shrink-0 items-center justify-center self-center rounded-xl bg-white px-3 py-2 transition lg:self-stretch ${enabled ? '' : 'opacity-40 grayscale'}`}>
+        <img
+          src={BOTTLE_PHOTOS[bottle.id]}
+          alt={`Lotus ${bottle.label} bottle`}
+          className="h-24 w-auto object-contain"
+        />
+      </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">

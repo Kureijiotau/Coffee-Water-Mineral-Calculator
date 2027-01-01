@@ -78,43 +78,68 @@ export function SaltIonBadges({
   );
 }
 
+/** Shared with the Mineral analysis panel, so the whole recipe card reads as one piece. */
+export const STEP_CARD = 'flex gap-3 rounded-[1.35rem] border border-slate-700/60 bg-slate-800/70 p-4';
+export const STEP_NUMBER = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-950/70 text-xs font-bold text-slate-200 ring-1 ring-slate-600/60';
+export const STEP_TITLE = 'text-base font-bold text-white';
+export const STEP_EYEBROW = 'text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500';
+export const STEP_ROW = 'flex items-center justify-between gap-3 border-b border-slate-700/45 py-2 last:border-b-0';
+export const STEP_ROW_BLOCK = 'border-b border-slate-700/45 py-2 last:border-b-0';
+export const STEP_AMOUNT = 'shrink-0 text-right text-[17px] font-extrabold leading-none tabular-nums text-white';
+
+/** Neutral tokens for rows without an ion color of their own (lactate). */
+const NEUTRAL_ION_FG = '#cbd5e1';
+
+function ionRowColor(id: IonId | 'lactate'): string {
+  return id === 'lactate' ? NEUTRAL_ION_FG : ION_MAP[id].color.foreground;
+}
+
 function MineralAnalysisIonRow({
   id,
   value,
-  isTargetPreview = false,
+  maximum,
 }: {
   id: IonId | 'lactate';
   value: number;
-  isTargetPreview?: boolean;
+  /** The largest reading on the card; bars are drawn against it. */
+  maximum: number;
 }) {
-  const isSupplementalLactate = id === 'lactate';
-  const ion = isSupplementalLactate ? SUPPLEMENTAL_ION_MAP.lactate : ION_MAP[id];
-  const style = isSupplementalLactate
-    ? {
-      '--ion-light-fg': '#0d6170',
-      '--ion-border': 'rgba(13, 97, 112, 0.15)',
-    } as CSSProperties
-    : ionVisualStyle(id);
+  const ion = id === 'lactate' ? SUPPLEMENTAL_ION_MAP.lactate : ION_MAP[id];
+  const color = ionRowColor(id);
+  const width = maximum > 0 ? Math.min(100, Math.max(0, (value / maximum) * 100)) : 0;
   return (
-    <div
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-[#0d6170]/15 py-2.5 last:border-b-0"
-      style={{ ...style, borderBottomColor: 'var(--ion-border)' }}
-    >
-      <div className="min-w-0">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <span className="shrink-0 font-mono text-[13px] font-bold tracking-tight text-[color:var(--ion-light-fg)]" title={ion.name}>{ion.formula}</span>
-          <span className="truncate text-[11px] font-semibold tracking-tight text-[#173f49]">{ion.name}</span>
-        </div>
-        <div className="mt-0.5 text-[8px] font-semibold uppercase tracking-[0.14em] text-[#47737a]/80">
-          {isTargetPreview ? 'target concentration' : 'final concentration'}
-        </div>
-      </div>
-      <div className="text-right">
-        <div className="font-mono text-lg font-bold leading-none tabular-nums text-[color:var(--ion-light-fg)]">
+    <div className="border-b border-slate-700/45 py-2 last:border-b-0" data-testid={`mineral-analysis-${id}`}>
+      <div className="flex items-baseline gap-2">
+        <span className="text-sm font-semibold text-slate-100">{ion.name}</span>
+        <span className="text-[11px] font-bold" style={{ color }}>{ion.formula}</span>
+        <span className="ml-auto text-[15px] font-extrabold tabular-nums text-white">
           {value.toFixed(1)}
-        </div>
-        <div className="mt-1 text-[8px] font-bold uppercase tracking-[0.12em] text-[#47737a]">mg/L</div>
+          <span className="ml-1 text-[9px] font-semibold text-slate-500">mg/L</span>
+        </span>
       </div>
+      <div className="mt-1.5 h-[7px] overflow-hidden rounded-full bg-slate-950/80" aria-hidden>
+        <div
+          className="h-full rounded-full"
+          style={{
+            width: `${width}%`,
+            background: `linear-gradient(90deg, ${color}8c, ${color})`,
+            boxShadow: `0 0 12px ${color}59`,
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function MineralAnalysisGroup({ label, rows, maximum }: {
+  label: string;
+  rows: Array<{ id: IonId | 'lactate'; value: number }>;
+  maximum: number;
+}) {
+  return (
+    <div className="mt-3.5">
+      <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">{label}</div>
+      {rows.map(row => <MineralAnalysisIonRow key={row.id} id={row.id} value={row.value} maximum={maximum} />)}
     </div>
   );
 }
@@ -139,123 +164,63 @@ export function MineralAnalysisLabel({
   const displayRecipeName = recipeName.trim() && recipeName !== 'Custom'
     ? recipeName
     : 'Mineral recipe';
-  const otherModeledIonRows = additionalIonRows.filter(row => row.category === 'Other modeled ions');
-  const supplementalIonRows = additionalIonRows.filter(row => row.category === 'Supplemental ions');
-  const summary = [
-    ['TDS', tds, 'ppm'],
-    ['GH', gh, 'ppm'],
-    ['KH', kh, 'ppm'],
-  ] as const;
+  const cations = RECIPE_CARD_CATION_ION_IDS.map(id => ({ id, value: ionReadings[id] ?? 0 }));
+  const anions = RECIPE_CARD_ANION_ION_IDS.map(id => ({ id, value: ionReadings[id] ?? 0 }));
+  const otherModeled = additionalIonRows.filter(row => row.category === 'Other modeled ions');
+  const supplemental = additionalIonRows.filter(row => row.category === 'Supplemental ions');
+  const maximum = Math.max(0, ...[...cations, ...anions, ...additionalIonRows].map(row => row.value));
   // One decimal everywhere, matching the review card and the readings strip.
-  const ghKhRatio = kh > 0 ? `${(gh / kh).toFixed(1)}:1` : '—';
+  const ghKhRatio = kh > 0 ? `${(gh / kh).toFixed(1)} : 1` : '—';
+  // GH takes the colors of the ions it counts, KH the color of bicarbonate.
+  const ghFrom = ION_MAP.calcium.color.foreground;
+  const ghTo = ION_MAP.magnesium.color.foreground;
+  const khColor = ION_MAP.bicarbonate.color.foreground;
 
   return (
     <aside
-      className="relative overflow-hidden rounded-[1.35rem] border border-[#7cc3c5] bg-[#e9f3ee] text-[#173f49] shadow-[0_24px_70px_-35px_rgba(0,0,0,0.9)]"
-      data-light-surface
+      className="rounded-[1.35rem] border border-slate-700/60 bg-slate-800/70 p-4 text-slate-200 shadow-[0_24px_70px_-35px_rgba(0,0,0,0.9)] sm:p-5"
       aria-label={isTargetPreview ? 'Target profile mineral preview' : 'Final mineral contribution'}
+      data-testid="mineral-analysis"
     >
-      <div
-        className="absolute inset-0 opacity-30"
-        style={{
-          backgroundImage: 'repeating-linear-gradient(0deg, transparent 0, transparent 7px, rgba(13,97,112,0.12) 8px), repeating-linear-gradient(90deg, transparent 0, transparent 7px, rgba(13,97,112,0.08) 8px)',
-        }}
-      />
-      <div className="relative p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3 border-b-2 border-[#0d6170] pb-3">
-          <div>
-            <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#47737a]">
-              {isTargetPreview ? 'Target profile' : 'Water profile'}
-            </div>
-            <h2 className="font-['Georgia'] text-lg font-bold tracking-tight text-[#173f49]">Mineral analysis</h2>
-          </div>
-          <div className="text-right">
-            <div className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#0d6170]">
-              {isTargetPreview ? 'Target preview' : 'Current mix'}
-            </div>
-            <div className="mt-0.5 text-[9px] text-[#47737a]">
-              {isTargetPreview ? 'selected profile targets' : 'final contribution'}
-            </div>
-          </div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
+            Mineral analysis{isTargetPreview ? ' · target preview' : ''}
+          </h2>
+          <div className="mt-0.5 truncate text-lg font-bold text-white" title={displayRecipeName}>{displayRecipeName}</div>
+          <div className="text-[10px] text-slate-500">{isTargetPreview ? 'selected profile targets' : 'per litre of finished water'}</div>
         </div>
-
-        <div className="border-b border-[#0d6170]/35 py-3 text-center">
-          <div className="mx-auto max-w-full truncate font-['Georgia'] text-2xl font-bold tracking-tight text-[#0d6170]" title={displayRecipeName}>
-            {displayRecipeName}
-          </div>
-          <div className="mt-2 flex items-center justify-center gap-2 text-[9px] text-[#47737a]">
-            <span className="h-px w-6 bg-[#0d6170]/35" />
-            <span>{isTargetPreview ? 'target profile · preview' : 'per litre of finished water'}</span>
-            <span className="h-px w-6 bg-[#0d6170]/35" />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-x-5 border-b border-[#0d6170]/35 py-3.5">
-          <div>
-            <div className="mb-1.5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#47737a]">
-              <span>Cations</span>
-              <span className="h-px flex-1 bg-[#0d6170]/20" />
-            </div>
-            {RECIPE_CARD_CATION_ION_IDS.map(id => (
-              <MineralAnalysisIonRow key={id} id={id} value={ionReadings[id] ?? 0} isTargetPreview={isTargetPreview} />
-            ))}
-          </div>
-          <div>
-            <div className="mb-1.5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#47737a]">
-              <span>Anions</span>
-              <span className="h-px flex-1 bg-[#0d6170]/20" />
-            </div>
-            {RECIPE_CARD_ANION_ION_IDS.map(id => (
-              <MineralAnalysisIonRow key={id} id={id} value={ionReadings[id] ?? 0} isTargetPreview={isTargetPreview} />
-            ))}
-          </div>
-        </div>
-
-        {otherModeledIonRows.length > 0 && (
-          <div className="border-b border-[#0d6170]/35 py-3">
-            <div className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#47737a]">Other modeled ions</div>
-            {otherModeledIonRows.map(row => (
-              <MineralAnalysisIonRow key={row.id} id={row.id} value={row.value} isTargetPreview={isTargetPreview} />
-            ))}
-          </div>
-        )}
-
-        {supplementalIonRows.length > 0 && (
-          <div className="border-b border-[#0d6170]/35 py-3">
-            <div className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#47737a]">Supplemental ions</div>
-            {supplementalIonRows.map(row => (
-              <MineralAnalysisIonRow key={row.id} id={row.id} value={row.value} isTargetPreview={isTargetPreview} />
-            ))}
-          </div>
-        )}
-
-        <div className="grid grid-cols-3 gap-2 border-b border-[#0d6170]/35 py-3 text-center">
-          {summary.map(([label, value, unit]) => (
-            <div
-              key={label}
-              className="rounded-lg border border-[#0d6170]/20 bg-white/40 px-2 py-2"
-            >
-              <div className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#47737a]">
-                {label === 'TDS' ? (isTargetPreview ? 'Target TDS' : 'Approx. TDS') : label}
-              </div>
-              <div className="mt-0.5 font-mono text-base font-bold tabular-nums text-[#0d6170]">{value.toFixed(1)}</div>
-              <div className="text-[8px] uppercase tracking-wider text-[#47737a]">{unit}</div>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex items-center justify-between gap-3 pt-3 text-[9px] text-[#47737a]">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-semibold uppercase tracking-[0.12em]">
-              Estimated {isTargetPreview ? 'target' : 'final'} TDS: <span className="font-mono text-sm tabular-nums text-[#0d6170]">{tds.toFixed(1)}</span> ppm
-            </span>
-            <span className="font-semibold uppercase tracking-[0.12em]">
-              GH:KH ratio: <span className="font-mono text-sm tabular-nums text-[#0d6170]">{ghKhRatio}</span>
-            </span>
-          </div>
-          <span className="font-mono font-bold uppercase tracking-[0.12em]">mg/L = ppm</span>
+        <div className="shrink-0 text-right">
+          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">{isTargetPreview ? 'Target TDS' : 'TDS'}</div>
+          <div className="text-[26px] font-extrabold leading-none tabular-nums text-white" data-testid="mineral-analysis-tds">{tds.toFixed(1)}</div>
+          <div className="mt-0.5 text-[10px] text-slate-500">mg/L</div>
         </div>
       </div>
+
+      <MineralAnalysisGroup label="Cations" rows={cations} maximum={maximum} />
+      <MineralAnalysisGroup label="Anions" rows={anions} maximum={maximum} />
+      {otherModeled.length > 0 && <MineralAnalysisGroup label="Other modeled ions" rows={otherModeled} maximum={maximum} />}
+      {supplemental.length > 0 && <MineralAnalysisGroup label="Supplemental ions" rows={supplemental} maximum={maximum} />}
+
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] overflow-hidden rounded-2xl border border-slate-700/45" data-testid="mineral-analysis-hardness">
+        <div className="min-w-0 px-3.5 py-3" style={{ background: `linear-gradient(120deg, ${ghFrom}4d, ${ghTo}1a)` }}>
+          <div className="text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: ghFrom }}>GH</div>
+          <div className="text-[28px] font-extrabold leading-tight tabular-nums text-white" data-testid="mineral-analysis-gh">{gh.toFixed(1)}</div>
+          <div className="text-[10px] text-slate-300/70">hardness</div>
+        </div>
+        <div className="grid place-items-center bg-slate-950 px-2.5 text-center">
+          <div>
+            <div className="text-[8px] font-bold uppercase tracking-[0.14em] text-slate-500">GH : KH</div>
+            <div className="whitespace-nowrap text-base font-extrabold tabular-nums text-white" data-testid="mineral-analysis-ratio">{ghKhRatio}</div>
+          </div>
+        </div>
+        <div className="min-w-0 px-3.5 py-3 text-right" style={{ background: `linear-gradient(240deg, ${khColor}47, ${khColor}0f)` }}>
+          <div className="text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: khColor }}>KH</div>
+          <div className="text-[28px] font-extrabold leading-tight tabular-nums text-white" data-testid="mineral-analysis-kh">{kh.toFixed(1)}</div>
+          <div className="text-[10px] text-slate-300/70">buffer</div>
+        </div>
+      </div>
+      <div className="mt-2 text-right text-[9px] text-slate-500">GH and KH in mg/L as CaCO₃</div>
     </aside>
   );
 }

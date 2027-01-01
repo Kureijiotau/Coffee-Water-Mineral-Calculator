@@ -56,3 +56,17 @@ export type GuidedTourStep = {
    */
   addedInUpdate?: number;
 };
+
+let openTours = 0;
+
+/** A tour counts itself open while it is on screen, so other pop-ups (What's new) wait their turn. */
+export function noteGuidedTourOpen(): () => void {
+  openTours += 1;
+  return () => {
+    openTours = Math.max(0, openTours - 1);
+  };
+}
+
+export function isGuidedTourOpen(): boolean {
+  return openTours > 0;
+}

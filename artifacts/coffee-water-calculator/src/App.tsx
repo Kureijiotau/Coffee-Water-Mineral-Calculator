@@ -266,6 +266,7 @@ import { useDialogDismiss } from './useDialogDismiss';
 import { type WaterComparisonSource } from './waterComparisonSource';
 import type { SaltTableEntry } from './waterComparisonSource';
 import { PhoneApp } from './phone/PhoneApp';
+import { WhatsNew } from './WhatsNew';
 import { choosePhoneView, usePhoneView } from './phone/usePhoneView';
 import type { PhoneStudioModel } from './phone/phoneModel';
 
@@ -1750,7 +1751,7 @@ function App() {
     : undefined;
   const showRecipeMode = showBrewer || showAlchemist;
   const currentCalculatorTourMode: CalculatorTourMode | null = lotusCalculatorOpen
-    ? null
+    ? 'lotus'
     : showBrewer
     ? 'brewer'
     : showAlchemist
@@ -5520,7 +5521,7 @@ function App() {
           </>
         )}
         lotus={renderLotusCalculator('phone')}
-        overlays={<>{recipeImportLayer}{recipeStepsModal}</>}
+        overlays={<>{recipeImportLayer}{recipeStepsModal}<WhatsNew /></>}
       />
     );
   }
@@ -5548,6 +5549,7 @@ function App() {
         <div className="flex min-h-screen items-start justify-center p-4 sm:p-6">
           <div className="app-page-stack flex w-full max-w-7xl flex-col">
             {recipeImportLayer}
+            <WhatsNew />
             {appHeader}
             <DeferredPanelBoundary label="Mixer">
               <Suspense fallback={<DeferredPanelFallback label="Mixer" />}>
@@ -5968,6 +5970,7 @@ function App() {
         </Suspense>
       )}
       {recipeImportLayer}
+      <WhatsNew />
       {/* Reset confirmation */}
       {showResetConfirm && (
         <div

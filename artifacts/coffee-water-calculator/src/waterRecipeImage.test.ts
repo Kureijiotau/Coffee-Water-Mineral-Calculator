@@ -226,7 +226,7 @@ describe('Watermancer recipe share card', () => {
     expect(long.svg).not.toContain('SHARE LINK');
     expect(long.svg).not.toContain('<image');
     expect(long.svg).not.toContain('QR');
-    expect(long.svg).toContain('stroke="#4b6970" stroke-width="0.7" stroke-opacity="0.85" paint-order="stroke fill"');
+    expect(long.svg).toContain('recipe-hardness-clip');
     expect(long.svg).not.toContain('recipe-ion-text-shadow');
     expect(long.svg).not.toContain('…');
   });
@@ -283,9 +283,9 @@ describe('Watermancer recipe share card', () => {
     expect(card.svg).toContain(lactatePpm.toFixed(1));
     expect(card.svg).toContain('mg/L');
     const svgHeight = Number(card.svg.match(/<svg[^>]*height="(\d+)"/)?.[1]);
-    const lactateLabelY = Number(card.svg.match(/<text x="[^"]+" y="(\d+)"[^>]*>Lactate<\/text>/)?.[1]);
+    const lactateLabelY = Number(card.svg.match(/<text x="[^"]+" y="(\d+)"[^>]*>Lactate<tspan/)?.[1]);
     expect(svgHeight).toBeGreaterThan(lactateLabelY);
-    expect(card.svg.indexOf('APPROX. TDS')).toBeGreaterThan(card.svg.indexOf('Lactate'));
+    expect(card.svg.indexOf('GH : KH')).toBeGreaterThan(card.svg.indexOf('Lactate'));
     expect(withoutSupplementalIons.svg).not.toContain('Citrates');
     expect(withoutSupplementalIons.svg).not.toContain('Lactate');
   });
@@ -321,11 +321,11 @@ describe('Watermancer recipe share card', () => {
       colorIonReferences: true,
     }).svg;
 
-    expect(svg).toMatch(/fill="#fb923c"[^>]*>Calcium<\/text>/);
-    expect(svg).toMatch(/fill="#fde047"[^>]*>GH<\/text>/);
+    expect(svg).toMatch(/fill="#fb923c"[^>]*>Calcium<tspan/);
+    // GH in the colors of calcium and magnesium, KH in bicarbonate's.
+    expect(svg).toMatch(/fill="#fb923c"[^>]*>GH<\/text>/);
+    expect(svg).toContain('stop-color="#fde047"');
     expect(svg).toMatch(/fill="#5eead4"[^>]*>KH<\/text>/);
-    expect(svg).toContain('<tspan fill="#fde047">GH</tspan>');
-    expect(svg).toContain('<tspan fill="#5eead4">KH</tspan>');
   });
 
   it('numbers each salt step once and shows the line above them', () => {
@@ -390,7 +390,8 @@ describe('Watermancer recipe share card', () => {
     expect(targetPreview).toContain('TARGET PREVIEW');
     expect(targetPreview).toContain('40.0');
     expect(targetPreview).toContain('TARGET TDS');
-    expect(targetPreview).toContain('Estimated target TDS: 52.0 ppm');
+    expect(targetPreview).toContain('52.0');
+    expect(targetPreview).toContain('selected profile targets');
     expect(targetPreview).not.toContain('FINAL MIX');
     expect(targetPreview).not.toContain('Estimated final TDS');
   });
