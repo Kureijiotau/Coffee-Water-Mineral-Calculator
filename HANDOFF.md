@@ -6,7 +6,13 @@ Read this before starting; update it before stopping or switching between Claude
 
 ## Where things stand
 
-- Shipped to main on 2027-01-01 at badadb3; dev only adds this handoff note. It carried:
+- Shipped to main on 2027-01-01 at ac38472; dev only adds this handoff note. It carried:
+  - Water profile panel (owner, 2027-01-01): `MineralAnalysisLabel` and the saved card picture use the dark design the owner picked (full ion names, value, a bar under each, a GH : KH strip); the recipe steps on screen (`STEP_*` in `src/calculatorShared.tsx`) and in the picture match it. Import is unchanged; e2e reads a new card by its words and by its embedded data. See `docs/decisions/recipe-card-water-profile.md`.
+  - Tours (owner, 2027-01-01): a Lotus tour on the full site; Recipe and Lotus tours in the phone view, replayed from a ? in the header; What's new now waits for any open tour instead of opening over it (it blocked the tour's buttons, and 9 tour tests failed). See `docs/decisions/guided-tour-updates.md` and `docs/decisions/phone-view.md`.
+  - What's new (owner, 2027-01-01): a short card, once per update, for returning visitors; the phone's More menu opens it again. See `docs/decisions/whats-new.md`.
+  - Lotus page: no taste cup, the readings bar on the phone, the recipe card's analysis uses the new panel, bottles on white tiles.
+  - Checks, run locally: root typecheck, 885 unit tests, check:unused-live, the build; full Playwright 300 passed, 1 skipped, and 1 Concentrates units check failed only under load (it passed 3 of 3 on its own).
+- Shipped to main on 2027-01-01 at badadb3:
   - Phone steppers (owner, 2027-01-01): salts step 1 mg of the owned form for the batch by default, with an mg / ppm switch in the Salts header; water steps and slides 1 mL; holding repeats from 5 to 20 steps a second over 2.5 s, then holds. See `docs/decisions/phone-view.md` (Steppers). Checks: root typecheck, 880 unit tests, the build, the phone spec (10) and the Lotus drops spec (7); the full Playwright suite was not rerun, as only `src/phone/` changed.
 - Shipped to main on 2027-01-01 at 4ab1719:
   - Lotus drops calculator (owner, 2027-01-01; 0dfb6e5): a Lotus tab in the Calculator and the phone view with the four official bottles, whole-drop steppers, Lotus's eight recipes first in the picker (The God Shot added), Match with Lotus, save as salts, steps and a recipe card. Lotus's own recipes match 100% against Lotus's calculator's drops; drop counts roll straight to their new number. See `docs/decisions/lotus-drops-calculator.md`.
@@ -47,6 +53,7 @@ Read this before starting; update it before stopping or switching between Claude
 
 - Set `LAB_PASSWORD` in the API project's Vercel settings (Production), then redeploy the API, to open `/lab`. It never goes in the repo.
 
+- Daily driver on the phone: not in the phone picker yet, because the phone runs Alchemist, which would trim the owner's weights for what Evian brings. Decide how (pinned salts on the phone, or opening it in Watermancer on the full site). See `docs/decisions/signature-recipes.md`.
 - Credit name for Daily driver (now "Watermancer signature recipe").
 - Daily driver's Evian figures: keep the community numbers (no chloride) or switch to the label.
 - Concentrate bottles where chalk or gypsum would form: block them, or keep the warning.
