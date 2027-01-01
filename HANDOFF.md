@@ -6,8 +6,12 @@ Read this before starting; update it before stopping or switching between Claude
 
 ## Where things stand
 
-- Shipped to main on 2027-01-01 at edf3da5; dev only adds this handoff note. It carried:
-  - Phone view (owner, 2027-01-01): screens under 768 px open `src/phone/` instead of the full site: a Recipe screen (salts, mineral waters, batch, save/import/download, recipe card, sticky readings bar with the taste cup) and a Concentrates screen (the full site's tools, shared as `concentrateTools` in `App.tsx`). It only presents App's state and handlers (`PhoneStudioModel`). See `docs/decisions/phone-view.md`. Next: the owner wants a Lotus Drops sub-tab in the calculator (official Lotus bottles, drop steppers, auto-match to a picked recipe), with a phone screen too.
+- Shipped to main on 2027-01-01 at 4ab1719; dev only adds this handoff note. It carried:
+  - Lotus drops calculator (owner, 2027-01-01; 0dfb6e5): a Lotus tab in the Calculator and the phone view with the four official bottles, whole-drop steppers, Lotus's eight recipes first in the picker (The God Shot added), Match with Lotus, save as salts, steps and a recipe card. Lotus's own recipes match 100% against Lotus's calculator's drops; drop counts roll straight to their new number. See `docs/decisions/lotus-drops-calculator.md`.
+  - KH / GH dial (owner, 2027-01-01; 4ab1719): a fourth `/lab` tab that dials KH and GH by roast, with Aiki-colored sliders that stop at the owner's limits and the Calcite out card's pen readings shared both ways. The default limits (sodium 3.4, potassium 1.5, sulfate 7, chloride + sulfate 20) and the roast sweet spots are guesses for the owner to confirm. See `docs/decisions/lab-page.md`.
+  - Checks, run locally: root typecheck, 880 unit tests, check:unused-live, both builds; full Playwright 289 passed, then the 3 Lotus concentrate failures (they didn't know The God Shot) were fixed and the file passes, and the profile-save timing check passed 10 of 10 on its own.
+- Shipped to main on 2027-01-01 at edf3da5:
+  - Phone view (owner, 2027-01-01): screens under 768 px open `src/phone/` instead of the full site: a Recipe screen (salts, mineral waters, batch, save/import/download, recipe card, sticky readings bar with the taste cup) and a Concentrates screen (the full site's tools, shared as `concentrateTools` in `App.tsx`). It only presents App's state and handlers (`PhoneStudioModel`). See `docs/decisions/phone-view.md`.
 - Shipped to main on 2026-12-31 at 32cde7d:
   - Recipe picker search (owner, 2026-12-31): the shared `MineralRecipePicker` (Calculator, Watermancer, profile comparison, Concentrates) opens with a search box; matching lives in `src/recipePickerSearch.ts`. See `docs/decisions/recipe-picker-search.md`.
 - Shipped to main on 2026-12-29 at fd1f7d2:
@@ -50,6 +54,7 @@ Read this before starting; update it before stopping or switching between Claude
 
 - Taste cup bars as draggable sliders that re-dose the chosen salts, built on the tuned model.
 - An app-wide default base water with some minerals instead of zero.
+- A wizard startup act. Two hand-drawn SVG wizards were turned down on 2027-01-01 and the original startup kept; revisit only with a painted wizard image (ions moving inside his crystal ball, then out into the logo).
 
 ## Known issues
 
