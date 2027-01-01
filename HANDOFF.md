@@ -6,7 +6,9 @@ Read this before starting; update it before stopping or switching between Claude
 
 ## Where things stand
 
-- Shipped to main on 2027-01-01 at 4ab1719; dev only adds this handoff note. It carried:
+- Shipped to main on 2027-01-01 at badadb3; dev only adds this handoff note. It carried:
+  - Phone steppers (owner, 2027-01-01): salts step 1 mg of the owned form for the batch by default, with an mg / ppm switch in the Salts header; water steps and slides 1 mL; holding repeats from 5 to 20 steps a second over 2.5 s, then holds. See `docs/decisions/phone-view.md` (Steppers). Checks: root typecheck, 880 unit tests, the build, the phone spec (10) and the Lotus drops spec (7); the full Playwright suite was not rerun, as only `src/phone/` changed.
+- Shipped to main on 2027-01-01 at 4ab1719:
   - Lotus drops calculator (owner, 2027-01-01; 0dfb6e5): a Lotus tab in the Calculator and the phone view with the four official bottles, whole-drop steppers, Lotus's eight recipes first in the picker (The God Shot added), Match with Lotus, save as salts, steps and a recipe card. Lotus's own recipes match 100% against Lotus's calculator's drops; drop counts roll straight to their new number. See `docs/decisions/lotus-drops-calculator.md`.
   - KH / GH dial (owner, 2027-01-01; 4ab1719): a fourth `/lab` tab that dials KH and GH by roast, with Aiki-colored sliders that stop at the owner's limits and the Calcite out card's pen readings shared both ways. The default limits (sodium 3.4, potassium 1.5, sulfate 7, chloride + sulfate 20) and the roast sweet spots are guesses for the owner to confirm. See `docs/decisions/lab-page.md`.
   - Checks, run locally: root typecheck, 880 unit tests, check:unused-live, both builds; full Playwright 289 passed, then the 3 Lotus concentrate failures (they didn't know The God Shot) were fixed and the file passes, and the profile-save timing check passed 10 of 10 on its own.
