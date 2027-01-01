@@ -34,6 +34,12 @@ async function holdTouch(page: Page, target: Locator, durationMs: number) {
 
 const reading = (page: Page, id: 'gh' | 'kh' | 'tds') => page.getByTestId(`phone-${id}`);
 
+/** A stepper's number as its label reads it ("…: 21 mg. Tap to type."), free of the rolling animation. */
+async function stepperNumber(value: Locator): Promise<number> {
+  const match = (await value.getAttribute('aria-label'))?.match(/: ([\d.]+) \w+\. Tap to type\.$/);
+  return match ? Number(match[1]) : Number.NaN;
+}
+
 test('a recipe shows its salts, scale weights and live readings', async ({ page }) => {
   await openStudio(page);
   await pickRecipe(page, 'Kimoi Water');
@@ -41,21 +47,45 @@ test('a recipe shows its salts, scale weights and live readings', async ({ page 
   await expect(page.getByTestId('phone-recipe-name')).toHaveText('Kimoi Water');
   await expect(reading(page, 'gh')).toHaveText('25.0');
   await expect(reading(page, 'kh')).toHaveText('10.0');
-  // 9.51 mg/L of anhydrous MgCl₂, weighed as the hexahydrate: 9.51 × 203.301 / 95.205.
-  await expect(page.getByTestId('phone-salt-mgcl2-target-value')).toContainText('9.51');
+  // Salts count in mg for the 1 L batch by default. 9.51 mg/L of anhydrous MgCl₂, weighed as the
+  // hexahydrate: 9.51 × 203.301 / 95.205 = 20.3 mg.
+  const mgcl2 = page.getByTestId('phone-salt-mgcl2-target-value');
+  await expect(page.getByTestId('phone-salt-unit-mg')).toHaveAttribute('aria-pressed', 'true');
+  await expect(mgcl2).toHaveAttribute('aria-label', /: 20\.3 mg\./);
   await expect(page.getByTestId('phone-salt-mgcl2-weigh')).toHaveText('20.3 mg');
 
+  // A tap goes to the next whole mg, then 1 mg at a time.
   await page.getByTestId('phone-salt-mgcl2-target-plus').tap();
-  await expect(page.getByTestId('phone-salt-mgcl2-target-value')).toContainText('10');
+  await expect(mgcl2).toHaveAttribute('aria-label', /: 21 mg\./);
+  await expect(page.getByTestId('phone-salt-mgcl2-weigh')).toHaveText('21.0 mg');
+  await page.getByTestId('phone-salt-mgcl2-target-plus').tap();
+  await expect(page.getByTestId('phone-salt-mgcl2-weigh')).toHaveText('22.0 mg');
+  await page.getByTestId('phone-salt-mgcl2-target-minus').tap();
+  await expect(mgcl2).toHaveAttribute('aria-label', /: 21 mg\./);
+  await expect(page.getByTestId('phone-salt-mgcl2-weigh')).toHaveText('21.0 mg');
   await expect(page.getByTestId('phone-recipe-name')).toHaveText('Custom recipe');
   await expect(reading(page, 'gh')).not.toHaveText('25.0');
 
-  // Typing replaces the amount.
-  await page.getByTestId('phone-salt-mgcl2-target-value').tap();
+  // ppm counts mg/L of the dry salt instead, 1 per tap: 21 mg is 9.83 mg/L, then 10 and 11.
+  await page.getByTestId('phone-salt-unit-ppm').tap();
+  await expect(mgcl2).toHaveAttribute('aria-label', /: 9\.83 ppm\./);
+  await page.getByTestId('phone-salt-mgcl2-target-plus').tap();
+  await expect(mgcl2).toHaveAttribute('aria-label', /: 10 ppm\./);
+  await page.getByTestId('phone-salt-mgcl2-target-plus').tap();
+  await expect(mgcl2).toHaveAttribute('aria-label', /: 11 ppm\./);
+
+  // Typing replaces the amount, in the unit showing.
+  await mgcl2.tap();
   const input = page.getByTestId('phone-salt-mgcl2-target-input');
   await input.fill('20');
   await input.press('Enter');
   await expect(page.getByTestId('phone-salt-mgcl2-weigh')).toHaveText('42.7 mg');
+  await page.getByTestId('phone-salt-unit-mg').tap();
+  await expect(mgcl2).toHaveAttribute('aria-label', /: 42\.7 mg\./);
+  await mgcl2.tap();
+  await input.fill('30');
+  await input.press('Enter');
+  await expect(page.getByTestId('phone-salt-mgcl2-weigh')).toHaveText('30.0 mg');
 
   // A different form changes only the weight, never the water.
   const ghBefore = await reading(page, 'gh').textContent();
@@ -65,15 +95,52 @@ test('a recipe shows its salts, scale weights and live readings', async ({ page 
   await expect(reading(page, 'gh')).toHaveText(ghBefore ?? '');
 });
 
-test('holding plus keeps stepping', async ({ page }) => {
+test('holding plus or minus keeps stepping by 1, speeding up to a steady top speed', async ({ page }) => {
   await openStudio(page);
   await page.getByTestId('phone-add-salt').tap();
   await page.getByTestId('phone-add-salt-mgso4').tap();
   await expect(page.getByTestId('phone-salt-mgso4')).toBeVisible();
+  const mgso4 = page.getByTestId('phone-salt-mgso4-target-value');
+
+  // About a second held: a few whole mg, starting slowly.
   await holdTouch(page, page.getByTestId('phone-salt-mgso4-target-plus'), 1100);
-  // The number counts up to its new value, so wait for it to settle.
-  await expect.poll(async () => Number((await page.getByTestId('phone-salt-mgso4-target-value').innerText()).replace(/[^\d.]/g, '')))
-    .toBeGreaterThanOrEqual(2);
+  const short = await stepperNumber(mgso4);
+  expect(Number.isInteger(short)).toBe(true);
+  expect(short).toBeGreaterThanOrEqual(2);
+  expect(short).toBeLessThanOrEqual(8);
+
+  // Four seconds held: faster, but never past 20 a second (at most 72 in the 3.6 s after the hold kicks in).
+  await holdTouch(page, page.getByTestId('phone-salt-mgso4-target-plus'), 4000);
+  const long = await stepperNumber(mgso4) - short;
+  expect(Number.isInteger(long)).toBe(true);
+  expect(long).toBeGreaterThanOrEqual(20);
+  expect(long).toBeLessThanOrEqual(72);
+
+  // Minus holds the same way, down to 0 and no further.
+  await holdTouch(page, page.getByTestId('phone-salt-mgso4-target-minus'), 1100);
+  const after = await stepperNumber(mgso4);
+  expect(Number.isInteger(after)).toBe(true);
+  expect(after).toBeLessThan(short + long);
+
+  // Mineral water steps 1 mL a time, and holds too.
+  await page.getByTestId('phone-add-water').tap();
+  await page.getByTestId('phone-water-tab-reference').tap();
+  await page.getByTestId('phone-reference-water').filter({ hasText: 'Glacial' }).tap();
+  const water = page.getByTestId('phone-water');
+  await expect(water).toHaveCount(1);
+  const volume = water.locator('[data-testid$="-value"]');
+  const before = await stepperNumber(volume);
+  await water.locator('[data-testid$="-plus"]').tap();
+  await expect.poll(() => stepperNumber(volume)).toBe(before + 1);
+  await water.locator('[data-testid$="-minus"]').tap();
+  await expect.poll(() => stepperNumber(volume)).toBe(before);
+  await holdTouch(page, water.locator('[data-testid$="-plus"]'), 1100);
+  const held = await stepperNumber(volume) - before;
+  expect(Number.isInteger(held)).toBe(true);
+  expect(held).toBeGreaterThanOrEqual(2);
+  expect(held).toBeLessThanOrEqual(8);
+  // The slider moves 1 mL at a time as well.
+  await expect(water.getByRole('slider')).toHaveAttribute('step', '1');
 });
 
 test('mineral water cuts the salts back and the recipe card matches', async ({ page }) => {

@@ -293,9 +293,22 @@ export function Sheet({
 
 // ── Hold-to-repeat button ─────────────────────────────────────────────────────
 
+// Holding starts repeating after HOLD_DELAY_MS at SLOW_RATE steps a second, then speeds up steadily to
+// FAST_RATE over RAMP_MS and stays there.
+const HOLD_DELAY_MS = 400;
+const SLOW_RATE = 5;
+const FAST_RATE = 20;
+const RAMP_MS = 2500;
+
+/** Time until the next repeat, `heldMs` after repeating began. */
+function repeatDelay(heldMs: number): number {
+  const progress = Math.min(1, Math.max(0, heldMs) / RAMP_MS);
+  return 1000 / (SLOW_RATE + (FAST_RATE - SLOW_RATE) * progress);
+}
+
 /**
- * A tap steps once; holding keeps stepping, faster the longer it is held. It steps on release rather
- * than on touch, so a scroll that happens to start on the button never changes anything.
+ * A tap steps once; holding keeps stepping, faster the longer it is held, up to a steady top speed. A tap
+ * steps on release rather than on touch, so a scroll that happens to start on the button never changes anything.
  */
 export function RepeatButton({
   onStep,
@@ -323,18 +336,24 @@ export function RepeatButton({
   };
   useEffect(() => stop, []);
 
-  const start = (event: React.PointerEvent) => {
+  const start = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (disabled || event.button !== 0) return;
     repeated.current = false;
     stop();
-    let delay = 150;
+    // Keep the press even if the finger drifts off the button while holding.
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Not every pointer can be captured; the hold still works without it.
+    }
+    let began = 0;
     const tick = () => {
+      if (!repeated.current) began = performance.now();
       repeated.current = true;
       onStepRef.current();
-      delay = Math.max(45, delay * 0.86);
-      timer.current = window.setTimeout(tick, delay);
+      timer.current = window.setTimeout(tick, repeatDelay(performance.now() - began));
     };
-    timer.current = window.setTimeout(tick, 420);
+    timer.current = window.setTimeout(tick, HOLD_DELAY_MS);
   };
 
   return (
@@ -355,7 +374,7 @@ export function RepeatButton({
         }
         onStepRef.current();
       }}
-      className={`phone-press select-none touch-manipulation ${className}`}
+      className={`phone-press select-none touch-manipulation [-webkit-touch-callout:none] ${className}`}
     >
       {children}
     </button>

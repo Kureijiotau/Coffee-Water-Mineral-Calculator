@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAmount, formatIon, formatWeigh, parseTyped, stepBatch, stepSaltTarget, stepWaterMl } from './phoneFormat';
+import { formatAmount, formatIon, formatWeigh, parseTyped, saltMgDecimals, stepBatch, stepWaterMl, stepWhole } from './phoneFormat';
 
 describe('phone formatting', () => {
   it('trims trailing zeros', () => {
@@ -32,27 +32,31 @@ describe('phone formatting', () => {
 });
 
 describe('phone steppers', () => {
-  it('steps salt targets on a grid that widens as they grow', () => {
-    expect(stepSaltTarget(0, 1)).toBe(0.5);
-    expect(stepSaltTarget(9.5, 1)).toBe(10);
-    expect(stepSaltTarget(10, 1)).toBe(11);
-    expect(stepSaltTarget(12.3, 1)).toBe(13);
-    expect(stepSaltTarget(50, 1)).toBe(55);
-    expect(stepSaltTarget(10, -1)).toBe(9.5);
-    expect(stepSaltTarget(11, -1)).toBe(10);
-    expect(stepSaltTarget(12.3, -1)).toBe(12);
-    expect(stepSaltTarget(55, -1)).toBe(50);
-    expect(stepSaltTarget(0.2, -1)).toBe(0);
-    expect(stepSaltTarget(0, -1)).toBe(0);
+  it('steps salts one whole unit at a time, from the value as shown', () => {
+    expect(stepWhole(0, 1)).toBe(1);
+    expect(stepWhole(12, 1)).toBe(13);
+    expect(stepWhole(12, -1)).toBe(11);
+    expect(stepWhole(12.3, 1)).toBe(13);
+    expect(stepWhole(12.3, -1)).toBe(12);
+    expect(stepWhole(0.2, -1)).toBe(0);
+    expect(stepWhole(0, -1)).toBe(0);
+    // 41.96 mg reads as 42 on screen, so one tap goes to 43 or 41.
+    expect(stepWhole(41.96, 1, 1)).toBe(43);
+    expect(stepWhole(41.96, -1, 1)).toBe(41);
+    // A stored target can miss a whole mg by a hair; it still steps a full 1.
+    expect(stepWhole(42.0011, 1, 1)).toBe(43);
+    expect(stepWhole(41.9989, -1, 1)).toBe(41);
+    expect(saltMgDecimals(9.5)).toBe(2);
+    expect(saltMgDecimals(10)).toBe(1);
   });
 
-  it('steps water volume within the batch', () => {
-    expect(stepWaterMl(0, 1, 1000)).toBe(10);
-    expect(stepWaterMl(95, 1, 1000)).toBe(100);
-    expect(stepWaterMl(100, 1, 1000)).toBe(125);
-    expect(stepWaterMl(100, -1, 1000)).toBe(90);
-    expect(stepWaterMl(980, 1, 1000)).toBe(1000);
-    expect(stepWaterMl(5, -1, 1000)).toBe(0);
+  it('steps water volume 1 mL at a time within the batch', () => {
+    expect(stepWaterMl(0, 1, 1000)).toBe(1);
+    expect(stepWaterMl(95, 1, 1000)).toBe(96);
+    expect(stepWaterMl(100, -1, 1000)).toBe(99);
+    expect(stepWaterMl(99.6, 1, 1000)).toBe(101);
+    expect(stepWaterMl(1000, 1, 1000)).toBe(1000);
+    expect(stepWaterMl(0, -1, 1000)).toBe(0);
   });
 
   it('steps the batch by quarters, never below one', () => {

@@ -162,13 +162,14 @@ function WaterCard({
           canIncrease={ml < batchMl}
           size="md"
           accent="cyan"
+          motion="roll"
           testId={`phone-water-volume-${entry.id}`}
         />
         <input
           type="range"
           min={0}
           max={max}
-          step={Math.max(1, Math.round(max / 200))}
+          step={1}
           value={Math.min(ml, max)}
           onChange={event => onVolume(Number(event.target.value))}
           aria-label={`${entry.name || 'Water'} amount in mL`}

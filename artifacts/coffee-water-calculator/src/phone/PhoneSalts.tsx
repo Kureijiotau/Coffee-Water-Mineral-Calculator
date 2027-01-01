@@ -1,12 +1,13 @@
 // The salts of the recipe as thumb-sized cards. Targets are mg/L of the anhydrous salt in the finished water;
-// the scale amount follows the chosen hydration form, exactly as on the full site.
+// the scale amount follows the chosen hydration form, exactly as on the full site. The steppers count in mg of
+// the owned form for the whole batch, or in mg/L (ppm), one whole unit per tap.
 import { useMemo, useState } from 'react';
 import { Check, ChevronDown, Plus, X } from 'lucide-react';
-import { CORE_SALT_IDS, ION_MAP, SALTS, WATERMANCER_SALT_ORDER, computeSaltMg, type SaltInfo } from '../waterData';
+import { CORE_SALT_IDS, ION_MAP, SALTS, WATERMANCER_SALT_ORDER, computeSaltMg, computeSaltTargetPpm, type SaltInfo } from '../waterData';
 import { saltColor } from '../ChemColor';
 import { HelpTip } from '../HelpTip';
 import type { PhoneStudioModel } from './phoneModel';
-import { formatAmount, formatIon, formatWeigh, stepSaltTarget } from './phoneFormat';
+import { formatAmount, formatIon, formatWeigh, saltMgDecimals, stepWhole } from './phoneFormat';
 import { shortIonLabel } from './PhoneReadings';
 import { AnimatedNumber, Sheet, Stepper } from './ui';
 
@@ -15,6 +16,29 @@ const ORDER = [
   ...SALTS.map(salt => salt.id).filter(id => !(WATERMANCER_SALT_ORDER as readonly string[]).includes(id)),
 ];
 const SALT_INDEX = new Map(SALTS.map((salt, index) => [salt.id, index]));
+
+/** What one tap on a salt's − or + changes: 1 mg on the scale for the batch, or 1 mg/L (ppm). */
+type SaltStepUnit = 'mg' | 'ppm';
+const SALT_UNIT_KEY = 'watermancer-phone-salt-unit';
+
+function useSaltStepUnit() {
+  const [unit, setUnit] = useState<SaltStepUnit>(() => {
+    try {
+      return window.localStorage.getItem(SALT_UNIT_KEY) === 'ppm' ? 'ppm' : 'mg';
+    } catch {
+      return 'mg';
+    }
+  });
+  const choose = (next: SaltStepUnit) => {
+    setUnit(next);
+    try {
+      window.localStorage.setItem(SALT_UNIT_KEY, next);
+    } catch {
+      // Private browsing can refuse storage; the choice still holds for this visit.
+    }
+  };
+  return [unit, choose] as const;
+}
 
 export const saltsInOrder = (ids: Iterable<string>) => {
   const wanted = new Set(ids);
@@ -25,12 +49,14 @@ function SaltCard({
   salt,
   index,
   model,
+  stepUnit,
   onRemove,
   onPickForm,
 }: {
   salt: SaltInfo;
   index: number;
   model: PhoneStudioModel;
+  stepUnit: SaltStepUnit;
   onRemove: () => void;
   onPickForm: () => void;
 }) {
@@ -43,7 +69,12 @@ function SaltCard({
   const color = saltColor(salt.id);
   const covered = model.readings.hasWater && target > 0 && dose <= 0.0005;
   const trimmed = model.readings.hasWater && dose > 0.0005 && dose < target - 0.0005;
-  const update = (value: number | null) => model.actions.updateSalt(index, { target: value === null ? '' : formatAmount(value, 3) });
+  const inMg = stepUnit === 'mg';
+  // In mg mode the stepper shows the recipe's weight of the owned form for the whole batch (before any water).
+  const amount = inMg ? computeSaltMg(target, model.batch.liters, form.molarMass, salt.anhydrousMass) : target;
+  const decimals = (value: number) => (inMg ? saltMgDecimals(value) : 2);
+  const toTarget = (value: number) => (inMg ? computeSaltTargetPpm(value, model.batch.liters, form.molarMass, salt.anhydrousMass) : value);
+  const update = (value: number | null) => model.actions.updateSalt(index, { target: value === null ? '' : formatAmount(toTarget(value), 4) });
 
   return (
     <li className="phone-card-in rounded-[24px] border border-white/[0.06] bg-slate-800/70 px-3 pb-3 pt-2.5 shadow-lg shadow-slate-950/30" data-testid={`phone-salt-${salt.id}`} data-salt-id={salt.id}>
@@ -74,14 +105,15 @@ function SaltCard({
 
       <div className="mt-1.5">
         <Stepper
-          value={target}
-          display={value => formatAmount(value, 2)}
-          unit="mg/L"
-          label={`${salt.name} target`}
-          onStep={direction => update(stepSaltTarget(target, direction))}
+          value={amount}
+          display={value => formatAmount(value, decimals(value))}
+          unit={inMg ? 'mg' : 'ppm'}
+          label={inMg ? `${salt.name} weight for the batch` : `${salt.name} target`}
+          onStep={direction => update(stepWhole(amount, direction, decimals(amount)))}
           onCommit={update}
           canDecrease={target > 0}
           size="md"
+          motion="roll"
           testId={`phone-salt-${salt.id}-target`}
         />
       </div>
@@ -137,6 +169,7 @@ export function SaltsSection({
   onRemove: (saltId: string) => void;
 }) {
   const [formFor, setFormFor] = useState<string | null>(null);
+  const [stepUnit, setStepUnit] = useSaltStepUnit();
   const formSalt = formFor ? SALTS.find(salt => salt.id === formFor) : undefined;
   const formIndex = formFor ? SALT_INDEX.get(formFor) ?? -1 : -1;
   const currentFormIdx = formIndex >= 0 ? model.salts.rows[formIndex]?.formIdx : undefined;
@@ -150,10 +183,23 @@ export function SaltsSection({
             testId="phone-salts-help"
             label="About salt amounts"
             align="left"
-            text="Each amount is mg of the dry (anhydrous) salt per liter of finished water. The weight to put on the scale follows the form you own and the batch size. With mineral water, the salts are cut back by what the water already brings."
+            text="mg: each tap is 1 mg of the salt, in the form you own, for the whole batch. ppm: each tap is 1 mg of dry (anhydrous) salt per liter of finished water. With mineral water, the salts are cut back by what the water already brings."
           />
         </h2>
-        <span className="text-[12px] text-slate-500">mg/L</span>
+        <div className="flex rounded-full bg-slate-900/80 p-1" role="group" aria-label="Salt amounts in" data-testid="phone-salt-unit">
+          {(['mg', 'ppm'] as const).map(option => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setStepUnit(option)}
+              aria-pressed={stepUnit === option}
+              data-testid={`phone-salt-unit-${option}`}
+              className={`h-8 min-w-12 rounded-full px-3 text-[13px] font-semibold transition-colors ${stepUnit === option ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
       </div>
       {visibleIds.length === 0 ? (
         <div className="rounded-[26px] border border-dashed border-slate-700 px-5 py-7 text-center">
@@ -172,6 +218,7 @@ export function SaltsSection({
                 salt={salt}
                 index={index}
                 model={model}
+                stepUnit={stepUnit}
                 onRemove={() => onRemove(id)}
                 onPickForm={() => setFormFor(id)}
               />
