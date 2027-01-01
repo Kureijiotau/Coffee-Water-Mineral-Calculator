@@ -13,7 +13,8 @@ import { SignatureSigil } from './SignatureSigil';
 import { type WatermancerProfile, type WatermancerProfileRecipe, type IonicTargetValues, createWatermancerProfile, findProfileWithSameIons, hasWatermancerFinalReadingDrift, nextSavedProfileName, overwriteWatermancerProfileWithFinalReadings } from './watermancerProfiles';
 import { type ExternalRecipe } from './externalRecipes';
 import { type WateringHoleWaterRecipe } from './wateringHoleWaterRecipes';
-import { type LotusRecipe } from './lotusRecipes';
+import { LOTUS_RECIPES, type LotusRecipe } from './lotusRecipes';
+import lotusMarkImage from '@assets/lotus-mark.webp';
 import { EMPIRICAL_WATERS } from './empiricalWaters';
 import { unscaleWatermancerTargets, watermancerTargetStrengthMultiplier } from './watermancerTargetScaling';
 import { ROBERT_ASAMI_WEEK1_RECIPE_PICKER_GROUP } from './week1GuideRecipes';
@@ -72,17 +73,35 @@ function formatLiveIonPpm(value: number): string {
 type RecipePickerOption = {
   value: string;
   label: string;
-  /** 'signature' marks the owner's own recipes with the sigil and a shimmering name. */
-  flair?: 'signature';
+  /** 'signature' marks the owner's own recipes with the sigil and a shimmering name; 'lotus' shows the Lotus mark. */
+  flair?: 'signature' | 'lotus';
 };
 
 export type RecipePickerGroup = {
   label: string;
   options: RecipePickerOption[];
-  accent: 'cyan' | 'violet' | 'emerald' | 'amber';
-  /** 'signature' heads the group with the sigil and a shimmering label. */
-  flair?: 'signature';
+  accent: 'cyan' | 'violet' | 'emerald' | 'amber' | 'rose';
+  /** 'signature' heads the group with the sigil and a shimmering label; 'lotus' with the Lotus mark. */
+  flair?: 'signature' | 'lotus';
 };
+
+/** Lotus Coffee Products' own recipes, headed by their mark. */
+export function lotusRecipePickerGroup(): RecipePickerGroup {
+  return {
+    label: 'Lotus Coffee',
+    accent: 'rose',
+    flair: 'lotus',
+    options: LOTUS_RECIPES.map(recipe => ({
+      value: `lotus:${recipe.id}`,
+      label: recipe.name,
+      flair: 'lotus' as const,
+    })),
+  };
+}
+
+function LotusMark({ className }: { className: string }) {
+  return <img src={lotusMarkImage} alt="" aria-hidden="true" className={`shrink-0 object-contain ${className}`} />;
+}
 
 const PROFILE_PICKER_SORT_OPTIONS: Array<{
   mode: ProfilePickerSortMode;
@@ -289,6 +308,7 @@ export function MineralRecipePicker({
     violet: 'text-violet-200',
     emerald: 'text-emerald-200',
     amber: 'text-amber-200',
+    rose: 'text-rose-200',
   };
 
   return (
@@ -312,6 +332,8 @@ export function MineralRecipePicker({
       >
         {selectedOption?.flair === 'signature'
           ? <SignatureSigil className="h-4 w-4" />
+          : selectedOption?.flair === 'lotus'
+          ? <LotusMark className="h-4 w-4" />
           : <FlaskConical className="h-3.5 w-3.5 shrink-0 text-cyan-300" aria-hidden="true" />}
         <span className={`min-w-0 flex-1 truncate ${selectedOption?.flair === 'signature' ? 'signature-recipe-name' : ''}`}>{selectedOption?.label ?? placeholder ?? 'Custom'}</span>
         <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-cyan-300 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -431,6 +453,8 @@ export function MineralRecipePicker({
                   <div className={`flex items-center gap-2 px-2.5 pb-1 pt-2 text-[9px] font-bold uppercase tracking-[0.18em] ${accentStyles[group.accent]}`}>
                     {group.flair === 'signature'
                       ? <SignatureSigil className="h-3 w-3" />
+                      : group.flair === 'lotus'
+                      ? <LotusMark className="h-3.5 w-3.5" />
                       : <span className="h-1.5 w-1.5 rounded-full bg-current shadow-[0_0_8px_currentColor]" aria-hidden="true" />}
                     <span className={group.flair === 'signature' ? 'signature-recipe-name' : undefined}>{group.label}</span>
                   </div>
@@ -1057,11 +1081,11 @@ export function WatermancerIonProfileCard({
         .map(recipe => ({ value: `external:${recipe.id}`, label: recipe.name })),
     },
     {
-      label: 'Lotus Coffee',
-      accent: 'violet',
+      ...lotusRecipePickerGroup(),
       options: lotusRecipes.map(recipe => ({
         value: `lotus:${recipe.id}`,
         label: recipe.name,
+        flair: 'lotus' as const,
       })),
     },
     {

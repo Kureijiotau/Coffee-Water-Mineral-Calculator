@@ -11,6 +11,7 @@ describe('Lotus Coffee Products recipes', () => {
       'Bright and Juicy',
       "Rao's Recipe",
       'Ultra Light',
+      'The God Shot Recipe',
     ]);
     expect(LOTUS_RECIPES.every(recipe => recipe.sourceUrl.includes('lotuscoffeeproducts.com/pages/product-instructions'))).toBe(true);
   });

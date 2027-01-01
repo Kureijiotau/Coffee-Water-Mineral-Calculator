@@ -11,6 +11,12 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),
+      '@assets/lotus-mark.webp': path.resolve(import.meta.dirname, 'src', 'testAssetMock.ts'),
+      '@assets/lotus-logo.webp': path.resolve(import.meta.dirname, 'src', 'testAssetMock.ts'),
+      '@assets/lotus-bottle-magnesium.webp': path.resolve(import.meta.dirname, 'src', 'testAssetMock.ts'),
+      '@assets/lotus-bottle-calcium.webp': path.resolve(import.meta.dirname, 'src', 'testAssetMock.ts'),
+      '@assets/lotus-bottle-potassium.webp': path.resolve(import.meta.dirname, 'src', 'testAssetMock.ts'),
+      '@assets/lotus-bottle-sodium.webp': path.resolve(import.meta.dirname, 'src', 'testAssetMock.ts'),
       '@assets/1_1792294122443.jpg': path.resolve(import.meta.dirname, 'src', 'testAssetMock.ts'),
       '@assets/watermancer-guide-step5-dropper-lineup.jpg': path.resolve(import.meta.dirname, 'src', 'testAssetMock.ts'),
       '@assets/4_1792294122444.jpg': path.resolve(import.meta.dirname, 'src', 'testAssetMock.ts'),

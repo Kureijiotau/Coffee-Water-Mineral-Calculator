@@ -108,7 +108,7 @@ import {
 } from './waterRecipeImage';
 import { ROBERT_ASAMI_RECIPES, type ExternalRecipe } from './externalRecipes';
 import { WATERING_HOLE_WATER_RECIPES, } from './wateringHoleWaterRecipes';
-import { LOTUS_RECIPES, lotusIonTargetsForWatermancer } from './lotusRecipes';
+import { LOTUS_RECIPES, lotusIonTargetsExact, lotusIonTargetsForWatermancer } from './lotusRecipes';
 import {
   getOptionalSaltRecipes,
   getOptionalSaltSilicaTargetPpm,
@@ -233,11 +233,13 @@ import {
   watermancerSilicaDropsForTarget,
   watermancerSilicaPpm as calculateWatermancerSilicaPpm,
 } from './watermancerSilica';
-import { WatermancerIonCoverageBars, type RatioSwapKey, type RecipePickerGroup, OPTIONAL_SALT_RECIPE_PICKER_GROUP, sortProfilePickerGroups, type WatermancerTargetSourceId, type WatermancerComparisonProfile } from './WatermancerIonProfileCard';
+import { WatermancerIonCoverageBars, type RatioSwapKey, type RecipePickerGroup, OPTIONAL_SALT_RECIPE_PICKER_GROUP, lotusRecipePickerGroup, sortProfilePickerGroups, type WatermancerTargetSourceId, type WatermancerComparisonProfile } from './WatermancerIonProfileCard';
 import { volumeUnitShortLabel, formatVolumeValue, num } from './calculatorShared';
 export { type SaltRow, mergeRecipeStepTargets, computeModeledTds } from './calculatorShared';
 import { type SaltRow, computeModeledTds } from './calculatorShared';
 import { BrewerRecipeStepsModal } from './BrewerRecipeStepsModal';
+import { LotusDropsCalculator } from './LotusDropsCalculator';
+import lotusMarkImage from '@assets/lotus-mark.webp';
 import { BottleShelfPanel } from './BottleShelfControls';
 import { TasteCupPanel } from './TasteCup';
 import type { TasteRecipeInput } from './tasteFeedback';
@@ -258,7 +260,7 @@ import { WatermancerRouteCard } from './WatermancerRouteCard';
 import { MineralWaterCard } from './MineralWaterCard';
 import { BatchVolumeCard } from './BatchVolumeCard';
 import { MineralRecipeCard } from './MineralRecipeCard';
-import { SIGNATURE_RECIPES, findSignatureRecipe, type SignatureRecipe } from './signatureRecipes';
+import { SIGNATURE_RECIPES, SIGNATURE_RECIPE_PICKER_GROUP, findSignatureRecipe, type SignatureRecipe } from './signatureRecipes';
 import { WatermancerTargetSection } from './WatermancerTargetSection';
 import { useDialogDismiss } from './useDialogDismiss';
 import { type WaterComparisonSource } from './waterComparisonSource';
@@ -575,6 +577,8 @@ function brewerRangeValue(value: number, greenMax: number, yellowMax: number): n
   }
   return yellowMax + Math.max(0.01, yellowMax * 0.31 * ((clamped - 75) / 25));
 }
+
+const LOTUS_CALCULATOR_OPEN_KEY = 'watermancer.lotus-calculator-open.v1';
 
 function ionTotalsForSaltRecipe(recipe: SaltRecipe): Record<IonId, number> {
   if (recipe.finishedWaterIons) {
@@ -1440,6 +1444,21 @@ function App() {
     previousTab.current = appTab;
   }, [appTab]);
   const [calculatorMode, setCalculatorMode] = useState<CalculatorMode>(() => loadCalculatorMode());
+  // Lotus drops is its own calculator, shown in place of the mode's body; the mode stays as it was.
+  const [lotusCalculatorOpen, setLotusCalculatorOpen] = useState(() => {
+    try {
+      return localStorage.getItem(LOTUS_CALCULATOR_OPEN_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOTUS_CALCULATOR_OPEN_KEY, lotusCalculatorOpen ? '1' : '0');
+    } catch {
+      /* ignore quota / privacy mode errors */
+    }
+  }, [lotusCalculatorOpen]);
   const [calculatorTourMode, setCalculatorTourMode] = useState<CalculatorTourMode | null>(null);
   // True while showing only the steps added since this person last took the tour.
   const [calculatorTourUpdateOnly, setCalculatorTourUpdateOnly] = useState(false);
@@ -1730,7 +1749,9 @@ function App() {
     ? shelfBottles
     : undefined;
   const showRecipeMode = showBrewer || showAlchemist;
-  const currentCalculatorTourMode: CalculatorTourMode | null = showBrewer
+  const currentCalculatorTourMode: CalculatorTourMode | null = lotusCalculatorOpen
+    ? null
+    : showBrewer
     ? 'brewer'
     : showAlchemist
       ? 'alchemist'
@@ -1857,6 +1878,11 @@ function App() {
   const handleCalculatorModeChange = (mode: CalculatorMode) => {
     handleNerdLevelChange(mode === 'watermancer' ? 'watermancer' : 'alchemist');
     setCalculatorMode(mode);
+    setLotusCalculatorOpen(false);
+    setAppTab('calculator');
+  };
+  const openLotusCalculator = () => {
+    setLotusCalculatorOpen(true);
     setAppTab('calculator');
   };
   // Phones get the phone studio (src/phone), which is Alchemist mode: salts plus mineral water.
@@ -2300,49 +2326,61 @@ function App() {
     () => [...BUILT_IN_SALT_RECIPES, ...savedRecipes],
     [savedRecipes],
   );
-  const watermancerIonTargets = useMemo<Partial<Record<IonId, number>>>(() => {
-    if (watermancerTargetOverride) return watermancerTargetOverride;
-    if (watermancerTargetSource === 'none') return {};
-    if (watermancerTargetSource === 'salt-table') return saltOnlyIons;
-    if (watermancerTargetSource.startsWith('profile:')) {
-      const pId = watermancerTargetSource.slice('profile:'.length);
+  // The finished-water ions of a recipe picker value, or null for a value no list knows.
+  const resolveRecipeSourceIons = useCallback((source: string): Partial<Record<IonId, number>> | null => {
+    if (source.startsWith('profile:')) {
+      const pId = source.slice('profile:'.length);
       const p = profiles.find(item => item.id === pId);
       if (p) return Object.fromEntries(
         ACTIVE_ION_IDS.map(id => [id, p.ranges[id].greenMax]),
       ) as Partial<Record<IonId, number>>;
     }
-    if (watermancerTargetSource.startsWith('recipe:')) {
-      const recipeId = watermancerTargetSource.slice('recipe:'.length);
+    if (source.startsWith('recipe:')) {
+      const recipeId = source.slice('recipe:'.length);
       const recipe = allRecipesForWatermancer.find(item => item.id === recipeId);
       return recipe ? ionTotalsForSaltRecipe(recipe) : {};
     }
-    if (watermancerTargetSource.startsWith('external:')) {
-      const recipeId = watermancerTargetSource.slice('external:'.length);
+    if (source.startsWith('external:')) {
+      const recipeId = source.slice('external:'.length);
       const recipe = ROBERT_ASAMI_RECIPES.find(item => item.id === recipeId);
       return recipe ? ionTotalsForSaltRecipe(recipe) : {};
     }
-    if (watermancerTargetSource.startsWith('watering-hole:')) {
-      const recipeId = watermancerTargetSource.slice('watering-hole:'.length);
+    if (source.startsWith('watering-hole:')) {
+      const recipeId = source.slice('watering-hole:'.length);
       return WATERING_HOLE_WATER_RECIPES.find(item => item.id === recipeId)?.finishedWaterIons ?? {};
     }
-    if (watermancerTargetSource.startsWith('lotus:')) {
-      const recipeId = watermancerTargetSource.slice('lotus:'.length);
+    if (source.startsWith('lotus:')) {
+      const recipeId = source.slice('lotus:'.length);
       const recipe = LOTUS_RECIPES.find(item => item.id === recipeId);
       return recipe ? lotusIonTargetsForWatermancer(recipe) : {};
     }
-    if (watermancerTargetSource.startsWith('reference:')) {
-      const referenceId = watermancerTargetSource.slice('reference:'.length);
+    if (source.startsWith('reference:')) {
+      const referenceId = source.slice('reference:'.length);
       return EMPIRICAL_WATERS.find(item => item.id === referenceId)?.ions ?? {};
     }
-    if (watermancerTargetSource.startsWith('saved:')) {
-      const pId = watermancerTargetSource.slice('saved:'.length);
+    if (source.startsWith('saved:')) {
+      const pId = source.slice('saved:'.length);
       const p = wmProfiles.find(item => item.id === pId);
       if (p) return p.targets;
     }
-    return Object.fromEntries(
+    return null;
+  }, [allRecipesForWatermancer, profiles, wmProfiles]);
+  // Lotus's own recipes match from their published inputs, not the whole-mg/L table, so they come out exact.
+  const resolveLotusTargetIons = useCallback((source: string): Partial<Record<IonId, number>> => {
+    const lotusRecipe = source.startsWith('lotus:')
+      ? LOTUS_RECIPES.find(item => item.id === source.slice('lotus:'.length))
+      : undefined;
+    if (lotusRecipe) return lotusIonTargetsExact(lotusRecipe.publishedInputs);
+    return resolveRecipeSourceIons(source) ?? {};
+  }, [resolveRecipeSourceIons]);
+  const watermancerIonTargets = useMemo<Partial<Record<IonId, number>>>(() => {
+    if (watermancerTargetOverride) return watermancerTargetOverride;
+    if (watermancerTargetSource === 'none') return {};
+    if (watermancerTargetSource === 'salt-table') return saltOnlyIons;
+    return resolveRecipeSourceIons(watermancerTargetSource) ?? Object.fromEntries(
       ACTIVE_ION_IDS.map(id => [id, AIKI_DEFAULT_PROFILE.ranges[id].greenMax]),
     ) as Partial<Record<IonId, number>>;
-  }, [allRecipesForWatermancer, profiles, saltOnlyIons, watermancerTargetOverride, watermancerTargetSource, wmProfiles]);
+  }, [resolveRecipeSourceIons, saltOnlyIons, watermancerTargetOverride, watermancerTargetSource]);
   const watermancerEffectiveIonTargets = useMemo(
     () => scaleWatermancerTargets(watermancerIonTargets, watermancerStrengthPercent),
     [watermancerIonTargets, watermancerStrengthPercent],
@@ -4089,6 +4127,21 @@ function App() {
     setActiveRecipeId(recipeId);
     setRecipeEditedFromId(null);
   };
+  // Lotus drops saves its drops as the salts they stand for, so the recipe works in every tab.
+  const handleSaveLotusRecipe = (name: string, salts: Record<string, SaltRecipeEntry>): string | null => {
+    if (!name.trim() || Object.keys(salts).length === 0) return null;
+    const recipe: SaltRecipe = { id: newRecipeId(), name: name.trim(), salts };
+    setSavedRecipes(prev => [...prev, recipe]);
+    return recipe.id;
+  };
+  const handleUpdateLotusRecipe = (recipeId: string, salts: Record<string, SaltRecipeEntry>) => {
+    if (Object.keys(salts).length === 0) return;
+    setSavedRecipes(prev => prev.map(recipe => {
+      if (recipe.id !== recipeId) return recipe;
+      const { finishedWaterIons: _ions, finishedWaterMetadata: _metadata, sourceWaters: _waters, ...rest } = recipe;
+      return { ...rest, salts };
+    }));
+  };
   const recipeEditedFrom = activeRecipeId === 'custom' && recipeEditedFromId
     ? savedRecipes.find(recipe => recipe.id === recipeEditedFromId) ?? null
     : null;
@@ -5061,8 +5114,8 @@ function App() {
     watermancerUsedSaltIds,
   ]);
 
-  const renderCalculatorModeTabs = (activeMode: CalculatorMode) => (
-    <div className="mode-switcher grid w-full shrink-0 grid-cols-3 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1 lg:w-[25rem]">
+  const renderCalculatorModeTabs = (activeMode: CalculatorMode | 'lotus') => (
+    <div className="mode-switcher grid w-full shrink-0 grid-cols-4 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1 lg:w-[31rem]">
       <button
         type="button"
         onClick={() => handleCalculatorModeChange('brewer')}
@@ -5113,6 +5166,21 @@ function App() {
           aria-hidden="true"
         />
         Watermancer
+      </button>
+      <button
+        type="button"
+        onClick={openLotusCalculator}
+        aria-pressed={activeMode === 'lotus'}
+        data-testid="mode-lotus"
+        title="Recipes with the official Lotus drops"
+        className={`mode-switcher__button inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition sm:min-h-0 sm:py-1.5 ${
+          activeMode === 'lotus'
+            ? 'border border-rose-400/40 bg-rose-500/15 text-rose-200 shadow-sm'
+            : 'border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+        }`}
+      >
+        <img src={lotusMarkImage} alt="" aria-hidden="true" className={`h-4 w-4 object-contain ${activeMode === 'lotus' ? '' : 'opacity-60 grayscale'}`} />
+        Lotus
       </button>
     </div>
   );
@@ -5230,6 +5298,55 @@ function App() {
       onClose={() => setShowBrewerSteps(null)}
     />
   ) : null;
+
+  // Lotus drops lists every recipe, Lotus's own first (owner, 2027-01-01).
+  const lotusPickerGroups: RecipePickerGroup[] = [
+    lotusRecipePickerGroup(),
+    ...sortProfilePickerGroups([
+      { label: 'Current setup', accent: 'emerald', options: [{ value: 'custom', label: 'Custom' }] },
+      ...(wmProfiles.length + savedRecipes.length > 0
+        ? [{
+            label: 'My saved profiles',
+            accent: 'violet' as const,
+            options: [
+              ...savedRecipes.map(recipe => ({ value: `recipe:${recipe.id}`, label: `Recipe · ${recipe.name}` })),
+              ...wmProfiles.map(profile => ({ value: `saved:${profile.id}`, label: `Profile · ${profile.name}` })),
+            ],
+          }]
+        : []),
+      { label: SIGNATURE_RECIPE_PICKER_GROUP.label, accent: 'amber', flair: 'signature', options: SIGNATURE_RECIPE_PICKER_GROUP.options },
+      // As in Watermancer's list, the Watering Hole waters sit with its filter recipes.
+      ...mineralRecipePickerGroups
+        .filter(group => group.label !== 'Current setup' && group.label !== 'My saved profiles')
+        .map(group => (group.label === 'Watering Hole · Filter'
+          ? {
+              ...group,
+              options: [
+                ...group.options,
+                ...WATERING_HOLE_WATER_RECIPES.map(recipe => ({ value: `watering-hole:${recipe.id}`, label: recipe.name })),
+              ],
+            }
+          : group)),
+    ], profileSortMode, savedProfileValues),
+  ];
+  const renderLotusCalculator = (layout: 'page' | 'phone') => (
+    <LotusDropsCalculator
+      layout={layout}
+      liters={L}
+      volumeUnit={volumeUnit}
+      onChangeLiters={setLiters}
+      setVolumeUnit={setVolumeUnit}
+      pickerGroups={lotusPickerGroups}
+      profileSortMode={profileSortMode}
+      savedProfileValues={savedProfileValues}
+      onProfileSortModeChange={handleProfileSortModeChange}
+      resolveTargetIons={resolveLotusTargetIons}
+      savedRecipeIds={savedRecipes.map(recipe => recipe.id)}
+      onSaveRecipe={handleSaveLotusRecipe}
+      onUpdateRecipe={handleUpdateLotusRecipe}
+      suggestedRecipeName={suggestedRecipeName}
+    />
+  );
 
   // The Concentrates tools below the workflow picker: My bottles and the chosen workflow. The phone view shows
   // the same tools on its Concentrates screen.
@@ -5354,7 +5471,7 @@ function App() {
         hasWater: hasMineralWater,
         profile: activeProfile,
       },
-      screen: appTab === 'concentrates' ? 'concentrates' : 'recipe',
+      screen: appTab === 'concentrates' ? 'concentrates' : lotusCalculatorOpen ? 'lotus' : 'recipe',
       concentrateGoal: concentrateWorkspaceState.selectedGoal,
       notice: sharedRecipeNotice,
       recipeCardOpen: Boolean(showBrewerSteps),
@@ -5383,7 +5500,11 @@ function App() {
         openFullSite: () => choosePhoneView('full'),
         dismissNotice: () => setSharedRecipeNotice(null),
         showConcentrates: handleOpenConcentrates,
-        showRecipe: () => setAppTab('calculator'),
+        showRecipe: () => {
+          setLotusCalculatorOpen(false);
+          setAppTab('calculator');
+        },
+        showLotus: openLotusCalculator,
         makeConcentrate: () => handleOpenConcentrateFromCurrentRecipe(),
         chooseConcentrateGoal: goal => updateConcentrateWorkspaceState(previous => ({ ...previous, selectedGoal: goal })),
       },
@@ -5398,6 +5519,7 @@ function App() {
             {concentrateTools}
           </>
         )}
+        lotus={renderLotusCalculator('phone')}
         overlays={<>{recipeImportLayer}{recipeStepsModal}</>}
       />
     );
@@ -5635,14 +5757,18 @@ function App() {
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">Calculator mode</span>
                   <span className="inline-flex lg:hidden">
-                    <HelpTip testId="calculator-mode-hint" label="About this calculator mode" text={showBrewer
+                    <HelpTip testId="calculator-mode-hint" label="About this calculator mode" text={lotusCalculatorOpen
+                      ? 'Craft recipes with the four official Lotus drops, one drop at a time.'
+                      : showBrewer
                       ? 'Build a balanced salt recipe with separate GH and KH contributors.'
                       : showAlchemist ? 'Create and share mineral recipes or prepare concentrates.'
                       : 'Balance ions using mineral water and salts.'} />
                   </span>
                 </div>
                 <div className="mt-0.5 hidden text-xs text-slate-500 lg:block">
-                  {showBrewer
+                  {lotusCalculatorOpen
+                    ? <>Craft recipes with the official <strong className="font-semibold text-white">Lotus drops</strong>, one drop at a time.</>
+                    : showBrewer
                     ? <>Build a recipe from salts.</>
                     : showAlchemist
                     ? <>Use <strong className="font-semibold text-white">mineral salts</strong> to craft your recipe. Pick, save, share, or import recipes. Make all in one, separate GH KH or separate salt concentrates.</>
@@ -5672,10 +5798,11 @@ function App() {
                 )}
               </div>
             </div>
-            {renderCalculatorModeTabs(calculatorMode)}
+            {renderCalculatorModeTabs(lotusCalculatorOpen ? 'lotus' : calculatorMode)}
           </div>
         </div>
 
+          {lotusCalculatorOpen ? renderLotusCalculator('page') : (<>
           <WatermancerTargetSection onTasteFeedback={openTasteFeedback} activeProfileId={activeProfileId} openSignatureConcentrate={openSignatureConcentrate} captureWatermancerRecipe={captureWatermancerRecipe} allRecipes={allRecipes} handleDeleteRecipe={handleDeleteRecipe} handleDeleteWmProfile={handleDeleteWmProfile} handleImportFile={handleImportFile} handleOpenIonRatios={handleOpenIonRatios} handleProfileSortModeChange={handleProfileSortModeChange} handleRenameSavedRecipe={handleRenameSavedRecipe} handleSaveWmProfile={handleSaveWmProfile} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} handleShareWatermancerPlan={handleShareWatermancerPlan} handleWatermancerMatchingModeChange={handleWatermancerMatchingModeChange} handleWatermancerSilicaTargetChange={handleWatermancerSilicaTargetChange} handleWatermancerTargetOverrideChange={handleWatermancerTargetOverrideChange} handleWatermancerTargetSourceChange={handleWatermancerTargetSourceChange} hasSaltRecipeTargets={hasSaltRecipeTargets} ionProfileIons={ionProfileIons} profiles={profiles} profileSortMode={profileSortMode} savedProfileValues={savedProfileValues} savedRecipes={savedRecipes} setShowResetConfirm={setShowResetConfirm} setWatermancerStrengthPercent={setWatermancerStrengthPercent} showWatermancer={showWatermancer} watermancerComparisonProfiles={watermancerComparisonProfiles} watermancerCurrentFinalIons={watermancerCurrentFinalIons} watermancerCurrentStatus={watermancerCurrentStatus} watermancerEffectiveIonTargets={watermancerEffectiveIonTargets} watermancerIonTargets={watermancerIonTargets} watermancerMatchingMode={watermancerMatchingMode} watermancerRatioModeAvailable={watermancerRatioModeAvailable} watermancerShareStatus={watermancerShareStatus} watermancerSilicaTargetEnabled={watermancerSilicaTargetEnabled} watermancerSilicaTargetPpmInput={watermancerSilicaTargetPpmInput} watermancerStrengthPercent={watermancerStrengthPercent} watermancerSupplementalIonTotals={watermancerSupplementalIonTotals} watermancerTargetSource={watermancerTargetSource} wmProfiles={wmProfiles} />
          {/* Mineral Table */}
             <MineralRecipeCard onTasteFeedback={openTasteFeedback} activeProfile={activeProfile} activeRecipe={activeRecipe} activeRecipeId={activeRecipeId} directDoseInputDrafts={directDoseInputDrafts} directDoseInputRefs={directDoseInputRefs} displayedRecipeName={displayedRecipeName} dosingSaltTargets={dosingSaltTargets} handleDeleteRecipe={handleDeleteRecipe} handleExportRecipe={handleExportRecipe} handleImportFile={handleImportFile} handleMineralRecipeChange={handleMineralRecipeChange} handleProfileSortModeChange={handleProfileSortModeChange} handleSaveRecipe={handleSaveRecipe} handleUpdateRecipe={handleUpdateRecipe} recipeEditedFrom={recipeEditedFrom} suggestedRecipeName={suggestedRecipeName} handleSendRecipeToConcentrate={handleSendRecipeToConcentrate} hasMineralWater={hasMineralWater} hasSaltRecipeTargets={hasSaltRecipeTargets} importInputRef={importInputRef} isSavedRecipeActive={isSavedRecipeActive} L={L} mineralRecipePickerGroups={mineralRecipePickerGroups} mineralRecipeSelectorValue={mineralRecipeSelectorValue} profileSortMode={profileSortMode} publishedTargetLabel={publishedTargetLabel} publishedTargetRecipe={publishedTargetRecipe} safeRows={safeRows} saltOnlyIons={saltOnlyIons} saltTableEntries={saltTableEntries} saltTargets={saltTargets} savedProfileValues={savedProfileValues} selectedSourceRecipe={selectedSourceRecipe} setDirectDoseInputDrafts={setDirectDoseInputDrafts} setShowAdvancedHydrationForms={setShowAdvancedHydrationForms} setShowAllSalts={setShowAllSalts} setShowResetConfirm={setShowResetConfirm} setTargetInputDrafts={setTargetInputDrafts} showAdvancedHydrationForms={showAdvancedHydrationForms} showAlchemist={showAlchemist} showBrewer={showBrewer} showAllSalts={showAllSalts} showRecipeMode={showRecipeMode} targetInputDrafts={targetInputDrafts} updateRow={updateRow} directDoseRecipeTarget={alchemistDirectDoseRecipeTarget} />
@@ -5781,8 +5908,9 @@ function App() {
         <WatermancerSaltTable activeWatermancerSaltTargets={activeWatermancerSaltTargets} adjustWatermancerDose={adjustWatermancerDose} batchMl={batchMl} changeWatermancerSilicaDrops={changeWatermancerSilicaDrops} enterWatermancerManualMode={enterWatermancerManualMode} handleWatermancerSilicaTargetToggle={handleWatermancerSilicaTargetToggle} L={L} resetWatermancerSaltTable={resetWatermancerSaltTable} rows={rows} setRows={setRows} setShowWatermancerAllSalts={setShowWatermancerAllSalts} setWatermancerDoseInputDrafts={setWatermancerDoseInputDrafts} setWatermancerDoseOverridesMg={setWatermancerDoseOverridesMg} setWatermancerUsedSaltIds={setWatermancerUsedSaltIds} showWatermancer={showWatermancer} showWatermancerAllSalts={showWatermancerAllSalts} spotlightWatermancerIons={spotlightWatermancerIons} watermancerDoseInputDrafts={watermancerDoseInputDrafts} watermancerDoseInputRefs={watermancerDoseInputRefs} watermancerDoseOverridesMg={watermancerDoseOverridesMg} watermancerLockedDoseSaltIds={watermancerLockedDoseSaltIds} toggleWatermancerDoseLock={toggleWatermancerDoseLock} watermancerSaltRows={watermancerSaltRows} watermancerSilicaConcentrationPpm={watermancerSilicaConcentrationPpm} watermancerSilicaDrops={watermancerSilicaDrops} watermancerSilicaTargetEnabled={watermancerSilicaTargetEnabled} watermancerUsedSaltIds={watermancerUsedSaltIds} />
 
          <WatermancerMatchCard handleDismissWatermancerBestMatch={handleDismissWatermancerBestMatch} handleFindBestWatermancerMatch={handleFindBestWatermancerMatch} handleUseWatermancerBestMatch={handleUseWatermancerBestMatch} L={L} rows={rows} setWatermancerBestMatchMessage={setWatermancerBestMatchMessage} setWatermancerIonSourcePreferences={setWatermancerIonSourcePreferences} showWatermancer={showWatermancer} watermancerActionRunning={watermancerActionRunning} watermancerBestMatchMessage={watermancerBestMatchMessage} watermancerBestMatchPreview={watermancerBestMatchPreview} watermancerBestMatchRunning={watermancerBestMatchRunning} watermancerCurrentStatus={watermancerCurrentStatus} watermancerIonSourcePreferences={watermancerIonSourcePreferences} watermancerLiveResult={watermancerLiveResult} watermancerStatusLabel={watermancerStatusLabel} hasTarget={watermancerHasTarget} />
+          </>)}
        </div>
-       {(showRecipeMode || showWatermancer) && (
+       {!lotusCalculatorOpen && (showRecipeMode || showWatermancer) && (
         <button
           type="button"
            data-testid={showBrewer ? 'brewer-recipe-steps' : showAlchemist ? 'alchemist-recipe-steps' : showWatermancer ? 'watermancer-recipe-steps' : undefined}

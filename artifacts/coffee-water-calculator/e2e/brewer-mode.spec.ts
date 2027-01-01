@@ -12,6 +12,7 @@ test('shows calculator modes in order and defaults to Alchemist', async ({ page 
     'mode-brewer',
     'mode-alchemist',
     'mode-watermancer',
+    'mode-lotus',
   ]);
   await expect(page.getByTestId('mode-alchemist')).toHaveAttribute('aria-pressed', 'true');
 });

@@ -107,6 +107,13 @@ export const LOTUS_RECIPES: LotusRecipe[] = [
     'lotus-ultra-light',
     'Ultra Light',
     { magnesium: 15, calcium: 20, potassium: 10, sodium: 0 },
+    'Very soft, made to stay out of the way of the coffee.',
+  ),
+  lotusRecipe(
+    'lotus-god-shot',
+    'The God Shot Recipe',
+    { magnesium: 36, calcium: 18, potassium: 13.5, sodium: 9 },
+    'Made for 900 mL by The God Shot: 2:1 magnesium to calcium for a round mouthfeel and a smooth finish.',
   ),
 ];
 

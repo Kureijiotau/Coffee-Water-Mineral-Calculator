@@ -411,7 +411,7 @@ test('offers a collapsed published-recipe dosing calculator below stock preparat
   await panel.locator('summary').click();
   const selector = panel.getByRole('combobox', { name: 'Published Lotus recipe' });
   await expect(selector).toHaveValue('');
-  await expect(selector.locator('option')).toHaveCount(8);
+  await expect(selector.locator('option')).toHaveCount(9);
   await expect(panel.getByTestId('lotus-recipe-dose-results')).toHaveCount(0);
 
   await selectStyle(page, 'Straight');
@@ -609,6 +609,10 @@ test('scales every published Lotus recipe with a fixed Round-tip calibration', a
       baseline: ['1 drops', '1 drops', '1 drops', '0 drops'],
       doubled: ['1 drops', '2 drops', '2 drops', '0 drops'],
     },
+    'lotus-god-shot': {
+      baseline: ['2 drops', '1 drops', '1 drops', '1 drops'],
+      doubled: ['3 drops', '2 drops', '3 drops', '2 drops'],
+    },
   };
   expect(recipeIds, 'the test should cover every published Lotus recipe')
     .toEqual(Object.keys(expectedCounts));
@@ -739,6 +743,7 @@ test('uses each measured stock drop mass across all published Lotus recipes', as
     'lotus-bright-and-juicy': ['14 drops', '7 drops', '2 drops', '2 drops'],
     'lotus-raos-recipe': ['13 drops', '8 drops', '2 drops', '3 drops'],
     'lotus-ultra-light': ['6 drops', '4 drops', '3 drops', '0 drops'],
+    'lotus-god-shot': ['14 drops', '4 drops', '4 drops', '2 drops'],
   };
   expect(recipeIds, 'the fixture should cover every published Lotus recipe')
     .toEqual(Object.keys(expectedCounts));

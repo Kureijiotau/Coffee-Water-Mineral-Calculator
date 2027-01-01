@@ -71,8 +71,9 @@ test('holding plus keeps stepping', async ({ page }) => {
   await page.getByTestId('phone-add-salt-mgso4').tap();
   await expect(page.getByTestId('phone-salt-mgso4')).toBeVisible();
   await holdTouch(page, page.getByTestId('phone-salt-mgso4-target-plus'), 1100);
-  const value = Number((await page.getByTestId('phone-salt-mgso4-target-value').innerText()).replace(/[^\d.]/g, ''));
-  expect(value).toBeGreaterThanOrEqual(2);
+  // The number counts up to its new value, so wait for it to settle.
+  await expect.poll(async () => Number((await page.getByTestId('phone-salt-mgso4-target-value').innerText()).replace(/[^\d.]/g, '')))
+    .toBeGreaterThanOrEqual(2);
 });
 
 test('mineral water cuts the salts back and the recipe card matches', async ({ page }) => {
@@ -246,4 +247,28 @@ test('Concentrates opens with the current recipe and switches workflows', async 
   await page.getByTestId('phone-more-concentrate').tap();
   await expect(page.getByTestId('phone-concentrate-goal-diy')).toHaveAttribute('aria-selected', 'true');
   await expect(screen).toContainText('Kimoi Water (current recipe)');
+});
+
+test('Lotus drops has its own tab, with the bottles and a recipe card', async ({ page }) => {
+  await openStudio(page);
+  await page.getByTestId('phone-tab-lotus').tap();
+  const screen = page.getByTestId('phone-lotus');
+  await expect(screen).toBeVisible();
+  await expect(page.getByTestId('phone-tab-lotus')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('phone-readings')).toHaveCount(0);
+  await expect(screen.getByTestId('lotus-match-percent')).toBeVisible();
+
+  const magnesium = screen.getByTestId('lotus-drops-magnesium-value');
+  const before = Number((await magnesium.innerText()).match(/\d+/)?.[0]);
+  await screen.getByTestId('lotus-drops-magnesium-plus').tap();
+  await expect(magnesium).toContainText(String(before + 1));
+  await expect(screen.getByTestId('lotus-match-button')).toBeEnabled();
+
+  await screen.getByTestId('lotus-recipe-steps').tap();
+  await expect(page.getByTestId('lotus-steps')).toBeVisible();
+  await expect(page.getByTestId('lotus-step-magnesium')).toContainText(`${before + 1} drops`);
+  await page.getByRole('button', { name: 'Close recipe steps' }).tap();
+
+  await page.getByTestId('phone-tab-recipe').tap();
+  await expect(page.getByTestId('phone-recipe-button')).toBeVisible();
 });

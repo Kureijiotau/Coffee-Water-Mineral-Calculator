@@ -2,6 +2,7 @@
 // always in view. It presents App's calculator (Alchemist mode) and calls App's handlers; see phoneModel.ts.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Bookmark, ChevronDown, Droplets, FlaskConical, MoreHorizontal, ScrollText, X } from 'lucide-react';
+import lotusMarkImage from '@assets/lotus-mark.webp';
 import watermancerHeaderImage from '@assets/watermancer-header-256.webp';
 import { SALTS } from '../waterData';
 import type { MineralWaterEntry } from '../watermancerSolver';
@@ -21,10 +22,12 @@ const CONCENTRATE_GOALS: Array<{ id: ConcentrateGoal; label: string }> = [
   { id: 'apax', label: 'Peak Kitchen' },
 ];
 
-export function PhoneApp({ model, concentrates, overlays }: {
+export function PhoneApp({ model, concentrates, lotus, overlays }: {
   model: PhoneStudioModel;
   /** The full site's Concentrates tools, shown on the Concentrates screen. */
   concentrates?: ReactNode;
+  /** The Lotus drops calculator, shown on the Lotus screen. */
+  lotus?: ReactNode;
   overlays?: ReactNode;
 }) {
   const [sheet, setSheet] = useState<SheetName | null>(null);
@@ -86,9 +89,10 @@ export function PhoneApp({ model, concentrates, overlays }: {
 
   // Each screen starts at its top.
   const onConcentrates = model.screen === 'concentrates';
+  const onLotus = model.screen === 'lotus';
   useEffect(() => {
     window.scrollTo({ top: 0 });
-  }, [onConcentrates]);
+  }, [model.screen]);
 
   useEffect(() => {
     if (!toast) return;
@@ -140,7 +144,12 @@ export function PhoneApp({ model, concentrates, overlays }: {
             className="h-9 w-9 shrink-0 rounded-xl object-cover"
             style={{ imageRendering: 'pixelated' }}
           />
-          {onConcentrates ? (
+          {onLotus ? (
+            <div className="min-w-0 flex-1 px-1">
+              <span className="block text-[11px] font-medium uppercase tracking-[0.1em] text-slate-500">Official bottles</span>
+              <h1 className="truncate text-[17px] font-semibold leading-6 text-white">Lotus drops</h1>
+            </div>
+          ) : onConcentrates ? (
             <div className="min-w-0 flex-1 px-1">
               <span className="block text-[11px] font-medium uppercase tracking-[0.1em] text-slate-500">Bottles to dose by the drop</span>
               <h1 className="truncate text-[17px] font-semibold leading-6 text-white">Concentrates</h1>
@@ -160,6 +169,7 @@ export function PhoneApp({ model, concentrates, overlays }: {
             </span>
           </button>
           )}
+          {!onLotus && (
           <button
             type="button"
             onClick={() => setSheet('more')}
@@ -169,9 +179,10 @@ export function PhoneApp({ model, concentrates, overlays }: {
           >
             <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
           </button>
+          )}
         </div>
         <div className="mx-auto max-w-lg">
-          {onConcentrates ? (
+          {onLotus ? null : onConcentrates ? (
             <div role="tablist" aria-label="Concentrate workflow" className="mx-3 mb-2.5 mt-0.5 grid grid-cols-3 gap-1 rounded-2xl bg-slate-800/70 p-1" data-testid="phone-concentrate-goals">
               {CONCENTRATE_GOALS.map(goal => {
                 const selected = model.concentrateGoal === goal.id;
@@ -196,7 +207,11 @@ export function PhoneApp({ model, concentrates, overlays }: {
         </div>
       </header>
 
-      {onConcentrates ? (
+      {onLotus ? (
+        <main className="phone-lotus mx-auto flex max-w-lg flex-col gap-3 px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-1" data-testid="phone-lotus">
+          {lotus}
+        </main>
+      ) : onConcentrates ? (
         <main className="phone-concentrates mx-auto flex max-w-lg flex-col gap-3 px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-3" data-testid="phone-concentrates">
           {concentrates}
         </main>
@@ -213,7 +228,7 @@ export function PhoneApp({ model, concentrates, overlays }: {
       )}
 
       <div className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 transition-[transform,opacity] duration-200 ${typing ? 'translate-y-full opacity-0' : ''}`}>
-        {!onConcentrates && (
+        {model.screen === 'recipe' && (
         <div className="pointer-events-auto mx-auto flex max-w-lg gap-2.5 bg-gradient-to-t from-slate-950 via-slate-950/95 to-transparent px-3 pb-2.5 pt-6">
           <button
             type="button"
@@ -241,9 +256,10 @@ export function PhoneApp({ model, concentrates, overlays }: {
           className="pointer-events-auto border-t border-white/[0.07] bg-slate-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
           data-testid="phone-tabs"
         >
-          <div className="mx-auto grid h-14 max-w-lg grid-cols-2">
+          <div className="mx-auto grid h-14 max-w-lg grid-cols-3">
             {([
               { id: 'recipe', label: 'Recipe', icon: FlaskConical, onSelect: model.actions.showRecipe },
+              { id: 'lotus', label: 'Lotus', icon: null, onSelect: model.actions.showLotus },
               { id: 'concentrates', label: 'Concentrates', icon: Droplets, onSelect: model.actions.showConcentrates },
             ] as const).map(tab => {
               const current = model.screen === tab.id;
@@ -257,7 +273,9 @@ export function PhoneApp({ model, concentrates, overlays }: {
                   data-testid={`phone-tab-${tab.id}`}
                   className={`phone-press flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${current ? 'text-emerald-300' : 'text-slate-500 active:text-slate-300'}`}
                 >
-                  <Icon className="h-[22px] w-[22px]" aria-hidden="true" />
+                  {Icon
+                    ? <Icon className="h-[22px] w-[22px]" aria-hidden="true" />
+                    : <img src={lotusMarkImage} alt="" aria-hidden="true" className={`h-[22px] w-[22px] object-contain ${current ? '' : 'opacity-60 grayscale'}`} />}
                   {tab.label}
                 </button>
               );

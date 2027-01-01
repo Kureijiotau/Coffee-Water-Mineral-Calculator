@@ -1,0 +1,22 @@
+---
+name: Lotus drops calculator
+description: A fourth calculator mode crafts recipes with the four official Lotus bottles in whole drops, matched to any recipe with an honest charge-based match %.
+---
+
+"Lotus" is the fourth calculator mode button (with the Lotus mark), next to Brewer, Alchemist and Watermancer; on phones it is the middle tab. It shows `LotusDropsCalculator` in place of the mode's body:
+
+- **Bottles:** only the four official Lotus bottles (Magnesium MgCl₂, Calcium CaCl₂, Potassium KHCO₃, Sodium NaHCO₃), shown with Lotus's own product photos so nobody mistakes a homemade bottle for them. The optional Epsom bottle is not a Lotus product and is left out. Each bottle has a Use / Not used switch (as salts in Watermancer; + on an unused bottle turns it on) and a −/+ drop stepper (hold to repeat, tap to type).
+- **Strength:** Lotus's published math, never DIY calibration: in 450 mL a Straight-tip drop of Magnesium or Calcium adds 10 ppm GH (as CaCO₃), one of Potassium or Sodium 5 ppm KH; a Round drop is 1/0.56 of a Straight drop. Drops become salt targets (mg/L of anhydrous salt) for the batch, so readings, TDS, the taste cup, saved recipes and the card all use the app's usual chemistry.
+- **Recipe picker:** Lotus's own recipes first, headed by the Lotus mark (the same group now shows the mark in Watermancer's picker too), then every saved and built-in recipe. Picking one matches it at once.
+- **Match:** the whole drops of the bottles in use with the highest match %, then the closest GH and KH, then the fewest drops (`bestLotusMatch` in `src/lotusDrops.ts`). The drops follow the match (through batch, tip and bottle changes) until the user changes a drop; "Match with Lotus" goes back to the best match. Picking one of Lotus's recipes gives Lotus's own drops.
+- **Match %:** both waters in meq/L per mineral (carbonate counted with bicarbonate); the score is the overlap over the union, Σmin ÷ Σmax. Missing and extra minerals both lower it, so a recipe with sulfate cannot reach 100%, and it is 100% only for the same water.
+- **Lotus's own recipes:** matched to the drops Lotus's own calculator gives for the batch and tip (lotuscoffeeproducts.com/pages/product-instructions: ppm × mL ÷ 4500, doubled for Potassium and Sodium, × 0.56 Round, each rounded to a whole drop; `lotusOfficialDrops`), so following Lotus's instructions is 100% at any batch. The readings keep Lotus's published numbers as targets, so the rounding still shows there. All eight recipes on Lotus's page are in the app, The God Shot Recipe included.
+- **Shop link:** a small, muted "Get Lotus drops" link to lotuscoffeeproducts.com beside the logo; the `?` says Watermancer isn't affiliated with Lotus.
+- **Save / Update:** saves the salts the drops stand for as a normal saved recipe, usable in every tab. Update overwrites a picked saved recipe (dropping any stored waters or finished readings).
+- **Recipe steps and card:** RO / distilled water, then drops per bottle with its photo; the card is the usual `.WATER.png` with the salts embedded, so it imports anywhere.
+
+**Drop counts** roll straight from the old whole number to the new one, odometer style (up when it grows), never counting through the numbers between; the number keeps a fixed width so "drops" doesn't move. Owner, 2027-01-01.
+
+**Why:** The owner wanted people who own only Lotus drops to play with recipes without learning the chemistry: pick a recipe, see it matched, add a drop or two, and match again (2027-01-01). Lotus's recipes showing 98% or 93% at a 1 L batch made no sense to them ("It's their product"); Lotus's own calculator rounds to whole drops, so those drops are the recipe. They want the shop link low-key because they aren't associated with Lotus. Homemade droppers can be a different strength, hence official bottles only and the photos.
+
+**How to apply:** Keep the math in `src/lotusDrops.ts` (tested in `lotusDrops.test.ts`) and the Lotus constants in `src/lotusConcentrate.ts`; the component only presents. Lotus is a separate switch (`watermancer.lotus-calculator-open.v1`), not a `CalculatorMode`, so saved water plans and shared links stay readable by older versions; any mode change closes it. Its own state (recipe, tip, bottles in use, drops) is `watermancer.lotus-drops.v1`; the batch volume is the app's shared batch. Browser tests: `e2e/lotus-drops.spec.ts` and the Lotus test in `e2e/mobile-phone-studio.spec.ts`. The photos and mark are in `assets/lotus-*` (cut out, small).

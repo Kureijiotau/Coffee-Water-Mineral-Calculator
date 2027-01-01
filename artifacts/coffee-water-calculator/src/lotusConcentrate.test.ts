@@ -467,6 +467,10 @@ describe('DIY Lotus published-recipe doses', () => {
       round: { magnesium: 1, calcium: 1, potassium: 1, sodium: 0 },
       straight: { magnesium: 2, calcium: 2, potassium: 2, sodium: 0 },
     },
+    'lotus-god-shot': {
+      round: { magnesium: 2, calcium: 1, potassium: 2, sodium: 1 },
+      straight: { magnesium: 4, calcium: 2, potassium: 3, sodium: 2 },
+    },
   } as const;
 
   // Drops that weigh what Lotus's published drops weigh: 0.040 g Straight, 0.0716 g Round.
@@ -484,9 +488,10 @@ describe('DIY Lotus published-recipe doses', () => {
     'lotus-bright-and-juicy': { round: 1, straight: 2 },
     'lotus-raos-recipe': { round: 2, straight: 3 },
     'lotus-ultra-light': { round: 0, straight: 0 },
+    'lotus-god-shot': { round: 1, straight: 2 },
   } as const;
 
-  it('matches all seven published 450 mL drop counts when the drops weigh what Lotus drops weigh', () => {
+  it('matches every published 450 mL drop count when the drops weigh what Lotus drops weigh', () => {
     expect(LOTUS_RECIPES.map(recipe => recipe.id)).toEqual(Object.keys(publishedCounts));
 
     for (const recipe of LOTUS_RECIPES) {

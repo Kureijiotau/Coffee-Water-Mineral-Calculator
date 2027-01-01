@@ -11,6 +11,7 @@ const ACCENT_DOT = {
   violet: 'bg-violet-400',
   emerald: 'bg-emerald-400',
   amber: 'bg-amber-400',
+  rose: 'bg-rose-400',
 } as const;
 
 const SAVED_PREFIX = 'Recipe · ';

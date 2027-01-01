@@ -7,7 +7,7 @@ import type { VolumeUnit } from '../volumeUnits';
 import type { ConcentrateGoal } from '../concentrateWorkspaceState';
 
 /** The phone's two screens: crafting a recipe, and the Concentrates tools. */
-export type PhoneScreen = 'recipe' | 'concentrates';
+export type PhoneScreen = 'recipe' | 'concentrates' | 'lotus';
 
 export type PhoneWaterInput = {
   name?: string;
@@ -107,6 +107,7 @@ export type PhoneStudioModel = {
     /** Opens Concentrates the way the full site's tab does (the recipe comes along). */
     showConcentrates: () => void;
     showRecipe: () => void;
+    showLotus: () => void;
     /** Opens DIY "From a recipe" with the current recipe, ready to bottle. */
     makeConcentrate: () => void;
     chooseConcentrateGoal: (goal: ConcentrateGoal) => void;

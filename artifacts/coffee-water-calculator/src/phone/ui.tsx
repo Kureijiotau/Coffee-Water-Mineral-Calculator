@@ -393,6 +393,43 @@ export function AnimatedNumber({ value, format, className = '' }: { value: numbe
   return <span className={`tabular-nums ${className}`}>{format(shown)}</span>;
 }
 
+// ── Whole numbers that roll straight to their new value ───────────────────────
+
+const ROLL_MS = 200;
+
+/** Counts like drops: the old number rolls out and the new one in, with nothing in between. Rolls up when it grows. */
+export function RollingNumber({ value, format, className = '' }: { value: number; format: (value: number) => string; className?: string }) {
+  const text = format(value);
+  const current = useRef({ text, value, key: 0 });
+  const [leaving, setLeaving] = useState<{ text: string; key: number; up: boolean } | null>(null);
+  const [entering, setEntering] = useState<{ key: number; up: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const before = current.current;
+    if (before.text === text) return;
+    const key = before.key + 1;
+    current.current = { text, value, key };
+    if (reducedMotion()) return;
+    const up = value > before.value;
+    setLeaving({ text: before.text, key: before.key, up });
+    setEntering({ key, up });
+    const timer = window.setTimeout(() => {
+      setLeaving(null);
+      setEntering(null);
+    }, ROLL_MS + 40);
+    return () => window.clearTimeout(timer);
+  }, [text, value]);
+  const key = current.current.key;
+  const motion = entering?.key === key ? (entering.up ? 'number-roll-in-up' : 'number-roll-in-down') : '';
+  return (
+    <span className={`number-roll tabular-nums ${className}`}>
+      {leaving ? (
+        <span key={leaving.key} aria-hidden="true" data-leaving="" className={leaving.up ? 'number-roll-out-up' : 'number-roll-out-down'}>{leaving.text}</span>
+      ) : null}
+      <span key={key} className={motion}>{current.current.text}</span>
+    </span>
+  );
+}
+
 /** True for a moment after `value` changes (not on first render): drives the brief glow on a changed reading. */
 export function useChangePulse(value: number | string, duration = 650): boolean {
   const [pulsing, setPulsing] = useState(false);
@@ -421,6 +458,7 @@ export function Stepper({
   testId,
   size = 'lg',
   accent = 'emerald',
+  motion = 'glide',
 }: {
   value: number;
   display: (value: number) => string;
@@ -435,6 +473,8 @@ export function Stepper({
   testId?: string;
   size?: 'lg' | 'md';
   accent?: 'emerald' | 'cyan';
+  /** glide counts through the numbers between; roll goes straight to the new whole number. */
+  motion?: 'glide' | 'roll';
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -510,7 +550,9 @@ export function Stepper({
             data-testid={testId ? `${testId}-value` : undefined}
             className={`flex ${rowHeight} w-full items-baseline justify-center gap-1.5 rounded-2xl active:bg-white/5`}
           >
-            <AnimatedNumber value={value} format={display} className={`${valueSize} font-semibold ${valueLeading} text-white`} />
+            {motion === 'roll'
+              ? <RollingNumber value={value} format={display} className={`${valueSize} min-w-[2ch] justify-items-end font-semibold ${valueLeading} text-white`} />
+              : <AnimatedNumber value={value} format={display} className={`${valueSize} font-semibold ${valueLeading} text-white`} />}
             <span className="text-sm font-medium text-slate-400">{unit}</span>
           </button>
         )}
