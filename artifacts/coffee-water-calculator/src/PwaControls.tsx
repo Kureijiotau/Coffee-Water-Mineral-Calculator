@@ -35,14 +35,24 @@ export function PwaControls({ save }: { save: () => void }) {
         <p className="mt-3 text-xs text-cyan-200" role="status">{ready ? 'Ready for offline use' : 'Stay online until setup finishes.'}</p>
         <button type="button" onClick={() => info.current?.close()} className="mt-4 min-h-11 w-full rounded-lg bg-cyan-300/10 text-sm font-semibold text-cyan-100">Got it</button>
       </dialog>
-      {update && !dismissed && createPortal(
-        <aside aria-label="Watermancer update" className="fixed inset-x-3 top-[calc(var(--app-bar-height,0px)+0.75rem)] z-[48] mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-cyan-300/40 bg-slate-900 p-2 pl-4 shadow-2xl shadow-slate-950/70">
-          <span role="status" className="mr-auto text-sm font-semibold text-slate-100">{problem || (applying ? 'Updating…' : 'Update ready')}</span>
-          <button type="button" disabled={applying} onClick={deferUpdate} className="min-h-11 rounded-xl px-2 text-sm text-slate-300">Later</button>
-          <button type="button" disabled={applying} onClick={() => applyUpdate(save)} className="min-h-11 rounded-xl bg-cyan-300 px-4 text-sm font-semibold text-slate-950">Update</button>
-        </aside>,
-        document.body,
-      )}
+      <PwaUpdateBanner save={save} />
     </>
+  );
+}
+
+/**
+ * "Update ready": a new release waits until this is tapped. The phone view has no header
+ * button, so it shows only this banner (without it, phones kept the old release).
+ */
+export function PwaUpdateBanner({ save }: { save: () => void }) {
+  const { update, applying, dismissed, problem } = useSyncExternalStore(subscribe, getStatus, getStatus);
+  if (!enabled || !update || dismissed) return null;
+  return createPortal(
+    <aside aria-label="Watermancer update" className="fixed inset-x-3 top-[calc(var(--app-bar-height,0px)+env(safe-area-inset-top)+0.75rem)] z-[48] mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-cyan-300/40 bg-slate-900 p-2 pl-4 shadow-2xl shadow-slate-950/70">
+      <span role="status" className="mr-auto text-sm font-semibold text-slate-100">{problem || (applying ? 'Updating…' : 'Update ready')}</span>
+      <button type="button" disabled={applying} onClick={deferUpdate} className="min-h-11 rounded-xl px-2 text-sm text-slate-300">Later</button>
+      <button type="button" disabled={applying} onClick={() => applyUpdate(save)} className="min-h-11 rounded-xl bg-cyan-300 px-4 text-sm font-semibold text-slate-950">Update</button>
+    </aside>,
+    document.body,
   );
 }

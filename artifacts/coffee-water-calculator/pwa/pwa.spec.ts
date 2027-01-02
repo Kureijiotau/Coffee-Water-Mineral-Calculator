@@ -148,3 +148,23 @@ test('updating in one tab leaves a second tab in control of its own changes', as
   await expect(other.locator('body')).toHaveAttribute('data-release', 'new');
   await expect(other.getByRole('textbox', { name: 'Final batch volume in liters' })).toHaveValue('7');
 });
+
+test('the phone view offers the update too, and keeps the open recipe', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('watermancer.phone-recipe-tour.v1', 'seen');
+    localStorage.setItem('watermancer.whats-new.v1', '9999-12-31');
+  });
+  await page.goto('/?view=phone');
+  await expect(page.getByTestId('phone-studio')).toBeVisible();
+  await page.getByTestId('phone-recipe-button').tap();
+  await page.getByTestId('phone-library-search').fill('Daily driver');
+  await page.getByTestId('phone-library-option').filter({ hasText: 'Daily driver' }).first().tap();
+  await expect(page.getByTestId('phone-tds')).toHaveText('40.2');
+
+  release = 'phone';
+  await update(page);
+  await page.getByRole('button', { name: 'Update', exact: true }).tap();
+  await expect(page.locator('body')).toHaveAttribute('data-release', 'phone');
+  await expect(page.getByTestId('phone-studio')).toBeVisible();
+  await expect(page.getByTestId('phone-tds')).toHaveText('40.2');
+});

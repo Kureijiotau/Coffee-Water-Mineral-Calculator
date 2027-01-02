@@ -6,7 +6,7 @@ import watermancerHeaderImage from '@assets/watermancer-header-256.webp';
 import { FeedbackLink, MobileMenu, WorkspaceTabs, type AppTab } from './WorkspaceNavigation';
 import { HelpTip } from './HelpTip';
 import { Gauge, RotateCcw, ListChecks, Coffee, ChevronLeft, CircleHelp, Smartphone } from 'lucide-react';
-import { PwaControls } from './PwaControls';
+import { PwaControls, PwaUpdateBanner } from './PwaControls';
 import { resume, saveForUpdate } from './updateSession';
 import {
   SALTS, CORE_SALT_IDS, IONS, ACTIVE_ION_IDS, ION_MAP, AIKI_DEFAULT_PROFILE, WATERMANCER_SENSORY_PROFILE, RECIPES, WATERMANCER_SALT_ORDER, classifyIon, computeSaltMg,
@@ -5240,6 +5240,15 @@ function App() {
     },
   };
 
+  // Saves the open work so it comes back after the update reloads the page.
+  const saveBeforeUpdate = () => saveForUpdate({
+    plan: createWaterPlan('Update', captureWaterPlanSnapshot()),
+    tab: appTab,
+    manual: watermancerMatchMode === 'manual',
+    manualRoute: watermancerManualRoute,
+    appliedRoute: watermancerAppliedBestMatchRoute,
+    mineralWaterOpen: alchemistMineralWaterOpen,
+  });
   const phoneReturn = phoneView.canReturn ? (
     <button
       type="button"
@@ -5271,14 +5280,7 @@ function App() {
         </div>
         <div className="app-header__controls flex items-center gap-2">
           <FeedbackLink />
-          <PwaControls save={() => saveForUpdate({
-            plan: createWaterPlan('Update', captureWaterPlanSnapshot()),
-            tab: appTab,
-            manual: watermancerMatchMode === 'manual',
-            manualRoute: watermancerManualRoute,
-            appliedRoute: watermancerAppliedBestMatchRoute,
-            mineralWaterOpen: alchemistMineralWaterOpen,
-          })} />
+          <PwaControls save={saveBeforeUpdate} />
           <WaterPlanManager
             plans={savedPlans}
             open={plansOpen}
@@ -5584,7 +5586,7 @@ function App() {
           </>
         )}
         lotus={renderLotusCalculator('phone')}
-        overlays={<>{recipeImportLayer}{recipeStepsModal}<WhatsNew /></>}
+        overlays={<>{recipeImportLayer}{recipeStepsModal}<WhatsNew /><PwaUpdateBanner save={saveBeforeUpdate} /></>}
       />
     );
   }
