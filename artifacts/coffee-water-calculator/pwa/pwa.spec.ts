@@ -149,7 +149,7 @@ test('updating in one tab leaves a second tab in control of its own changes', as
   await expect(other.getByRole('textbox', { name: 'Final batch volume in liters' })).toHaveValue('7');
 });
 
-test('the phone view offers the update too, and keeps the open recipe', async ({ page }) => {
+test('the phone view updates by itself and keeps the open recipe', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('watermancer.phone-recipe-tour.v1', 'seen');
     localStorage.setItem('watermancer.whats-new.v1', '9999-12-31');
@@ -163,8 +163,22 @@ test('the phone view offers the update too, and keeps the open recipe', async ({
 
   release = 'phone';
   await update(page);
-  await page.getByRole('button', { name: 'Update', exact: true }).tap();
   await expect(page.locator('body')).toHaveAttribute('data-release', 'phone');
   await expect(page.getByTestId('phone-studio')).toBeVisible();
   await expect(page.getByTestId('phone-tds')).toHaveText('40.2');
+});
+
+test('on a phone, a page from before phones could update is reloaded into the new release', async ({ page }) => {
+  // Older pages never answer the worker's question.
+  await page.addInitScript(() => {
+    const add = ServiceWorkerContainer.prototype.addEventListener;
+    ServiceWorkerContainer.prototype.addEventListener = function (type: string, ...rest: [EventListenerOrEventListenerObject, (boolean | AddEventListenerOptions)?]) {
+      if (type !== 'message') add.call(this, type, ...rest);
+    };
+  });
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  release = 'fourth';
+  await update(page);
+  await expect(page.locator('body')).toHaveAttribute('data-release', 'fourth');
 });

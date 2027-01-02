@@ -5586,7 +5586,7 @@ function App() {
           </>
         )}
         lotus={renderLotusCalculator('phone')}
-        overlays={<>{recipeImportLayer}{recipeStepsModal}<WhatsNew /><PwaUpdateBanner save={saveBeforeUpdate} /></>}
+        overlays={<>{recipeImportLayer}{recipeStepsModal}<WhatsNew /><PwaUpdateBanner save={saveBeforeUpdate} auto /></>}
       />
     );
   }

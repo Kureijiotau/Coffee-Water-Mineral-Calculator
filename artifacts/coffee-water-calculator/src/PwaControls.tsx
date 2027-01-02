@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, RefreshCw, WifiOff } from 'lucide-react';
 import { applyUpdate, deferUpdate, enabled, getStatus, install, subscribe } from './pwaClient';
@@ -42,10 +42,17 @@ export function PwaControls({ save }: { save: () => void }) {
 
 /**
  * "Update ready": a new release waits until this is tapped. The phone view has no header
- * button, so it shows only this banner (without it, phones kept the old release).
+ * button and updates by itself (`auto`), saving the open work first; the banner then only
+ * shows "Updating…", or Update again if it failed.
  */
-export function PwaUpdateBanner({ save }: { save: () => void }) {
+export function PwaUpdateBanner({ save, auto = false }: { save: () => void; auto?: boolean }) {
   const { update, applying, dismissed, problem } = useSyncExternalStore(subscribe, getStatus, getStatus);
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  const updateNow = enabled && auto && Boolean(update) && !applying && !problem;
+  useEffect(() => {
+    if (updateNow) applyUpdate(() => saveRef.current());
+  }, [updateNow]);
   if (!enabled || !update || dismissed) return null;
   return createPortal(
     <aside aria-label="Watermancer update" className="fixed inset-x-3 top-[calc(var(--app-bar-height,0px)+env(safe-area-inset-top)+0.75rem)] z-[48] mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-cyan-300/40 bg-slate-900 p-2 pl-4 shadow-2xl shadow-slate-950/70">

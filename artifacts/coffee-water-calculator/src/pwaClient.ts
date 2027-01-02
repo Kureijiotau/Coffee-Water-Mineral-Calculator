@@ -106,6 +106,12 @@ function start() {
     setStatus({ installed: true });
   });
 
+  // Tells the worker this page shows its own update (it reloads older phone pages).
+  workers.addEventListener('message', event => {
+    if (event.data === 'updates-itself?') event.ports[0]?.postMessage(true);
+  });
+  workers.startMessages();
+
   // The first claim enables offline access. Only the tab that chose Update reloads.
   workers.addEventListener('controllerchange', () => {
     if (!workers.controller) return;

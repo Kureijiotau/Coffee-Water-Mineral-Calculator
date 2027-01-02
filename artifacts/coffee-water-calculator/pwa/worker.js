@@ -38,7 +38,9 @@ async function installBuild() {
   }
 }
 
-self.addEventListener('install', event => event.waitUntil(installBuild()));
+// A new release takes over as soon as it is stored, so reopening or refreshing the site always
+// opens it. Open pages keep running until they update (their old files stay cached).
+self.addEventListener('install', event => event.waitUntil(installBuild().then(() => self.skipWaiting())));
 
 self.addEventListener('message', event => {
   if (event.data === 'apply-update') event.waitUntil(self.skipWaiting());
@@ -50,7 +52,38 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
   if ((await self.clients.matchAll({ includeUncontrolled: true })).length) old.pop();
   await Promise.all(old.map(key => caches.delete(key)));
   await self.clients.claim();
+  // After activation: a page's reload is answered only once this worker is active.
+  setTimeout(() => { void reloadOldPhonePages(); }, 0);
 })()));
+
+// Phone pages from before 2027-01-02 cannot show "Update ready" (their only Update button
+// is in the full site's header), so they would keep an old release. Pages that answer
+// update themselves; on a phone, reload the ones that don't.
+function onPhone() {
+  return Boolean(self.navigator.userAgentData?.mobile) || /Mobi|Android|iPhone|iPod/.test(self.navigator.userAgent);
+}
+
+function updatesItself(client) {
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), 1500);
+    channel.port1.onmessage = () => { clearTimeout(timer); resolve(true); };
+    try {
+      client.postMessage('updates-itself?', [channel.port2]);
+    } catch {
+      clearTimeout(timer);
+      resolve(false);
+    }
+  });
+}
+
+async function reloadOldPhonePages() {
+  if (!onPhone()) return;
+  const pages = await self.clients.matchAll({ type: 'window' });
+  await Promise.all(pages.map(async page => {
+    if (!(await updatesItself(page))) await page.navigate(page.url).catch(() => {});
+  }));
+}
 
 async function serve(request, path) {
   const cache = await caches.open(cacheName);
