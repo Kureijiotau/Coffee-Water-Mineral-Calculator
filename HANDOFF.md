@@ -6,7 +6,9 @@ Read this before starting; update it before stopping or switching between Claude
 
 ## Where things stand
 
-- Shipped to main on 2027-01-02 at 4931320; dev only adds this handoff note. It carried:
+- Shipped to main on 2027-01-02 at d48215d; dev only adds this handoff note. It carried:
+  - Phone updates (owner, 2027-01-02): the phone view shows the "Update ready" banner (`PwaUpdateBanner`). Before, a new release waited behind the full site's header Update button, which the phone never shows, so phones kept the old release. Phones still on an older release get it once by opening the full site and tapping Update, or by closing every Watermancer tab. See `docs/decisions/phone-view.md`. Checks: typecheck, 886 unit tests, the PWA suite (5, with a new phone update test), the phone spec (13) and What's new (4).
+- Shipped to main on 2027-01-02 at 4931320. It carried:
   - Daily driver on the phone (owner, 2027-01-02): in the phone Recipe picker under a gold "Watermancer signature" group, with the owner's exact weights on top of Evian, "as made" tags, an About note and a button to its master concentrate. See `docs/decisions/signature-recipes.md`.
   - Mineral water is part of the recipe on the phone (owner, 2027-01-02): salts go in as written on top of the water, and a bigger batch takes more water; a "Water covers the recipe" switch brings back the Alchemist cut-back. Recipes store `waterCoversSalts`: older saves read as covered, imported files and recipe cards as not. See `docs/decisions/phone-view.md` and `docs/decisions/base-water-final-mixture.md`.
   - KH / GH dial card (owner, 2027-01-02): its saved `.WATER.png` is drawn like the app's recipe card, with the recipe still embedded. See `docs/decisions/lab-page.md`.
