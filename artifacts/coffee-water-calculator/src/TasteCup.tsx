@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { HelpTip } from './HelpTip';
 import { TASTE_CUP_GUIDE_WINDOW, readTasteCup, type TasteCupReading, type TasteCupWord } from './tasteCupModel';
-import type { IonId } from './waterData';
+import { ionShapePath, shapeSharpness, type ShapeIonId } from './ionShapes';
+import { ION_MAP, computeKH, type IonId } from './waterData';
 
 type Ions = Partial<Record<IonId, number>>;
 type Rgb = number[];
@@ -47,6 +48,28 @@ const RANDOM = Array.from({ length: 400 }, (_, i) => {
   return x - Math.floor(x);
 });
 
+// The cup holds ion shapes (owner, 2027-01-02): one shape per this many mg/L, in the ion's own color.
+const SHAPE_IONS: { id: ShapeIonId; unit: number }[] = [
+  { id: 'calcium', unit: 1.1 }, { id: 'magnesium', unit: 0.55 }, { id: 'sodium', unit: 0.6 }, { id: 'potassium', unit: 0.3 },
+  { id: 'bicarbonate', unit: 3.4 }, { id: 'chloride', unit: 1.7 }, { id: 'sulfate', unit: 1.2 },
+];
+const MAX_SHAPES_PER_ION = 14;
+const ION_RGB = Object.fromEntries(SHAPE_IONS.map(({ id }) => {
+  const hex = ION_MAP[id].color.foreground;
+  return [id, [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16))];
+})) as Record<ShapeIonId, Rgb>;
+
+// Outlines are built once at radius 100 and scaled when drawn.
+const shapeCache = new Map<string, Path2D>();
+function shapeOutline(id: ShapeIonId, sharp: number, amount: number): Path2D {
+  const s = Math.round(sharp * 25) / 25;
+  const a = id === 'calcium' ? Math.round(Math.min(6, Math.max(2, amount)) * 4) / 4 : 0;
+  const key = `${id}|${s}|${a}`;
+  let path = shapeCache.get(key);
+  if (!path) shapeCache.set(key, path = new Path2D(ionShapePath(id, 100, { sharp: s, amount: a })));
+  return path;
+}
+
 /** The numbers the drawing eases between; the word is not drawn. */
 type CupState = Omit<TasteCupReading, 'word'>;
 const EASED_KEYS = [
@@ -58,6 +81,7 @@ function drawCup(
   W: number,
   H: number,
   S: CupState,
+  ions: Ions,
   time: number,
   mini: boolean,
   /** Spare canvas: the notes are drawn here unblurred, then blurred once as a whole (much lighter than per note). */
@@ -104,36 +128,34 @@ function drawCup(
     cx.filter = blur > 0.3 ? `blur(${blur}px)` : 'none';
   }
   const nx = blurLayer ?? cx;
-  let seed = 0;
-  NOTES.forEach(note => {
-    const count = Math.round(S[note.key] * (mini ? 6 : 9));
-    for (let j = 0; j < count; j++, seed++) {
-      const a = RANDOM[seed * 3], b = RANDOM[seed * 3 + 1], c = RANDOM[seed * 3 + 2];
-      const radius = R * (0.12 + 0.72 * a) * (1 + 0.05 * Math.sin(time * 0.4 + b * 6.3));
-      const angle = b * 6.283 + time * (0.035 + 0.09 * (1 - a));
-      const bx = x0 + Math.cos(angle) * radius;
-      const by = y0 + Math.sin(angle) * radius;
-      const size = R * (0.16 + 0.14 * c) * (1 - 0.32 * focus) * (1 + 0.12 * S.juiciness) * (mini ? 1.25 : 1);
-      const core = 0.8 * S.fullness * (1 - S.mud * 0.3);
-      const color = mix(tint(note.rgb), note.rgb, 0.5 * S.juiciness);
-      const g = cx.createRadialGradient(bx, by, 0, bx, by, size);
-      g.addColorStop(0, css(color, core));
-      g.addColorStop(0.55 + 0.37 * focus, css(color, 0.38 * S.fullness * (1 - S.mud * 0.3) * (1 - focus) + core * 0.9 * focus));
-      g.addColorStop(1, css(color, 0));
-      nx.fillStyle = g;
-      nx.fillRect(bx - size, by - size, 2 * size, 2 * size);
-      if (focus * S.fullness > 0.04) {
-        nx.beginPath();
-        nx.arc(bx, by, size * 0.9, 0, 7);
-        nx.strokeStyle = css(mix(color, [255, 255, 255], 0.45), 0.55 * focus * S.fullness);
-        nx.lineWidth = mini ? 0.6 : 1.2;
-        nx.stroke();
-        nx.beginPath();
-        nx.arc(bx - size * 0.32, by - size * 0.34, size * 0.13, 0, 7);
-        nx.fillStyle = `rgba(255,255,255,${0.38 * focus * S.fullness * (0.6 + 0.4 * S.juiciness)})`;
-        nx.fill();
-      }
-    }
+  // Shapes take turns around a sunflower spiral, so every ion is spread through the cup.
+  const counts = SHAPE_IONS.map(({ id, unit }) => {
+    const amount = ions[id] ?? 0;
+    const count = amount < 0.05 ? 0 : Math.min(MAX_SHAPES_PER_ION, Math.max(1, Math.round(amount / unit)));
+    return mini ? Math.ceil(count / 3) : count;
+  });
+  const shapes: { id: ShapeIonId; ion: number; n: number }[] = [];
+  for (let n = 0; n < MAX_SHAPES_PER_ION; n++) {
+    SHAPE_IONS.forEach(({ id }, ion) => { if (n < counts[ion]) shapes.push({ id, ion, n }); });
+  }
+  const baseSize = R * (mini ? 0.18 : 0.115) * Math.min(1.35, Math.max(0.8, Math.sqrt((mini ? 14 : 34) / Math.max(1, shapes.length))));
+  const sharp = shapeSharpness(computeKH(ions), ions.sodium, ions.calcium);
+  shapes.forEach(({ id, ion, n }, slot) => {
+    const seed = ion * 20 + n;
+    const radius = R * 0.83 * Math.sqrt((slot + 0.5) / shapes.length);
+    const angle = slot * 2.399963 + time * (0.05 + 0.05 * (1 - radius / R));
+    const size = baseSize * (1 - 0.12 * (1 - focus));
+    const upright = id === 'chloride' || id === 'calcium' || id === 'sulfate';
+    const spin = upright
+      ? Math.sin(time * 0.4 + seed) * 0.16
+      : RANDOM[seed] * 6.283 + time * (0.06 + 0.1 * RANDOM[seed + 3]) * (RANDOM[seed + 5] > 0.5 ? 1 : -1);
+    nx.save();
+    nx.translate(x0 + Math.cos(angle) * radius, y0 + Math.sin(angle) * radius);
+    nx.rotate(spin);
+    nx.scale(size / 100, size / 100);
+    nx.fillStyle = css(mix(ION_RGB[id], tint(ION_RGB[id]), 0.35), 0.94 * (1 - S.mud * 0.3));
+    nx.fill(shapeOutline(id, sharp, ions[id] ?? 0), 'evenodd');
+    nx.restore();
   });
   if (blurLayer) {
     cx.filter = `blur(${blur}px)`;
@@ -216,10 +238,12 @@ const DRIFT_SPEED = 0.75;
  * frames a second, and draws a still picture for people who prefer reduced motion. The small cup is always a still
  * picture, redrawn at once whenever the water changes (owner's pick, sweep 2, 2026-12-26).
  */
-function useCupCanvas(reading: TasteCupReading, width: number, height: number, mini: boolean) {
+function useCupCanvas(reading: TasteCupReading, ions: Ions, width: number, height: number, mini: boolean) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targetRef = useRef<CupState>(reading);
   targetRef.current = reading;
+  const ionsRef = useRef<Ions>(ions);
+  ionsRef.current = ions;
   const redrawRef = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -233,6 +257,7 @@ function useCupCanvas(reading: TasteCupReading, width: number, height: number, m
     canvas.height = height * dpr;
     const still = mini || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
     const state: CupState = { ...targetRef.current };
+    const shown: Ions = { ...ionsRef.current };
     let time = 0, last = 0, raf = 0, visible = true;
     const frameMs = FRAME_MS;
     let layer: CanvasRenderingContext2D | null = null;
@@ -246,7 +271,7 @@ function useCupCanvas(reading: TasteCupReading, width: number, height: number, m
     const paint = () => {
       cx.setTransform(dpr, 0, 0, dpr, 0, 0);
       cx.clearRect(0, 0, width, height);
-      drawCup(cx, width, height, state, time, mini, layer);
+      drawCup(cx, width, height, state, shown, time, mini, layer);
     };
     const frame = (now: number) => {
       raf = 0;
@@ -259,6 +284,7 @@ function useCupCanvas(reading: TasteCupReading, width: number, height: number, m
       const ease = 1 - Math.exp(-dt * 0.9);
       const target = targetRef.current;
       for (const key of EASED_KEYS) state[key] += (target[key] - state[key]) * ease;
+      for (const { id } of SHAPE_IONS) shown[id] = (shown[id] ?? 0) + ((ionsRef.current[id] ?? 0) - (shown[id] ?? 0)) * ease;
       paint();
     };
     const start = () => {
@@ -271,6 +297,7 @@ function useCupCanvas(reading: TasteCupReading, width: number, height: number, m
     if (still) {
       redrawRef.current = () => {
         Object.assign(state, targetRef.current);
+        for (const { id } of SHAPE_IONS) shown[id] = ionsRef.current[id] ?? 0;
         paint();
       };
       paint();
@@ -293,7 +320,7 @@ function useCupCanvas(reading: TasteCupReading, width: number, height: number, m
   }, [width, height, mini]);
 
   // Still cups (the small one, or reduced motion): repaint once whenever the reading changes.
-  useEffect(() => { redrawRef.current(); }, [reading]);
+  useEffect(() => { redrawRef.current(); }, [reading, ions]);
   return canvasRef;
 }
 
@@ -352,7 +379,7 @@ export function TasteCupPanel({ ions, className = '' }: { ions: Ions; className?
 
 function TasteCupPanelBody({ ions, className }: { ions: Ions; className: string }) {
   const reading = useMemo(() => readTasteCup(ions), [ions]);
-  const canvasRef = useCupCanvas(reading, 300, 290, false);
+  const canvasRef = useCupCanvas(reading, ions, 300, 290, false);
   const disclaimerId = useId();
   const rows: [string, string, number][] = [
     ...NOTES.map((note): [string, string, number] => [note.name, css(note.rgb, 1), reading[note.key]]),
@@ -429,7 +456,7 @@ export function TasteCupMini({ ions }: { ions: Ions }) {
 
 function TasteCupMiniBody({ ions }: { ions: Ions }) {
   const reading = useMemo(() => readTasteCup(ions), [ions]);
-  const canvasRef = useCupCanvas(reading, 34, 34, true);
+  const canvasRef = useCupCanvas(reading, ions, 34, 34, true);
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5" data-testid="taste-cup-mini" title={`${DISCLAIMER.lead} ${DISCLAIMER.detail}`}>
       <canvas ref={canvasRef} style={{ width: 34, height: 34 }} role="img" aria-label={`Taste cup: ${reading.word}`} />

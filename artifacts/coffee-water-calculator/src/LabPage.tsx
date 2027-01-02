@@ -1,6 +1,16 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, KeyRound, Lock } from 'lucide-react';
 import { senseColor } from './TasteFeedbackDialog';
+import type { saveLabRecipeCard } from './labRecipeCard';
+
+/**
+ * What the lab's tools can ask of the app, through `window.parent.watermancerLab` (their frames share this page's
+ * origin): the Ion shapes recipe card, made with the app's own salt matching and card (labRecipeCard.ts).
+ */
+export type WatermancerLabBridge = { saveRecipeCard: typeof saveLabRecipeCard };
+declare global {
+  interface Window { watermancerLab?: WatermancerLabBridge }
+}
 
 /**
  * The owner's hidden lab at /lab (docs/decisions/lab-page.md): standalone tools, one tab each, served by the API
@@ -68,7 +78,17 @@ function KhGhMark({ active }: { active: boolean }) {
   );
 }
 
-type ToolId = 'sey-dial' | 'calcite-card' | 'taste-dials' | 'khgh-dial';
+/** Kiki beside bouba: a spiky magnesium star and a round sodium blob, in their ion colors. */
+function IonShapesMark({ active }: { active: boolean }) {
+  return (
+    <svg viewBox="0 0 28 28" width={18} height={18} fill="none" aria-hidden="true" className={active ? '' : 'opacity-60'}>
+      <path d="M9.5 7.8L10.7 11.6L14.3 10.1L12.1 13.4L15.5 15.4L11.6 15.7L12.2 19.6L9.5 16.7L6.8 19.6L7.4 15.7L3.5 15.4L6.9 13.4L4.7 10.1L8.3 11.6Z" fill="#fde047" />
+      <path d="M19.6 8.6c3 0 5 2.4 5 5.4s-2.2 5.3-5.1 5.3c-2.8 0-4.6-2.3-4.6-5.2 0-3 1.8-5.5 4.7-5.5Z" fill="#fb7185" />
+    </svg>
+  );
+}
+
+type ToolId = 'sey-dial' | 'calcite-card' | 'taste-dials' | 'khgh-dial' | 'ion-shapes';
 const TOOLS: { id: ToolId; label: string; short: string; activeClass: string; iconClass: string; icon: (active: boolean, className: string) => ReactNode }[] = [
   {
     id: 'sey-dial', label: 'Sey sweetness dial', short: 'Sey dial',
@@ -90,12 +110,24 @@ const TOOLS: { id: ToolId; label: string; short: string; activeClass: string; ic
     activeClass: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200', iconClass: 'text-emerald-200',
     icon: active => <KhGhMark active={active} />,
   },
+  {
+    id: 'ion-shapes', label: 'Ion shapes', short: 'Ion shapes',
+    activeClass: 'border-yellow-300/40 bg-yellow-400/10 text-yellow-100', iconClass: 'text-yellow-100',
+    icon: active => <IonShapesMark active={active} />,
+  },
 ];
 const isToolId = (value: string): value is ToolId => TOOLS.some(tool => tool.id === value);
 
 const button = 'inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-600/70 bg-slate-800/60 px-3 text-sm font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-700/70';
 
 export default function LabPage() {
+  useEffect(() => {
+    window.watermancerLab = {
+      // Loaded on the first tap, so opening the lab stays light.
+      saveRecipeCard: async input => (await import('./labRecipeCard')).saveLabRecipeCard(input),
+    };
+    return () => { delete window.watermancerLab; };
+  }, []);
   const [key, setKey] = useState(() => readStored(KEY_STORAGE));
   const [draft, setDraft] = useState('');
   const [tab, setTab] = useState<ToolId>(() => {
@@ -162,7 +194,7 @@ export default function LabPage() {
         </form>
       )}
       {key && (
-        <div role="group" aria-label="Lab tools" className="grid w-full shrink-0 grid-cols-4 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1 sm:w-[44rem]">
+        <div role="group" aria-label="Lab tools" className="grid w-full shrink-0 grid-cols-5 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1 sm:w-[54rem]">
           {TOOLS.map(tool => {
             const active = tool.id === tab;
             return (

@@ -8,6 +8,7 @@ const PAGES: Record<string, string> = {
   'calcite-card': toolPage('calcite-out-card'),
   'taste-dials': toolPage('four-taste-dials'),
   'khgh-dial': toolPage('kh-gh-dial'),
+  'ion-shapes': toolPage('ion-shapes'),
 };
 const PASSWORD = 'test lab password';
 
@@ -39,7 +40,7 @@ test('the hidden lab asks for the password, then runs each tool in its own tab',
 
   await unlock(page, PASSWORD);
   const tabs = page.getByRole('group', { name: 'Lab tools' });
-  await expect(tabs.getByRole('button')).toHaveCount(4);
+  await expect(tabs.getByRole('button')).toHaveCount(5);
   await expect(tabs.getByRole('button', { name: 'Sey sweetness dial' })).toHaveAttribute('aria-pressed', 'true');
   const sey = page.frameLocator('iframe[title="Sey sweetness dial"]');
   await expect(sey.getByRole('heading', { name: 'Sey sweetness dial' })).toBeVisible();
@@ -162,4 +163,70 @@ test('the GH slider moves the salts together and keeps their shares', async ({ p
   await dial.getByRole('slider', { name: 'GH' }).fill('40');
   await dial.getByRole('slider', { name: 'GH' }).fill('80');
   await expect(dial.locator('#ghWall')).toContainText('Chloride + sulfate 20');
+});
+
+test('the ion shapes tab moves ions and shapes the cup profile', async ({ page }) => {
+  await serveLab(page);
+  await page.goto('/lab');
+  await unlock(page, PASSWORD);
+  await page.getByRole('group', { name: 'Lab tools' }).getByRole('button', { name: 'Ion shapes' }).click();
+  const tool = page.frameLocator('iframe[title="Ion shapes"]');
+  await expect(tool.getByRole('heading', { name: 'Ion shapes' })).toBeVisible();
+  // V87 to start: 1.7 + 4.5 + 3.0 + 1.2 + 12.4 + 11.4 + 4.7 mg/L.
+  await expect(tool.locator('#tds')).toHaveText('38.9');
+  await expect(tool.locator('#gh')).toHaveText('22.8');
+
+  await tool.getByLabel('Magnesium mg per litre').fill('6');
+  await expect(tool.locator('#tds')).toHaveText('40.4');
+  await expect(tool.locator('#gh')).toHaveText('29.0');
+
+  // Dragging a profile bar moves the ions behind it.
+  const before = await tool.getByLabel('Sodium mg per litre').inputValue();
+  await tool.getByRole('slider', { name: 'Sweetness' }).fill('90');
+  await expect(tool.getByLabel('Sodium mg per litre')).not.toHaveValue(before);
+
+  await tool.getByRole('button', { name: 'Test 16' }).click();
+  await expect(tool.locator('#kh')).toHaveText('16.4');
+  await expect(tool.getByRole('button', { name: 'Medium', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+/** The recipe a saved card carries, from its PNG's Watermancer-Recipe text chunk. */
+function recipeInCard(png: Buffer) {
+  for (let at = 8; at < png.length;) {
+    const length = png.readUInt32BE(at), type = png.toString('latin1', at + 4, at + 8), data = png.subarray(at + 8, at + 8 + length);
+    if (type === 'iTXt' && data.toString('latin1', 0, 18) === 'Watermancer-Recipe') {
+      let text = 19 + 2; // keyword, its 0, then the compression flag and method
+      text = data.indexOf(0, text) + 1; // language tag
+      text = data.indexOf(0, text) + 1; // translated keyword
+      return JSON.parse(data.subarray(text).toString('utf8'));
+    }
+    at += 12 + length;
+  }
+  return null;
+}
+
+test('the ion shapes recipe card matches the salts and saves a card that imports', async ({ page }) => {
+  await serveLab(page);
+  await page.goto('/lab');
+  await unlock(page, PASSWORD);
+  await page.getByRole('group', { name: 'Lab tools' }).getByRole('button', { name: 'Ion shapes' }).click();
+  const tool = page.frameLocator('iframe[title="Ion shapes"]');
+  await tool.getByRole('button', { name: 'V87' }).click();
+  const download = page.waitForEvent('download');
+  await tool.getByRole('button', { name: 'Recipe card' }).click();
+  const card = await download;
+  expect(card.suggestedFilename()).toBe('v87.WATER.png');
+  // V87 asks for more bicarbonate than its sodium and potassium can carry, and the page says so.
+  await expect(tool.locator('#cardnote')).toContainText('Saved V87 · 5 salts');
+  await expect(tool.locator('#cardnote')).toContainText('bicarbonate 12.4 → 10.6');
+
+  const recipe = recipeInCard(readFileSync(await card.path()));
+  expect(recipe.name).toBe('V87');
+  expect(Object.keys(recipe.salts).sort()).toEqual(['cacl2', 'khco3', 'mgcl2', 'mgso4', 'nahco3']);
+  expect(recipe.salts.mgso4.formIdx).toBe(1);
+  expect(Number(recipe.finishedWaterIons.bicarbonate)).toBeCloseTo(10.61, 1);
+
+  // Moving a slider clears the last card's note.
+  await tool.getByLabel('Sodium mg per litre').fill('5');
+  await expect(tool.locator('#cardnote')).toHaveText('');
 });

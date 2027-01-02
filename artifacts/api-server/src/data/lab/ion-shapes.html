@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watermancer · Ion shapes</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #070d1a; color: #f1f5f9; font: 14px/1.4 Inter, "Segoe UI", system-ui, sans-serif; padding: 14px 14px 0; }
+  main { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 22px; letter-spacing: -.01em; }
+  h2 { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #94a3b8; margin-bottom: 10px; }
+  .sub { color: #94a3b8; margin: 2px 0 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .row > span { color: #94a3b8; font-size: 12px; width: 48px; }
+  button { font: inherit; color: #cbd5e1; background: #101a2c; border: 1px solid #24324a; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: #3f5578; }
+  button[aria-pressed="true"] { background: #123a46; border-color: #22d3ee; color: #cffafe; }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
+  .grid { display: grid; gap: 12px; margin-top: 6px; }
+  .panel { background: #0d1628; border: 1px solid #1f2c44; border-radius: 16px; padding: 14px; }
+  canvas { display: block; width: 100%; max-width: 380px; aspect-ratio: 320 / 292; margin: 0 auto; }
+  .word { text-align: center; font-size: 18px; font-weight: 700; color: #a5f3fc; }
+  .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; text-align: center; }
+  .nums div { background: #101a2c; border-radius: 10px; padding: 8px 4px; }
+  .nums b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .nums small { color: #94a3b8; font-size: 11px; }
+  .flags { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .flag { border-left: 3px solid #fbbf24; background: #221c0e; border-radius: 0 8px 8px 0; padding: 6px 10px; font-size: 12.5px; color: #fde68a; }
+  .ok { border-left-color: #34d399; background: #0c2119; color: #a7f3d0; }
+  .card-note { text-align: center; font-size: 12.5px; color: #94a3b8; margin-top: 8px; min-height: 17px; }
+  .card-note b { color: #e2e8f0; font-weight: 600; }
+  .spec { margin-bottom: 12px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .head b { font-size: 14px; }
+  .head output { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .bar { position: relative; height: 26px; margin-top: 4px; }
+  .segs { position: absolute; left: 0; right: 0; top: 7px; height: 12px; display: flex; background: #18233a; border-radius: 6px; overflow: hidden; }
+  .segs i { display: block; height: 100%; box-shadow: inset -2px 0 0 #0d1628; transition: width .15s; }
+  input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; width: 100%; height: 26px; cursor: pointer; }
+  .bar input { position: absolute; inset: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 26px; background: transparent; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 24px; margin-top: 1px; border-radius: 5px; background: #f8fafc; border: 2px solid #070d1a; }
+  input[type=range]::-moz-range-thumb { width: 8px; height: 22px; border-radius: 5px; background: #f8fafc; border: 2px solid #070d1a; }
+  .why { font-size: 12px; color: #94a3b8; min-height: 17px; }
+  .ion { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #1a2740; }
+  .ion:first-of-type { border-top: 0; }
+  .shape { width: 46px; height: 46px; padding: 3px; border-radius: 12px; background: #101a2c; display: grid; place-items: center; }
+  .shape svg { width: 38px; height: 38px; }
+  .name { font-weight: 600; }
+  .name em { font-style: normal; font-weight: 700; margin-left: 4px; }
+  .note { font-size: 11.5px; color: #7f8ea8; }
+  .delta { font-size: 12px; color: #67e8f9; margin-right: 6px; }
+  .ion input { display: block; }
+  .ion input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--track); }
+  .ion input::-moz-range-track { height: 8px; border-radius: 4px; background: var(--track); }
+  .ion input::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -6px; border-radius: 50%; background: var(--c); border: 3px solid #f8fafc; }
+  .ion input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--c); border: 3px solid #f8fafc; }
+  details { color: #94a3b8; font-size: 12.5px; margin: 12px 0; }
+  details p { margin-top: 6px; max-width: 70ch; }
+  .dock { position: sticky; bottom: 0; z-index: 5; margin: 10px -14px 0; padding: 8px 10px; background: #0b1424f2; border-top: 1px solid #24324a; display: grid; grid-template-columns: repeat(5, 1fr) auto; gap: 8px; align-items: end; font-size: 10.5px; color: #94a3b8; }
+  .dock i { display: block; height: 6px; border-radius: 3px; background: #18233a; overflow: hidden; margin-top: 3px; }
+  .dock i b { display: block; height: 100%; background: #67e8f9; }
+  .dock .kh { text-align: right; font-variant-numeric: tabular-nums; color: #f1f5f9; white-space: nowrap; }
+  @media (min-width: 880px) {
+    .grid { grid-template-columns: 400px minmax(0, 1fr); align-items: start; }
+    .left { position: sticky; top: 10px; }
+    .dock { display: none; }
+    body { padding-bottom: 14px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ion shapes</h1>
+  <p class="sub">Move an ion, or drag a profile bar and watch the ions follow.</p>
+  <div class="row" id="roasts"><span>Roast</span></div>
+  <div class="row" id="presets"><span>Start</span></div>
+  <div class="grid">
+    <div class="left">
+      <section class="panel" aria-label="Cup">
+        <canvas id="cup" role="img" aria-label="Cup filled with ion shapes"></canvas>
+        <div class="word" id="word"></div>
+        <div class="nums">
+          <div><b id="tds"></b><small>TDS mg/L</small></div>
+          <div><b id="gh"></b><small>GH</small></div>
+          <div><b id="kh"></b><small id="khz">KH</small></div>
+        </div>
+        <div class="flags" id="flags"></div>
+        <div class="row" style="justify-content:center;margin:10px 0 0">
+          <button id="copy">Copy ion targets</button><button id="card" hidden>Recipe card</button><button id="spotoff" hidden>Show all shapes</button>
+        </div>
+        <div class="card-note" id="cardnote" role="status"></div>
+      </section>
+    </div>
+    <div>
+      <section class="panel" style="margin-bottom:12px"><h2>Cup profile</h2><div id="specs"></div></section>
+      <section class="panel"><h2>Ions, mg/L</h2><div id="ions"></div></section>
+      <details>
+        <summary>Where the scores come from</summary>
+        <p>Your own rankings of 2 January: sweetness, acidity and mouthfeel orders, your pairings, clarity from TDS and sulfate, complexity from having every ion above its floor. The scores compare one water with another. They are not measured percentages of taste, and they show what the water pushes, not what the coffee has.</p>
+        <p>The coloured zone on each ion slider runs from your floor to a ceiling for the roast. Ceilings and the medium KH zone are Claude's suggestions until you confirm them.</p>
+      </details>
+    </div>
+  </div>
+  <div class="dock" id="dock" aria-hidden="true"></div>
+</main>
+<script>
+/**
+ * Each ion has a shape, on the bouba / kiki idea: soft blobs round and sweeten a cup, spikes brighten or dry it.
+ * The owner's picks, from their own tasting notes (2027-01-02). Draw with `<path d>` or `new Path2D(d)`.
+ */
+
+const ION_SHAPE_NOTES                             = {
+  magnesium: 'Kiki: bright spikes',
+  sulfate: 'Thin kiki: crisp and drying',
+  potassium: 'Half and half: small flower',
+  calcium: 'Heavy pebble, pointed when low',
+  sodium: 'Soft bouba blob',
+  chloride: 'Sticky drip',
+  bicarbonate: 'Cushion ring: blunts spikes',
+};
+
+const clamp01 = (x        ) => Math.min(1, Math.max(0, x));
+const tri = (u        ) => 1 - Math.abs(2 * (u - Math.floor(u)) - 1);
+/** Rounded bumps in the same places as the spikes: what a buffered kiki looks like. */
+const bump = (u        ) => 0.5 + 0.5 * Math.cos(u * Math.PI * 2);
+const f = (x        ) => Math.round(x * 100) / 100;
+
+/** A closed outline from a radius that changes with the angle, 0 at the top. */
+function polar(r        , steps        , radius                          )         {
+  let d = '';
+  for (let i = 0; i < steps; i++) {
+    const turn = i / steps, a = turn * Math.PI * 2, p = radius(turn) * r;
+    d += `${i ? 'L' : 'M'}${f(p * Math.sin(a))} ${f(-p * Math.cos(a))}`;
+  }
+  return d + 'Z';
+}
+
+const circle = (r        , sweep        ) =>
+  `M${f(r)} 0A${f(r)} ${f(r)} 0 1 ${sweep} ${f(-r)} 0A${f(r)} ${f(r)} 0 1 ${sweep} ${f(r)} 0Z`;
+
+/** SVG path for an ion's shape, centred on 0,0, about `r` from centre to edge. */
+function ionShapePath(ion            , r        , { sharp = 1, amount = 4 }               = {})         {
+  const k = clamp01(sharp);
+  switch (ion) {
+    case 'magnesium':
+      return polar(r * 1.16, 180, t => (1 - k) * (0.68 + 0.18 * bump(t * 9)) + k * (0.44 + 0.56 * tri(t * 9 + 0.5) ** 1.7));
+    case 'sulfate':
+      return polar(r * 1.28, 160, t => (1 - k) * (0.42 + 0.34 * bump(t * 4)) + k * (0.2 + 0.8 * tri(t * 4 + 0.5) ** 2.6));
+    case 'potassium':
+      return polar(r * 1.08, 150, t => 0.6 + 0.4 * Math.abs(Math.cos(t * Math.PI * 5)) ** 0.55);
+    case 'sodium':
+      return polar(r, 90, t => {
+        const a = t * Math.PI * 2;
+        return 0.93 + 0.08 * Math.cos(3 * a + 1.4) + 0.035 * Math.sin(5 * a);
+      });
+    case 'calcium': {
+      const point = clamp01((6 - amount) / 4);
+      let d = '';
+      for (let i = 0; i < 100; i++) {
+        const turn = i / 100, a = turn * Math.PI * 2, s = Math.sin(a), c = Math.cos(a);
+        const grow = (1 + 0.2 * point * (tri(turn * 5 + 0.5) ** 2 - 0.33)) * r;
+        const x = Math.sign(s) * Math.abs(s) ** (2 / 3) * 1.1 * grow;
+        const y = -Math.sign(c) * Math.abs(c) ** (2 / 3) * 0.88 * grow;
+        d += `${i ? 'L' : 'M'}${f(x)} ${f(y)}`;
+      }
+      return d + 'Z';
+    }
+    case 'chloride': {
+      const p = (x        , y        ) => `${f(x * r * 0.94)} ${f((y + 0.08) * r * 0.94)}`;
+      return `M${p(-0.2, -1.04)}C${p(-0.2, -1.34)} ${p(0.2, -1.34)} ${p(0.2, -1.04)}`
+        + `C${p(0.2, -0.62)} ${p(1.02, -0.36)} ${p(1.02, 0.3)}C${p(1.02, 0.86)} ${p(0.57, 1.1)} ${p(0, 1.1)}`
+        + `C${p(-0.57, 1.1)} ${p(-1.02, 0.86)} ${p(-1.02, 0.3)}C${p(-1.02, -0.36)} ${p(-0.2, -0.62)} ${p(-0.2, -1.04)}Z`;
+    }
+    case 'bicarbonate':
+      return circle(r, 1) + circle(r * 0.48, 0);
+  }
+}
+
+/** Spikes soften as KH climbs; a lot of sodium or calcium rounds them a little too. */
+function shapeSharpness(kh        , sodium = 0, calcium = 0)         {
+  return Math.max(0.2, clamp01(1 - (kh - 8) / 22 - 0.02 * Math.max(0, sodium - 4) - 0.015 * Math.max(0, calcium - 5)));
+}
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+const IONS = [
+  { id: 'calcium', name: 'Calcium', sym: 'Ca²⁺', color: '#fb923c', max: 14, floor: 2, full: 9, unit: 1.1 },
+  { id: 'magnesium', name: 'Magnesium', sym: 'Mg²⁺', color: '#fde047', max: 12, floor: 2.5, full: 6, unit: 0.55 },
+  { id: 'sodium', name: 'Sodium', sym: 'Na⁺', color: '#fb7185', max: 14, floor: 2, full: 6, unit: 0.6 },
+  { id: 'potassium', name: 'Potassium', sym: 'K⁺', color: '#c084fc', max: 5, floor: 1, full: 2, unit: 0.3 },
+  { id: 'bicarbonate', name: 'Bicarbonate', sym: 'HCO₃⁻', color: '#5eead4', max: 45, floor: 8, full: 30, unit: 3.4 },
+  { id: 'chloride', name: 'Chloride', sym: 'Cl⁻', color: '#60a5fa', max: 30, floor: 8, full: 20, unit: 1.7 },
+  { id: 'sulfate', name: 'Sulfate', sym: 'SO₄²⁻', color: '#818cf8', max: 16, floor: 3, full: 9, unit: 1.2 },
+];
+const ION = Object.fromEntries(IONS.map(i => [i.id, i]));
+const ROASTS = {
+  light: { label: 'Light', kh: [9, 11], ca: [2, 4], ceil: { calcium: 5, magnesium: 6, sodium: 6, potassium: 2, chloride: 20, sulfate: 9 }, both: 20 },
+  medium: { label: 'Medium', kh: [14, 18], ca: [4, 7], ceil: { calcium: 8, magnesium: 7, sodium: 6, potassium: 2, chloride: 23, sulfate: 9 }, both: 23 },
+  darker: { label: 'Darker', kh: [20, 25], ca: [6, 9], ceil: { calcium: 10, magnesium: 9, sodium: 6, potassium: 2, chloride: 26, sulfate: 9 }, both: 26 },
+};
+const KH_PER_HCO3 = 0.8202;
+const water = (ca, mg, na, k, hco3, cl, so4) => ({ calcium: ca, magnesium: mg, sodium: na, potassium: k, bicarbonate: hco3, chloride: cl, sulfate: so4 });
+const PRESETS = [
+  ['V87', 'light', water(1.7, 4.5, 3.0, 1.2, 12.4, 11.4, 4.7)],
+  ['Test 13', 'darker', water(9.2, 2.8, 3.6, 0.5, 28.3, 7.2, 8.8)],
+  ['Test 14', 'darker', water(9.2, 2.8, 5.2, 0.5, 28.3, 9.7, 8.8)],
+  ['Test 15', 'darker', water(9.2, 2.8, 3.6, 0.5, 28.3, 10.4, 4.5)],
+  ['Test 16', 'medium', water(6.7, 2.8, 3.1, 0.5, 20.0, 6.8, 8.7)],
+  ['Floors', 'light', water(2, 2.5, 2, 1, 12.2, 10, 4)],
+  ['Medium start', 'medium', water(5.5, 3.3, 3.4, 1.1, 18.3, 11.1, 5.2)],
+];
+
+const state = { roast: 'light', a: { ...PRESETS[0][2] }, spot: null, base: null, preset: 'V87' };
+try {
+  const saved = JSON.parse(localStorage.getItem('ionShapes.v1') || 'null');
+  if (saved && ROASTS[saved.roast] && IONS.every(i => Number.isFinite(saved.a[i.id]))) { state.roast = saved.roast; state.a = saved.a; state.preset = saved.preset; }
+} catch {}
+const save = () => { try { localStorage.setItem('ionShapes.v1', JSON.stringify({ roast: state.roast, a: state.a, preset: state.preset })); } catch {} };
+
+/* ---------- the profile, from the owner's rankings ---------- */
+const sum = list => list.reduce((s, x) => s + x, 0);
+const dose = (a, id) => Math.min(a[id] / ION[id].full, 1.35);
+function ranked(a, weights, points, doses = {}) {
+  const total = sum(Object.values(weights));
+  return Object.entries(weights).map(([id, w]) => ({ id, color: ION[id].color, v: points * w * (doses[id] ?? dose(a, id)) / total }));
+}
+function finish(parts, lost, why) {
+  let score = sum(parts.map(p => p.v));
+  if (score > 100) { parts.forEach(p => p.v *= 100 / score); score = 100; }
+  return { score, parts, lost: Math.min(lost, 100 - score), why };
+}
+const CATS = {
+  sweetness: { label: 'Sweetness', short: 'Sweet', run(a) {
+    const parts = ranked(a, { sodium: 1, calcium: 0.92, magnesium: 0.6, chloride: 0.45, potassium: 0.3, sulfate: 0.15 }, 80);
+    const pair = 12 * Math.min(dose(a, 'sodium'), dose(a, 'calcium'), 1) + 8 * Math.min(dose(a, 'sodium'), dose(a, 'calcium'), dose(a, 'chloride'), 1);
+    parts.push({ id: 'pair', color: '#f8fafc', v: pair });
+    const kill = clamp((a.calcium - 9.5) * 0.09, 0, 0.8);
+    const lost = sum(parts.map(p => p.v)) * kill;
+    parts.forEach(p => p.v *= 1 - kill);
+    return finish(parts, lost, 'lost to too much calcium');
+  } },
+  acidity: { label: 'Acidity', short: 'Bright', run(a) {
+    const caBright = a.calcium <= 4 ? a.calcium / 4 : Math.max(0, 1 - (a.calcium - 4) / 6);
+    const parts = ranked(a, { magnesium: 1, calcium: 0.8, chloride: 0.6, potassium: 0.45, sodium: 0.25, sulfate: 0.12 }, 80, { calcium: caBright });
+    parts.push({ id: 'pair', color: '#f8fafc', v: 12 * Math.min(dose(a, 'magnesium'), dose(a, 'potassium'), 1) + 8 * Math.min(dose(a, 'magnesium'), dose(a, 'potassium'), dose(a, 'chloride'), 1) });
+    const before = sum(parts.map(p => p.v));
+    const round = 3 * Math.max(0, a.sodium - 4) + 2 * Math.max(0, a.calcium - 5);
+    const mute = clamp(1 - 0.035 * Math.max(0, a.bicarbonate * KH_PER_HCO3 - 8), 0.2, 1);
+    const after = Math.max(0, before - round) * mute;
+    parts.forEach(p => p.v *= before ? after / before : 0);
+    return finish(parts, before - after, 'muted by KH and rounding');
+  } },
+  clarity: { label: 'Clarity', short: 'Clear', run(a) {
+    const tds = sum(IONS.map(i => a[i.id]));
+    const base = tds <= 40 ? 80 : Math.max(0, 80 - (tds - 40) * 1.8);
+    return finish([{ id: 'low TDS', color: '#cbd5e1', v: base }, { id: 'sulfate', color: ION.sulfate.color, v: 20 * Math.min(a.sulfate / 7, 1) }], 80 - base, 'lost to TDS over 40');
+  } },
+  complexity: { label: 'Complexity', short: 'Complex', run(a) {
+    const ceil = ROASTS[state.roast].ceil;
+    const credit = IONS.map(i => {
+      if (a[i.id] < i.floor) return a[i.id] / i.floor;
+      const top = ceil[i.id];
+      return top && a[i.id] > top ? 1 - Math.min(0.5, (a[i.id] - top) / top) : 1;
+    });
+    const score = 100 * credit.reduce((p, c) => p * (0.55 + 0.45 * c), 1);
+    const all = sum(credit) || 1;
+    return finish(IONS.map((i, n) => ({ id: i.id, color: i.color, v: score * credit[n] / all })), 100 - score, 'missing: ions under their floor or far over');
+  } },
+  mouthfeel: { label: 'Mouthfeel', short: 'Thick', run(a) {
+    return finish(ranked(a, { calcium: 1, sodium: 0.83, chloride: 0.67, bicarbonate: 0.55, potassium: 0.5, magnesium: 0.33, sulfate: 0.17 }, 100), 0, '');
+  } },
+};
+const score = (a, cat) => CATS[cat].run(a).score;
+
+/* Drag a profile bar: move the ions that change it most, staying between floor and ceiling. */
+function limits(id, cat, base) {
+  const r = ROASTS[state.roast];
+  let lo = ION[id].floor, hi = r.ceil[id];
+  if (id === 'bicarbonate') { lo = r.kh[0] / KH_PER_HCO3; hi = r.kh[1] / KH_PER_HCO3; }
+  if (id === 'sodium' && cat === 'sweetness') hi = 9;
+  return [Math.min(lo, base[id]), Math.max(hi, base[id])];
+}
+function nudge(base, cat, target) {
+  const a = { ...base };
+  for (let step = 0; step < 600; step++) {
+    const err = target - score(a, cat);
+    if (Math.abs(err) < 0.3) break;
+    const slope = IONS.map(ion => {
+      const [lo, hi] = limits(ion.id, cat, base), eps = ion.full * 0.01;
+      const up = Math.min(hi, a[ion.id] + eps), down = Math.max(lo, a[ion.id] - eps);
+      if (up <= down) return 0;
+      const g = (score({ ...a, [ion.id]: up }, cat) - score({ ...a, [ion.id]: down }, cat)) / ((up - down) / ion.full);
+      const raising = err * g > 0;
+      return (raising && a[ion.id] >= hi - 1e-6) || (!raising && a[ion.id] <= lo + 1e-6) ? 0 : g;
+    });
+    // The strongest movers for this trait go first; weak ones only follow once those hit a ceiling.
+    const push = slope.map(g => g * g * g);
+    const norm = sum(slope.map((g, n) => g * push[n]));
+    if (norm < 1e-6) break;
+    IONS.forEach((ion, n) => {
+      const [lo, hi] = limits(ion.id, cat, base);
+      a[ion.id] = clamp(a[ion.id] + ion.full * clamp(err * push[n] / norm, -0.015, 0.015), lo, hi);
+    });
+  }
+  return a;
+}
+
+function flags(a) {
+  const r = ROASTS[state.roast], kh = a.bicarbonate * KH_PER_HCO3, out = [];
+  const gh = 2.497 * a.calcium + 4.118 * a.magnesium, tds = sum(IONS.map(i => a[i.id]));
+  const names = list => list.map(i => i.name.toLowerCase()).join(', ');
+  const under = IONS.filter(i => a[i.id] < i.floor - 0.05);
+  const over = IONS.filter(i => r.ceil[i.id] && a[i.id] > r.ceil[i.id] + 0.05);
+  if (under.length) out.push(`Under your floor: ${names(under)}`);
+  if (over.length) out.push(`Over the ${r.label.toLowerCase()}-roast ceiling: ${names(over)}`);
+  const both = a.chloride + a.sulfate;
+  if (both < 14) out.push(`Chloride + sulfate ${both.toFixed(1)}, under your 14`);
+  if (both > r.both) out.push(`Chloride + sulfate ${both.toFixed(1)}, over ${r.both}`);
+  if (kh > r.kh[1] + 0.4) out.push(`KH above ${r.kh[1]}: acids get crushed for this roast`);
+  if (kh < r.kh[0] - 0.4) out.push(`KH under ${r.kh[0]}: sharp for this roast`);
+  if (a.sulfate >= 7 && kh < r.kh[0] - 0.4) out.push('Sulfate with low KH: gritty, roasty');
+  if (a.chloride >= 18 && (kh < r.kh[0] - 0.4 || kh > r.kh[1] + 0.4)) out.push('High chloride with the wrong buffer: medicinal, salty');
+  if (a.calcium > 9.5) out.push("Calcium over 9.5: chalk starts taking over");
+  if (kh >= 18 && gh < 25) out.push('High KH with low GH: flat cup');
+  if (tds > 40) out.push(`TDS over 40: clarity no longer a given`);
+  return out;
+}
+
+/* ---------- controls ---------- */
+const specEls = {}, ionEls = {};
+Object.entries(ROASTS).forEach(([key, r]) => {
+  const b = el('button', '', r.label); b.dataset.roast = key;
+  b.onclick = () => { state.roast = key; state.base = null; update(); };
+  $('roasts').append(b);
+});
+PRESETS.forEach(([name, roast, a]) => {
+  const b = el('button', '', name); b.dataset.preset = name;
+  b.onclick = () => { state.a = { ...a }; state.roast = roast; state.preset = name; state.base = null; update(); };
+  $('presets').append(b);
+});
+Object.entries(CATS).forEach(([key, cat]) => {
+  const box = el('div', 'spec', `<div class="head"><b>${cat.label}</b><output></output></div>
+    <div class="bar"><div class="segs"></div><input type="range" min="0" max="100" step="1" aria-label="${cat.label}"></div><div class="why"></div>`);
+  $('specs').append(box);
+  const input = box.querySelector('input');
+  specEls[key] = { box, input, out: box.querySelector('output'), segs: box.querySelector('.segs'), why: box.querySelector('.why') };
+  input.oninput = () => {
+    state.base = state.base && state.base.cat === key ? state.base : { cat: key, a: { ...state.a } };
+    state.a = nudge(state.base.a, key, +input.value);
+    state.preset = null;
+    update(key);
+  };
+  input.onchange = () => { state.base = null; update(); };
+});
+IONS.forEach(ion => {
+  const box = el('div', 'ion', `<button class="shape" aria-pressed="false" aria-label="Show only ${ion.name} in the cup"><svg viewBox="-19 -19 38 38"><path fill="${ion.color}" fill-rule="evenodd"/></svg></button>
+    <div><div class="head"><span class="name">${ion.name}<em style="color:${ion.color}">${ion.sym}</em></span><span><span class="delta"></span><output></output></span></div>
+    <input type="range" min="0" max="${ion.max}" step="0.1" aria-label="${ion.name} mg per litre" style="--c:${ion.color}">
+    <div class="note">${ION_SHAPE_NOTES[ion.id]}</div></div>`);
+  $('ions').append(box);
+  const input = box.querySelector('input');
+  ionEls[ion.id] = { input, out: box.querySelector('output'), delta: box.querySelector('.delta'), path: box.querySelector('path'), spot: box.querySelector('button') };
+  input.oninput = () => { state.a[ion.id] = +input.value; state.base = null; state.preset = null; update(); };
+  box.querySelector('button').onclick = () => { state.spot = state.spot === ion.id ? null : ion.id; update(); };
+});
+$('spotoff').onclick = () => { state.spot = null; update(); };
+$('copy').onclick = async () => {
+  const text = IONS.map(i => `${i.sym} ${state.a[i.id].toFixed(1)}`).join(', ') + ' mg/L';
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; }
+  catch { $('copy').textContent = text; }
+  setTimeout(() => $('copy').textContent = 'Copy ion targets', 2500);
+};
+
+/* The recipe card comes from the app around this page (src/labRecipeCard.ts): its salt matching and saved card. */
+const lab = () => { try { return window.parent !== window ? window.parent.watermancerLab ?? null : null; } catch { return null; } };
+$('card').hidden = window.parent === window;
+$('card').onclick = async () => {
+  const bridge = lab(), note = $('cardnote');
+  if (!bridge) { note.textContent = 'Open this on the lab page to make a card.'; return; }
+  $('card').disabled = true; $('card').textContent = 'Making card…';
+  try {
+    const name = state.preset || 'Ion shapes water';
+    const match = await bridge.saveRecipeCard({ name, targets: { ...state.a }, note: `${ROASTS[state.roast].label} roast` });
+    const salts = Object.keys(match.saltTargets).length;
+    note.innerHTML = `Saved <b>${name}</b> · ${salts} ${salts === 1 ? 'salt' : 'salts'}`
+      + (match.misses.length ? `<br>Closest the salts get: ${match.misses.map(m => `${ION[m.id].name.toLowerCase()} ${m.target.toFixed(1)} → ${m.actual.toFixed(1)}`).join(', ')}` : '');
+  } catch (error) {
+    note.textContent = 'The card could not be made. Try again.';
+  } finally {
+    $('card').disabled = false; $('card').textContent = 'Recipe card';
+  }
+};
+
+function update(dragging) {
+  const a = state.a, r = ROASTS[state.roast];
+  const kh = a.bicarbonate * KH_PER_HCO3, gh = 2.497 * a.calcium + 4.118 * a.magnesium, tds = sum(IONS.map(i => a[i.id]));
+  document.querySelectorAll('[data-roast]').forEach(b => b.setAttribute('aria-pressed', b.dataset.roast === state.roast));
+  document.querySelectorAll('[data-preset]').forEach(b => b.setAttribute('aria-pressed', b.dataset.preset === state.preset));
+  $('tds').textContent = tds.toFixed(1); $('gh').textContent = gh.toFixed(1); $('kh').textContent = kh.toFixed(1);
+  $('khz').textContent = `KH · aim ${r.kh[0]}–${r.kh[1]}`;
+  const results = {};
+  Object.entries(CATS).forEach(([key, cat]) => {
+    const res = results[key] = cat.run(a), e = specEls[key];
+    e.segs.innerHTML = res.parts.filter(p => p.v > 0.2).map(p => `<i style="width:${p.v}%;background:${p.color}" title="${p.id} ${Math.round(p.v)}"></i>`).join('')
+      + (res.lost > 1 ? `<i style="width:${res.lost}%;background:repeating-linear-gradient(45deg,#18233a 0 3px,#475569 3px 5px)" title="${res.why}"></i>` : '');
+    if (dragging !== key) e.input.value = Math.round(res.score);
+    e.out.textContent = Math.round(res.score);
+    const top = res.parts.filter(p => ION[p.id]).sort((x, y) => y.v - x.v).slice(0, 2).map(p => ION[p.id].name.toLowerCase());
+    let why = key === 'clarity' ? `TDS ${tds.toFixed(0)}, sulfate ${a.sulfate.toFixed(1)}` : key === 'complexity' ? (res.score > 99 ? 'every ion is in range' : 'an ion is under its floor or over') : `mostly ${top.join(' and ')}`;
+    if (res.lost > 4 && key !== 'complexity') why += ` · ${Math.round(res.lost)} ${res.why}`;
+    if (dragging === key && Math.abs(+e.input.value - res.score) > 3) why = 'That is as far as your floors and ceilings allow';
+    e.why.textContent = why;
+  });
+  const sharp = shapeSharpness(kh, a.sodium, a.calcium);
+  IONS.forEach(ion => {
+    const e = ionEls[ion.id], v = a[ion.id];
+    e.input.value = v;
+    e.out.textContent = v.toFixed(1);
+    const moved = state.base ? v - state.base.a[ion.id] : 0;
+    e.delta.textContent = Math.abs(moved) > 0.05 ? `${moved > 0 ? '▲' : '▼'} ${Math.abs(moved).toFixed(1)}` : '';
+    let lo = ion.floor, hi = r.ceil[ion.id];
+    if (ion.id === 'bicarbonate') { lo = r.kh[0] / KH_PER_HCO3; hi = r.kh[1] / KH_PER_HCO3; }
+    if (ion.id === 'calcium') { lo = r.ca[0]; hi = r.ca[1]; }
+    const pc = x => (x / ion.max * 100).toFixed(1) + '%';
+    e.input.style.setProperty('--track', `linear-gradient(90deg,#18233a ${pc(lo)},${ion.color}66 ${pc(lo)},${ion.color}66 ${pc(hi)},#18233a ${pc(hi)})`);
+    e.path.setAttribute('d', ionShapePath(ion.id, 13.5, { sharp, amount: v }));
+    e.spot.setAttribute('aria-pressed', state.spot === ion.id);
+  });
+  $('spotoff').hidden = !state.spot;
+  $('cardnote').textContent = '';
+  const list = flags(a);
+  $('flags').innerHTML = list.length ? list.map(t => `<div class="flag">${t}</div>`).join('') : '<div class="flag ok">Inside your floors and ceilings for this roast</div>';
+  const lead = ['sweetness', 'acidity', 'mouthfeel'].sort((x, y) => results[y].score - results[x].score)[0];
+  const words = { sweetness: 'Sweet-leaning', acidity: 'Bright-leaning', mouthfeel: 'Thick-leaning' };
+  $('word').textContent = `${words[lead]} · ${results.clarity.score >= 75 ? 'clear' : 'fuller'} · ${results.complexity.score >= 90 ? 'complex' : results.complexity.score >= 60 ? 'some gaps' : 'narrow'}`;
+  $('dock').innerHTML = Object.entries(CATS).map(([key, cat]) => `<div>${cat.short}<i><b style="width:${results[key].score}%"></b></i></div>`).join('') + `<div class="kh">KH ${kh.toFixed(0)}<br>TDS ${tds.toFixed(0)}</div>`;
+  save();
+  layout();
+}
+
+/* ---------- the cup ---------- */
+const canvas = $('cup'), cx = canvas.getContext('2d');
+const W = 320, H = 292, X = 160, Y = 152, R = 108;
+const dpr = Math.min(2.5, window.devicePixelRatio || 1) * 1.2;
+canvas.width = W * dpr; canvas.height = H * dpr;
+const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rand = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const items = new Map(), paths = new Map();
+let targets = [];
+function layout() {
+  const counts = IONS.map(i => state.a[i.id] < 0.05 ? 0 : clamp(Math.round(state.a[i.id] / i.unit), 1, 14));
+  const order = [];
+  for (let n = 0; n < 14; n++) IONS.forEach((ion, k) => { if (n < counts[k]) order.push({ ion, n, k }); });
+  const N = order.length, size = R * 0.115 * clamp(Math.sqrt(34 / Math.max(N, 1)), 0.8, 1.35);
+  targets = order.map(({ ion, n, k }, i) => ({
+    key: ion.id + n, ion, seed: k * 20 + n,
+    radius: R * 0.83 * Math.sqrt((i + 0.5) / N), angle: i * 2.399963,
+    size: size * (0.85 + 0.28 * Math.min(1, dose(state.a, ion.id))),
+  }));
+  if (still) draw(0, true);
+}
+function pathFor(id, sharp, amount) {
+  const s = Math.round(sharp * 25) / 25, m = id === 'calcium' ? Math.round(clamp(amount, 2, 6) * 4) / 4 : 0;
+  const key = `${id}|${s}|${m}`;
+  if (!paths.has(key)) paths.set(key, new Path2D(ionShapePath(id, 100, { sharp: s, amount: m })));
+  return paths.get(key);
+}
+function gauge(tds) {
+  const GR = R * 1.3, start = Math.PI * 0.75, span = Math.PI * 1.5, max = 120;
+  const at = v => start + Math.min(max, v) / max * span;
+  [[0, 12, '#bacede59'], [12, 31, '#7dd3fc73'], [31, 45, '#fde047f2'], [45, 75, '#67e8f94d'], [75, 105, '#b48c5a99'], [105, 120, '#56402ee6']].forEach(([from, to, color]) => {
+    cx.beginPath(); cx.arc(X, Y, GR, at(from), at(to)); cx.strokeStyle = color; cx.lineWidth = 6; cx.stroke();
+  });
+  cx.fillStyle = '#f8fafc'; cx.beginPath(); cx.arc(X + Math.cos(at(tds)) * GR, Y + Math.sin(at(tds)) * GR, 6, 0, 7); cx.fill();
+  cx.font = '600 11px Inter, system-ui, sans-serif';
+  cx.textAlign = 'right'; cx.fillStyle = '#cbd5e1'; cx.fillText('Hollow', X + Math.cos(start) * GR - 2, Y + Math.sin(start) * GR + 18);
+  cx.textAlign = 'left'; cx.fillStyle = '#b08968'; cx.fillText('Muddy', X + Math.cos(start) * -GR + 2, Y + Math.sin(start) * GR + 18);
+}
+function draw(time, snap) {
+  const a = state.a, kh = a.bicarbonate * KH_PER_HCO3, tds = sum(IONS.map(i => a[i.id]));
+  const sharp = shapeSharpness(kh, a.sodium, a.calcium);
+  const gritty = a.sulfate >= 7 && kh < ROASTS[state.roast].kh[0] - 0.4;
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx.clearRect(0, 0, W, H);
+  cx.save();
+  cx.beginPath(); cx.arc(X, Y, R, 0, 7); cx.clip();
+  cx.fillStyle = '#0c2233'; cx.fillRect(X - R, Y - R, R * 2, R * 2);
+  const live = new Set();
+  targets.forEach(t => {
+    live.add(t.key);
+    const drift = time * (0.05 + 0.05 * (1 - t.radius / R));
+    const tx = X + Math.cos(t.angle + drift) * t.radius, ty = Y + Math.sin(t.angle + drift) * t.radius;
+    let it = items.get(t.key);
+    if (!it) items.set(t.key, it = { x: X, y: Y, s: 0 });
+    const ease = snap ? 1 : 0.12;
+    it.x += (tx - it.x) * ease; it.y += (ty - it.y) * ease; it.s += (t.size - it.s) * ease;
+    const id = t.ion.id;
+    const spin = id === 'chloride' || id === 'calcium' ? Math.sin(time * 0.5 + t.seed) * 0.12
+      : id === 'sulfate' ? Math.sin(time * 0.3 + t.seed) * 0.25 : rand(t.seed) * 6.28 + time * (0.06 + 0.1 * rand(t.seed + 3)) * (rand(t.seed + 5) > 0.5 ? 1 : -1);
+    cx.save();
+    cx.globalAlpha = state.spot && state.spot !== id ? 0.09 : 0.94;
+    cx.translate(it.x, it.y); cx.rotate(spin); cx.scale(it.s / 100, it.s / 100);
+    cx.fillStyle = t.ion.color;
+    cx.fill(pathFor(id, sharp, a.calcium), 'evenodd');
+    if (id === 'calcium' && a.calcium > 6) {
+      cx.fillStyle = '#fff7edaa';
+      const dots = Math.min(14, Math.round((a.calcium - 6) * 3));
+      for (let d = 0; d < dots; d++) { cx.beginPath(); cx.arc((rand(t.seed + d) - 0.5) * 130, (rand(t.seed + d + 40) - 0.5) * 100, 7, 0, 7); cx.fill(); }
+    }
+    if (id === 'sulfate' && gritty) {
+      cx.fillStyle = '#c7d2fe';
+      for (let d = 0; d < 9; d++) { const q = rand(t.seed + d) * 6.28, p = 90 + rand(t.seed + d + 9) * 55; cx.fillRect(Math.cos(q) * p, Math.sin(q) * p, 12, 12); }
+    }
+    if (id === 'chloride' || id === 'sodium') { cx.fillStyle = '#ffffff66'; cx.beginPath(); cx.ellipse(-36, id === 'chloride' ? 14 : -34, 14, 24, 0.7, 0, 7); cx.fill(); }
+    cx.restore();
+  });
+  items.forEach((_, key) => { if (!live.has(key)) items.delete(key); });
+  const mud = clamp((tds - 75) / 60, 0, 1);
+  if (mud > 0) { cx.fillStyle = `rgba(86,64,46,${mud * 0.6})`; cx.fillRect(X - R, Y - R, R * 2, R * 2); }
+  cx.restore();
+  cx.beginPath(); cx.arc(X, Y, R + 5, 0, 7); cx.strokeStyle = '#f1f5f9d1'; cx.lineWidth = 9; cx.stroke();
+  gauge(tds);
+}
+let last = 0, time = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now - last < 33) return;
+  time += last ? Math.min(0.1, (now - last) / 1000) : 0;
+  last = now;
+  draw(time, false);
+}
+update();
+if (!still) { draw(0, true); requestAnimationFrame(frame); }
+</script>
+</body>
+</html>
