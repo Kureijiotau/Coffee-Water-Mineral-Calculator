@@ -6,7 +6,9 @@ Read this before starting; update it before stopping or switching between Claude
 
 ## Where things stand
 
-- Shipped to main on 2027-01-02 at d48215d; dev only adds this handoff note. It carried:
+- Shipped to main on 2027-01-02 at d008269; dev only adds this handoff note. It carried:
+  - Phones update by themselves (owner, 2027-01-02): a prepared release takes over right away (`skipWaiting`), the phone view saves the open recipe and reloads when a release is ready, and on a phone the worker reloads older pages that can't update themselves (they don't answer its `updates-itself?` message). Remove that reload from `pwa/worker.js` once pre-2027-01-02 releases are gone. See `docs/decisions/installable-web-app.md`. Checks: typecheck, check:unused-live, the PWA suite (6, three runs), the phone spec (13).
+- Shipped to main on 2027-01-02 at d48215d. It carried:
   - Phone updates (owner, 2027-01-02): the phone view shows the "Update ready" banner (`PwaUpdateBanner`). Before, a new release waited behind the full site's header Update button, which the phone never shows, so phones kept the old release. Phones still on an older release get it once by opening the full site and tapping Update, or by closing every Watermancer tab. See `docs/decisions/phone-view.md`. Checks: typecheck, 886 unit tests, the PWA suite (5, with a new phone update test), the phone spec (13) and What's new (4).
 - Shipped to main on 2027-01-02 at 4931320. It carried:
   - Daily driver on the phone (owner, 2027-01-02): in the phone Recipe picker under a gold "Watermancer signature" group, with the owner's exact weights on top of Evian, "as made" tags, an About note and a button to its master concentrate. See `docs/decisions/signature-recipes.md`.
