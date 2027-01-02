@@ -85,6 +85,7 @@ export const DAILY_DRIVER: SignatureRecipe = {
       volumeMl: String(EVIAN_ML_PER_LITER),
     }],
     additionWaters: [],
+    waterCoversSalts: false,
   },
   about: {
     description: 'A low-TDS (40 ppm), highly articulate water for modern light-roast washed and fermented coffees. High sweetness and juicy fruit without an astringent, drying finish, so it is forgiving and easy to brew with.',

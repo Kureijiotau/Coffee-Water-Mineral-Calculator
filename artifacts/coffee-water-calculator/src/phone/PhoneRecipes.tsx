@@ -6,6 +6,7 @@ import { filterPickerGroups } from '../recipePickerSearch';
 import { RECIPE_IMPORT_ACCEPT } from '../recipeImport';
 import type { PhoneStudioModel } from './phoneModel';
 import { Sheet } from './ui';
+import { SignatureSigil } from '../SignatureSigil';
 
 const ACCENT_DOT = {
   cyan: 'bg-cyan-400',
@@ -115,10 +116,12 @@ export function RecipeLibrarySheet({ open, onClose, model, onPicked, onBlank }: 
             {groups.map(group => (
               <section key={group.label}>
                 <h3 className="flex items-center gap-2 px-1 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.1em] text-slate-400">
-                  <span className={`h-1.5 w-1.5 rounded-full ${ACCENT_DOT[group.accent]}`} aria-hidden="true" />
-                  {group.label}
+                  {group.flair === 'signature'
+                    ? <SignatureSigil className="h-3.5 w-3.5" />
+                    : <span className={`h-1.5 w-1.5 rounded-full ${ACCENT_DOT[group.accent]}`} aria-hidden="true" />}
+                  <span className={group.flair === 'signature' ? 'signature-recipe-name' : undefined}>{group.label}</span>
                 </h3>
-                <ul className="overflow-hidden rounded-2xl bg-slate-800/70">
+                <ul className={`overflow-hidden rounded-2xl ${group.flair === 'signature' ? 'signature-recipe-option bg-gradient-to-r from-amber-400/[0.12] via-slate-800/70 to-slate-800/70' : 'bg-slate-800/70'}`}>
                   {group.options.map(option => {
                     const selected = option.value === model.recipe.pickerValue;
                     const savedId = option.value.startsWith('recipe:') ? option.value.slice('recipe:'.length) : null;
@@ -135,7 +138,9 @@ export function RecipeLibrarySheet({ open, onClose, model, onPicked, onBlank }: 
                           data-value={option.value}
                           className={`flex min-h-[52px] min-w-0 flex-1 items-center gap-3 px-4 text-left active:bg-white/5 ${selected ? 'text-emerald-200' : 'text-white'}`}
                         >
-                          <span className="min-w-0 flex-1 truncate text-[15px]">{optionLabel(option.label)}</span>
+                          {option.flair === 'signature' && <SignatureSigil className="-mr-1 h-[18px] w-[18px]" />}
+                          <span className={`min-w-0 flex-1 truncate text-[15px] ${option.flair === 'signature' ? 'signature-recipe-name' : ''}`}>{optionLabel(option.label)}</span>
+                          {option.hint && <span className="shrink-0 text-[12px] text-slate-400">{option.hint}</span>}
                           {selected && <Check className="h-5 w-5 shrink-0 text-emerald-300" aria-label="Current" />}
                         </button>
                         {canDelete && savedId && (

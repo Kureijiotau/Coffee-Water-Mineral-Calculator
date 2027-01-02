@@ -789,6 +789,11 @@ export interface RecipeWaterSources {
   volumeUnit: 'liters' | 'gallons';
   mineralWaters: RecipeWaterSource[];
   additionWaters: RecipeWaterSource[];
+  /**
+   * The phone's "Water covers the recipe": true cuts the salts back by what the waters bring; false puts
+   * them in as written, on top of the waters. Missing on older saves, which were made with it on.
+   */
+  waterCoversSalts?: boolean;
 }
 
 export interface SaltRecipe {

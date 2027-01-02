@@ -5,6 +5,7 @@ import type { CommunityWater } from '../calculatorScreenShared';
 import type { RecipePickerGroup } from '../WatermancerIonProfileCard';
 import type { VolumeUnit } from '../volumeUnits';
 import type { ConcentrateGoal } from '../concentrateWorkspaceState';
+import type { SignatureRecipe } from '../signatureRecipes';
 
 /** Where the Lotus calculator puts its readings bar: a spot in the phone's sticky header (its drops live there). */
 export const LOTUS_READINGS_SLOT = 'phone-lotus-readings';
@@ -39,12 +40,14 @@ export type PhoneStudioModel = {
     pickerGroups: RecipePickerGroup[];
     pickerValue: string;
     savedRecipeIds: string[];
+    /** The owner's signature recipe showing: its salts are weighed as written, on top of its bottled water. */
+    signature: SignatureRecipe | null;
   };
   salts: {
     rows: SaltRow[];
     /** Recipe targets, mg/L of the anhydrous salt in the finished water. */
     targets: Record<string, number>;
-    /** What to add: the targets less what the mineral water already supplies. */
+    /** What to weigh: the targets, less what the mineral water brings when the water covers the recipe. */
     dosing: Record<string, number>;
   };
   batch: {
@@ -61,6 +64,10 @@ export type PhoneStudioModel = {
     additions: MineralWaterEntry[];
     saved: LocalWater[];
     community: { waters: CommunityWater[]; loading: boolean; error: string | null };
+    /** "Water covers the recipe" is on: the salts are cut back by what the mineral water brings. */
+    coversSalts: boolean;
+    /** The switch is offered (not for a signature recipe, which always sits on top of its water). */
+    canCoverSalts: boolean;
   };
   readings: {
     /** The water this recipe makes (salts plus any mineral water). */
@@ -113,6 +120,9 @@ export type PhoneStudioModel = {
     showLotus: () => void;
     /** Opens DIY "From a recipe" with the current recipe, ready to bottle. */
     makeConcentrate: () => void;
+    setWaterCoversSalts: (on: boolean) => void;
+    /** Opens the signature recipe's master concentrate in Concentrates, set to its own bottle. */
+    openSignatureConcentrate: () => void;
     chooseConcentrateGoal: (goal: ConcentrateGoal) => void;
   };
 };

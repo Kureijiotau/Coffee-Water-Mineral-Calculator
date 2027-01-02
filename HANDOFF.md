@@ -53,7 +53,6 @@ Read this before starting; update it before stopping or switching between Claude
 
 - Set `LAB_PASSWORD` in the API project's Vercel settings (Production), then redeploy the API, to open `/lab`. It never goes in the repo.
 
-- Daily driver on the phone: not in the phone picker yet, because the phone runs Alchemist, which would trim the owner's weights for what Evian brings. Decide how (pinned salts on the phone, or opening it in Watermancer on the full site). See `docs/decisions/signature-recipes.md`.
 - Credit name for Daily driver (now "Watermancer signature recipe").
 - Daily driver's Evian figures: keep the community numbers (no chloride) or switch to the label.
 - Concentrate bottles where chalk or gypsum would form: block them, or keep the warning.

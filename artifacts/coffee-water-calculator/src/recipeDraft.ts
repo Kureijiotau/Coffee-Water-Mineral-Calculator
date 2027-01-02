@@ -190,6 +190,8 @@ export function saltRecipeFromReview(
         }]
         : [],
       additionWaters: [],
+      // The salts read off the card go on top of its base water.
+      waterCoversSalts: false,
     },
   };
 }

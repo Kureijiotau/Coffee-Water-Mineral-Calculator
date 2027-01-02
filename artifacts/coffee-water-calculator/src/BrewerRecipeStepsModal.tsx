@@ -371,6 +371,8 @@ export function BrewerRecipeStepsModal({
         ions: { ...water.ions },
         metadata: { ...water.metadata },
       })),
+      // The card's salts are the weighed amounts: with its waters they make the finished water as they are.
+      waterCoversSalts: false,
     },
   });
   const [isSavingImage, setIsSavingImage] = useState(false);

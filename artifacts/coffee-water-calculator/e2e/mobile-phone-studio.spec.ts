@@ -143,9 +143,10 @@ test('holding plus or minus keeps stepping by 1, speeding up to a steady top spe
   await expect(water.getByRole('slider')).toHaveAttribute('step', '1');
 });
 
-test('mineral water cuts the salts back and the recipe card matches', async ({ page }) => {
+test('mineral water is part of the recipe, or covers it with the switch, and the recipe card matches', async ({ page }) => {
   await openStudio(page);
   await pickRecipe(page, 'Kimoi Water');
+  const saltsOnly = Number(await reading(page, 'tds').textContent());
   await page.getByTestId('phone-add-water').tap();
   await page.getByTestId('phone-water-tab-reference').tap();
   await page.getByTestId('phone-reference-water').filter({ hasText: 'Glacial' }).tap();
@@ -159,6 +160,23 @@ test('mineral water cuts the salts back and the recipe card matches', async ({ p
   await volumeInput.press('Enter');
   await expect(page.getByTestId('phone-rest-water')).toContainText('480 mL');
 
+  // By default the water is part of the recipe: the salts stay as written and the water adds to them.
+  const covers = page.getByTestId('phone-water-covers');
+  await expect(covers).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('phone-salt-mgcl2-weigh')).toHaveText('20.3 mg');
+  await expect(page.locator('[data-testid$="-covered"]')).toHaveCount(0);
+  await expect.poll(async () => Number(await reading(page, 'tds').textContent())).toBeGreaterThan(saltsOnly);
+  // …and a bigger batch takes more of the water, so the water stays the same.
+  const additive = await reading(page, 'tds').textContent();
+  await page.getByTestId('phone-batch-volume-plus').tap();
+  await expect(page.getByTestId('phone-rest-water')).toContainText('600 mL');
+  await expect(reading(page, 'tds')).toHaveText(additive ?? '');
+  await page.getByTestId('phone-batch-volume-minus').tap();
+  await expect(page.getByTestId('phone-rest-water')).toContainText('480 mL');
+
+  // With the switch on, the water covers part of the recipe and the salts are cut back.
+  await covers.tap();
+  await expect(covers).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('phone-salt-cacl2-covered')).toBeVisible();
   await expect(page.getByTestId('phone-salt-nahco3-covered')).toBeVisible();
   await expect(page.getByTestId('phone-salt-mgcl2-weigh')).toHaveText('12.2 mg');
@@ -180,6 +198,69 @@ test('mineral water cuts the salts back and the recipe card matches', async ({ p
   await page.getByTestId('phone-readings').tap();
   await expect(page.getByTestId('phone-overshoots')).toBeVisible();
   await expect(page.getByTestId('phone-composition-calcium')).toContainText('Water 4.8');
+});
+
+test('Daily driver keeps the owner\'s weights on top of Evian, and a change makes it your own', async ({ page }) => {
+  await openStudio(page);
+  await page.getByTestId('phone-recipe-button').tap();
+  const library = page.getByTestId('phone-library');
+  const option = library.locator('[data-testid="phone-library-option"][data-value="recipe:daily-driver"]');
+  await expect(option).toContainText('40 ppm · with Evian');
+  await option.tap();
+  await expect(library).toBeHidden();
+
+  await expect(page.getByTestId('phone-recipe-button')).toContainText('Signature recipe');
+  await expect(page.getByTestId('phone-recipe-name')).toHaveText('Daily driver');
+  // Weighed as written, not cut back for what Evian brings.
+  await expect(page.getByTestId('phone-salt-mgso4-weigh')).toHaveText('11.0 mg');
+  await expect(page.getByTestId('phone-salt-mgcl2-weigh')).toHaveText('24.0 mg');
+  await expect(page.getByTestId('phone-salt-nacl-weigh')).toHaveText('5.00 mg');
+  await expect(page.getByTestId('phone-salt-kcl-weigh')).toHaveText('2.00 mg');
+  await expect(page.locator('[data-testid$="-as-made"]')).toHaveCount(4);
+  await expect(reading(page, 'gh')).toHaveText('26.7');
+  await expect(reading(page, 'kh')).toHaveText('10.0');
+  await expect(reading(page, 'tds')).toHaveText('40.2');
+  await expect(page.getByTestId('phone-water')).toContainText('Evian');
+  await expect(page.getByTestId('phone-rest-water')).toContainText('966 mL');
+
+  // A bigger batch brings more Evian with it, so the water stays the same.
+  await page.getByTestId('phone-batch-volume-plus').tap();
+  await expect(page.getByTestId('phone-salt-mgcl2-weigh')).toHaveText('30.0 mg');
+  await expect(page.getByTestId('phone-rest-water')).toContainText('1208 mL');
+  await expect(reading(page, 'tds')).toHaveText('40.2');
+  await page.getByTestId('phone-batch-volume-minus').tap();
+  await expect(page.getByTestId('phone-rest-water')).toContainText('966 mL');
+
+  await page.getByTestId('phone-recipe-card').tap();
+  const card = page.getByRole('dialog');
+  await expect(card).toContainText('34 mL');
+  await expect(card).toContainText('966 mL');
+  await expect(card).toContainText('11 mg');
+  await expect(card).toContainText('24 mg');
+  await page.goBack();
+  await expect(card).toBeHidden();
+
+  // The About note opens the master concentrate, the owner's own bottle.
+  const about = page.getByTestId('phone-signature-about');
+  await about.locator('summary').tap();
+  await expect(about).toContainText('250 g bottle · makes 250 L');
+  await page.getByTestId('phone-signature-concentrate').tap();
+  await expect(page.getByTestId('phone-concentrates')).toContainText('Daily driver · master concentrate');
+  await page.getByTestId('phone-tab-recipe').tap();
+  await expect(page.getByTestId('phone-recipe-name')).toHaveText('Daily driver');
+
+  // A signature recipe offers no switch: it always sits on top of its water.
+  await expect(page.getByTestId('phone-water-covers')).toHaveCount(0);
+
+  // Changing a salt makes it your own recipe, still on top of Evian: only that salt changes.
+  await page.getByTestId('phone-salt-mgso4-target-plus').tap();
+  await expect(page.getByTestId('phone-recipe-name')).toHaveText('Custom recipe');
+  await expect(page.locator('[data-testid$="-as-made"]')).toHaveCount(0);
+  await expect(page.getByTestId('phone-signature-about')).toHaveCount(0);
+  await expect(page.getByTestId('phone-salt-mgso4-weigh')).toHaveText('12.0 mg');
+  await expect(page.getByTestId('phone-salt-mgcl2-weigh')).toHaveText('24.0 mg');
+  await expect(page.getByTestId('phone-water-covers')).toHaveAttribute('aria-checked', 'false');
+  await expect.poll(async () => Number(await reading(page, 'tds').textContent())).toBeGreaterThan(40.2);
 });
 
 test('a saved recipe keeps its water and comes back after a reload', async ({ page }) => {
@@ -220,6 +301,28 @@ test('a saved recipe keeps its water and comes back after a reload', async ({ pa
   await page.getByRole('button', { name: 'Delete Phone test recipe' }).tap();
   await page.getByTestId('phone-delete-recipe-confirm').tap();
   await expect(page.getByTestId('phone-library-option').filter({ hasText: 'Phone test recipe' })).toHaveCount(0);
+});
+
+test('a recipe saved before the switch existed keeps its salts cut back for its water', async ({ page }) => {
+  // Saved on the full site or an older phone: salts are the recipe, and the water covered part of it.
+  await page.addInitScript(() => {
+    if (localStorage.getItem('cwc-saved-recipes')) return;
+    localStorage.setItem('cwc-saved-recipes', JSON.stringify([{
+      id: 'older-glacial',
+      name: 'Older Glacial recipe',
+      salts: { mgcl2: { target: '9.51', formIdx: 1 }, cacl2: { target: '5', formIdx: 1 } },
+      sourceWaters: {
+        liters: '1',
+        volumeUnit: 'liters',
+        mineralWaters: [{ name: 'Glacial', ions: { calcium: '20', magnesium: '5', bicarbonate: '80' }, metadata: {}, volumeMl: '520' }],
+        additionWaters: [],
+      },
+    }]));
+  });
+  await openStudio(page);
+  await pickRecipe(page, 'Older Glacial recipe');
+  await expect(page.getByTestId('phone-water-covers')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('phone-salt-cacl2-covered')).toBeVisible();
 });
 
 test('a downloaded recipe file imports back', async ({ page }) => {

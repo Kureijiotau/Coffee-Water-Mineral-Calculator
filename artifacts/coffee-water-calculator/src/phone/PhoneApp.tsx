@@ -12,6 +12,8 @@ import { CompositionSheet, ReadingsBar, TasteSheet } from './PhoneReadings';
 import { AddSaltSheet, SaltsSection, saltsInOrder } from './PhoneSalts';
 import { AddWaterSheet, EditWaterSheet, WatersSection } from './PhoneWaters';
 import { ConfirmSheet, MoreSheet, RecipeLibrarySheet, SaveSheet } from './PhoneRecipes';
+import { SignatureAbout } from './PhoneSignature';
+import { SignatureSigil } from '../SignatureSigil';
 import { useBackToClose } from './ui';
 import { ConcentrateGuidedTour } from '../ConcentrateGuidedTour.tsx';
 import { getPhoneTourSteps, hasSeenPhoneTour, phoneTourTitle, rememberPhoneTour, type PhoneTourScreen } from './phoneTour';
@@ -178,7 +180,9 @@ export function PhoneApp({ model, concentrates, lotus, overlays }: {
 
   const status = recipe.editedFrom
     ? `Edited · ${recipe.editedFrom.name}`
-    : recipe.isSaved
+    : recipe.signature
+      ? 'Signature recipe'
+      : recipe.isSaved
       ? 'Saved recipe'
       : recipe.source?.source ?? (recipe.name === 'Custom' ? (hasSalts ? 'Your recipe' : 'Start here') : 'Recipe');
   const title = recipe.editedFrom ? recipe.editedFrom.name : recipe.name === 'Custom' ? (hasSalts ? 'Custom recipe' : 'Pick a recipe') : recipe.name;
@@ -215,9 +219,10 @@ export function PhoneApp({ model, concentrates, lotus, overlays }: {
             aria-label={`Recipe: ${title}. Change recipe`}
             className="min-w-0 flex-1 rounded-xl px-1 py-0.5 text-left active:bg-white/5"
           >
-            <span className="block truncate text-[11px] font-medium uppercase tracking-[0.1em] text-slate-500">{status}</span>
+            <span className={`block truncate text-[11px] font-medium uppercase tracking-[0.1em] ${recipe.signature ? 'text-amber-300/90' : 'text-slate-500'}`}>{status}</span>
             <span className="flex min-w-0 items-center gap-1">
-              <span className="truncate text-[17px] font-semibold leading-6 text-white" data-testid="phone-recipe-name">{title}</span>
+              {recipe.signature && <SignatureSigil className="mr-0.5 h-[18px] w-[18px]" />}
+              <span className={`truncate text-[17px] font-semibold leading-6 ${recipe.signature ? 'signature-recipe-name' : 'text-white'}`} data-testid="phone-recipe-name">{title}</span>
               <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
             </span>
           </button>
@@ -283,6 +288,7 @@ export function PhoneApp({ model, concentrates, lotus, overlays }: {
         </main>
       ) : (
       <main className="mx-auto max-w-lg pb-[calc(10rem+env(safe-area-inset-bottom))]">
+        {recipe.signature && <SignatureAbout recipe={recipe.signature} onMakeConcentrate={model.actions.openSignatureConcentrate} />}
         <SaltsSection model={model} visibleIds={visibleIds} onAdd={() => setSheet('add-salt')} onRemove={removeSalt} />
         <WatersSection model={model} onAdd={() => setSheet('add-water')} onEdit={setEditWaterId} highlightId={highlightWater} />
         <div className="px-4 pb-4 pt-8 text-center">

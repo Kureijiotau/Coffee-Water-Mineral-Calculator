@@ -6,6 +6,14 @@ export type WhatsNewRelease = { id: string; items: string[] };
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: '2027-01-02',
+    items: [
+      'Daily driver, the Watermancer signature recipe, is now on the phone',
+      'On the phone, mineral water is part of the recipe: the salts go in as written, and a bigger batch takes more water',
+      'Turn on “Water covers the recipe” to cut the salts back by what the water brings',
+    ],
+  },
+  {
     id: '2027-01-01',
     items: [
       'A new phone layout, made for one thumb',

@@ -127,10 +127,19 @@ test('a Watermancer limit stops the KH slider, and the recipe keeps the salts', 
 
   const recipe = await dial.locator('body').evaluate(() => (window as unknown as { khghRecipe: () => {
     salts: Record<string, { target: string }>;
-    sourceWaters: { mineralWaters: { volumeMl: string }[] };
+    sourceWaters: { mineralWaters: { volumeMl: string }[]; waterCoversSalts?: boolean };
   } }).khghRecipe());
   expect(Object.keys(recipe.salts).sort()).toEqual(['mgcl2', 'nahco3']);
   expect(recipe.sourceWaters.mineralWaters.map(water => water.volumeMl)).toEqual(['1000']);
+  // The salts go on top of the waters, not cut back for them.
+  expect(recipe.sourceWaters.waterCoversSalts).toBe(false);
+
+  // The card is drawn like the app's recipe card: steps, then the water profile with GH : KH.
+  const card = await dial.locator('body').evaluate(() => (window as unknown as { khghCardSvg: () => string }).khghCardSvg());
+  expect(card).toContain('02 · ADD THE MINERALS IN ORDER');
+  expect(card).toContain('MINERAL ANALYSIS');
+  expect(card).toContain('GH : KH');
+  expect(card).toContain('1. Baking soda');
 });
 
 test('the GH slider moves the salts together and keeps their shares', async ({ page }) => {

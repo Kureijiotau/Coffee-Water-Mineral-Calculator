@@ -1,5 +1,5 @@
-// Batch size and mineral waters. Every change goes through App's own water handlers, so the readings and the
-// salt cut-back are the full site's.
+// Batch size and mineral waters. Every change goes through App's own water handlers, so the readings are the full
+// site's. A mineral water is part of the recipe unless "Water covers the recipe" is on (then the salts are cut back).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Droplet, FileUp, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { ION_MAP, type IonId } from '../waterData';
@@ -199,7 +199,7 @@ export function WatersSection({ model, onAdd, onEdit, highlightId }: {
             testId="phone-water-help"
             label="About water"
             align="left"
-            text="The batch is the finished water. Mineral water you add takes part of it; purified water (RO or distilled) fills the rest. The salts are cut back by whatever the mineral water already brings."
+            text="The batch is the finished water. Mineral water you add is part of the recipe: the salts go in as written and purified water (RO or distilled) fills the rest. Turn on Water covers the recipe to cut the salts back by what the mineral water already brings."
           />
         </h2>
       </div>
@@ -232,6 +232,9 @@ export function WatersSection({ model, onAdd, onEdit, highlightId }: {
         <span className="text-[13px] text-slate-400">Purified water</span>
         <span className="text-[15px] font-semibold tabular-nums text-slate-200">{formatAmount(model.batch.restMl, 0)} mL</span>
       </div>
+      {(entries.length > 0 || additions.length > 0) && model.waters.canCoverSalts && (
+        <CoverSwitch on={model.waters.coversSalts} onChange={model.actions.setWaterCoversSalts} />
+      )}
       {model.batch.overfill && (
         <p className="mt-2 rounded-2xl bg-amber-500/10 px-4 py-2.5 text-[13px] text-amber-200">The waters add up to more than the batch, so they are scaled down to fit.</p>
       )}
@@ -245,6 +248,28 @@ export function WatersSection({ model, onAdd, onEdit, highlightId }: {
         Add mineral water
       </button>
     </section>
+  );
+}
+
+/** Off: the mineral water is part of the recipe. On: it covers part of it, so the salts are cut back. */
+function CoverSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      data-testid="phone-water-covers"
+      className="phone-press mt-2.5 flex min-h-14 w-full items-center gap-3 rounded-2xl bg-slate-900/60 px-4 py-2.5 text-left active:bg-white/5"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14px] font-medium text-slate-200">Water covers the recipe</span>
+        <span className="block text-[12px] text-slate-400">{on ? 'Salts cut back by what it brings' : 'Salts go in as written, on top of it'}</span>
+      </span>
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? 'bg-cyan-500' : 'bg-slate-700'}`} aria-hidden="true">
+        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-[left] ${on ? 'left-[22px]' : 'left-0.5'}`} />
+      </span>
+    </button>
   );
 }
 

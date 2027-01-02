@@ -283,10 +283,22 @@ const BUILT_IN_SALT_RECIPES: SaltRecipe[] = [
  * HustinJam's finished waters are left out: their salts sit on top of a bottled base water.
  * Signature recipes also pour a bottled water, so they open from their own note instead.
  */
+/** The phone's "Water covers the recipe" switch, kept per device. */
+const WATER_COVERS_SALTS_KEY = 'watermancer.phone-water-covers.v1';
+
 const CONCENTRATE_BUILT_IN_RECIPES: SaltRecipe[] = [
   ...BUILT_IN_SALT_RECIPES.filter(recipe => !findSignatureRecipe(recipe.id)),
   ...ROBERT_ASAMI_RECIPES,
 ];
+
+/** "40 ppm · with Evian": the finished water's strength and the bottled water a signature recipe needs. */
+function signatureRecipeHint(value: string): string | undefined {
+  const recipe = findSignatureRecipe(value.replace(/^recipe:/, ''));
+  if (!recipe?.finishedWaterIons) return undefined;
+  const ppm = Object.values(recipe.finishedWaterIons).reduce((total, ion) => total + Number(ion ?? 0), 0);
+  const waters = (recipe.sourceWaters?.mineralWaters ?? []).map(water => water.name).filter(Boolean);
+  return [`${Math.round(ppm)} ppm`, waters.length ? `with ${waters.join(' + ')}` : ''].filter(Boolean).join(' · ');
+}
 
 const WatermancerGuide = lazy(() => import('./WatermancerGuide'));
 const WaterMixer = lazy(() => import('./WaterMixer.tsx'));
@@ -1710,6 +1722,24 @@ function App() {
   };
   }, []);
   const [activeRecipeId, setActiveRecipeId] = useState<string>('custom');
+  // The phone's "Water covers the recipe". Off by default (owner, 2027-01-02): a mineral water is part of the
+  // recipe, the salts go in as written and purified water makes up the rest. On: the salts are cut back by what
+  // the water brings, as in Alchemist. Picking a recipe that carries waters sets it to how that recipe was made.
+  const [waterCoversSalts, setWaterCoversSaltsState] = useState(() => {
+    try {
+      return localStorage.getItem(WATER_COVERS_SALTS_KEY) === 'on';
+    } catch {
+      return false;
+    }
+  });
+  const setWaterCoversSalts = (on: boolean) => {
+    setWaterCoversSaltsState(on);
+    try {
+      localStorage.setItem(WATER_COVERS_SALTS_KEY, on ? 'on' : 'off');
+    } catch {
+      // Storage unavailable: the switch still works for this visit.
+    }
+  };
   // The saved recipe the current salts were edited from, so Save can offer to update it (owner, 2026-12-27).
   const [recipeEditedFromId, setRecipeEditedFromId] = useState<string | null>(null);
   const [savedRecipes, setSavedRecipes] = useState<SaltRecipe[]>(() => loadSavedRecipes());
@@ -1744,9 +1774,13 @@ function App() {
   const showWatermancer = calculatorMode === 'watermancer';
   // Signature recipes only, for now: their recipe steps offer a saved My bottles concentrate in place of the salts.
   const { bottles: shelfBottles } = useBottleShelf();
-  const signatureRecipeStepsBottles = showWatermancer
+  // A signature recipe picked in Alchemist (the phone's mode): its salts are weighed exactly as written, on top of
+  // its bottled water, never cut back for what that water brings (docs/decisions/signature-recipes.md).
+  const pinnedSignatureRecipe = showAlchemist ? findSignatureRecipe(activeRecipeId) : undefined;
+  const signatureRecipeStepsBottles = (showWatermancer
     && watermancerTargetSource.startsWith('recipe:')
-    && findSignatureRecipe(watermancerTargetSource.slice('recipe:'.length))
+    && findSignatureRecipe(watermancerTargetSource.slice('recipe:'.length)))
+    || pinnedSignatureRecipe
     ? shelfBottles
     : undefined;
   const showRecipeMode = showBrewer || showAlchemist;
@@ -1892,6 +1926,9 @@ function App() {
     if (phoneView.active && calculatorMode !== 'alchemist') handleCalculatorModeChange('alchemist');
     // Only entering the phone view, or a recipe that moved the calculator to another mode, matters here.
   }, [phoneView.active, calculatorMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Salts weighed as written, on top of the mineral water (never cut back for it): a signature recipe always, and
+  // any recipe on the phone unless "Water covers the recipe" is on. The full site's Alchemist keeps cutting back.
+  const saltsOnTopOfWater = showAlchemist && (Boolean(pinnedSignatureRecipe) || (phoneView.active && !waterCoversSalts));
   const closeCalculatorTour = (reason: ConcentrateTourCloseReason) => {
     if (reason === 'skip' && calculatorTourMode) {
       if (calculatorTourUpdateOnly) rememberCalculatorTourUpdate(calculatorTourMode);
@@ -2105,14 +2142,15 @@ function App() {
   const lastBatchLiters = useRef(L);
   const changeBatchVolume = (value: string) => {
     setLiters(value);
-    if (!showWatermancer) return;
+    // Watermancer, and salts on top of the water, keep the waters in step with the batch: the water stays the same.
+    if (!showWatermancer && !saltsOnTopOfWater) return;
     const nextLiters = num(value);
     const previousLiters = L || lastBatchLiters.current;
     lastBatchLiters.current = nextLiters || previousLiters;
     if (!previousLiters || !nextLiters || previousLiters === nextLiters) return;
 
     // Suggested doses are already per litre. Only the physical amounts need scaling.
-    enterWatermancerManualMode();
+    if (showWatermancer) enterWatermancerManualMode();
     const factor = nextLiters / previousLiters;
     const scaleWaters = (waters: MineralWaterEntry[]) => waters.map(water => {
       const ml = num(water.volumeMl);
@@ -2120,6 +2158,7 @@ function App() {
     });
     setMineralWaters(scaleWaters);
     setAdditionWaters(scaleWaters);
+    if (!showWatermancer) return;
     setWatermancerDoseOverridesMg(current => Object.fromEntries(
       Object.entries(current).map(([id, mg]) => [id, mg * factor]),
     ));
@@ -3349,8 +3388,8 @@ function App() {
     return targets;
    };
    const suggestedSaltTargets = useMemo(
-     () => buildSuggestedSaltTargets(bottledIons),
-     [rows, magnesiumPreference, saltOnlyIons, bottledIons, hasMineralWater],
+     () => (saltsOnTopOfWater ? saltTargets : buildSuggestedSaltTargets(bottledIons)),
+     [rows, magnesiumPreference, saltOnlyIons, bottledIons, hasMineralWater, saltsOnTopOfWater, saltTargets],
    );
 
     // Watermancer's visible salt controls are the source of truth for dosing.
@@ -3373,7 +3412,7 @@ function App() {
    const sodiumCorrectionAllowed = showWatermancer
      ? watermancerUsedSaltIds.includes('nacl')
      : (saltTargets.nacl ?? 0) > 0.000001;
-  const sodiumCorrectionTarget = hasMineralWater && sodiumCorrectionAllowed && (showAlchemist || sodiumCorrectionOn)
+  const sodiumCorrectionTarget = hasMineralWater && sodiumCorrectionAllowed && !saltsOnTopOfWater && (showAlchemist || sodiumCorrectionOn)
     ? computeNaClTargetForSodiumGap(sodiumCorrectionGap)
     : 0;
   const practicalSodiumCorrectionTarget = showWatermancer
@@ -3891,6 +3930,7 @@ function App() {
       setWatermancerUsedSaltIds(positiveSaltIdsFromRows(restoredRows));
     }
     if (recipe.sourceWaters) {
+      setWaterCoversSalts(recipe.sourceWaters.waterCoversSalts ?? true);
       setLiters(recipe.sourceWaters.liters);
       setVolumeUnit(recipe.sourceWaters.volumeUnit);
       setMineralWaters(recipe.sourceWaters.mineralWaters.map(water => ({
@@ -4094,6 +4134,7 @@ function App() {
   const buildCurrentSourceWaters = (): RecipeWaterSources => ({
     liters,
     volumeUnit,
+    ...(showAlchemist ? { waterCoversSalts: !saltsOnTopOfWater } : {}),
     mineralWaters: mineralWaters.map(({ id: _id, ...water }) => ({
       ...water,
       ions: { ...water.ions },
@@ -4202,6 +4243,7 @@ function App() {
         sourceWaters: {
           liters,
           volumeUnit,
+          ...(showAlchemist ? { waterCoversSalts: !saltsOnTopOfWater } : {}),
           mineralWaters: mineralWaters.map(({ id: _id, ...water }) => ({
             ...water,
             ions: { ...water.ions },
@@ -4320,6 +4362,10 @@ function App() {
         // A recipe made only of waters has nothing to weigh: what it makes is the target.
         openIonTarget(recipe.name, saltRecipeToWaterMixerSource(recipe, 'alchemist').ions as IonicTargetValues);
         return true;
+      }
+      // A shared file's salts and waters together make the water it carries: the salts go on top of the waters.
+      if (recipe.sourceWaters && recipe.sourceWaters.waterCoversSalts === undefined) {
+        recipe.sourceWaters = { ...recipe.sourceWaters, waterCoversSalts: false };
       }
       setSavedRecipes(prev => [...prev, recipe]);
       if (showWatermancer) {
@@ -5442,9 +5488,19 @@ function App() {
         savedId: isSavedRecipeActive ? activeRecipeId : null,
         editedFrom: recipeEditedFrom ? { id: recipeEditedFrom.id, name: recipeEditedFrom.name } : null,
         suggestedName: suggestedRecipeName,
-        pickerGroups: mineralRecipePickerGroups,
+        // Signature recipes are listed on the phone only: there they keep the owner's weights on top of their water.
+        pickerGroups: [
+          {
+            label: SIGNATURE_RECIPE_PICKER_GROUP.label,
+            accent: 'amber',
+            flair: 'signature',
+            options: SIGNATURE_RECIPE_PICKER_GROUP.options.map(option => ({ ...option, hint: signatureRecipeHint(option.value) })),
+          },
+          ...mineralRecipePickerGroups,
+        ],
         pickerValue: mineralRecipeSelectorValue,
         savedRecipeIds: savedRecipes.map(recipe => recipe.id),
+        signature: pinnedSignatureRecipe ?? null,
       },
       salts: {
         rows: safeRows,
@@ -5463,6 +5519,9 @@ function App() {
         additions: additionWaters,
         saved: localWaters,
         community: { waters: communityWaters, loading: communityLoading, error: communityLoadError },
+        coversSalts: !saltsOnTopOfWater,
+        // A signature recipe always sits on top of its water, so it offers no switch.
+        canCoverSalts: !pinnedSignatureRecipe,
       },
       readings: {
         finished: recipeModeTasteIons,
@@ -5507,6 +5566,10 @@ function App() {
         },
         showLotus: openLotusCalculator,
         makeConcentrate: () => handleOpenConcentrateFromCurrentRecipe(),
+        setWaterCoversSalts,
+        openSignatureConcentrate: () => {
+          if (pinnedSignatureRecipe) openSignatureConcentrate(pinnedSignatureRecipe);
+        },
         chooseConcentrateGoal: goal => updateConcentrateWorkspaceState(previous => ({ ...previous, selectedGoal: goal })),
       },
     };

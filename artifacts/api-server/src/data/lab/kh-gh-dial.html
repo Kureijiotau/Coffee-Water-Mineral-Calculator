@@ -486,37 +486,99 @@ function recipe(o,name){
  if(o.share>0) mw.push(water("Calcite water "+fmt(S.r)+" ppm",o.waters.cal,o.share));
  if(o.share<1) mw.push(water("Membrane water "+fmt(S.b)+" ppm",o.waters.mem,1-o.share));
  return {kind:"coffee-water-recipe",version:1,name:name,salts:salts,finishedWaterIons:ions,finishedWaterMetadata:{tds:o.tds},
-  sourceWaters:{liters:String(L),volumeUnit:"liters",mineralWaters:mw,additionWaters:[]}};
+  sourceWaters:{liters:String(L),volumeUnit:"liters",mineralWaters:mw,additionWaters:[],waterCoversSalts:false}};
 }
-var SANS='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',MONO='ui-monospace,"SF Mono",Menlo,Consolas,monospace',SERIF='Georgia,"Times New Roman",serif';
-function rr(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()}
-function drawCard(o,name){
- var rows=$("recipe").querySelectorAll(".row"),W=1200,H=560+rows.length*86+IONS.length*52,cv=document.createElement("canvas");cv.width=W;cv.height=H;
- var x=cv.getContext("2d"),z=S.zones[S.roast];
- x.fillStyle="#081726";x.fillRect(0,0,W,H);
- x.fillStyle="#5fd3cf";x.font="700 20px "+SANS;x.fillText("WATERMANCER · KH / GH DIAL",70,80);
- x.fillStyle="#fff";x.font="700 50px "+SERIF;x.fillText(name.slice(0,38),70,146);
- x.fillStyle="#9dbccb";x.font="400 22px "+SANS;x.fillText(ROASTS[S.roast]+" roast · sweet spot KH "+fmt(z.kh[0])+"–"+fmt(z.kh[1])+", GH "+fmt(z.gh[0])+"–"+fmt(z.gh[1])+" · "+fmt(S.liters)+" L",70,190);
- [["GH",f1(o.gh)],["KH",f1(o.kh)],["TDS",String(Math.round(o.tds))]].forEach(function(t,i){
-  var X=70+i*360;rr(x,X,230,330,120,22);x.fillStyle="#0f2a3f";x.fill();x.strokeStyle="#1f4660";x.lineWidth=2;x.stroke();
-  x.fillStyle="#8fb3c4";x.font="700 18px "+SANS;x.fillText(t[0],X+28,272);x.fillStyle="#fff";x.font="800 46px "+MONO;x.fillText(t[1],X+28,330);
- });
- var Y=410;x.fillStyle="#5fd3cf";x.font="700 18px "+SANS;x.fillText("RECIPE",70,Y);Y+=24;
- rows.forEach(function(r){
-  var lab=r.querySelector("div").childNodes[0].textContent,sm=r.querySelector("small"),val=r.querySelector("b").textContent;
-  rr(x,70,Y,W-140,72,16);x.fillStyle="#133349";x.fill();
-  x.fillStyle="#fff";x.font="700 24px "+SANS;x.fillText(lab,96,Y+(sm?32:44));
-  if(sm){x.fillStyle="#8fb3c4";x.font="400 18px "+SANS;x.fillText(sm.textContent,96,Y+58)}
-  x.textAlign="right";x.fillStyle="#7fd8e6";x.font="700 28px "+MONO;x.fillText(val,W-96,Y+46);x.textAlign="left";Y+=86;
- });
- Y+=30;x.fillStyle="#5fd3cf";x.font="700 18px "+SANS;x.fillText("THE WATER · mg/L",70,Y);Y+=16;
- IONS.forEach(function(k){
-  Y+=52;x.fillStyle=ION[k][4];x.font="800 24px "+SANS;x.fillText(ION[k][1]+(ION[k][3]||""),96,Y);
-  x.fillStyle="#cfe6ee";x.font="400 22px "+SANS;x.fillText(ION[k][0],200,Y);
-  x.textAlign="right";x.fillStyle="#fff";x.font="700 26px "+MONO;x.fillText(f1(o.ions[k]),W-96,Y);x.textAlign="left";
- });
- return cv;
+/* The card is drawn like Watermancer's saved recipe card (waterRecipeImage.ts): the steps on the left, the water
+   profile on the right (a bar per ion, then GH | GH : KH | KH). Keep the two looking alike. */
+var CARD_SANS='ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+var CARD_ION={calcium:"#fb923c",magnesium:"#fde047",sodium:"#fb7185",potassium:"#c084fc",bicarbonate:"#5eead4",chloride:"#60a5fa",sulfate:"#818cf8"};
+var SUBS={"0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉"};
+function plainFormula(f){return f.replace(/<sub>(\d+)<\/sub>/g,function(_,d){return d.replace(/\d/g,function(c){return SUBS[c]})})}
+function ionFormula(k){var d=ION[k];return d[1]+(d[3]?d[3].replace(/\d/g,function(c){return SUBS[c]}):"")}
+function esc(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function tx(X,Y,t,o){o=o||{};return '<text x="'+X+'" y="'+Y+'" fill="'+(o.fill||"#d8e9ef")+'" font-family="'+esc(o.family||CARD_SANS)+'" font-size="'+(o.size||18)+'" font-weight="'+(o.weight||400)+'" text-anchor="'+(o.anchor||"start")+'"'+(o.ls!=null?' letter-spacing="'+o.ls+'"':"")+'>'+esc(t)+"</text>"}
+function box(X,Y,W,H,fill,stroke){return '<rect x="'+X+'" y="'+Y+'" width="'+W+'" height="'+H+'" rx="18" fill="'+fill+'"'+(stroke?' stroke="'+stroke+'" stroke-width="1"':"")+"/>"}
+function label(X,Y,t){return tx(X,Y,t.toUpperCase(),{fill:"#7c8ba1",size:13,weight:700,ls:2.1})}
+function wrap(t,n){var w=String(t).trim().split(/\s+/),out=[],cur="";w.forEach(function(x){var c=cur?cur+" "+x:x;if(cur&&c.length>n){out.push(cur);cur=x}else cur=c});if(cur)out.push(cur);return out.length?out:[""]}
+function cardSteps(o){
+ var L=S.liters,waters=[],salts=[],ml=function(x){return Math.round(x*L*1000)};
+ if(o.share>0) waters.push({label:"Calcite water",name:"Calcite "+fmt(S.r)+" ppm on the pen",amount:ml(o.share)+" mL"});
+ if(o.share<1) waters.push({label:"Membrane water",name:"Membrane "+fmt(S.b)+" ppm on the pen",amount:ml(1-o.share)+" mL"});
+ var add=function(id,perL,note){var s=SALT[id],hyd=s.form&&s.hyd;salts.push({name:(salts.length+1)+". "+s.n,
+  meta:[hyd?s.hyd[0].charAt(0).toUpperCase()+s.hyd[0].slice(1):"",plainFormula(s.f),note||""].filter(Boolean).join(" · "),
+  amount:f1(perL*L*(hyd?s.hyd[1]:1))+" mg",ppm:perL})};
+ if(o.khMg>0) add(S.source,o.khMg,S.source==="mgoh2"?"dissolve with CO₂":"");
+ S.salts.forEach(function(x){if(x.mg>0.05)add(x.id,x.mg)});
+ return {waters:waters,salts:salts};
 }
+function cardSvg(o,name){
+ var W=1200,P=56,CW=W-P*2,LW=690,RW=CW-LW-28,z=S.zones[S.roast],st=cardSteps(o),svg="",defs="";
+ var titles=wrap(name,36),headH=Math.max(154,90+titles.length*34),top=P+headH+28;
+ /* 01 · waters */
+ var y=top,ix=P+26,iw=LW-52,c=y+58,part="";
+ st.waters.forEach(function(w){var rh=58;part+=box(ix,c,iw,rh,"#0d1624","#253246")+tx(ix+16,c+22,w.label.toUpperCase(),{fill:"#7c8ba1",size:10,weight:700,ls:1.4})
+  +tx(ix+16,c+43,w.name,{fill:"#f1f5f9",size:17,weight:700})+tx(ix+iw-16,c+rh/2+6,w.amount,{fill:"#fff",size:21,weight:800,anchor:"end"});c+=rh+10});
+ var wh=Math.max(100,c-y+18);svg+=box(P,y,LW,wh,"#111c2b","#2c3d52")+label(ix,y+31,"01 · Prepare the water")+part;
+ /* 02 · salts */
+ y=top+wh+20;c=y+58;part=tx(ix,c,"Add one salt at a time. Stir until fully dissolved before adding the next.",{fill:"#94a3b8",size:14});c+=35;
+ st.salts.forEach(function(s){var rh=74;part+=box(ix,c,iw,rh,"#0d1624","#253246")+tx(ix+16,c+26,s.name,{fill:"#f1f5f9",size:17,weight:700})
+  +tx(ix+16,c+47,s.meta,{fill:"#7c8ba1",size:12,weight:600})+tx(ix+iw-16,c+31,s.amount,{fill:"#fff",size:20,weight:800,anchor:"end"})
+  +tx(ix+iw-16,c+rh-15,s.ppm.toFixed(1)+" ppm total",{fill:"#7c8ba1",size:11,weight:600,anchor:"end"});c+=rh+10});
+ if(!st.salts.length){part+=tx(ix,c+16,"No salts: the waters make this recipe.",{fill:"#94a3b8",size:14});c+=36}
+ var sh=Math.max(124,c-y+18);svg+=box(P,y,LW,sh,"#111c2b","#2c3d52")+label(ix,y+31,"02 · Add the minerals in order")+part;
+ /* Final */
+ var ft=y+sh+20,fl=wrap("Check that the water is clear and all minerals are fully dissolved. Proceed with your brew method and adjust extraction to taste.",76),fh=Math.max(92,fl.length*21+50);
+ svg+=box(P,ft,LW,fh,"#111c2b","#2c3d52")+label(ix,ft+31,"Final · Verify and brew")+tx(P+LW-26,ft+31,o.tds.toFixed(1)+" ppm target",{fill:"#fff",size:13,weight:800,anchor:"end"});
+ fl.forEach(function(l,i){svg+=tx(ix,ft+58+i*21,l,{fill:"#e2e8f0",size:14,weight:600})});
+ /* Water profile */
+ var ax=P+LW+28,ai=ax+26,aw=RW-52,ar=ai+aw,mu="#7c8ba1";y=top;part="";
+ part+=tx(ai,y+34,"MINERAL ANALYSIS",{fill:mu,size:12,weight:700,ls:2})+tx(ar,y+34,"TDS",{fill:mu,size:12,weight:700,ls:2,anchor:"end"})
+  +tx(ar,y+68,o.tds.toFixed(1),{fill:"#fff",size:32,weight:800,anchor:"end"})+tx(ar,y+86,"mg/L",{fill:mu,size:11,weight:600,anchor:"end"});
+ var nl=wrap(name,16);nl.forEach(function(l,i){part+=tx(ai,y+64+i*26,l,{fill:"#fff",size:22,weight:700})});
+ var sy=y+60+nl.length*26;part+=tx(ai,sy,"per litre of finished water",{fill:mu,size:11,weight:600});c=Math.max(y+100,sy+14)+20;
+ var max=0;IONS.forEach(function(k){max=Math.max(max,o.ions[k])});
+ [["Cations",["Ca","Mg","Na","K"]],["Anions",["HCO3","Cl","SO4"]]].forEach(function(g,gi){
+  part+=tx(ai,c,g[0].toUpperCase(),{fill:mu,size:11,weight:700,ls:1.7});c+=6;
+  g[1].forEach(function(k,i){var col=CARD_ION[APP_ID[k]],v=o.ions[k];
+   part+='<text x="'+ai+'" y="'+(c+24)+'" fill="#e2e8f0" font-family="'+esc(CARD_SANS)+'" font-size="15" font-weight="600">'+esc(ION[k][0])+'<tspan dx="8" fill="'+col+'" font-size="12" font-weight="700">'+esc(ionFormula(k))+"</tspan></text>";
+   part+='<text x="'+ar+'" y="'+(c+24)+'" fill="#fff" font-family="'+esc(CARD_SANS)+'" font-size="17" font-weight="800" text-anchor="end">'+v.toFixed(1)+'<tspan dx="4" fill="'+mu+'" font-size="10" font-weight="600">mg/L</tspan></text>';
+   var by=c+33,bw=max>0?aw*Math.min(1,Math.max(0,v/max)):0;part+='<rect x="'+ai+'" y="'+by+'" width="'+aw+'" height="7" rx="3.5" fill="#0a111d"/>';
+   if(bw>0){var id="bar-"+gi+"-"+i;defs+='<linearGradient id="'+id+'" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="'+col+'" stop-opacity="0.55"/><stop offset="1" stop-color="'+col+'"/></linearGradient>';
+    part+='<rect x="'+ai+'" y="'+by+'" width="'+bw.toFixed(1)+'" height="7" rx="'+Math.min(3.5,bw/2).toFixed(2)+'" fill="url(#'+id+')"/>'}
+   if(i<g[1].length-1) part+='<line x1="'+ai+'" y1="'+(c+50)+'" x2="'+ar+'" y2="'+(c+50)+'" stroke="#334155" stroke-opacity="0.45"/>';
+   c+=50});
+  c+=24});
+ var gf=CARD_ION.calcium,gt=CARD_ION.magnesium,kc=CARD_ION.bicarbonate,tp=c-6,th=92,mw=86,sw=(aw-mw)/2,mx=ai+sw;
+ var ratio=o.kh>0.05?(o.gh/o.kh).toFixed(1)+" : 1":o.gh>0?"∞ : 1":"—";
+ defs+='<clipPath id="hard"><rect x="'+ai+'" y="'+tp+'" width="'+aw+'" height="'+th+'" rx="16"/></clipPath>'
+  +'<linearGradient id="ghf" x1="0" y1="0" x2="1" y2="0.6"><stop offset="0" stop-color="'+gf+'" stop-opacity="0.32"/><stop offset="1" stop-color="'+gt+'" stop-opacity="0.1"/></linearGradient>'
+  +'<linearGradient id="khf" x1="1" y1="0" x2="0" y2="0.6"><stop offset="0" stop-color="'+kc+'" stop-opacity="0.3"/><stop offset="1" stop-color="'+kc+'" stop-opacity="0.06"/></linearGradient>';
+ part+='<g clip-path="url(#hard)"><rect x="'+ai+'" y="'+tp+'" width="'+sw+'" height="'+th+'" fill="#0d1624"/><rect x="'+ai+'" y="'+tp+'" width="'+sw+'" height="'+th+'" fill="url(#ghf)"/>'
+  +'<rect x="'+mx+'" y="'+tp+'" width="'+mw+'" height="'+th+'" fill="#0b1222"/><rect x="'+(mx+mw)+'" y="'+tp+'" width="'+sw+'" height="'+th+'" fill="#0d1624"/><rect x="'+(mx+mw)+'" y="'+tp+'" width="'+sw+'" height="'+th+'" fill="url(#khf)"/></g>'
+  +'<rect x="'+ai+'" y="'+tp+'" width="'+aw+'" height="'+th+'" rx="16" fill="none" stroke="#334155"/>'
+  +tx(ai+16,tp+24,"GH",{fill:gf,size:11,weight:800,ls:1.8})+tx(ai+16,tp+58,o.gh.toFixed(1),{fill:"#fff",size:30,weight:800})+tx(ai+16,tp+78,"hardness",{fill:"#94a3b8",size:11,weight:600})
+  +tx(mx+mw/2,tp+40,"GH : KH",{fill:mu,size:9,weight:700,ls:1.2,anchor:"middle"})+tx(mx+mw/2,tp+62,ratio,{fill:"#fff",size:17,weight:800,anchor:"middle"})
+  +tx(ar-16,tp+24,"KH",{fill:kc,size:11,weight:800,ls:1.8,anchor:"end"})+tx(ar-16,tp+58,o.kh.toFixed(1),{fill:"#fff",size:30,weight:800,anchor:"end"})+tx(ar-16,tp+78,"buffer",{fill:"#94a3b8",size:11,weight:600,anchor:"end"});
+ c=tp+th+24;part+=tx(ar,c,"GH and KH in mg/L as CaCO₃",{fill:mu,size:10,weight:600,anchor:"end"});
+ var ah=c-y+22;svg+=box(ax,y,RW,ah,"#111c2b","#2c3d52")+part;
+ /* Header and page */
+ var H=Math.max(ft+fh,top+ah)+P,head='<rect width="'+W+'" height="'+H+'" fill="#070d19"/><rect width="'+W+'" height="'+(P+headH)+'" fill="#0b1322"/>'
+  +'<circle cx="'+(W-95)+'" cy="82" r="66" fill="#1a6670" fill-opacity="0.2"/><circle cx="'+(W-140)+'" cy="30" r="35" fill="#55c9c5" fill-opacity="0.1"/>'
+  +tx(P,62,"WATERMANCER · KH / GH DIAL",{fill:"#77d8d7",size:14,weight:700,ls:2.8});
+ titles.forEach(function(l,i){head+=tx(P,102+i*34,l,{fill:"#f2fbfa",size:31,weight:700,family:"Georgia, serif"})});
+ head+=tx(P,102+titles.length*34+6,ROASTS[S.roast]+" roast · sweet spot KH "+fmt(z.kh[0])+"–"+fmt(z.kh[1])+", GH "+fmt(z.gh[0])+"–"+fmt(z.gh[1])+" · "+fmt(S.liters)+" L",{fill:"#a4c5cc",size:14,weight:600})
+  +box(W-P-260,44,260,72,"#111c2b","#2c3d52")+tx(W-P-240,69,"ESTIMATED FINAL TDS",{fill:"#7c8ba1",size:11,weight:700,ls:1.5})+tx(W-P-240,99,o.tds.toFixed(1)+" ppm",{fill:"#fff",size:26,weight:800});
+ var foot=tx(W/2,H-20,"mg/L = ppm · Mix carefully and adjust extraction to taste",{fill:"#6c929d",size:11,weight:600,anchor:"middle"});
+ return {svg:'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" text-rendering="geometricPrecision"><defs>'+defs+"</defs>"+head+svg+foot+"</svg>",w:W,h:H};
+}
+/** Draws the card at twice its size, then hands back the canvas. */
+function drawCard(o,name,done){
+ var c=cardSvg(o,name),url=URL.createObjectURL(new Blob([c.svg],{type:"image/svg+xml;charset=utf-8"})),img=new Image();
+ img.onload=function(){var cv=document.createElement("canvas"),r=2,x;cv.width=c.w*r;cv.height=c.h*r;x=cv.getContext("2d");x.scale(r,r);x.fillStyle="#070d19";x.fillRect(0,0,c.w,c.h);x.drawImage(img,0,0,c.w,c.h);URL.revokeObjectURL(url);done(cv)};
+ img.onerror=function(){URL.revokeObjectURL(url)};
+ img.src=url;
+}
+window.khghCardSvg=function(){return cardSvg(cur,($("cname").value||"KH / GH dial").trim()).svg};
 var CRC=(function(){var t=[],c,n,k;for(n=0;n<256;n++){c=n;for(k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(b){var c=0xFFFFFFFF;for(var i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
 function itxt(key,text){
@@ -530,7 +592,7 @@ function itxt(key,text){
 window.khghRecipe=function(){return recipe(cur,($("cname").value||"KH / GH dial").trim())};
 $("saveCard").onclick=function(){
  var name=($("cname").value||"KH / GH dial").trim(),o=cur,json=JSON.stringify(recipe(o,name),null,2);
- drawCard(o,name).toBlob(function(blob){
+ drawCard(o,name,function(cv){cv.toBlob(function(blob){
   blob.arrayBuffer().then(function(ab){
    var png=new Uint8Array(ab),ihdrEnd=8+12+new DataView(ab).getUint32(8);
    var chunk=itxt("Watermancer-Recipe",json),out=new Uint8Array(png.length+chunk.length);
@@ -540,7 +602,7 @@ $("saveCard").onclick=function(){
    a.href=url;a.download=fname;document.body.appendChild(a);a.click();a.remove();
    $("prev").src=url;$("prev").style.display="block";
   });
- },"image/png");
+ },"image/png")});
 };
 
 renderStatic();renderSalts();update();

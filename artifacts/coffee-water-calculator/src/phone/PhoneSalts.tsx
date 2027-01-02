@@ -6,6 +6,7 @@ import { Check, ChevronDown, Plus, X } from 'lucide-react';
 import { CORE_SALT_IDS, ION_MAP, SALTS, WATERMANCER_SALT_ORDER, computeSaltMg, computeSaltTargetPpm, type SaltInfo } from '../waterData';
 import { saltColor } from '../ChemColor';
 import { HelpTip } from '../HelpTip';
+import { SignatureSigil } from '../SignatureSigil';
 import type { PhoneStudioModel } from './phoneModel';
 import { formatAmount, formatIon, formatWeigh, saltMgDecimals, stepWhole } from './phoneFormat';
 import { shortIonLabel } from './PhoneReadings';
@@ -69,6 +70,8 @@ function SaltCard({
   const color = saltColor(salt.id);
   const covered = model.readings.hasWater && target > 0 && dose <= 0.0005;
   const trimmed = model.readings.hasWater && dose > 0.0005 && dose < target - 0.0005;
+  // A signature recipe is weighed as written, on top of its water.
+  const asMade = Boolean(model.recipe.signature) && dose > 0.0005;
   const inMg = stepUnit === 'mg';
   // In mg mode the stepper shows the recipe's weight of the owned form for the whole batch (before any water).
   const amount = inMg ? computeSaltMg(target, model.batch.liters, form.molarMass, salt.anhydrousMass) : target;
@@ -134,6 +137,12 @@ function SaltCard({
             />
             <span className="sr-only" data-testid={`phone-salt-${salt.id}-weigh`}>{`${weigh.value} ${weigh.unit}`}</span>
             {trimmed ? <span className="rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-medium text-cyan-300">− water</span> : null}
+            {asMade ? (
+              <span className="inline-flex shrink-0 items-center gap-1 self-center rounded-md border border-amber-300/35 bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-100" data-testid={`phone-salt-${salt.id}-as-made`}>
+                <SignatureSigil className="h-3 w-3" />
+                as made
+              </span>
+            ) : null}
           </span>
         )}
         {target > 0 && (
@@ -183,7 +192,7 @@ export function SaltsSection({
             testId="phone-salts-help"
             label="About salt amounts"
             align="left"
-            text="mg: each tap is 1 mg of the salt, in the form you own, for the whole batch. ppm: each tap is 1 mg of dry (anhydrous) salt per liter of finished water. With mineral water, the salts are cut back by what the water already brings."
+            text="mg: each tap is 1 mg of the salt, in the form you own, for the whole batch. ppm: each tap is 1 mg of dry (anhydrous) salt per liter of finished water. With mineral water, the salts go in as written, on top of it; turn on Water covers the recipe to cut them back by what the water brings."
           />
         </h2>
         <div className="flex rounded-full bg-slate-900/80 p-1" role="group" aria-label="Salt amounts in" data-testid="phone-salt-unit">

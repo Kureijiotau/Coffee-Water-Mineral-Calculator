@@ -188,6 +188,7 @@ function parseRecipeWaterSources(value: unknown): RecipeWaterSources | undefined
     volumeUnit: sources.volumeUnit,
     mineralWaters: mineralWaters as RecipeWaterSource[],
     additionWaters: additionWaters as RecipeWaterSource[],
+    ...(typeof sources.waterCoversSalts === 'boolean' ? { waterCoversSalts: sources.waterCoversSalts } : {}),
   };
 }
 

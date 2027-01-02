@@ -75,6 +75,8 @@ type RecipePickerOption = {
   label: string;
   /** 'signature' marks the owner's own recipes with the sigil and a shimmering name; 'lotus' shows the Lotus mark. */
   flair?: 'signature' | 'lotus';
+  /** A short note beside the name, where the list has room for one (the phone). */
+  hint?: string;
 };
 
 export type RecipePickerGroup = {

@@ -161,6 +161,21 @@ describe('serializeRecipeFile', () => {
     expect(parsed?.finishedWaterMetadata).toEqual({ tds: 91 });
     expect(parsed?.sourceWaters).toEqual(sourceWaters);
   });
+
+  it('keeps whether the water covers the salts, and leaves it out when a file does not say', () => {
+    const sourceWaters = {
+      liters: '1',
+      volumeUnit: 'liters' as const,
+      mineralWaters: [{ name: 'Evian', ions: { calcium: '80' }, metadata: {}, volumeMl: '34' }],
+      additionWaters: [],
+    };
+    for (const waterCoversSalts of [true, false]) {
+      const parsed = parseRecipeFile(serializeRecipeFile({ name: 'On top', salts: makeSalts(), sourceWaters: { ...sourceWaters, waterCoversSalts } }));
+      expect(parsed?.sourceWaters?.waterCoversSalts).toBe(waterCoversSalts);
+    }
+    const older = parseRecipeFile(serializeRecipeFile({ name: 'Older', salts: makeSalts(), sourceWaters }));
+    expect(older?.sourceWaters).not.toHaveProperty('waterCoversSalts');
+  });
 });
 
 describe('recipeFilenameSlug', () => {

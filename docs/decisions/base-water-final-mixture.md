@@ -9,6 +9,8 @@ The calculator should present two distinct models: the base recipe uses the orig
 
 **How to apply:** Keep GH, KH, and TDS cards for the original salt recipe unchanged. Only the separate final-mixture cards, recipe steps, and final-water warnings should use adjusted salts plus diluted configured-water ions.
 
+**Phone (owner, 2027-01-02):** the phone view no longer cuts back by default. There a mineral water is part of the recipe: the salts go in as written, on top of the water, and purified water makes up the rest (the way Watermancer mixes), and a bigger batch takes more of the water. The "Water covers the recipe" switch in its Water section turns the cut-back above back on. Recipes remember it (`sourceWaters.waterCoversSalts`): older saves without it were made with it on; shared recipe files and cards without it open with it off, because their salts and waters already make the water they carry. The full site is unchanged. See `phone-view.md`.
+
 The suggested magnesium-source control has three modes: Original recipe, Chlorides preferred, and Sulfates preferred. Original preserves the recipe's magnesium-salt split after water coverage; preference modes bias toward the selected source without discarding the other original form when both were present.
 
 **Why:** Recipes may intentionally use both magnesium salts, so an exclusive one-salt swap changes the recipe more than necessary.
