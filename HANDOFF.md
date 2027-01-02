@@ -2,11 +2,16 @@
 
 Read this before starting; update it before stopping or switching between Claude Code and Codex. Keep it short and current: replace old entries, don't pile them up. The rules for switching are in `AGENTS.md`.
 
-**Last updated** 2027-01-01 by Claude Code
+**Last updated** 2027-01-02 by Claude Code
 
 ## Where things stand
 
-- Shipped to main on 2027-01-01 at ac38472; dev only adds this handoff note. It carried:
+- Shipped to main on 2027-01-02 at 4931320; dev only adds this handoff note. It carried:
+  - Daily driver on the phone (owner, 2027-01-02): in the phone Recipe picker under a gold "Watermancer signature" group, with the owner's exact weights on top of Evian, "as made" tags, an About note and a button to its master concentrate. See `docs/decisions/signature-recipes.md`.
+  - Mineral water is part of the recipe on the phone (owner, 2027-01-02): salts go in as written on top of the water, and a bigger batch takes more water; a "Water covers the recipe" switch brings back the Alchemist cut-back. Recipes store `waterCoversSalts`: older saves read as covered, imported files and recipe cards as not. See `docs/decisions/phone-view.md` and `docs/decisions/base-water-final-mixture.md`.
+  - KH / GH dial card (owner, 2027-01-02): its saved `.WATER.png` is drawn like the app's recipe card, with the recipe still embedded. See `docs/decisions/lab-page.md`.
+  - Checks, run locally: root typecheck, 886 unit tests, check:unused-live, the build; full Playwright 298 passed and 1 skipped. Its 5 failures came from a second run overlapping it; those specs (plus the lab spec) then passed on their own, the profile-save timing check after one cold-start retry.
+- Shipped to main on 2027-01-01 at ac38472. It carried:
   - Water profile panel (owner, 2027-01-01): `MineralAnalysisLabel` and the saved card picture use the dark design the owner picked (full ion names, value, a bar under each, a GH : KH strip); the recipe steps on screen (`STEP_*` in `src/calculatorShared.tsx`) and in the picture match it. Import is unchanged; e2e reads a new card by its words and by its embedded data. See `docs/decisions/recipe-card-water-profile.md`.
   - Tours (owner, 2027-01-01): a Lotus tour on the full site; Recipe and Lotus tours in the phone view, replayed from a ? in the header; What's new now waits for any open tour instead of opening over it (it blocked the tour's buttons, and 9 tour tests failed). See `docs/decisions/guided-tour-updates.md` and `docs/decisions/phone-view.md`.
   - What's new (owner, 2027-01-01): a short card, once per update, for returning visitors; the phone's More menu opens it again. See `docs/decisions/whats-new.md`.
