@@ -9,9 +9,16 @@ const releases = [
 describe("What's new", () => {
   it('lists releases newest first, with ids that are ship dates', () => {
     const ids = WHATS_NEW.map(release => release.id);
-    expect(ids.every(id => /^\d{4}-\d{2}-\d{2}$/.test(id))).toBe(true);
+    expect(ids.every(id => /^\d{4}-\d{2}-\d{2}(-\d)?$/.test(id))).toBe(true);
     expect([...ids].sort().reverse()).toEqual(ids);
     expect(WHATS_NEW.every(release => release.items.length > 0 && release.items.length <= 5)).toBe(true);
+  });
+
+  it("shows a day's second ship to someone who saw its first", () => {
+    const sameDay = [{ id: '2027-01-02-2', items: ['c'] }, { id: '2027-01-02', items: ['b'] }, { id: '2027-01-01', items: ['a'] }];
+    expect(releasesAfter('2027-01-02', sameDay).map(release => release.id)).toEqual(['2027-01-02-2']);
+    expect(releasesAfter('2027-01-02-2', sameDay)).toEqual([]);
+    expect(releasesAfter('2027-01-02-2', [{ id: '2027-01-03', items: ['d'] }, ...sameDay]).map(release => release.id)).toEqual(['2027-01-03']);
   });
 
   it('keeps the notes for users: nothing about the hidden pages', () => {

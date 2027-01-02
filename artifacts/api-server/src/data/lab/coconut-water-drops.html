@@ -1,0 +1,185 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0b1f33">
+<title>Watermancer · Coconut water drops</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#081726;color:#e6f1f5;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:28px}
+header{background:#0b2034;padding:22px 20px 18px;position:relative;overflow:hidden}
+header:after{content:"";position:absolute;right:-60px;top:-40px;width:200px;height:200px;border-radius:50%;background:#123349;opacity:.7}
+.kick{color:#5fd3cf;font-size:11px;letter-spacing:2.6px;font-weight:700;position:relative;z-index:1}
+h1{font-size:32px;font-weight:700;margin:6px 0 4px;position:relative;z-index:1;font-family:Georgia,"Times New Roman",serif}
+.sub{color:#9dbccb;font-size:14px;position:relative;z-index:1}
+.wrap{padding:16px;max-width:600px;margin:0 auto}
+.box{background:#0f2a3f;border:1px solid #1f4660;border-radius:18px;padding:16px;margin-bottom:14px}
+.boxt{display:flex;justify-content:space-between;align-items:baseline;color:#5fd3cf;font-size:11px;letter-spacing:2.4px;font-weight:700;margin-bottom:12px}
+.boxt .big{font-family:ui-monospace,Menlo,monospace;font-size:22px;letter-spacing:0;color:#fff}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.f{display:flex;flex-direction:column;gap:5px;font-size:11px;letter-spacing:1.6px;font-weight:700;color:#8fb3c4}
+.f div{display:flex;align-items:baseline;gap:6px}
+.f input{width:100%;min-width:0;font-size:18px;font-weight:700;background:#081726;color:#fff;border:1px solid #2b5a78;border-radius:10px;padding:8px 9px;font-family:ui-monospace,Menlo,monospace}
+.f input::placeholder{color:#3d6178}
+.f span{font-size:12px;color:#8fb3c4;letter-spacing:0;font-weight:600}
+.small{font-size:12.5px;color:#8fb3c4;line-height:1.45;margin-top:10px}
+.share{margin-top:14px}
+.share input{width:100%;accent-color:#5fd3cf;height:30px}
+.share .row{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px;color:#cfe6ee}
+.share .row b{font-family:ui-monospace,Menlo,monospace;color:#fff}
+.per{display:flex;align-items:center;gap:8px;font-size:13px;color:#cfe6ee;margin-bottom:12px;flex-wrap:wrap}
+.per input{width:84px;font-size:16px;font-weight:700;background:#081726;color:#fff;border:1px solid #2b5a78;border-radius:10px;padding:6px 8px;font-family:ui-monospace,Menlo,monospace}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.seg button{padding:9px 10px;border-radius:11px;border:1px solid #2b5a78;background:#0b2236;color:#bfe3ea;font-size:14px;font-weight:700;text-align:left;line-height:1.25;cursor:pointer}
+.seg button small{display:block;font-size:11.5px;color:#7d9aa8;font-weight:500;margin-top:2px}
+.seg button[aria-pressed=true]{background:#1d5a6e;border-color:#5fd3cf;color:#fff}
+.seg button[aria-pressed=true] small{color:#bfe3ea}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:10.5px;letter-spacing:1.6px;color:#8fb3c4;font-weight:700;text-align:right;padding:0 0 8px}
+th:first-child{text-align:left}
+td{padding:9px 0;border-top:1px solid #1c3c52;text-align:right;font-family:ui-monospace,Menlo,monospace;color:#cfe6ee}
+td:first-child{text-align:left;font-family:inherit;color:#e6f1f5;font-weight:600}
+td b{color:#fff;font-size:16px}
+.sym{font-weight:800;margin-left:6px;font-size:12.5px}
+.empty{color:#f0a25a;font-size:13px;margin-top:4px}
+.seg3{grid-template-columns:repeat(3,minmax(0,1fr))}
+</style>
+</head><body>
+<header>
+  <div class="kick">WATERMANCER · LAB</div>
+  <h1>Coconut water drops</h1>
+  <div class="sub">Coconut water cut with DI water, dosed with your calibrated dropper.</div>
+</header>
+<div class="wrap">
+
+  <div class="box">
+    <div class="boxt">THE MIX <span class="big" id="ratio">–</span></div>
+    <div class="grid2">
+      <label class="f">COCONUT WATER<div><input id="coco" type="number" inputmode="decimal" min="0" step="any" aria-label="Coconut water in mL"><span>mL</span></div></label>
+      <label class="f">DI WATER<div><input id="di" type="number" inputmode="decimal" min="0" step="any" aria-label="DI water in mL"><span>mL</span></div></label>
+    </div>
+    <div class="share">
+      <div class="row"><span>Coconut water share</span><b id="shareV">–</b></div>
+      <input id="share" type="range" min="0" max="100" step="1" aria-label="Coconut water share in percent">
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="boxt">THE CARTON LABEL</div>
+    <div class="seg seg3" role="group" aria-label="Coconut water figures">
+      <button type="button" id="preset-packaged" aria-pressed="false">Packaged<small>USDA average</small></button>
+      <button type="button" id="preset-fresh" aria-pressed="false">Fresh coconut<small>USDA average</small></button>
+      <button type="button" id="preset-custom" aria-pressed="false">My carton<small>From the label</small></button>
+    </div>
+    <div class="per">Amounts per <input id="per" type="number" inputmode="decimal" min="0" step="any" aria-label="Label amounts are per this many mL"> mL of coconut water</div>
+    <div class="grid3" id="label"></div>
+    <div class="small" id="source"></div>
+  </div>
+
+  <div class="box">
+    <div class="boxt">EACH DROP</div>
+    <div class="seg" role="group" aria-label="Dropper">
+      <button type="button" id="style-straight" aria-pressed="false">Straight<small id="info-straight"></small></button>
+      <button type="button" id="style-round" aria-pressed="false">Round<small id="info-round"></small></button>
+    </div>
+    <table>
+      <thead><tr><th>ION</th><th>IN THE MIX mg/L</th><th>PER DROP mg</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty">Enter your carton's figures above.</div>
+    <div class="small">In 1 L of brew water, each drop adds the mg shown as ppm (mg/L).</div>
+  </div>
+
+</div>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+// Ion colors follow the app's ion tokens.
+var IONS=[
+ {id:"potassium",name:"Potassium",sym:"K",color:"#c084fc"},
+ {id:"sodium",name:"Sodium",sym:"Na",color:"#fb7185"},
+ {id:"magnesium",name:"Magnesium",sym:"Mg",color:"#fde047"},
+ {id:"calcium",name:"Calcium",sym:"Ca",color:"#fb923c"},
+ {id:"chloride",name:"Chloride",sym:"Cl",color:"#60a5fa"},
+ {id:"phosphorus",name:"Phosphorus",sym:"P",color:"#a3e635"}
+];
+// The app's dropper calibration, passed in by the lab page (src/LabPage.tsx). Opened on its own, it uses the app's defaults.
+var given=window.WATERMANCER_DROPPERS||{};
+var DROPPERS={
+ straight:given.straight||{dropsPerMl:20,measured:false},
+ round:given.round||{dropsPerMl:11.2,measured:false}
+};
+// USDA FoodData Central (SR Legacy, 2019), mg per 100 g (about 100 mL). Neither lists chloride.
+var PRESETS={
+ packaged:{label:{potassium:165,sodium:26,magnesium:6,calcium:7,phosphorus:5},
+  source:"Packaged: USDA FoodData Central 174831, coconut water, ready-to-drink, unsweetened. Per 100 g, about 100 mL."},
+ fresh:{label:{potassium:250,sodium:105,magnesium:25,calcium:24,phosphorus:20},
+  source:"Fresh: USDA FoodData Central 170174, coconut water (liquid from coconuts). Per 100 g, about 100 mL."}
+};
+var KEY="watermancer.lab-coconut.v1";
+var S=(function(){try{return JSON.parse(localStorage.getItem(KEY)||"null")||{}}catch(e){return {}}})();
+if(!(S.coco>=0))S.coco=250;
+if(!(S.di>=0))S.di=750;
+if(!(S.per>0))S.per=100;
+if(!S.label||typeof S.label!=="object")S.label={};
+if(!PRESETS[S.preset]&&S.preset!=="custom")S.preset=Object.keys(S.label).some(function(k){return S.label[k]>0})?"custom":"packaged";
+function usePreset(id){S.preset=id;if(PRESETS[id]){S.label=JSON.parse(JSON.stringify(PRESETS[id].label));S.per=100}}
+if(PRESETS[S.preset])usePreset(S.preset);
+if(S.style!=="straight"&&S.style!=="round")S.style=DROPPERS.straight.measured||!DROPPERS.round.measured?"straight":"round";
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function num(v){var n=parseFloat(v);return isFinite(n)&&n>0?n:0}
+function f1(x){return (Math.round(x*10)/10).toFixed(1)}
+function perDrop(x){return x>=1?x.toFixed(2):x>=0.01?x.toFixed(3):x>0?x.toFixed(4):"0"}
+function fmt(x){return String(Math.round(x*10)/10)}
+
+$("label").innerHTML=IONS.map(function(ion){
+ return '<label class="f"><span style="letter-spacing:1.6px;font-size:11px;font-weight:700;color:'+ion.color+'">'+ion.name.toUpperCase()+'</span>'
+  +'<div><input id="l-'+ion.id+'" type="number" inputmode="decimal" min="0" step="any" placeholder="–" aria-label="'+ion.name+' on the label in mg"><span>mg</span></div></label>';
+}).join("");
+
+function fill(){
+ $("coco").value=fmt(S.coco);$("di").value=fmt(S.di);$("per").value=fmt(S.per);
+ IONS.forEach(function(ion){var v=S.label[ion.id];$("l-"+ion.id).value=v>0?String(v):""});
+}
+
+function update(){
+ var total=S.coco+S.di,share=total>0?S.coco/total:0;
+ $("share").value=String(Math.round(share*100));
+ $("shareV").textContent=total>0?Math.round(share*1000)/10+"%":"–";
+ $("ratio").textContent=S.coco>0&&S.di>0?"1 : "+fmt(S.di/S.coco):S.coco>0?"Coconut only":"–";
+ ["packaged","fresh","custom"].forEach(function(id){$("preset-"+id).setAttribute("aria-pressed",String(S.preset===id))});
+ $("source").textContent=PRESETS[S.preset]?PRESETS[S.preset].source+" Chloride isn't listed; add it if your carton does.":"Type what your carton says, in mg. Leave out what it doesn't list. Phosphorus is listed as the element.";
+ ["straight","round"].forEach(function(style){
+  var d=DROPPERS[style];
+  $("style-"+style).setAttribute("aria-pressed",String(S.style===style));
+  $("info-"+style).textContent=fmt(d.dropsPerMl)+" drops/mL · "+(d.measured?"calibrated":"not calibrated");
+ });
+ var drop=DROPPERS[S.style],mlPerDrop=1/drop.dropsPerMl,any=false;
+ $("rows").innerHTML=IONS.map(function(ion){
+  var onLabel=num(S.label[ion.id]);
+  if(!onLabel)return "";
+  any=true;
+  var mix=onLabel/S.per*1000*share; // mg/L in the mix
+  return '<tr><td>'+ion.name+'<span class="sym" style="color:'+ion.color+'">'+ion.sym+'</span></td>'
+   +'<td id="m-'+ion.id+'">'+f1(mix)+'</td><td><b id="d-'+ion.id+'">'+perDrop(mix/1000*mlPerDrop)+'</b></td></tr>';
+ }).join("");
+ $("empty").style.display=any?"none":"block";
+ save();
+}
+
+$("coco").addEventListener("input",function(){S.coco=num(this.value);update()});
+$("di").addEventListener("input",function(){S.di=num(this.value);update()});
+$("per").addEventListener("input",function(){var v=num(this.value);if(v>0){S.per=v;S.preset="custom";update()}});
+$("share").addEventListener("input",function(){
+ var total=S.coco+S.di||1000,p=Number(this.value)/100;
+ S.coco=Math.round(total*p*10)/10;S.di=Math.round((total-S.coco)*10)/10;
+ $("coco").value=fmt(S.coco);$("di").value=fmt(S.di);update();
+});
+// Editing a figure makes it your carton, starting from what was shown.
+IONS.forEach(function(ion){$("l-"+ion.id).addEventListener("input",function(){S.label[ion.id]=num(this.value);S.preset="custom";update()})});
+["packaged","fresh","custom"].forEach(function(id){$("preset-"+id).addEventListener("click",function(){usePreset(id);fill();update()})});
+["straight","round"].forEach(function(style){$("style-"+style).addEventListener("click",function(){S.style=style;update()})});
+
+fill();update();
+})();
+</script></body></html>

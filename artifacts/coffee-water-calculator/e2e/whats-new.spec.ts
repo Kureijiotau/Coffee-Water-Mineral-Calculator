@@ -23,10 +23,12 @@ test('a returning visitor sees the new notes once, after the opening animation',
   await expect(card(page)).toContainText("What's new");
   await expect(card(page)).toContainText('Lotus drops');
   await expect(card(page)).not.toContainText(/\blab\b/i);
+  // A day's second release (-2) still shows its date.
+  await expect(card(page)).not.toContainText('Invalid Date');
 
   await page.getByTestId('whats-new-close').click();
   await expect(card(page)).toBeHidden();
-  expect(await page.evaluate(key => localStorage.getItem(key), SEEN_KEY)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(await page.evaluate(key => localStorage.getItem(key), SEEN_KEY)).toMatch(/^\d{4}-\d{2}-\d{2}(-\d)?$/);
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Watermancer' })).toBeVisible();
@@ -63,7 +65,7 @@ test('a first visit skips the notes and marks them read', async ({ page }) => {
   await expect(page.locator('#boot-splash')).toHaveCount(0, { timeout: 10_000 });
   await page.waitForTimeout(1000);
   await expect(card(page)).toBeHidden();
-  expect(await page.evaluate(key => localStorage.getItem(key), SEEN_KEY)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(await page.evaluate(key => localStorage.getItem(key), SEEN_KEY)).toMatch(/^\d{4}-\d{2}-\d{2}(-\d)?$/);
 });
 
 test("the phone's More menu opens What's new", async ({ page }) => {

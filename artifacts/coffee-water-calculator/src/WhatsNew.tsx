@@ -32,8 +32,9 @@ function markSeen(id: string) {
   }
 }
 
+// The id is the ship date, with -2 for a second ship that day.
 const releaseDate = (id: string) =>
-  new Date(`${id}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+  new Date(`${id.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
 
 /** Opens What's new from anywhere (the phone's More menu). */
 export function showWhatsNew() {

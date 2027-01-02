@@ -9,6 +9,7 @@ const PAGES: Record<string, string> = {
   'taste-dials': toolPage('four-taste-dials'),
   'khgh-dial': toolPage('kh-gh-dial'),
   'ion-shapes': toolPage('ion-shapes'),
+  'coconut-drops': toolPage('coconut-water-drops'),
 };
 const PASSWORD = 'test lab password';
 
@@ -40,7 +41,7 @@ test('the hidden lab asks for the password, then runs each tool in its own tab',
 
   await unlock(page, PASSWORD);
   const tabs = page.getByRole('group', { name: 'Lab tools' });
-  await expect(tabs.getByRole('button')).toHaveCount(5);
+  await expect(tabs.getByRole('button')).toHaveCount(6);
   await expect(tabs.getByRole('button', { name: 'Sey sweetness dial' })).toHaveAttribute('aria-pressed', 'true');
   const sey = page.frameLocator('iframe[title="Sey sweetness dial"]');
   await expect(sey.getByRole('heading', { name: 'Sey sweetness dial' })).toBeVisible();
@@ -229,4 +230,51 @@ test('the ion shapes recipe card matches the salts and saves a card that imports
   // Moving a slider clears the last card's note.
   await tool.getByLabel('Sodium mg per litre').fill('5');
   await expect(tool.locator('#cardnote')).toHaveText('');
+});
+
+test('the coconut water tool uses the calibrated dropper and works out each drop', async ({ page }) => {
+  // A straight dropper measured at 25 drops per gram of water; the round one is not measured.
+  await page.addInitScript(() => localStorage.setItem('coffee-water-diy-concentrate-inputs', JSON.stringify({
+    lotusCalibrationInputs: { straight: { dropsInput: '25', weightInput: '1', style: 'straight' } },
+  })));
+  await serveLab(page);
+  await page.goto('/lab');
+  await unlock(page, PASSWORD);
+  await page.getByRole('group', { name: 'Lab tools' }).getByRole('button', { name: 'Coconut water drops' }).click();
+  const tool = page.frameLocator('iframe[title="Coconut water drops"]');
+  await expect(tool.getByRole('heading', { name: 'Coconut water drops' })).toBeVisible();
+  await expect(tool.locator('#info-straight')).toHaveText('25 drops/mL · calibrated');
+  await expect(tool.locator('#info-round')).toHaveText('11.2 drops/mL · not calibrated');
+  await tool.getByLabel('Coconut water in mL').fill('250');
+  await tool.getByLabel('DI water in mL').fill('750');
+  await expect(tool.locator('#ratio')).toHaveText('1 : 3');
+  await expect(tool.locator('#shareV')).toHaveText('25%');
+
+  // It opens on USDA's packaged coconut water: 165 mg potassium per 100 g, a quarter of the mix.
+  await expect(tool.getByRole('button', { name: /Packaged/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tool.locator('#m-potassium')).toHaveText('412.5');
+  await expect(tool.locator('#d-chloride')).toHaveCount(0);
+  await tool.getByRole('button', { name: /Fresh coconut/ }).click();
+  await expect(tool.getByLabel('Sodium on the label in mg')).toHaveValue('105');
+  await expect(tool.locator('#m-potassium')).toHaveText('625.0');
+
+  // Typing a figure makes it your carton, keeping the rest.
+  // 200 mg potassium per 100 mL of coconut water is 2000 mg/L; a quarter of the mix is 500 mg/L.
+  await tool.getByLabel('Potassium on the label in mg').fill('200');
+  await tool.getByLabel('Sodium on the label in mg').fill('50');
+  await expect(tool.getByRole('button', { name: /My carton/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tool.locator('#m-potassium')).toHaveText('500.0');
+  await expect(tool.locator('#d-potassium')).toHaveText('0.020');
+  await expect(tool.locator('#d-sodium')).toHaveText('0.0050');
+  await expect(tool.locator('#d-magnesium')).toHaveText('0.0025');
+
+  // Round drops are bigger: 500 mg/L ÷ 1000 ÷ 11.2 drops/mL.
+  await tool.getByRole('button', { name: /Round/ }).click();
+  await expect(tool.locator('#d-potassium')).toHaveText('0.045');
+
+  // The slider keeps the total and moves the split.
+  await tool.getByLabel('Coconut water share in percent').fill('50');
+  await expect(tool.getByLabel('Coconut water in mL')).toHaveValue('500');
+  await expect(tool.getByLabel('DI water in mL')).toHaveValue('500');
+  await expect(tool.locator('#m-potassium')).toHaveText('1000.0');
 });

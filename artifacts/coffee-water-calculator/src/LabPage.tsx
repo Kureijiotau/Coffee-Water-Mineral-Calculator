@@ -11,6 +11,8 @@ export type WatermancerLabBridge = { saveRecipeCard: typeof saveLabRecipeCard };
 declare global {
   interface Window { watermancerLab?: WatermancerLabBridge }
 }
+import { loadDiyConcentrateInputs } from './accountSyncStorage';
+import { getDiyDropperRateForStyle, lotusMeasuredDropsPerMl } from './lotusConcentrate';
 
 /**
  * The owner's hidden lab at /lab (docs/decisions/lab-page.md): standalone tools, one tab each, served by the API
@@ -88,7 +90,34 @@ function IonShapesMark({ active }: { active: boolean }) {
   );
 }
 
-type ToolId = 'sey-dial' | 'calcite-card' | 'taste-dials' | 'khgh-dial' | 'ion-shapes';
+/** Half a coconut: husk, flesh, and a drop of its water in bicarbonate teal. */
+function CoconutMark({ active }: { active: boolean }) {
+  return (
+    <svg viewBox="0 0 28 28" width={18} height={18} fill="none" aria-hidden="true" className={active ? '' : 'opacity-60'}>
+      <path d="M3.5 12.5h21a10.5 10.5 0 0 1-21 0Z" fill="#92400e" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M6.2 12.5h15.6a7.8 7.8 0 0 1-15.6 0Z" fill="#f5f0e1" />
+      <path d="M14 2.5c1.6 2.2 2.4 3.6 2.4 4.7a2.4 2.4 0 0 1-4.8 0c0-1.1.8-2.5 2.4-4.7Z" fill="#5eead4" />
+    </svg>
+  );
+}
+
+/**
+ * The app's dropper calibration (dropperCalibration.ts): drops per mL for each tip, and whether it was measured.
+ * Passed into the lab tools as window.WATERMANCER_DROPPERS.
+ */
+function dropperRates() {
+  const calibrations = loadDiyConcentrateInputs().lotusCalibrationInputs ?? {};
+  // The Brewer's straight-dropper rate (App.tsx DROPPER_CALIBRATION_STORAGE_KEY), the fallback for an unmeasured tip.
+  const straight = Number(readStored('coffee-water-dropper-calibration'));
+  const fallback = Number.isFinite(straight) && straight > 0 ? straight : 20;
+  return Object.fromEntries((['straight', 'round'] as const).map(style => [style, {
+    dropsPerMl: getDiyDropperRateForStyle(style, fallback, calibrations),
+    measured: lotusMeasuredDropsPerMl(calibrations[style]) !== null,
+  }]));
+}
+const withDroppers = (html: string) => html.replace(/<head>/i, match => `${match}<script>window.WATERMANCER_DROPPERS=${JSON.stringify(dropperRates())};</script>`);
+
+type ToolId = 'sey-dial' | 'calcite-card' | 'taste-dials' | 'khgh-dial' | 'ion-shapes' | 'coconut-drops';
 const TOOLS: { id: ToolId; label: string; short: string; activeClass: string; iconClass: string; icon: (active: boolean, className: string) => ReactNode }[] = [
   {
     id: 'sey-dial', label: 'Sey sweetness dial', short: 'Sey dial',
@@ -114,6 +143,11 @@ const TOOLS: { id: ToolId; label: string; short: string; activeClass: string; ic
     id: 'ion-shapes', label: 'Ion shapes', short: 'Ion shapes',
     activeClass: 'border-yellow-300/40 bg-yellow-400/10 text-yellow-100', iconClass: 'text-yellow-100',
     icon: active => <IonShapesMark active={active} />,
+  },
+  {
+    id: 'coconut-drops', label: 'Coconut water drops', short: 'Coconut',
+    activeClass: 'border-amber-400/40 bg-amber-500/15 text-amber-200', iconClass: 'text-amber-200',
+    icon: active => <CoconutMark active={active} />,
   },
 ];
 const isToolId = (value: string): value is ToolId => TOOLS.some(tool => tool.id === value);
@@ -154,7 +188,7 @@ export default function LabPage() {
           setError(body.error ?? 'Couldn’t open this tool.');
           return;
         }
-        const html = body.html;
+        const html = withDroppers(body.html);
         setPages(current => ({ ...current, [tab]: html }));
       } catch {
         if (!cancelled) setError('Couldn’t reach the server.');
@@ -194,7 +228,7 @@ export default function LabPage() {
         </form>
       )}
       {key && (
-        <div role="group" aria-label="Lab tools" className="grid w-full shrink-0 grid-cols-5 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1 sm:w-[54rem]">
+        <div role="group" aria-label="Lab tools" className="grid w-full max-w-full shrink-0 grid-cols-6 gap-1 rounded-xl border border-slate-700/60 bg-slate-900/40 p-1 sm:w-[64rem]">
           {TOOLS.map(tool => {
             const active = tool.id === tab;
             return (

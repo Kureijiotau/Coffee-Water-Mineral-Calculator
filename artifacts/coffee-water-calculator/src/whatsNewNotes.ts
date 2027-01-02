@@ -1,10 +1,17 @@
 // "What's new": a few short lines per update for everyone who uses the app, newest first. Only what people
 // can see and use: never the hidden pages (/lab, /inbox, /waters) or fixes behind the scenes. Add a release
-// when a ship brings something people will notice. Its id is the ship date (YYYY-MM-DD), so ids sort by date.
+// when a ship brings something people will notice. Its id is the ship date (YYYY-MM-DD), so ids sort by date; a
+// second ship on the same day adds -2 (YYYY-MM-DD-2), which sorts after that day's first.
 
 export type WhatsNewRelease = { id: string; items: string[] };
 
 export const WHATS_NEW: WhatsNewRelease[] = [
+  {
+    id: '2027-01-02-2',
+    items: [
+      'The taste cup now shows each mineral as its own shape',
+    ],
+  },
   {
     id: '2027-01-02',
     items: [
